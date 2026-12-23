@@ -11,7 +11,7 @@ import {
   calculateTeamMetrics,
   simulateShowdown,
 } from '../shared/gameEngine.js';
-import { RoomManager } from '../server/roomManager.js';
+import { RoomManager, DEFAULT_SETTINGS } from '../server/roomManager.js';
 
 console.log('=== 1. Verifying NBA Player Database ===');
 assert(PLAYERS.length >= 90, `Expected >= 90 players, got ${PLAYERS.length}`);
@@ -84,11 +84,18 @@ for (const [len, minG, maxG, expectedFmt, expectedLabel] of [
   assert.equal(s2.seriesLength, len);
   assert.equal(s2.formatLabel, expectedLabel);
   assert(s2.series.games.length >= minG && s2.series.games.length <= maxG, `Bo${len} games count out of range: ${s2.series.games.length}`);
+  for (const gm of s2.series.games) {
+    assert(Array.isArray(gm.plays) && gm.plays.length >= 10, `Expected >= 10 play-by-play events for Game ${gm.game}`);
+    const lastPlay = gm.plays[gm.plays.length - 1];
+    assert.equal(lastPlay.scoreA, gm.scoreA, `Final play scoreA mismatch in Game ${gm.game}`);
+    assert.equal(lastPlay.scoreB, gm.scoreB, `Final play scoreB mismatch in Game ${gm.game}`);
+  }
   const s4 = simulateShowdown([m1, m2, m3, m4], true, len);
   assert.equal(s4.format, 'tournament');
   assert.equal(s4.seriesLength, len);
   assert(s4.series.games.length >= minG && s4.series.games.length <= maxG, `4p Bo${len} finals count out of range`);
 }
+assert.equal(DEFAULT_SETTINGS.shotClockSeconds, 20, 'Default shotClockSeconds should be 20');
 
 const sim4 = simulateShowdown([m1, m2, m3, m4], true);
 assert.equal(sim4.format, 'tournament');
@@ -123,6 +130,7 @@ io.on('connection', (socket) => {
   socket.on('auction:bid', (p, cb) => cb(rm.placeBid(getR(), socket.id, p.managerId, p.amount)));
   socket.on('auction:forceBid', (p, cb) => cb(rm.forceBid(getR(), socket.id, p.managerId, p.targetManagerId, p.amount)));
   socket.on('auction:pass', (p, cb) => cb(rm.passTurn(getR(), socket.id, p.managerId)));
+  socket.on('auction:nextLeftover', (_p, cb) => cb(rm.advanceLeftoverStep(getR())));
   socket.on('reveal:all', (_p, cb) => cb(rm.revealAllPicks(getR())));
   socket.on('showdown:simulate', (p, cb) => cb(rm.runSimulation(getR(), p?.seriesLength)));
   socket.on('showdown:vote', (p, cb) => cb(rm.castVote(getR(), socket.id, p.managerId)));
@@ -187,14 +195,27 @@ assert.equal(roomObj.auction.highBid, 20);
 await emit(c1, 'auction:pass', { managerId: domId });
 assert.equal(roomObj.managers[1].budget, 0, 'Kirt should be allowed to spend down to $0');
 
-// Fill remaining slots for Kirt to trigger solo leftover auto-fill for Dom
+// Fill remaining slots for Kirt to trigger ONE-BY-ONE leftover dealing for Dom (5 open spots!)
 for (let i = 0; i < 3; i++) {
   rm.awardPlayerToManager(roomObj, roomObj.managers[1], rm.drawNextDeckPlayer(roomObj), 0, { source: 'leftover' });
 }
-const finished = rm.checkDraftProgressOrRemainders(roomObj);
-assert.equal(finished, true, 'Remainder auto-fill should finish the draft cleanly');
-assert.equal(roomObj.phase, 'revealing', 'Should enter Grand Reveal phase');
-assert.equal(countOpenSlots(roomObj.managers[0].roster), 0, 'Dom open slots should be auto-filled');
+const startedLeftover = rm.checkDraftProgressOrRemainders(roomObj);
+assert.equal(startedLeftover, true, 'Leftover dealing should start cleanly');
+assert.equal(roomObj.phase, 'drafting', 'MUST stay in drafting to show leftover picks one by one!');
+assert.equal(roomObj.auction.status, 'leftover-deal');
+assert.equal(countOpenSlots(roomObj.managers[0].roster), 4, 'Should deal ONLY 1 leftover player first (5 -> 4 open)');
+
+// Step through the remaining 4 leftover players one by one
+for (let step = 3; step >= 0; step--) {
+  const res = await emit(c1, 'auction:nextLeftover');
+  assert(res.ok, `nextLeftover failed: ${JSON.stringify(res)}`);
+  assert.equal(countOpenSlots(roomObj.managers[0].roster), step);
+}
+assert.equal(roomObj.phase, 'drafting', 'Still displays final leftover player card before reveal');
+// One final advance finishes the draft and enters Grand Reveal
+await emit(c1, 'auction:nextLeftover');
+assert.equal(roomObj.phase, 'revealing', 'Should enter Grand Reveal after final leftover player');
+assert.equal(countOpenSlots(roomObj.managers[0].roster), 0, 'Dom open slots should be 0');
 assert.equal(countOpenSlots(roomObj.managers[1].roster), 0, 'Kirt open slots should be 0');
 
 await emit(c1, 'reveal:all');

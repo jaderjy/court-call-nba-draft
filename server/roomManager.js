@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS = {
   poolPreset: 'all-time', // 'all-time' | 'current' | 'legends-90s' | '2000s' | '2010s' | 'chaos'
   startingBudget: 20, // 15–50
   budgetRule: 'shorts-zero', // 'shorts-zero' | 'reserve-one'
-  shotClockSeconds: 10, // 8 | 10 | 12 | 15 | 20
+  shotClockSeconds: 20, // 10 | 15 | 20 | 25 | 30
   oopPenaltyEnabled: true,
   allowForceDump: true, // Pay cash to force/dump the player onto an opponent's roster!
   seriesLength: 7, // 1 | 3 | 5 | 7
@@ -175,7 +175,8 @@ export class RoomManager {
       deck: [],
       draftedIds: new Set(),
       roundNumber: 0,
-      auction: null, // active lot (open/blind/stats/sealed)
+      leftoverTurnCursor: 0,
+      auction: null, // active lot (open/blind/stats/sealed/leftover-deal)
       snake: null, // active random-team snake state
       feed: [], // recent broadcast log messages
       lastSoldBanner: null, // { id, player, managerId, managerName, pricePaid, source, isHidden }
@@ -342,7 +343,7 @@ export class RoomManager {
       room.settings.budgetRule = patch.budgetRule;
     }
     if (patch.shotClockSeconds !== undefined) {
-      room.settings.shotClockSeconds = clamp(Math.round(Number(patch.shotClockSeconds) || 10), 6, 30);
+      room.settings.shotClockSeconds = clamp(Math.round(Number(patch.shotClockSeconds) || 20), 6, 45);
     }
     if (patch.oopPenaltyEnabled !== undefined) {
       room.settings.oopPenaltyEnabled = Boolean(patch.oopPenaltyEnabled);
@@ -445,6 +446,7 @@ export class RoomManager {
     this.clearTimers(room);
     room.phase = 'drafting';
     room.roundNumber = 0;
+    room.leftoverTurnCursor = 0;
     room.draftedIds = new Set();
     room.deck = getPoolPlayers(room.settings.poolPreset);
     room.auction = null;
@@ -603,7 +605,7 @@ export class RoomManager {
     return slot.pick;
   }
 
-  // Handle end-of-draft & remainder auto-fill just like both YouTube Shorts!
+  // Handle end-of-draft & one-by-one leftover player dealing so the draft never skips straight to the end!
   checkDraftProgressOrRemainders(room) {
     const remaining = this.getRemainingDrafters(room);
 
@@ -613,40 +615,96 @@ export class RoomManager {
       return true;
     }
 
-    // 2. Only ONE manager still has open slots -> deal leftover players automatically
+    // 2. Only ONE manager still has open slots -> deal next leftover player ONE BY ONE
     if (remaining.length === 1) {
-      const solo = remaining[0];
-      const needed = countOpenSlots(solo.roster);
-      for (let i = 0; i < needed; i++) {
-        const leftoverPlayer = this.drawNextDeckPlayer(room);
-        const price =
-          room.settings.budgetRule === 'reserve-one' && solo.budget > 0
-            ? Math.min(1, solo.budget)
-            : 0;
-        this.awardPlayerToManager(room, solo, leftoverPlayer, price, { source: 'leftover' });
-      }
-      this.addFeed(room, `${solo.name}'s remaining ${needed} spot(s) filled via leftover players!`, 'gold');
-      this.finishDraftingPhase(room);
+      this.dealNextLeftoverStep(room, remaining);
       return true;
     }
 
-    // 3. Everyone remaining has $0 budget -> deal remaining picks cleanly in round-robin
+    // 3. Everyone remaining has $0 budget -> deal next leftover player ONE BY ONE in turn order
     const anyCanAfford = remaining.some((m) => getMaxLegalBid(m, room.settings.budgetRule) > 0);
     if (!anyCanAfford && room.settings.mode !== 'random-team-snake') {
-      let guard = 0;
-      while (this.getRemainingDrafters(room).length > 0 && guard < 30) {
-        const rem = this.getRemainingDrafters(room);
-        const target = rem[guard % rem.length];
-        const p = this.drawNextDeckPlayer(room);
-        this.awardPlayerToManager(room, target, p, 0, { source: 'leftover' });
-        guard++;
-      }
-      this.addFeed(room, `All budgets hit $0 — remaining spots dealt evenly!`, 'amber');
-      this.finishDraftingPhase(room);
+      this.dealNextLeftoverStep(room, remaining);
       return true;
     }
 
     return false;
+  }
+
+  dealNextLeftoverStep(room, remainingList = null) {
+    this.clearTimers(room);
+    const remaining = remainingList || this.getRemainingDrafters(room);
+    if (remaining.length === 0) {
+      this.finishDraftingPhase(room);
+      return false;
+    }
+
+    const target =
+      remaining.length === 1
+        ? remaining[0]
+        : remaining[(room.leftoverTurnCursor++) % remaining.length];
+
+    const leftoverPlayer = this.drawNextDeckPlayer(room);
+    const price =
+      room.settings.budgetRule === 'reserve-one' && target.budget > 0
+        ? Math.min(1, target.budget)
+        : 0;
+
+    room.roundNumber += 1;
+    this.awardPlayerToManager(room, target, leftoverPlayer, price, { source: 'leftover' });
+
+    const totalOpenLeft = this.getRemainingDrafters(room).reduce((sum, m) => sum + countOpenSlots(m.roster), 0);
+    const displayTag = isBlindLikeMode(room.settings.mode) && room.settings.blindRevealTiming === 'end'
+      ? `LEFTOVER MYSTERY → ${target.name.toUpperCase()} ($${price})`
+      : `${leftoverPlayer.name.toUpperCase()} → ${target.name.toUpperCase()} ($${price})`;
+
+    room.auction = {
+      status: 'leftover-deal',
+      roundNumber: room.roundNumber,
+      player: leftoverPlayer,
+      customClue: null,
+      cluesShown: 1,
+      highBid: price,
+      highBidderId: target.id,
+      highBidderName: target.name,
+      bidIntent: 'take',
+      forceTargetId: null,
+      forceTargetName: null,
+      bidsHistory: [],
+      timeLeft: 3,
+      maxTime: 3,
+      phaseLabel: displayTag,
+      sealedBids: {},
+      sealedRevealed: false,
+      sealedResults: null,
+      leftoverRemaining: totalOpenLeft,
+    };
+
+    this.emit(room);
+
+    room.timers.phaseTimeout = setTimeout(() => {
+      if (room.phase !== 'drafting') return;
+      if (this.getRemainingDrafters(room).length === 0) {
+        this.finishDraftingPhase(room);
+      } else {
+        this.checkDraftProgressOrRemainders(room);
+      }
+    }, 2800);
+
+    return true;
+  }
+
+  advanceLeftoverStep(room) {
+    if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'leftover-deal') {
+      return { error: 'Not currently dealing leftover picks.' };
+    }
+    this.clearTimers(room);
+    if (this.getRemainingDrafters(room).length === 0) {
+      this.finishDraftingPhase(room);
+    } else {
+      this.checkDraftProgressOrRemainders(room);
+    }
+    return { ok: true };
   }
 
   finishDraftingPhase(room) {
@@ -842,8 +900,8 @@ export class RoomManager {
     });
     if (room.auction.bidsHistory.length > 10) room.auction.bidsHistory.length = 10;
 
-    // Snappy clock reset on late bids
-    room.auction.timeLeft = Math.max(5, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 6)));
+    // Give a comfortable 8s reaction window on late bids (capped by room maxTime)
+    room.auction.timeLeft = Math.max(8, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 8)));
     room.auction.phaseLabel = 'OPEN BIDDING';
 
     this.checkAllOthersPassed(room);
@@ -916,7 +974,7 @@ export class RoomManager {
     });
     if (room.auction.bidsHistory.length > 10) room.auction.bidsHistory.length = 10;
 
-    room.auction.timeLeft = Math.max(5, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 6)));
+    room.auction.timeLeft = Math.max(8, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 8)));
     room.auction.phaseLabel = `FORCING ON ${target.name.toUpperCase()}!`;
     this.addFeed(room, `${mgr.name} bid $${numericBid} to FORCE this player onto ${target.name}!`, 'red');
 
@@ -1615,6 +1673,7 @@ export class RoomManager {
           : null,
         sealedRevealed: Boolean(room.auction.sealedRevealed),
         sealedResults: room.auction.sealedRevealed ? room.auction.sealedResults : null,
+        leftoverRemaining: room.auction.leftoverRemaining ?? 0,
         mySealedBid:
           isSealed && myManager && room.auction.sealedBids?.[myManager.id] !== undefined
             ? room.auction.sealedBids[myManager.id]

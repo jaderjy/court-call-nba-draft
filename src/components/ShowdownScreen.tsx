@@ -1,4 +1,16 @@
-import { Crown, RotateCcw, ThumbsUp, Trophy, RefreshCw, Sparkles } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import {
+  Crown,
+  FastForward,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipForward,
+  Sparkles,
+  ThumbsUp,
+  Trophy,
+  RefreshCw,
+} from 'lucide-react';
 import { RoomState, SeriesLength } from '../types';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
@@ -23,35 +35,185 @@ export function ShowdownScreen({
   const sim = room.simulation;
   const drafters = room.managers.filter((m) => !m.isHostOnly);
 
+  // Live Play-by-Play playback state (defaults to slow live play-by-play!)
+  const [gameIdx, setGameIdx] = useState(0);
+  const [playIdx, setPlayIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [speed, setSpeed] = useState<1 | 2>(1);
+  const [gameEndedPause, setGameEndedPause] = useState(false);
+  const [seriesFinished, setSeriesFinished] = useState(false);
+
+  // Reset to live play-by-play whenever a new simulation runs
+  useEffect(() => {
+    setGameIdx(0);
+    setPlayIdx(0);
+    setIsPlaying(true);
+    setGameEndedPause(false);
+    setSeriesFinished(false);
+  }, [sim?.simulatedAt]);
+
+  const games = sim?.series.games || [];
+  const activeGame = games[gameIdx] || null;
+  const plays = activeGame?.plays || [];
+  const currentPlay = plays[Math.min(playIdx, Math.max(0, plays.length - 1))] || null;
+  const isLastGame = gameIdx >= games.length - 1;
+
+  // Advance plays slowly like a real live broadcast
+  useEffect(() => {
+    if (!sim || !isPlaying || seriesFinished || !activeGame) return;
+
+    // If no play-by-play data exists, finish immediately
+    if (plays.length === 0) {
+      setSeriesFinished(true);
+      setIsPlaying(false);
+      return;
+    }
+
+    // Intermission pause at end of a game before tipping off the next game
+    if (gameEndedPause) {
+      if (isLastGame) {
+        setSeriesFinished(true);
+        setIsPlaying(false);
+        return;
+      }
+      const nextTimer = setTimeout(() => {
+        setGameIdx((g) => g + 1);
+        setPlayIdx(0);
+        setGameEndedPause(false);
+      }, speed === 2 ? 1200 : 2400);
+      return () => clearTimeout(nextTimer);
+    }
+
+    const delayMs = speed === 2 ? 450 : 1050;
+    const id = setTimeout(() => {
+      if (playIdx < plays.length - 1) {
+        setPlayIdx((p) => p + 1);
+      } else if (isLastGame) {
+        setSeriesFinished(true);
+        setIsPlaying(false);
+      } else {
+        setGameEndedPause(true);
+      }
+    }, delayMs);
+
+    return () => clearTimeout(id);
+  }, [sim, isPlaying, seriesFinished, activeGame, plays.length, playIdx, gameEndedPause, isLastGame, speed]);
+
+  // Live series score counting ONLY completed games so far (spoiler-free!)
+  const { liveWinsA, liveWinsB } = useMemo(() => {
+    if (!sim) return { liveWinsA: 0, liveWinsB: 0 };
+    let wA = 0;
+    let wB = 0;
+    const completedCount = seriesFinished ? games.length : gameEndedPause ? gameIdx + 1 : gameIdx;
+    for (let i = 0; i < completedCount && i < games.length; i++) {
+      if (games[i].winnerId === sim.series.teamA.id) wA += 1;
+      else wB += 1;
+    }
+    return { liveWinsA: wA, liveWinsB: wB };
+  }, [sim, games, gameIdx, gameEndedPause, seriesFinished]);
+
+  const handleJumpGame = () => {
+    if (!activeGame) return;
+    setPlayIdx(Math.max(0, plays.length - 1));
+    if (isLastGame) {
+      setSeriesFinished(true);
+      setIsPlaying(false);
+      setGameEndedPause(false);
+    } else {
+      setGameEndedPause(true);
+      setIsPlaying(false);
+    }
+  };
+
+  const handleNextGame = () => {
+    if (isLastGame) {
+      setSeriesFinished(true);
+      setIsPlaying(false);
+      return;
+    }
+    setGameIdx((g) => g + 1);
+    setPlayIdx(0);
+    setGameEndedPause(false);
+    setIsPlaying(true);
+  };
+
+  const handleJumpSeries = () => {
+    if (!sim) return;
+    const lastG = Math.max(0, games.length - 1);
+    setGameIdx(lastG);
+    setPlayIdx(Math.max(0, (games[lastG]?.plays?.length || 1) - 1));
+    setGameEndedPause(false);
+    setSeriesFinished(true);
+    setIsPlaying(false);
+  };
+
+  const shownPlays = plays.slice(0, Math.min(playIdx + 1, plays.length)).reverse();
+  const displayScoreA = seriesFinished
+    ? games[games.length - 1]?.scoreA ?? 0
+    : currentPlay?.scoreA ?? 0;
+  const displayScoreB = seriesFinished
+    ? games[games.length - 1]?.scoreB ?? 0
+    : currentPlay?.scoreB ?? 0;
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-20">
-      {/* Champion Banner */}
-      {sim && (
-        <div className="relative overflow-hidden rounded-3xl border border-amber-400/50 bg-gradient-to-br from-[#231B0B] via-[#121827] to-[#0A0D14] p-6 shadow-2xl shadow-amber-500/10">
-          <div className="gold-shimmer pointer-events-none absolute inset-0 opacity-50" />
-          <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      {sim && activeGame && (
+        <div className="relative overflow-hidden rounded-3xl border border-amber-400/50 bg-gradient-to-br from-[#231B0B] via-[#121827] to-[#0A0D14] p-5 shadow-2xl shadow-amber-500/10 sm:p-6">
+          <div className="gold-shimmer pointer-events-none absolute inset-0 opacity-40" />
+
+          {/* Header Bar */}
+          <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
-              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
-                <Trophy className="h-3.5 w-3.5" />
-                {sim.format === 'tournament'
-                  ? `Tournament • ${sim.formatLabel} Finals`
-                  : sim.seriesLength === 1
-                  ? 'Single Game Showdown'
-                  : `${sim.formatLabel} Series`}
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                  <Trophy className="h-3.5 w-3.5" />
+                  {sim.format === 'tournament'
+                    ? `Tournament • ${sim.formatLabel} Finals`
+                    : sim.seriesLength === 1
+                    ? 'Single Game Showdown'
+                    : `${sim.formatLabel} Series`}
+                </span>
+                {!seriesFinished ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/50 bg-red-500/20 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-red-200">
+                    <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" />
+                    Live Play-by-Play • Game {activeGame.game}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-emerald-300">
+                    Final Result
+                  </span>
+                )}
               </div>
-              <h1 className="font-display text-4xl font-bold uppercase text-white sm:text-6xl">
-                {sim.championName} <span className="text-amber-400">Wins It All!</span>
-              </h1>
-              <p className="mt-1 text-sm font-medium text-slate-300">
-                {sim.series.winnerName} beat {sim.series.loserName} ({sim.series.seriesScore}) in the simulated{' '}
-                {sim.seriesLength === 1 ? 'game' : `${sim.formatLabel} Finals`}.
-                Vote below if you think a different team is actually better!
-              </p>
+
+              {seriesFinished ? (
+                <>
+                  <h1 className="font-display text-4xl font-bold uppercase text-white sm:text-6xl">
+                    {sim.championName} <span className="text-amber-400">Wins It All!</span>
+                  </h1>
+                  <p className="mt-1 text-sm font-medium text-slate-300">
+                    {sim.series.winnerName} beat {sim.series.loserName} ({sim.series.seriesScore}) in the simulated{' '}
+                    {sim.seriesLength === 1 ? 'game' : `${sim.formatLabel} Finals`}.
+                    Vote below if you think a different team is actually better!
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="font-display text-3xl font-bold uppercase text-white sm:text-5xl">
+                    {sim.series.teamA.name} <span className="text-amber-400">vs</span> {sim.series.teamB.name}
+                  </h1>
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    {sim.seriesLength === 1
+                      ? 'Winner takes all'
+                      : `Series Score: ${sim.series.teamA.name} ${liveWinsA} — ${liveWinsB} ${sim.series.teamB.name}`}
+                  </p>
+                </>
+              )}
             </div>
 
+            {/* Format Switcher + Finals MVP (only shown when finished so no spoilers!) */}
             <div className="flex flex-wrap items-center gap-3">
-              {sim.mvp && (
-                <div className="flex items-center gap-3 rounded-2xl border border-amber-400/35 bg-slate-950/85 px-4 py-3">
+              {seriesFinished && sim.mvp && (
+                <div className="flex items-center gap-3 rounded-2xl border border-amber-400/35 bg-slate-950/85 px-4 py-3 animate-slide-up">
                   <PlayerAvatar
                     player={{
                       id: sim.mvp.playerId,
@@ -90,68 +252,236 @@ export function ShowdownScreen({
                           ? 'bg-amber-400 text-slate-950'
                           : 'text-slate-400 hover:text-white'
                       }`}
-                      title={`Simulate ${opt.val === 1 ? 'Single Game' : `Best of ${opt.val}`}`}
                     >
                       {opt.label}
                     </button>
                   ))}
                 </div>
-                <button
-                  onClick={() => onSimulate(sim.seriesLength)}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-300 transition hover:bg-amber-500/25"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Re-Sim {sim.seriesLength === 1 ? 'Game' : 'Series'}
-                </button>
-                {room.isHost && (
+                <div className="flex gap-1.5">
                   <button
-                    onClick={onRematch}
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300"
+                    onClick={() => onSimulate(sim.seriesLength)}
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-300 transition hover:bg-amber-500/25"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> New Draft / Lobby
+                    <RefreshCw className="h-3.5 w-3.5" /> Re-Sim
                   </button>
-                )}
+                  {room.isHost && (
+                    <button
+                      onClick={onRematch}
+                      className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Lobby
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Game-by-Game Box Scores */}
+          {/* Live Broadcast Scorebug + Controls */}
+          <div className="relative mt-5 rounded-2xl border border-slate-700/90 bg-slate-950/90 p-4">
+            <div className="grid items-center gap-4 md:grid-cols-3">
+              {/* Team A */}
+              <div className="flex items-center justify-between gap-2 md:justify-end">
+                <div className="text-left md:text-right">
+                  <div className="font-display text-2xl font-bold uppercase text-white sm:text-3xl">
+                    {sim.series.teamA.name}
+                  </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {sim.series.teamA.ovr} Team OVR {sim.seriesLength > 1 ? `• ${liveWinsA}W` : ''}
+                  </div>
+                </div>
+                <div
+                  className={`font-mono-num text-4xl font-extrabold sm:text-5xl ${
+                    displayScoreA > displayScoreB ? 'text-amber-400' : 'text-slate-300'
+                  }`}
+                >
+                  {displayScoreA}
+                </div>
+              </div>
+
+              {/* Center Clock & Status */}
+              <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-900/90 px-4 py-2 text-center">
+                <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                  Game {activeGame.game} {activeGame.overtime ? '• OT' : ''}
+                </div>
+                <div className="font-mono-num text-xl font-extrabold text-white">
+                  {seriesFinished || gameEndedPause
+                    ? 'FINAL'
+                    : currentPlay
+                    ? `${currentPlay.quarter} • ${currentPlay.clock}`
+                    : 'TIP OFF'}
+                </div>
+              </div>
+
+              {/* Team B */}
+              <div className="flex items-center justify-between gap-2 md:justify-start">
+                <div
+                  className={`font-mono-num text-4xl font-extrabold sm:text-5xl ${
+                    displayScoreB > displayScoreA ? 'text-amber-400' : 'text-slate-300'
+                  }`}
+                >
+                  {displayScoreB}
+                </div>
+                <div className="text-right md:text-left">
+                  <div className="font-display text-2xl font-bold uppercase text-white sm:text-3xl">
+                    {sim.series.teamB.name}
+                  </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {sim.series.teamB.ovr} Team OVR {sim.seriesLength > 1 ? `• ${liveWinsB}W` : ''}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Playback & Jump Controls */}
+            {!seriesFinished && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-slate-800 pt-3">
+                {!gameEndedPause ? (
+                  <>
+                    <button
+                      onClick={() => setIsPlaying((p) => !p)}
+                      className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-300"
+                    >
+                      {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                      {isPlaying ? 'Pause' : 'Play'}
+                    </button>
+                    <button
+                      onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
+                      className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-mono-num text-xs font-bold text-slate-200 hover:border-amber-400"
+                    >
+                      {speed}x Speed
+                    </button>
+                    <button
+                      onClick={handleJumpGame}
+                      className="flex items-center gap-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-sky-200 hover:bg-sky-500/25"
+                    >
+                      <SkipForward className="h-3.5 w-3.5" /> Jump Through Game
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={handleNextGame}
+                    className="flex items-center gap-1.5 rounded-xl bg-emerald-400 px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-300"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {isLastGame ? 'Reveal Champion →' : `Tip Off Game ${activeGame.game + 1} →`}
+                  </button>
+                )}
+
+                <button
+                  onClick={handleJumpSeries}
+                  className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-200 hover:bg-amber-500/25"
+                >
+                  <FastForward className="h-3.5 w-3.5" />
+                  {sim.seriesLength === 1 ? 'Skip To Final' : 'Jump Through Whole Series'}
+                </button>
+              </div>
+            )}
+
+            {/* End-of-Game MVP Callout */}
+            {gameEndedPause && activeGame.gameMvp && (
+              <div className="mt-3 rounded-xl border border-emerald-500/40 bg-emerald-950/35 px-4 py-2 text-center text-xs font-bold text-emerald-200">
+                Game {activeGame.game} Final: {activeGame.note} • Game MVP: {activeGame.gameMvp.name} ({activeGame.gameMvp.pts} PTS / {activeGame.gameMvp.reb} REB / {activeGame.gameMvp.ast} AST)
+              </div>
+            )}
+
+            {/* Live Play-by-Play Feed */}
+            {shownPlays.length > 0 && (
+              <div className="mt-4 max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                {shownPlays.map((p, idx) => (
+                  <div
+                    key={p.id}
+                    className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-xs transition ${
+                      idx === 0
+                        ? p.type === 'buzzer' || p.type === 'clutch'
+                          ? 'border-amber-400/60 bg-amber-500/15 text-white animate-slide-up'
+                          : 'border-slate-600 bg-slate-900 text-white animate-slide-up'
+                        : 'border-slate-800/80 bg-slate-950/60 text-slate-400'
+                    }`}
+                  >
+                    <div className="w-16 shrink-0 font-mono-num text-[10px] font-bold text-amber-300">
+                      {p.quarter} {p.clock}
+                    </div>
+                    <PlayerAvatar
+                      player={{
+                        id: p.id,
+                        name: p.playerName,
+                        nbaId: p.playerNbaId,
+                        teamColor: p.teamColor,
+                        jersey: p.jersey,
+                      }}
+                      size="xs"
+                    />
+                    <div className="min-w-0 flex-1 font-medium leading-snug">
+                      {p.text}
+                    </div>
+                    <div className="shrink-0 font-mono-num text-[11px] font-extrabold text-slate-200">
+                      {p.scoreA}-{p.scoreB}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Completed / Live Games Strip (no future spoilers!) */}
           <div
-            className={`relative mt-5 grid gap-2 ${
-              sim.series.games.length === 1
+            className={`relative mt-4 grid gap-2 ${
+              games.length === 1
                 ? 'mx-auto max-w-md grid-cols-1'
-                : sim.series.games.length <= 3
+                : games.length <= 3
                 ? 'sm:grid-cols-3'
-                : sim.series.games.length <= 5
+                : games.length <= 5
                 ? 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
                 : 'sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7'
             }`}
           >
-            {sim.series.games.map((g) => {
+            {games.map((g, idx) => {
+              const isRevealed = seriesFinished || idx < gameIdx || (idx === gameIdx && gameEndedPause);
+              const isLive = !seriesFinished && idx === gameIdx && !gameEndedPause;
               const aWon = g.winnerId === sim.series.teamA.id;
               return (
-                <div
+                <button
                   key={g.game}
-                  className={`rounded-xl border border-slate-800 bg-slate-950/80 text-center ${
-                    sim.series.games.length === 1 ? 'p-4' : 'p-2.5'
+                  disabled={!isRevealed && !isLive}
+                  onClick={() => {
+                    if (isRevealed) {
+                      setGameIdx(idx);
+                      setPlayIdx(Math.max(0, (g.plays?.length || 1) - 1));
+                      setIsPlaying(false);
+                      setGameEndedPause(!seriesFinished && idx < games.length - 1);
+                    }
+                  }}
+                  className={`rounded-xl border p-2.5 text-center transition ${
+                    isLive
+                      ? 'border-red-500/60 bg-red-950/30'
+                      : isRevealed
+                      ? 'border-slate-700 bg-slate-950/80 hover:border-amber-400/60'
+                      : 'border-slate-800/60 bg-slate-950/35 opacity-50'
                   }`}
                 >
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {sim.seriesLength === 1 ? 'Final Score' : `Game ${g.game}`} {g.overtime ? '(OT)' : ''}
+                    {sim.seriesLength === 1 ? 'Final Score' : `Game ${g.game}`} {isLive ? '• LIVE' : g.overtime && isRevealed ? '(OT)' : ''}
                   </div>
-                  <div className={`mt-1 space-y-0.5 font-mono-num ${sim.series.games.length === 1 ? 'text-lg' : 'text-xs'}`}>
-                    <div className={`flex justify-between ${aWon ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
-                      <span className="truncate pr-1">{sim.series.teamA.name}</span>
-                      <span>{g.scoreA}</span>
+                  {isRevealed ? (
+                    <div className="mt-1 space-y-0.5 font-mono-num text-xs">
+                      <div className={`flex justify-between ${aWon ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
+                        <span className="truncate pr-1">{sim.series.teamA.name}</span>
+                        <span>{g.scoreA}</span>
+                      </div>
+                      <div className={`flex justify-between ${!aWon ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
+                        <span className="truncate pr-1">{sim.series.teamB.name}</span>
+                        <span>{g.scoreB}</span>
+                      </div>
                     </div>
-                    <div className={`flex justify-between ${!aWon ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
-                      <span className="truncate pr-1">{sim.series.teamB.name}</span>
-                      <span>{g.scoreB}</span>
+                  ) : isLive ? (
+                    <div className="mt-1 font-mono-num text-xs font-bold text-white">
+                      {displayScoreA} - {displayScoreB}
                     </div>
-                  </div>
-                  {sim.series.games.length === 1 && (
-                    <div className="mt-1.5 text-[11px] font-medium text-slate-400">{g.note}</div>
+                  ) : (
+                    <div className="mt-1 text-[10px] font-semibold text-slate-600">Upcoming</div>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -209,7 +539,7 @@ export function ShowdownScreen({
                 <div className="mb-3 flex items-center justify-between">
                   <div>
                     <div className="flex items-center gap-1.5 font-display text-xl font-bold uppercase text-white">
-                      {sim?.championId === m.id && <Crown className="h-4 w-4 text-amber-400" />}
+                      {seriesFinished && sim?.championId === m.id && <Crown className="h-4 w-4 text-amber-400" />}
                       {m.name}
                     </div>
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -299,7 +629,7 @@ export function ShowdownScreen({
         </div>
       </div>
 
-      {/* Final Rosters */}
+      {/* Final Squads */}
       <div>
         <h2 className="mb-3 font-display text-2xl font-bold uppercase text-white">
           Final Squads (Click Two Slots To Rearrange Your Team)

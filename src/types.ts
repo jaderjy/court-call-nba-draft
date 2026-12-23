@@ -154,7 +154,7 @@ export interface SealedResultEntry {
 }
 
 export interface AuctionState {
-  status: 'awaiting-host' | 'open' | 'sold' | 'sealed-open' | 'sealed-revealed';
+  status: 'awaiting-host' | 'open' | 'sold' | 'leftover-deal' | 'sealed-open' | 'sealed-revealed';
   roundNumber: number;
   phaseLabel: string;
   timeLeft: number;
@@ -170,6 +170,7 @@ export interface AuctionState {
   player: PublicPlayer | null;
   sealedRevealed: boolean;
   sealedResults: SealedResultEntry[] | null;
+  leftoverRemaining?: number;
   mySealedBid: number | null;
   remainingPlayersCount: number;
 }
@@ -240,6 +241,31 @@ export interface AwardItem {
   tone: 'emerald' | 'red' | 'amber' | 'blue';
 }
 
+export interface PlayEvent {
+  id: string;
+  quarter: string;
+  clock: string;
+  teamId: string;
+  teamName: string;
+  playerName: string;
+  playerNbaId: number | null;
+  teamColor: string;
+  jersey: string;
+  type: 'three' | 'dunk' | 'midrange' | 'bench-spark' | 'clutch' | 'buzzer';
+  points: number;
+  text: string;
+  scoreA: number;
+  scoreB: number;
+}
+
+export interface GameMvp {
+  name: string;
+  teamName: string;
+  pts: number;
+  reb: number;
+  ast: number;
+}
+
 export interface SimGame {
   game: number;
   scoreA: number;
@@ -247,6 +273,8 @@ export interface SimGame {
   winnerId: string;
   overtime: boolean;
   note: string;
+  plays?: PlayEvent[];
+  gameMvp?: GameMvp | null;
   teamAId?: string;
   teamAName?: string;
   teamBId?: string;

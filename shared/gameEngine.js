@@ -343,6 +343,174 @@ function pickSeriesMvp(roster) {
   };
 }
 
+function pickFromPool(pool, fallbackTeam) {
+  if (pool.length === 0) {
+    return {
+      name: fallbackTeam.name,
+      nbaId: null,
+      teamColor: '#F59E0B',
+      jersey: '0',
+    };
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function formatClock(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum) {
+  const getPlayers = (team, benchOnly = false) => {
+    const slots = team.roster.filter((s) => s.pick?.player && (benchOnly ? s.isBench : !s.isBench));
+    const list = slots.map((s) => s.pick.player);
+    return list.length > 0 ? list : team.roster.filter((s) => s.pick?.player).map((s) => s.pick.player);
+  };
+
+  const startersA = getPlayers(teamA, false);
+  const startersB = getPlayers(teamB, false);
+  const benchA = getPlayers(teamA, true);
+  const benchB = getPlayers(teamB, true);
+
+  // Target ~18 scoring plays across Q1-Q4 (+ OT if overtime) that end EXACTLY at finalA / finalB
+  const quarters = overtime
+    ? [
+        { q: 'Q1', count: 4, startSec: 690, endSec: 60 },
+        { q: 'Q2', count: 4, startSec: 660, endSec: 45 },
+        { q: 'Q3', count: 4, startSec: 675, endSec: 50 },
+        { q: 'Q4', count: 4, startSec: 640, endSec: 32 },
+        { q: 'OT', count: 3, startSec: 260, endSec: 4 },
+      ]
+    : [
+        { q: 'Q1', count: 4, startSec: 695, endSec: 65 },
+        { q: 'Q2', count: 4, startSec: 665, endSec: 45 },
+        { q: 'Q3', count: 4, startSec: 675, endSec: 55 },
+        { q: 'Q4', count: 5, startSec: 645, endSec: 3 },
+      ];
+
+  const totalSteps = quarters.reduce((sum, x) => sum + x.count, 0);
+  const plays = [];
+  let curA = 0;
+  let curB = 0;
+
+  const scoringLines = {
+    three: [
+      (n) => `${n} pulls up from deep and DRILLS the triple!`,
+      (n) => `${n} buries a step-back 3 right in the defender's face!`,
+      (n) => `Corner three by ${n} — SPLASH!`,
+    ],
+    dunk: [
+      (n) => `${n} explodes down the lane for a THUNDEROUS slam!`,
+      (n) => `Alley-oop finish by ${n} — arena erupts!`,
+      (n) => `${n} attacks the rim and throws it down with two hands!`,
+    ],
+    midrange: [
+      (n) => `${n} hits a silky fadeaway jumper from the elbow.`,
+      (n) => `Smooth pull-up two by ${n}.`,
+      (n) => `${n} works the post and spins home a baby hook.`,
+    ],
+    bench: [
+      (n) => `Off the bench, ${n} sparks the run with a quick bucket!`,
+      (n) => `${n} brings instant bench energy and knocks it down!`,
+    ],
+    clutch: [
+      (n) => `CLUTCH! ${n} stays ice cold and delivers in crunch time!`,
+      (n) => `MASSIVE bucket by ${n} with the crowd on its feet!`,
+    ],
+  };
+
+  let stepIndex = 0;
+  for (const seg of quarters) {
+    for (let i = 0; i < seg.count; i++) {
+      stepIndex += 1;
+      const progress = stepIndex / totalSteps;
+      const isLast = stepIndex === totalSteps;
+      const isLate = seg.q === 'Q4' || seg.q === 'OT';
+      const isBenchWindow = seg.q === 'Q2' || seg.q === 'Q3';
+
+      const targetA = isLast ? finalA : Math.round(finalA * Math.min(1, progress + randRange(-0.07, 0.06)));
+      const targetB = isLast ? finalB : Math.round(finalB * Math.min(1, progress + randRange(-0.07, 0.06)));
+
+      let addA = Math.max(0, targetA - curA);
+      let addB = Math.max(0, targetB - curB);
+
+      // Avoid dead 0-0 moments on early steps
+      if (!isLast && addA === 0 && addB === 0) {
+        if (finalA >= finalB) addA = Math.min(2, finalA - curA);
+        else addB = Math.min(2, finalB - curB);
+      }
+
+      curA = Math.min(finalA, curA + addA);
+      curB = Math.min(finalB, curB + addB);
+
+      // Pick the team that gained more on this moment to spotlight
+      const spotlightA = addA > addB ? true : addB > addA ? false : Math.random() < 0.5;
+      const team = spotlightA ? teamA : teamB;
+      const gained = spotlightA ? addA : addB;
+      const useBench = isBenchWindow && (spotlightA ? benchA.length > 0 : benchB.length > 0) && Math.random() < 0.45;
+      const pool = useBench
+        ? (spotlightA ? benchA : benchB)
+        : (spotlightA ? startersA : startersB);
+      const actor = pickFromPool(pool, team);
+
+      const type = isLate
+        ? 'clutch'
+        : useBench
+        ? 'bench-spark'
+        : gained >= 8
+        ? 'three'
+        : Math.random() < 0.35
+        ? 'dunk'
+        : Math.random() < 0.65
+        ? 'three'
+        : 'midrange';
+
+      const bank =
+        type === 'clutch'
+          ? scoringLines.clutch
+          : type === 'bench-spark'
+          ? scoringLines.bench
+          : type === 'dunk'
+          ? scoringLines.dunk
+          : type === 'three'
+          ? scoringLines.three
+          : scoringLines.midrange;
+
+      const line = bank[Math.floor(Math.random() * bank.length)](actor.name);
+      const runSummary =
+        addA > 0 && addB > 0
+          ? ` (+${addA} ${teamA.name} / +${addB} ${teamB.name})`
+          : '';
+
+      const clockFrac = seg.count === 1 ? 0 : i / (seg.count - 1);
+      const sec = Math.round(seg.startSec - (seg.startSec - seg.endSec) * clockFrac);
+
+      plays.push({
+        id: `g${gameNum}_p${stepIndex}`,
+        quarter: seg.q,
+        clock: isLast ? '0:00' : formatClock(sec),
+        teamId: team.id,
+        teamName: team.name,
+        playerName: actor.name,
+        playerNbaId: actor.nbaId ?? null,
+        teamColor: actor.teamColor || '#F59E0B',
+        jersey: actor.jersey || '0',
+        type: isLast ? 'buzzer' : type,
+        points: gained,
+        text: isLast
+          ? `FINAL BUZZER! ${line} ${teamA.name} ${curA}, ${teamB.name} ${curB}.`
+          : `${line}${runSummary}`,
+        scoreA: curA,
+        scoreB: curB,
+      });
+    }
+  }
+
+  return plays;
+}
+
 function simulateSingleGame(teamA, teamB, gameNum) {
   const ratingA = teamA.metrics.teamOvr;
   const ratingB = teamB.metrics.teamOvr;
@@ -363,8 +531,9 @@ function simulateSingleGame(teamA, teamB, gameNum) {
     else scoreB += Math.round(randRange(2, 7));
   }
 
-  const winnerId = scoreA > scoreB ? teamA.id : teamB.id;
-  const winnerName = scoreA > scoreB ? teamA.name : teamB.name;
+  const winnerTeam = scoreA > scoreB ? teamA : teamB;
+  const winnerId = winnerTeam.id;
+  const winnerName = winnerTeam.name;
   const margin = Math.abs(scoreA - scoreB);
   const note = overtime
     ? `${winnerName} survives in OT!`
@@ -374,7 +543,19 @@ function simulateSingleGame(teamA, teamB, gameNum) {
     ? `Statement blowout by ${winnerName}`
     : `Solid win for ${winnerName}`;
 
-  return { game: gameNum, scoreA, scoreB, winnerId, overtime, note };
+  const plays = buildPlayByPlay(teamA, teamB, scoreA, scoreB, overtime, gameNum);
+  const mvpBase = pickSeriesMvp(winnerTeam.roster);
+  const gameMvp = mvpBase
+    ? {
+        name: mvpBase.name,
+        teamName: winnerName,
+        pts: Math.round(randRange(24, 41)),
+        reb: Math.round(randRange(5, 13)),
+        ast: Math.round(randRange(4, 11)),
+      }
+    : null;
+
+  return { game: gameNum, scoreA, scoreB, winnerId, overtime, note, plays, gameMvp };
 }
 
 function getSeriesFormatLabel(bestOf) {

@@ -20,6 +20,7 @@ interface AuctionStageProps {
   onForceBid: (managerId: string, targetManagerId: string, amount: number) => void;
   onPass: (managerId: string) => void;
   onBonusClue: () => void;
+  onNextLeftover: () => void;
   onSealedBid: (managerId: string, amount: number) => void;
   onHostPutPlayer: (payload: { playerId?: string; customName?: string; customPos?: string; customClue?: string }) => void;
   onSpinWheel: (managerId?: string) => void;
@@ -33,6 +34,7 @@ export function AuctionStage({
   onForceBid,
   onPass,
   onBonusClue,
+  onNextLeftover,
   onSealedBid,
   onHostPutPlayer,
   onSpinWheel,
@@ -368,8 +370,32 @@ export function AuctionStage({
       {/* Player / Mystery Card */}
       {auction.player && <PlayerCard player={auction.player} variant="stage" />}
 
+      {/* One-by-One Leftover Deal Banner */}
+      {auction.status === 'leftover-deal' && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-amber-500/20 via-orange-500/10 to-slate-950/90 px-4 py-3.5 animate-slide-up">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+              Leftover Pick • One By One
+            </div>
+            <div className="text-sm font-bold text-white sm:text-base">
+              <span className="text-amber-300">{auction.highBidderName}</span> gets this player for{' '}
+              <span className="font-mono-num text-emerald-400">${auction.highBid}</span>
+              {(auction.leftoverRemaining ?? 0) > 0
+                ? ` • ${auction.leftoverRemaining} spot${auction.leftoverRemaining === 1 ? '' : 's'} left to deal`
+                : ' • Final pick of the draft!'}
+            </div>
+          </div>
+          <button
+            onClick={onNextLeftover}
+            className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 shadow transition hover:bg-amber-300"
+          >
+            {(auction.leftoverRemaining ?? 0) > 0 ? 'Next Pick →' : 'Finish Draft →'}
+          </button>
+        </div>
+      )}
+
       {/* Current High Bid Banner (Open/Blind/Stats) */}
-      {!isSealed && (
+      {!isSealed && auction.status !== 'leftover-deal' && (
         <div
           className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
             isForceActive

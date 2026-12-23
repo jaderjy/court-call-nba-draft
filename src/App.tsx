@@ -251,6 +251,7 @@ export default function App() {
                   callAction('auction:pass', { managerId });
                 }}
                 onBonusClue={() => callAction('auction:bonusClue')}
+                onNextLeftover={() => callAction('auction:nextLeftover')}
                 onSealedBid={(managerId, amount) => callAction('auction:sealedBid', { managerId, amount })}
                 onHostPutPlayer={(payload) => callAction('host:putCustomPlayer', payload)}
                 onSpinWheel={(managerId) => callAction('snake:spinWheel', { managerId })}

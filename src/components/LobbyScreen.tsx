@@ -319,7 +319,7 @@ export function LobbyScreen({
                     </span>
                   </div>
                   <div className="mt-3 grid grid-cols-5 gap-1.5">
-                    {[8, 10, 12, 15, 20].map((sec) => (
+                    {[10, 15, 20, 25, 30].map((sec) => (
                       <button
                         key={sec}
                         disabled={!isHost}

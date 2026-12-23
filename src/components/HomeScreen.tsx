@@ -10,6 +10,7 @@ import {
   Lock,
   Shuffle,
   BarChart3,
+  Disc3,
 } from 'lucide-react';
 import { DraftMode, MODE_META } from '../types';
 
@@ -24,6 +25,7 @@ interface HomeScreenProps {
 const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'blind-clue': HelpCircle,
   'open-auction': Gavel,
+  'team-auction': Disc3,
   'mystery-stats': BarChart3,
   'sealed-bid': Lock,
   'random-team-snake': Shuffle,
@@ -32,7 +34,6 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
 export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, busy }: HomeScreenProps) {
   const [name, setName] = useState(() => localStorage.getItem('cc_name') || '');
   const [joinCode, setJoinCode] = useState('');
-  const [selectedMode, setSelectedMode] = useState<DraftMode>('blind-clue');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -99,7 +100,7 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
             {/* Create Online */}
             <button
               disabled={busy}
-              onClick={() => onCreateOnline(displayName, selectedMode)}
+              onClick={() => onCreateOnline(displayName, 'blind-clue')}
               className="group flex flex-col justify-between rounded-2xl border border-amber-500/45 bg-gradient-to-br from-amber-500/20 via-amber-600/10 to-slate-950 p-4 text-left transition hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-lg hover:shadow-amber-500/15 disabled:opacity-60"
             >
               <div>
@@ -121,7 +122,7 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
             {/* Local / Same-Screen */}
             <button
               disabled={busy}
-              onClick={() => onCreateLocal(displayName, selectedMode)}
+              onClick={() => onCreateLocal(displayName, 'blind-clue')}
               className="group flex flex-col justify-between rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-emerald-500/20 via-teal-600/10 to-slate-950 p-4 text-left transition hover:-translate-y-0.5 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-500/15 disabled:opacity-60"
             >
               <div>
@@ -180,10 +181,10 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="font-display text-2xl font-bold uppercase text-white">
-                5 Ways To Draft
+                6 Ways To Draft
               </h2>
               <p className="text-xs text-slate-400">
-                Click a mode to pre-select it for your room (you can always switch in the lobby).
+                Switch between all 6 modes anytime inside your room lobby.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
@@ -191,18 +192,14 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(MODE_META) as DraftMode[]).map((modeKey) => {
               const meta = MODE_META[modeKey];
               const Icon = MODE_ICONS[modeKey];
-              const active = selectedMode === modeKey;
               return (
-                <button
+                <div
                   key={modeKey}
-                  onClick={() => setSelectedMode(modeKey)}
-                  className={`flex flex-col rounded-2xl border bg-gradient-to-br p-4 text-left transition ${meta.accent} ${
-                    active ? 'ring-2 ring-amber-400 shadow-lg shadow-amber-500/10' : 'opacity-85 hover:opacity-100'
-                  }`}
+                  className={`flex flex-col rounded-2xl border bg-gradient-to-br p-4 text-left ${meta.accent}`}
                 >
                   <div className="mb-2 flex items-center justify-between">
                     <Icon className="h-5 w-5 text-white" />
@@ -219,7 +216,7 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
                   <div className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     {meta.inspiration}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

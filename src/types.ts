@@ -1,6 +1,7 @@
 export type DraftMode =
   | 'blind-clue'
   | 'open-auction'
+  | 'team-auction'
   | 'mystery-stats'
   | 'sealed-bid'
   | 'random-team-snake';
@@ -154,7 +155,15 @@ export interface SealedResultEntry {
 }
 
 export interface AuctionState {
-  status: 'awaiting-host' | 'open' | 'sold' | 'leftover-deal' | 'sealed-open' | 'sealed-revealed';
+  status:
+    | 'awaiting-host'
+    | 'open'
+    | 'sold'
+    | 'leftover-deal'
+    | 'sealed-open'
+    | 'sealed-revealed'
+    | 'team-spinning'
+    | 'team-picking';
   roundNumber: number;
   phaseLabel: string;
   timeLeft: number;
@@ -171,6 +180,13 @@ export interface AuctionState {
   sealedRevealed: boolean;
   sealedResults: SealedResultEntry[] | null;
   leftoverRemaining?: number;
+  spunTeam?: SnakeTeam | null;
+  teamPlayers?: PublicPlayer[];
+  spinNonce?: number;
+  pickerId?: string | null;
+  pickerName?: string | null;
+  pickPrice?: number;
+  pickForcedByName?: string | null;
   mySealedBid: number | null;
   remainingPlayersCount: number;
 }
@@ -383,6 +399,14 @@ export const MODE_META: Record<
     desc: 'Stars & role players hit the block face-up. Manage your $20 budget carefully in live bidding wars.',
     inspiration: 'Live Bidding • Face-Up Stars',
     accent: 'from-emerald-500/20 to-teal-600/10 border-emerald-500/40',
+  },
+  'team-auction': {
+    title: 'Team Spin Auction',
+    short: 'Team Auction',
+    badge: 'NEW MODE',
+    desc: 'Spins a random NBA franchise each round — bid for the rights to draft any available player from that team!',
+    inspiration: 'Team Wheel • Rights Auction',
+    accent: 'from-orange-500/20 to-amber-600/10 border-orange-500/40',
   },
   'mystery-stats': {
     title: 'Mystery Stat Sheet',

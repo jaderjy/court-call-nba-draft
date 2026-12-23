@@ -227,6 +227,14 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
+  socket.on('auction:pickTeamPlayer', ({ playerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.pickTeamAuctionPlayer(room, socket.id, playerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
   socket.on('auction:sealedBid', ({ managerId, amount } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');

@@ -88,7 +88,7 @@ export default function App() {
         sfx.fanfare();
       }
 
-      if (next.snake && next.snake.spinNonce > prev.spinNonce) {
+      if ((next.snake && next.snake.spinNonce > prev.spinNonce) || (next.auction?.spinNonce && next.auction.spinNonce > prev.spinNonce)) {
         sfx.wheelTick();
       }
 
@@ -98,7 +98,7 @@ export default function App() {
         soldId: next.lastSoldBanner?.id ?? null,
         revealId: next.currentReveal?.id ?? null,
         phase: next.phase,
-        spinNonce: next.snake?.spinNonce ?? 0,
+        spinNonce: Math.max(next.snake?.spinNonce ?? 0, next.auction?.spinNonce ?? 0),
       };
 
       setRoom(next);
@@ -252,6 +252,7 @@ export default function App() {
                 }}
                 onBonusClue={() => callAction('auction:bonusClue')}
                 onNextLeftover={() => callAction('auction:nextLeftover')}
+                onPickTeamPlayer={(playerId) => callAction('auction:pickTeamPlayer', { playerId })}
                 onSealedBid={(managerId, amount) => callAction('auction:sealedBid', { managerId, amount })}
                 onHostPutPlayer={(payload) => callAction('host:putCustomPlayer', payload)}
                 onSpinWheel={(managerId) => callAction('snake:spinWheel', { managerId })}

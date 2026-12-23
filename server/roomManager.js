@@ -173,10 +173,12 @@ export class RoomManager {
       managers: [],
       spectators: [],
       deck: [],
+      poolPlayers: [],
       draftedIds: new Set(),
       roundNumber: 0,
+      spinNonce: 0,
       leftoverTurnCursor: 0,
-      auction: null, // active lot (open/blind/stats/sealed/leftover-deal)
+      auction: null, // active lot (open/blind/stats/sealed/leftover-deal/team-auction)
       snake: null, // active random-team snake state
       feed: [], // recent broadcast log messages
       lastSoldBanner: null, // { id, player, managerId, managerName, pricePaid, source, isHidden }
@@ -318,7 +320,7 @@ export class RoomManager {
     if (socketId !== room.hostSocketId) return { error: 'Only the host can change room settings.' };
 
     const prevRoster = room.settings.rosterSize;
-    const allowedModes = ['blind-clue', 'open-auction', 'mystery-stats', 'sealed-bid', 'random-team-snake'];
+    const allowedModes = ['blind-clue', 'open-auction', 'team-auction', 'mystery-stats', 'sealed-bid', 'random-team-snake'];
     const allowedPools = ['all-time', 'current', 'legends-90s', '2000s', '2010s', 'chaos'];
 
     if (patch.mode && allowedModes.includes(patch.mode)) {
@@ -446,9 +448,11 @@ export class RoomManager {
     this.clearTimers(room);
     room.phase = 'drafting';
     room.roundNumber = 0;
+    room.spinNonce = 0;
     room.leftoverTurnCursor = 0;
     room.draftedIds = new Set();
-    room.deck = getPoolPlayers(room.settings.poolPreset);
+    room.poolPlayers = getPoolPlayers(room.settings.poolPreset);
+    room.deck = [...room.poolPlayers];
     room.auction = null;
     room.snake = null;
     room.lastSoldBanner = null;
@@ -479,6 +483,8 @@ export class RoomManager {
 
     if (room.settings.mode === 'random-team-snake') {
       this.initSnakeDraft(room);
+    } else if (room.settings.mode === 'team-auction') {
+      this.startNextTeamAuctionRound(room);
     } else if (room.settings.hostMode === 'custom-host' && isAuctionFamily(room.settings.mode)) {
       // Wait for host to put first player on the block (or host can click Auto-Draw)
       room.auction = {
@@ -617,18 +623,227 @@ export class RoomManager {
 
     // 2. Only ONE manager still has open slots -> deal next leftover player ONE BY ONE
     if (remaining.length === 1) {
-      this.dealNextLeftoverStep(room, remaining);
+      if (room.settings.mode === 'team-auction') {
+        this.dealNextTeamLeftoverStep(room, remaining);
+      } else {
+        this.dealNextLeftoverStep(room, remaining);
+      }
       return true;
     }
 
     // 3. Everyone remaining has $0 budget -> deal next leftover player ONE BY ONE in turn order
     const anyCanAfford = remaining.some((m) => getMaxLegalBid(m, room.settings.budgetRule) > 0);
     if (!anyCanAfford && room.settings.mode !== 'random-team-snake') {
-      this.dealNextLeftoverStep(room, remaining);
+      if (room.settings.mode === 'team-auction') {
+        this.dealNextTeamLeftoverStep(room, remaining);
+      } else {
+        this.dealNextLeftoverStep(room, remaining);
+      }
       return true;
     }
 
     return false;
+  }
+
+  getValidTeamsInPool(room) {
+    const sourcePool = Array.isArray(room.poolPlayers) && room.poolPlayers.length > 0 ? room.poolPlayers : PLAYERS;
+    const counts = new Map();
+    for (const p of sourcePool) {
+      if (room.draftedIds.has(p.id)) continue;
+      counts.set(p.team, (counts.get(p.team) || 0) + 1);
+    }
+    // Fallback to global pool only if an era pool runs completely dry
+    if (counts.size === 0) {
+      for (const p of PLAYERS) {
+        if (room.draftedIds.has(p.id)) continue;
+        counts.set(p.team, (counts.get(p.team) || 0) + 1);
+      }
+    }
+    return Array.from(counts.keys()).map((code) => getTeamInfo(code));
+  }
+
+  getAvailableTeamPlayers(room, teamCode) {
+    const sourcePool = Array.isArray(room.poolPlayers) && room.poolPlayers.length > 0 ? room.poolPlayers : PLAYERS;
+    let list = sourcePool.filter((p) => p.team === teamCode && !room.draftedIds.has(p.id));
+    if (list.length === 0) {
+      list = PLAYERS.filter((p) => p.team === teamCode && !room.draftedIds.has(p.id));
+    }
+    return list.sort((a, b) => b.ovr - a.ovr);
+  }
+
+  startNextTeamAuctionRound(room) {
+    this.clearTimers(room);
+    if (this.checkDraftProgressOrRemainders(room)) return;
+
+    const validTeams = this.getValidTeamsInPool(room);
+    const spunTeam = validTeams[Math.floor(Math.random() * validTeams.length)];
+    const teamPlayers = this.getAvailableTeamPlayers(room, spunTeam.code);
+
+    room.roundNumber += 1;
+    room.spinNonce = (room.spinNonce || 0) + 1;
+    for (const m of room.managers) {
+      m.passedCurrent = isRosterFull(m.roster) || m.isHostOnly;
+    }
+
+    room.auction = {
+      status: 'team-spinning',
+      roundNumber: room.roundNumber,
+      player: teamPlayers[0] || null, // used internally for bot value estimate
+      spunTeam,
+      teamPlayers,
+      spinNonce: room.spinNonce,
+      customClue: null,
+      cluesShown: 1,
+      highBid: 0,
+      highBidderId: null,
+      highBidderName: null,
+      bidIntent: 'take',
+      forceTargetId: null,
+      forceTargetName: null,
+      bidsHistory: [],
+      timeLeft: room.settings.shotClockSeconds,
+      maxTime: room.settings.shotClockSeconds,
+      phaseLabel: 'SPINNING NBA FRANCHISE...',
+      sealedBids: {},
+      sealedRevealed: false,
+      sealedResults: null,
+      pickerId: null,
+      pickerName: null,
+      pickPrice: 0,
+      pickForcedById: null,
+      pickForcedByName: null,
+      isLeftoverPick: false,
+    };
+
+    this.addFeed(room, `Spinning team wheel for Round #${room.roundNumber}...`, 'blue');
+    this.emit(room);
+
+    room.timers.phaseTimeout = setTimeout(() => {
+      if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'team-spinning') return;
+      room.auction.status = 'open';
+      room.auction.phaseLabel = `BID FOR ${spunTeam.name.toUpperCase()} PICK RIGHTS`;
+      this.addFeed(room, `Landed on ${spunTeam.name} (${teamPlayers.length} available) — bid for pick rights!`, 'gold');
+      this.startAuctionClock(room);
+      this.scheduleBotActionsForRound(room);
+      this.emit(room);
+    }, 1200);
+  }
+
+  dealNextTeamLeftoverStep(room, remainingList = null) {
+    this.clearTimers(room);
+    const remaining = remainingList || this.getRemainingDrafters(room);
+    if (remaining.length === 0) {
+      this.finishDraftingPhase(room);
+      return false;
+    }
+    const target =
+      remaining.length === 1
+        ? remaining[0]
+        : remaining[(room.leftoverTurnCursor++) % remaining.length];
+
+    const validTeams = this.getValidTeamsInPool(room);
+    const spunTeam = validTeams[Math.floor(Math.random() * validTeams.length)];
+    const teamPlayers = this.getAvailableTeamPlayers(room, spunTeam.code);
+    const price = room.settings.budgetRule === 'reserve-one' && target.budget > 0 ? Math.min(1, target.budget) : 0;
+
+    room.roundNumber += 1;
+    room.spinNonce = (room.spinNonce || 0) + 1;
+    room.auction = {
+      status: 'team-picking',
+      roundNumber: room.roundNumber,
+      player: teamPlayers[0] || null,
+      spunTeam,
+      teamPlayers,
+      spinNonce: room.spinNonce,
+      customClue: null,
+      cluesShown: 1,
+      highBid: price,
+      highBidderId: target.id,
+      highBidderName: target.name,
+      bidIntent: 'take',
+      forceTargetId: null,
+      forceTargetName: null,
+      bidsHistory: [],
+      timeLeft: 20,
+      maxTime: 20,
+      phaseLabel: `LEFTOVER SPIN — ${target.name.toUpperCase()} PICKS FROM ${spunTeam.name.toUpperCase()}`,
+      sealedBids: {},
+      sealedRevealed: false,
+      sealedResults: null,
+      pickerId: target.id,
+      pickerName: target.name,
+      pickPrice: price,
+      pickForcedById: null,
+      pickForcedByName: null,
+      isLeftoverPick: true,
+    };
+
+    this.addFeed(room, `${target.name} spun ${spunTeam.name} for a leftover pick ($${price})!`, 'gold');
+    this.startAuctionClock(room);
+    this.scheduleTeamPickBotIfNeeded(room, target);
+    this.emit(room);
+    return true;
+  }
+
+  pickTeamAuctionPlayer(room, socketId, playerId) {
+    if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'team-picking') {
+      return { error: 'Not currently picking from a team.' };
+    }
+    const picker = room.managers.find((m) => m.id === room.auction.pickerId);
+    if (!picker) return { error: 'Picker not found.' };
+    if (room.playStyle === 'online' && !picker.isBot && picker.socketId !== socketId) {
+      return { error: `Waiting for ${picker.name} to pick!` };
+    }
+    const player = (room.auction.teamPlayers || []).find((p) => p.id === playerId);
+    if (!player || room.draftedIds.has(player.id)) {
+      return { error: 'Player not available from this team.' };
+    }
+
+    const forcedBy = room.auction.pickForcedById
+      ? room.managers.find((m) => m.id === room.auction.pickForcedById) || null
+      : null;
+    const price = room.auction.pickPrice ?? 0;
+    const source = forcedBy ? 'forced' : room.auction.isLeftoverPick ? 'leftover' : 'auction';
+
+    this.clearTimers(room);
+    this.awardPlayerToManager(room, picker, player, forcedBy ? 0 : price, {
+      source,
+      forcedBy,
+      forcedCost: forcedBy ? price : 0,
+    });
+
+    room.auction.status = 'sold';
+    room.auction.player = player;
+    room.auction.phaseLabel = forcedBy
+      ? `${picker.name.toUpperCase()} FORCED TO TAKE ${player.name.toUpperCase()}!`
+      : `${picker.name.toUpperCase()} DRAFTED ${player.name.toUpperCase()}!`;
+    this.emit(room);
+
+    room.timers.phaseTimeout = setTimeout(() => {
+      if (room.phase !== 'drafting') return;
+      if (!this.checkDraftProgressOrRemainders(room)) {
+        this.startNextTeamAuctionRound(room);
+      }
+    }, 2000);
+
+    return { ok: true };
+  }
+
+  scheduleTeamPickBotIfNeeded(room, bot) {
+    if (!bot || !bot.isBot) return;
+    this.scheduleBot(room, () => {
+      if (room.phase !== 'drafting' || room.auction?.status !== 'team-picking' || room.auction.pickerId !== bot.id) {
+        return;
+      }
+      const opts = room.auction.teamPlayers || [];
+      if (!opts.length) return;
+      const sorted = [...opts].sort((a, b) => {
+        const fitA = bot.roster.some((s) => !s.pick && evaluateSlotFit(a, s.slotType, true).fit === 'natural') ? 4 : 0;
+        const fitB = bot.roster.some((s) => !s.pick && evaluateSlotFit(b, s.slotType, true).fit === 'natural') ? 4 : 0;
+        return (b.ovr + fitB) - (a.ovr + fitA);
+      });
+      this.pickTeamAuctionPlayer(room, null, sorted[0].id);
+    }, 1100);
   }
 
   dealNextLeftoverStep(room, remainingList = null) {
@@ -736,6 +951,9 @@ export class RoomManager {
   // ====================== AUCTION & SEALED-BID LOGIC ======================
 
   startNextAuctionRound(room, overridePlayer = null, customClue = null) {
+    if (room.settings.mode === 'team-auction' && !overridePlayer) {
+      return this.startNextTeamAuctionRound(room);
+    }
     this.clearTimers(room);
     if (this.checkDraftProgressOrRemainders(room)) return;
 
@@ -827,7 +1045,12 @@ export class RoomManager {
     if (room.timers.clockInterval) clearInterval(room.timers.clockInterval);
 
     room.timers.clockInterval = setInterval(() => {
-      if (!room.auction || (room.auction.status !== 'open' && room.auction.status !== 'sealed-open')) {
+      if (
+        !room.auction ||
+        (room.auction.status !== 'open' &&
+          room.auction.status !== 'sealed-open' &&
+          room.auction.status !== 'team-picking')
+      ) {
         clearInterval(room.timers.clockInterval);
         room.timers.clockInterval = null;
         return;
@@ -850,6 +1073,13 @@ export class RoomManager {
         room.timers.clockInterval = null;
         if (room.auction.status === 'sealed-open') {
           this.resolveSealedBids(room);
+        } else if (room.auction.status === 'team-picking') {
+          const fallback = (room.auction.teamPlayers || [])[0];
+          if (fallback) {
+            this.pickTeamAuctionPlayer(room, null, fallback.id);
+          } else if (!this.checkDraftProgressOrRemainders(room)) {
+            this.startNextTeamAuctionRound(room);
+          }
         } else {
           this.resolveAuctionRound(room);
         }
@@ -1042,6 +1272,65 @@ export class RoomManager {
     this.clearTimers(room);
     if (!room.auction) return;
 
+    // TEAM SPIN AUCTION: Winner (or forced target) picks ANY available player from the spun team!
+    if (room.settings.mode === 'team-auction') {
+      const { spunTeam, teamPlayers, highBidderId, highBid, bidIntent, forceTargetId } = room.auction;
+      if (!highBidderId) {
+        room.auction.status = 'sold';
+        room.auction.phaseLabel = 'NO BIDS — SPINNING NEXT TEAM';
+        this.addFeed(room, `Nobody bid on ${spunTeam?.name || 'team'} rights — spinning again!`, 'amber');
+        this.emit(room);
+        room.timers.phaseTimeout = setTimeout(() => {
+          if (room.phase !== 'drafting') return;
+          if (!this.checkDraftProgressOrRemainders(room)) {
+            this.startNextTeamAuctionRound(room);
+          }
+        }, 1600);
+        return;
+      }
+
+      const winner = room.managers.find((m) => m.id === highBidderId);
+      let picker = winner;
+      let forcedBy = null;
+      if (bidIntent === 'force' && forceTargetId && winner) {
+        const target = room.managers.find((m) => m.id === forceTargetId);
+        if (target && !isRosterFull(target.roster)) {
+          picker = target;
+          forcedBy = winner;
+        }
+      }
+
+      if (!picker || !teamPlayers?.length) {
+        this.startNextTeamAuctionRound(room);
+        return;
+      }
+
+      room.auction.status = 'team-picking';
+      room.auction.pickerId = picker.id;
+      room.auction.pickerName = picker.name;
+      room.auction.pickPrice = highBid;
+      room.auction.pickForcedById = forcedBy?.id || null;
+      room.auction.pickForcedByName = forcedBy?.name || null;
+      room.auction.timeLeft = 20;
+      room.auction.maxTime = 20;
+      room.auction.phaseLabel = forcedBy
+        ? `${picker.name.toUpperCase()} FORCED TO PICK FROM ${spunTeam.name.toUpperCase()}!`
+        : `${picker.name.toUpperCase()} — PICK YOUR ${spunTeam.name.toUpperCase()} PLAYER!`;
+
+      this.addFeed(
+        room,
+        forcedBy
+          ? `${forcedBy.name} paid $${highBid} to force ${picker.name} to pick from ${spunTeam.name}!`
+          : `${picker.name} won ${spunTeam.name} pick rights for $${highBid}!`,
+        forcedBy ? 'red' : 'emerald'
+      );
+
+      this.startAuctionClock(room);
+      this.scheduleTeamPickBotIfNeeded(room, picker);
+      this.emit(room);
+      return;
+    }
+
     const { player, highBidderId, highBid, bidIntent, forceTargetId, customClue, cluesShown } = room.auction;
     room.auction.status = 'sold';
 
@@ -1219,12 +1508,7 @@ export class RoomManager {
   }
 
   getValidSnakeTeams(room) {
-    const counts = new Map();
-    for (const p of PLAYERS) {
-      if (room.draftedIds.has(p.id)) continue;
-      counts.set(p.team, (counts.get(p.team) || 0) + 1);
-    }
-    return Array.from(counts.keys()).map((code) => getTeamInfo(code));
+    return this.getValidTeamsInPool(room);
   }
 
   spinTeamWheel(room, socketId, managerId) {
@@ -1241,8 +1525,7 @@ export class RoomManager {
 
     const validTeams = this.getValidSnakeTeams(room);
     const chosen = validTeams[Math.floor(Math.random() * validTeams.length)];
-    const teamPlayers = PLAYERS.filter((p) => p.team === chosen.code && !room.draftedIds.has(p.id))
-      .sort((a, b) => b.ovr - a.ovr);
+    const teamPlayers = this.getAvailableTeamPlayers(room, chosen.code);
 
     room.snake.spinning = true;
     room.snake.spinNonce += 1;
@@ -1663,17 +1946,31 @@ export class RoomManager {
         forceTargetName: room.auction.forceTargetName || null,
         bidsHistory: room.auction.bidsHistory,
         cluesShown: room.auction.cluesShown,
-        player: room.auction.player
-          ? sanitizePlayerPublic(room.auction.player, {
-              hideIdentity: hideCurrent,
-              cluesShown: room.auction.cluesShown,
-              customClue: room.auction.customClue,
-              mode: room.settings.mode,
-            })
-          : null,
+        player:
+          room.auction.player &&
+          !(
+            room.settings.mode === 'team-auction' &&
+            (room.auction.status === 'team-spinning' ||
+              room.auction.status === 'open' ||
+              room.auction.status === 'team-picking')
+          )
+            ? sanitizePlayerPublic(room.auction.player, {
+                hideIdentity: hideCurrent,
+                cluesShown: room.auction.cluesShown,
+                customClue: room.auction.customClue,
+                mode: room.settings.mode,
+              })
+            : null,
         sealedRevealed: Boolean(room.auction.sealedRevealed),
         sealedResults: room.auction.sealedRevealed ? room.auction.sealedResults : null,
         leftoverRemaining: room.auction.leftoverRemaining ?? 0,
+        spunTeam: room.auction.spunTeam || null,
+        teamPlayers: room.auction.teamPlayers || undefined,
+        spinNonce: room.auction.spinNonce || 0,
+        pickerId: room.auction.pickerId || null,
+        pickerName: room.auction.pickerName || null,
+        pickPrice: room.auction.pickPrice ?? 0,
+        pickForcedByName: room.auction.pickForcedByName || null,
         mySealedBid:
           isSealed && myManager && room.auction.sealedBids?.[myManager.id] !== undefined
             ? room.auction.sealedBids[myManager.id]
@@ -1738,5 +2035,11 @@ export class RoomManager {
 }
 
 function isAuctionFamily(mode) {
-  return mode === 'blind-clue' || mode === 'open-auction' || mode === 'mystery-stats' || mode === 'sealed-bid';
+  return (
+    mode === 'blind-clue' ||
+    mode === 'open-auction' ||
+    mode === 'team-auction' ||
+    mode === 'mystery-stats' ||
+    mode === 'sealed-bid'
+  );
 }

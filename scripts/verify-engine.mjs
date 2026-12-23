@@ -131,6 +131,7 @@ io.on('connection', (socket) => {
   socket.on('auction:forceBid', (p, cb) => cb(rm.forceBid(getR(), socket.id, p.managerId, p.targetManagerId, p.amount)));
   socket.on('auction:pass', (p, cb) => cb(rm.passTurn(getR(), socket.id, p.managerId)));
   socket.on('auction:nextLeftover', (_p, cb) => cb(rm.advanceLeftoverStep(getR())));
+  socket.on('auction:pickTeamPlayer', (p, cb) => cb(rm.pickTeamAuctionPlayer(getR(), socket.id, p?.playerId)));
   socket.on('reveal:all', (_p, cb) => cb(rm.revealAllPicks(getR())));
   socket.on('showdown:simulate', (p, cb) => cb(rm.runSimulation(getR(), p?.seriesLength)));
   socket.on('showdown:vote', (p, cb) => cb(rm.castVote(getR(), socket.id, p.managerId)));
@@ -235,6 +236,42 @@ await emit(c2, 'showdown:vote', { managerId: domId });
 assert.equal(rm.getPublicRoomState(roomObj, c1.id).voteCounts[domId], 2);
 console.log('✓ Spend-to-$0, remainder auto-fill, Grand Reveal, 1G/Bo3/Bo5/Bo7 sim & voting verified.');
 
+console.log('=== 4. Team Spin Auction E2E Test (2000s Era Pool) ===');
+const taCreated = await emit(c1, 'room:create', {
+  hostName: 'Alex',
+  playStyle: 'online',
+  initialSettings: { mode: 'team-auction', poolPreset: '2000s', rosterSize: 5, startingBudget: 20 },
+});
+assert(taCreated.ok);
+const taJoined = await emit(c2, 'room:join', { code: taCreated.code, name: 'Jordan' });
+assert(taJoined.ok);
+const taRoom = rm.getRoom(taCreated.code);
+const alexId = taRoom.managers[0].id;
+const jordanId = taRoom.managers[1].id;
+
+await emit(c1, 'room:start');
+assert.equal(taRoom.auction.status, 'team-spinning');
+assert(taRoom.auction.spunTeam && taRoom.auction.teamPlayers.length >= 1, 'Should spin a valid team with players');
+assert(taRoom.auction.teamPlayers.every((p) => p.eras.includes('2000s')), 'All spun team players MUST match 2000s era pool');
+
+// Wait for 1.2s spin reveal -> open bidding for pick rights
+await new Promise((r) => setTimeout(r, 1400));
+assert.equal(taRoom.auction.status, 'open', 'Should transition from spinning to open bidding');
+const bidRights = await emit(c1, 'auction:bid', { managerId: alexId, amount: 5 });
+assert(bidRights.ok);
+await emit(c2, 'auction:pass', { managerId: jordanId });
+assert.equal(taRoom.auction.status, 'team-picking', 'Winning pick rights should enter team-picking phase');
+assert.equal(taRoom.auction.pickerId, alexId);
+
+const targetPlayerId = taRoom.auction.teamPlayers[0].id;
+const pickRes = await emit(c1, 'auction:pickTeamPlayer', { playerId: targetPlayerId });
+assert(pickRes.ok, `pickTeamPlayer failed: ${JSON.stringify(pickRes)}`);
+assert.equal(taRoom.managers[0].budget, 15, 'Alex budget should drop $20 -> $15 after paying $5 for pick rights');
+assert.equal(countOpenSlots(taRoom.managers[0].roster), 4, 'Alex should have 1 player drafted (4 open)');
+assert.equal(taRoom.managers[0].roster.find((s) => s.pick)?.pick.player.id, targetPlayerId);
+console.log(`✓ Team Spin Auction verified (${taRoom.auction.spunTeam.name}, 2000s pool, $5 rights win & pick).`);
+
+rm.clearTimers(taRoom);
 rm.clearTimers(roomObj);
 c1.disconnect();
 c2.disconnect();

@@ -11,7 +11,7 @@ import {
   Timer,
   Trophy,
 } from 'lucide-react';
-import { ManagerState, RoomState } from '../types';
+import { ManagerState, POOL_LABELS, RoomState } from '../types';
 import { PlayerAvatar, PlayerCard } from './PlayerCard';
 
 interface AuctionStageProps {
@@ -21,6 +21,7 @@ interface AuctionStageProps {
   onPass: (managerId: string) => void;
   onBonusClue: () => void;
   onNextLeftover: () => void;
+  onPickTeamPlayer: (playerId: string) => void;
   onSealedBid: (managerId: string, amount: number) => void;
   onHostPutPlayer: (payload: { playerId?: string; customName?: string; customPos?: string; customClue?: string }) => void;
   onSpinWheel: (managerId?: string) => void;
@@ -35,6 +36,7 @@ export function AuctionStage({
   onPass,
   onBonusClue,
   onNextLeftover,
+  onPickTeamPlayer,
   onSealedBid,
   onHostPutPlayer,
   onSpinWheel,
@@ -66,10 +68,12 @@ export function AuctionStage({
     }
   }, [myManager?.id, room.managers, forceTargetId]);
 
-  // Fun spinning team-code ticker animation for Random Team Snake
+  // Fun spinning team-code ticker animation for Random Team Snake & Team Spin Auction
   useEffect(() => {
-    if (!snake?.spinning) {
-      if (snake?.currentTeam) setWheelLabel(snake.currentTeam.code);
+    const isTeamSpinning = Boolean(snake?.spinning || auction?.status === 'team-spinning');
+    if (!isTeamSpinning) {
+      if (auction?.spunTeam) setWheelLabel(auction.spunTeam.code);
+      else if (snake?.currentTeam) setWheelLabel(snake.currentTeam.code);
       return;
     }
     const codes = ['LAL', 'BOS', 'CHI', 'GSW', 'MIA', 'SAS', 'NYK', 'PHI', 'DAL', 'PHX', 'DEN', 'OKC', 'MIL', 'HOU'];
@@ -77,9 +81,9 @@ export function AuctionStage({
     const id = setInterval(() => {
       setWheelLabel(codes[i % codes.length]);
       i++;
-    }, 85);
+    }, 80);
     return () => clearInterval(id);
-  }, [snake?.spinning, snake?.spinNonce, snake?.currentTeam]);
+  }, [snake?.spinning, snake?.spinNonce, snake?.currentTeam, auction?.status, auction?.spinNonce, auction?.spunTeam]);
 
   // ===================== RANDOM TEAM SNAKE MODE =====================
   if (room.settings.mode === 'random-team-snake' && snake) {
@@ -370,6 +374,112 @@ export function AuctionStage({
       {/* Player / Mystery Card */}
       {auction.player && <PlayerCard player={auction.player} variant="stage" />}
 
+      {/* Team Spin Auction: Spinning Wheel */}
+      {room.settings.mode === 'team-auction' && auction.status === 'team-spinning' && (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-500/40 bg-slate-950/85 py-10">
+          <div className="flex h-36 w-36 animate-pulse flex-col items-center justify-center rounded-full border-4 border-amber-400 bg-gradient-to-br from-slate-800 to-slate-950 shadow-2xl">
+            <span className="font-display text-4xl font-bold tracking-wider text-amber-300">
+              {wheelLabel}
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              Spinning
+            </span>
+          </div>
+          <div className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
+            {POOL_LABELS[room.settings.poolPreset].label} Pool
+          </div>
+        </div>
+      )}
+
+      {/* Team Spin Auction: Franchise Banner + Available Players */}
+      {room.settings.mode === 'team-auction' &&
+        auction.spunTeam &&
+        (auction.status === 'open' || auction.status === 'team-picking') && (() => {
+          const team = auction.spunTeam;
+          const teamPlayers = auction.teamPlayers || [];
+          const isPicking = auction.status === 'team-picking';
+          const pickerMgr = room.managers.find((m) => m.id === auction.pickerId);
+          const canPickNow =
+            isPicking && pickerMgr && (room.playStyle === 'local' || pickerMgr.isYou) && !pickerMgr.isBot;
+
+          return (
+            <div className="overflow-hidden rounded-2xl border border-slate-700 bg-slate-950/85">
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                style={{ background: `linear-gradient(120deg, ${team.color}, #0B1120 88%)` }}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className="flex h-12 w-12 items-center justify-center rounded-xl border-2 font-display text-lg font-bold text-white shadow-lg"
+                    style={{ borderColor: team.accent, backgroundColor: '#0A0D14AA' }}
+                  >
+                    {team.code}
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200/90">
+                      {POOL_LABELS[room.settings.poolPreset].label} • {isPicking ? 'Pick Rights Won!' : 'Auction For Pick Rights'}
+                    </div>
+                    <h3 className="font-display text-2xl font-bold uppercase leading-none text-white sm:text-3xl">
+                      {team.name}
+                    </h3>
+                  </div>
+                </div>
+                <span className="rounded-lg border border-white/20 bg-slate-950/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                  {teamPlayers.length} Available
+                </span>
+              </div>
+
+              {isPicking && (
+                <div
+                  className={`border-b border-slate-800 px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider ${
+                    auction.pickForcedByName
+                      ? 'bg-rose-950/50 text-rose-200'
+                      : 'bg-emerald-950/40 text-emerald-200'
+                  }`}
+                >
+                  {auction.pickForcedByName
+                    ? `${auction.pickForcedByName} paid $${auction.pickPrice} to FORCE ${auction.pickerName} to pick!`
+                    : canPickNow
+                    ? `You won ${team.name} rights ($${auction.pickPrice}) — choose your player!`
+                    : `Waiting for ${auction.pickerName} to pick from the ${team.name}...`}
+                </div>
+              )}
+
+              <div className="grid max-h-64 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
+                {teamPlayers.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={!canPickNow}
+                    onClick={() => onPickTeamPlayer(p.id)}
+                    className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition ${
+                      canPickNow
+                        ? 'cursor-pointer border-amber-400/50 bg-slate-900 hover:border-amber-300 hover:bg-amber-500/15'
+                        : 'cursor-default border-slate-800 bg-slate-900/70'
+                    }`}
+                  >
+                    <PlayerAvatar player={p} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-display text-base font-bold uppercase text-white">
+                        {p.name}
+                      </div>
+                      <div className="text-[10px] font-semibold text-slate-400">
+                        {(p.eligiblePos || [p.primaryPos]).join('/')} • {p.stats?.ppg} PPG • {p.stats?.rings}R
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-mono-num text-base font-extrabold text-amber-400">{p.ovr}</div>
+                      {canPickNow && (
+                        <div className="text-[9px] font-extrabold uppercase text-emerald-300">Pick</div>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
       {/* One-by-One Leftover Deal Banner */}
       {auction.status === 'leftover-deal' && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-amber-500/20 via-orange-500/10 to-slate-950/90 px-4 py-3.5 animate-slide-up">
@@ -395,7 +505,10 @@ export function AuctionStage({
       )}
 
       {/* Current High Bid Banner (Open/Blind/Stats) */}
-      {!isSealed && auction.status !== 'leftover-deal' && (
+      {!isSealed &&
+        auction.status !== 'leftover-deal' &&
+        auction.status !== 'team-spinning' &&
+        auction.status !== 'team-picking' && (
         <div
           className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
             isForceActive

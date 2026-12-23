@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Crown,
+  Disc3,
   Flame,
   Gavel,
   HelpCircle,
@@ -40,6 +41,7 @@ interface LobbyScreenProps {
 const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'blind-clue': HelpCircle,
   'open-auction': Gavel,
+  'team-auction': Disc3,
   'mystery-stats': BarChart3,
   'sealed-bid': Lock,
   'random-team-snake': Shuffle,
@@ -61,7 +63,11 @@ export function LobbyScreen({
   const s = room.settings;
   const isHost = room.isHost;
   const isBlindFamily = s.mode === 'blind-clue' || s.mode === 'mystery-stats';
-  const isAuctionStyle = s.mode === 'blind-clue' || s.mode === 'open-auction' || s.mode === 'mystery-stats';
+  const isAuctionStyle =
+    s.mode === 'blind-clue' ||
+    s.mode === 'open-auction' ||
+    s.mode === 'team-auction' ||
+    s.mode === 'mystery-stats';
   const activeDrafterCount =
     room.playStyle === 'online' && s.hostMode === 'custom-host'
       ? room.managers.filter((m) => !m.isHostSeat || m.isBot).length

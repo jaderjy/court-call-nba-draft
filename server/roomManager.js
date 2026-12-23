@@ -1,0 +1,1683 @@
+// Authoritative multiplayer & local same-screen NBA Draft room manager.
+// Handles all 5 modes:
+//   - blind-clue (Talk Yours style)
+//   - open-auction (DKHITS style)
+//   - mystery-stats (Blind by career stat sheet)
+//   - sealed-bid (Simultaneous secret bids)
+//   - random-team-snake (Random NBA team wheel + snake draft)
+
+import { randomUUID } from 'node:crypto';
+import { PLAYERS, getPoolPlayers, getPlayerById, getTeamInfo, shuffle } from '../shared/players.js';
+import {
+  createEmptyRoster,
+  findBestSlotIndex,
+  findBlindSlotIndex,
+  countOpenSlots,
+  isRosterFull,
+  getMaxLegalBid,
+  evaluateSlotFit,
+  calculateTeamMetrics,
+  computeDraftAwards,
+  gradePickValue,
+  simulateShowdown,
+} from '../shared/gameEngine.js';
+
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const BOT_ROSTER = [
+  { name: 'Bot Shaq', personality: 'star-chaser' },
+  { name: 'Bot Billy', personality: 'value-sniper' },
+  { name: 'Bot Pop', personality: 'balanced' },
+  { name: 'Bot Pat', personality: 'star-chaser' },
+  { name: 'Bot Sam', personality: 'value-sniper' },
+];
+
+export const DEFAULT_SETTINGS = {
+  mode: 'blind-clue', // 'blind-clue' | 'open-auction' | 'mystery-stats' | 'sealed-bid' | 'random-team-snake'
+  rosterSize: 5, // 5 | 7
+  positionMode: 'strict', // 'strict' | 'flex'
+  poolPreset: 'all-time', // 'all-time' | 'current' | 'legends-90s' | '2000s' | '2010s' | 'chaos'
+  startingBudget: 20, // 15–50
+  budgetRule: 'shorts-zero', // 'shorts-zero' | 'reserve-one'
+  shotClockSeconds: 10, // 8 | 10 | 12 | 15 | 20
+  oopPenaltyEnabled: true,
+  allowForceDump: true, // Pay cash to force/dump the player onto an opponent's roster!
+  seriesLength: 7, // 1 | 3 | 5 | 7
+  blindRevealTiming: 'end', // 'end' | 'on-win'
+  hostMode: 'auto', // 'auto' | 'custom-host'
+};
+
+function makeId(prefix = 'm') {
+  return `${prefix}_${randomUUID().slice(0, 8)}`;
+}
+
+function generateRoomCode(existing) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+    }
+    if (!existing.has(code)) return code;
+  }
+  return `NB${Math.floor(10 + Math.random() * 89)}`;
+}
+
+function clamp(n, lo, hi) {
+  return Math.max(lo, Math.min(hi, n));
+}
+
+function isBlindLikeMode(mode) {
+  return mode === 'blind-clue' || mode === 'mystery-stats';
+}
+
+function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, cluesShown = 1, customClue = null, mode = 'open-auction' } = {}) {
+  if (!player) return null;
+  if (!hideIdentity) {
+    return {
+      ...player,
+      isHidden: false,
+      displayClues: customClue ? [customClue] : player.clues.slice(0, Math.max(1, cluesShown)),
+      totalClues: customClue ? 1 : player.clues.length,
+    };
+  }
+
+  // Strictly strip all identifying fields so clients CANNOT cheat via DevTools!
+  if (mode === 'mystery-stats') {
+    return {
+      id: 'hidden',
+      isHidden: true,
+      revealMode: 'mystery-stats',
+      stats: {
+        ppg: player.stats.ppg,
+        rpg: player.stats.rpg,
+        apg: player.stats.apg,
+        rings: player.stats.rings,
+        allStars: player.stats.allStars,
+        mvps: player.stats.mvps,
+        dpoys: player.stats.dpoys,
+        draftYear: player.stats.draftYear,
+        draftPick: player.stats.draftPick,
+        height: player.stats.height,
+      },
+      eras: player.eras,
+      displayClues: customClue ? [customClue] : (cluesShown >= 2 ? [player.clues[0]] : []),
+      totalClues: 2,
+      ...(hideOvr ? {} : { tier: player.tier }),
+    };
+  }
+
+  const cluePool = customClue ? [customClue] : player.clues;
+  return {
+    id: 'hidden',
+    isHidden: true,
+    revealMode: 'blind-clue',
+    displayClues: cluePool.slice(0, Math.max(1, Math.min(cluesShown, cluePool.length))),
+    totalClues: cluePool.length,
+  };
+}
+
+export class RoomManager {
+  constructor(onStateChange) {
+    this.rooms = new Map();
+    this.onStateChange = onStateChange; // (room) => void
+  }
+
+  emit(room) {
+    if (!room) return;
+    room.updatedAt = Date.now();
+    this.onStateChange(room);
+  }
+
+  clearTimers(room) {
+    if (!room) return;
+    if (room.timers.clockInterval) {
+      clearInterval(room.timers.clockInterval);
+      room.timers.clockInterval = null;
+    }
+    if (room.timers.phaseTimeout) {
+      clearTimeout(room.timers.phaseTimeout);
+      room.timers.phaseTimeout = null;
+    }
+    if (room.timers.botTimeouts.length) {
+      for (const t of room.timers.botTimeouts) clearTimeout(t);
+      room.timers.botTimeouts = [];
+    }
+  }
+
+  scheduleBot(room, fn, delayMs) {
+    const t = setTimeout(() => {
+      room.timers.botTimeouts = room.timers.botTimeouts.filter((x) => x !== t);
+      fn();
+    }, delayMs);
+    room.timers.botTimeouts.push(t);
+  }
+
+  clearBotTimers(room) {
+    for (const t of room.timers.botTimeouts) clearTimeout(t);
+    room.timers.botTimeouts = [];
+  }
+
+  createRoom({ hostSocketId, hostName, playStyle = 'online', initialSettings = {} }) {
+    const code = generateRoomCode(this.rooms);
+    const settings = { ...DEFAULT_SETTINGS, ...initialSettings };
+    if (settings.rosterSize === 7 && !initialSettings.startingBudget) {
+      settings.startingBudget = 30;
+    }
+
+    const room = {
+      code,
+      playStyle: playStyle === 'local' ? 'local' : 'online',
+      hostSocketId,
+      hostName: (hostName || 'Host').trim().slice(0, 20),
+      phase: 'lobby', // 'lobby' | 'drafting' | 'revealing' | 'showdown'
+      settings,
+      managers: [],
+      spectators: [],
+      deck: [],
+      draftedIds: new Set(),
+      roundNumber: 0,
+      auction: null, // active lot (open/blind/stats/sealed)
+      snake: null, // active random-team snake state
+      feed: [], // recent broadcast log messages
+      lastSoldBanner: null, // { id, player, managerId, managerName, pricePaid, source, isHidden }
+      revealQueue: [], // [{ managerId, slotIndex, pickId }]
+      revealedHistory: [], // revealed cards during Grand Reveal
+      currentReveal: null,
+      simulation: null,
+      votes: {}, // voterKey -> managerId
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      timers: {
+        clockInterval: null,
+        phaseTimeout: null,
+        botTimeouts: [],
+      },
+    };
+
+    if (room.playStyle === 'local') {
+      // Seed 2 friendly local managers ready to go
+      room.managers.push(this.makeManager({ name: hostName?.trim() || 'Player 1', socketId: hostSocketId, isBot: false }));
+      room.managers.push(this.makeManager({ name: 'Player 2', socketId: hostSocketId, isBot: false }));
+    } else {
+      room.managers.push(this.makeManager({ name: hostName?.trim() || 'Player 1', socketId: hostSocketId, isBot: false }));
+    }
+
+    this.rooms.set(code, room);
+    this.addFeed(room, `Room ${code} opened by ${room.hostName}.`);
+    this.emit(room);
+    return room;
+  }
+
+  makeManager({ name, socketId = null, isBot = false, botPersonality = null, clientToken = null }) {
+    return {
+      id: makeId(isBot ? 'bot' : 'gm'),
+      name: (name || 'Manager').trim().slice(0, 20),
+      socketId,
+      clientToken: clientToken || makeId('tok'),
+      connected: true,
+      isBot,
+      botPersonality,
+      budget: DEFAULT_SETTINGS.startingBudget,
+      roster: [],
+      passedCurrent: false,
+      wildcardUsed: false,
+    };
+  }
+
+  getRoom(code) {
+    if (!code) return null;
+    return this.rooms.get(String(code).toUpperCase().trim()) || null;
+  }
+
+  addFeed(room, text, tone = 'neutral') {
+    room.feed.unshift({ id: makeId('f'), text, tone, ts: Date.now() });
+    if (room.feed.length > 24) room.feed.length = 24;
+  }
+
+  joinRoom({ code, socketId, name, clientToken }) {
+    const room = this.getRoom(code);
+    if (!room) return { error: 'Room not found. Check the 4-letter code and try again.' };
+
+    const cleanName = (name || 'Hooper').trim().slice(0, 20);
+
+    // Reconnect by clientToken if available
+    if (clientToken) {
+      const existing = room.managers.find((m) => m.clientToken === clientToken);
+      if (existing) {
+        existing.socketId = socketId;
+        existing.connected = true;
+        if (room.hostName === existing.name) room.hostSocketId = socketId;
+        this.emit(room);
+        return { room, manager: existing, role: 'manager' };
+      }
+    }
+
+    // Reconnect by socketId
+    const bySock = room.managers.find((m) => m.socketId === socketId);
+    if (bySock) {
+      bySock.connected = true;
+      this.emit(room);
+      return { room, manager: bySock, role: 'manager' };
+    }
+
+    // Allow joining as manager in lobby if room has space (<6)
+    if (room.phase === 'lobby' && room.playStyle === 'online' && room.managers.length < 6) {
+      const mgr = this.makeManager({ name: cleanName, socketId, isBot: false });
+      room.managers.push(mgr);
+      this.addFeed(room, `${mgr.name} joined the draft room.`, 'emerald');
+      this.emit(room);
+      return { room, manager: mgr, role: 'manager' };
+    }
+
+    // Otherwise join as spectator (can watch & vote!)
+    const spec = { id: makeId('spec'), socketId, name: cleanName };
+    room.spectators = room.spectators.filter((s) => s.socketId !== socketId);
+    room.spectators.push(spec);
+    this.addFeed(room, `${cleanName} joined as a spectator.`, 'blue');
+    this.emit(room);
+    return { room, spectator: spec, role: 'spectator' };
+  }
+
+  handleDisconnect(socketId) {
+    for (const room of this.rooms.values()) {
+      let changed = false;
+      for (const m of room.managers) {
+        if (m.socketId === socketId && !m.isBot) {
+          m.connected = false;
+          changed = true;
+        }
+      }
+      const prevSpec = room.spectators.length;
+      room.spectators = room.spectators.filter((s) => s.socketId !== socketId);
+      if (room.spectators.length !== prevSpec) changed = true;
+
+      if (changed) {
+        // Transfer host if online host disconnected & someone else is still connected in lobby
+        if (room.hostSocketId === socketId && room.playStyle === 'online') {
+          const next = room.managers.find((m) => m.connected && !m.isBot && m.socketId);
+          if (next) {
+            room.hostSocketId = next.socketId;
+            room.hostName = next.name;
+          }
+        }
+        this.emit(room);
+      }
+
+      // Clean up completely empty abandoned rooms after 20 min
+      const anyConnected =
+        room.managers.some((m) => !m.isBot && m.connected) || room.spectators.length > 0;
+      if (!anyConnected && Date.now() - room.updatedAt > 20 * 60 * 1000) {
+        this.clearTimers(room);
+        this.rooms.delete(room.code);
+      }
+    }
+  }
+
+  updateSettings(room, socketId, patch) {
+    if (room.phase !== 'lobby') return { error: 'Settings can only be changed in the lobby.' };
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can change room settings.' };
+
+    const prevRoster = room.settings.rosterSize;
+    const allowedModes = ['blind-clue', 'open-auction', 'mystery-stats', 'sealed-bid', 'random-team-snake'];
+    const allowedPools = ['all-time', 'current', 'legends-90s', '2000s', '2010s', 'chaos'];
+
+    if (patch.mode && allowedModes.includes(patch.mode)) {
+      room.settings.mode = patch.mode;
+    }
+    if (patch.rosterSize !== undefined) {
+      room.settings.rosterSize = Number(patch.rosterSize) === 7 ? 7 : 5;
+      if (prevRoster !== room.settings.rosterSize && patch.startingBudget === undefined) {
+        room.settings.startingBudget = room.settings.rosterSize === 7 ? 30 : 20;
+      }
+    }
+    if (patch.positionMode === 'strict' || patch.positionMode === 'flex') {
+      room.settings.positionMode = patch.positionMode;
+    }
+    if (patch.poolPreset && allowedPools.includes(patch.poolPreset)) {
+      room.settings.poolPreset = patch.poolPreset;
+    }
+    if (patch.startingBudget !== undefined) {
+      room.settings.startingBudget = clamp(Math.round(Number(patch.startingBudget) || 20), 10, 100);
+    }
+    if (patch.budgetRule === 'shorts-zero' || patch.budgetRule === 'reserve-one') {
+      room.settings.budgetRule = patch.budgetRule;
+    }
+    if (patch.shotClockSeconds !== undefined) {
+      room.settings.shotClockSeconds = clamp(Math.round(Number(patch.shotClockSeconds) || 10), 6, 30);
+    }
+    if (patch.oopPenaltyEnabled !== undefined) {
+      room.settings.oopPenaltyEnabled = Boolean(patch.oopPenaltyEnabled);
+    }
+    if (patch.allowForceDump !== undefined) {
+      room.settings.allowForceDump = Boolean(patch.allowForceDump);
+    }
+    if (patch.seriesLength !== undefined && [1, 3, 5, 7].includes(Number(patch.seriesLength))) {
+      room.settings.seriesLength = Number(patch.seriesLength);
+    }
+    if (patch.blindRevealTiming === 'end' || patch.blindRevealTiming === 'on-win') {
+      room.settings.blindRevealTiming = patch.blindRevealTiming;
+    }
+    if (patch.hostMode === 'auto' || patch.hostMode === 'custom-host') {
+      room.settings.hostMode = patch.hostMode;
+    }
+
+    this.emit(room);
+    return { ok: true };
+  }
+
+  addLocalManager(room, socketId, name) {
+    if (room.phase !== 'lobby') return { error: 'Cannot add managers after draft starts.' };
+    if (room.playStyle !== 'local') return { error: 'Local managers are only for Local mode.' };
+    if (room.managers.length >= 6) return { error: 'Maximum 6 managers per room.' };
+    const clean = (name || `Player ${room.managers.length + 1}`).trim().slice(0, 20);
+    const mgr = this.makeManager({ name: clean, socketId, isBot: false });
+    room.managers.push(mgr);
+    this.emit(room);
+    return { ok: true, manager: mgr };
+  }
+
+  renameManager(room, socketId, managerId, name) {
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr) return { error: 'Manager not found.' };
+    if (room.playStyle === 'online' && mgr.socketId !== socketId && socketId !== room.hostSocketId) {
+      return { error: 'Not allowed.' };
+    }
+    const clean = (name || '').trim().slice(0, 20);
+    if (!clean) return { error: 'Name cannot be empty.' };
+    mgr.name = clean;
+    this.emit(room);
+    return { ok: true };
+  }
+
+  addBot(room, socketId) {
+    if (room.phase !== 'lobby') return { error: 'Cannot add bots after draft starts.' };
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can add bots.' };
+    if (room.managers.length >= 6) return { error: 'Maximum 6 managers per room.' };
+
+    const usedNames = new Set(room.managers.map((m) => m.name));
+    const pick = BOT_ROSTER.find((b) => !usedNames.has(b.name)) || {
+      name: `CPU GM ${room.managers.length + 1}`,
+      personality: 'balanced',
+    };
+    const bot = this.makeManager({
+      name: pick.name,
+      socketId: null,
+      isBot: true,
+      botPersonality: pick.personality,
+    });
+    room.managers.push(bot);
+    this.addFeed(room, `${bot.name} (${pick.personality}) entered the war room.`, 'blue');
+    this.emit(room);
+    return { ok: true, manager: bot };
+  }
+
+  removeManager(room, socketId, managerId) {
+    if (room.phase !== 'lobby') return { error: 'Cannot remove managers after draft starts.' };
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can remove managers.' };
+    if (room.managers.length <= 1) return { error: 'At least one manager is required.' };
+    const idx = room.managers.findIndex((m) => m.id === managerId);
+    if (idx === -1) return { error: 'Manager not found.' };
+    const target = room.managers[idx];
+    // Don't accidentally remove the online host's own seat
+    if (room.playStyle === 'online' && target.socketId === room.hostSocketId && !target.isBot) {
+      return { error: 'Host cannot remove themselves.' };
+    }
+    room.managers.splice(idx, 1);
+    this.emit(room);
+    return { ok: true };
+  }
+
+  getActiveDrafters(room) {
+    // In online custom-host mode, the host acts as dedicated Auctioneer (like Talk Yours!)
+    if (room.playStyle === 'online' && room.settings.hostMode === 'custom-host') {
+      return room.managers.filter((m) => m.socketId !== room.hostSocketId || m.isBot);
+    }
+    return room.managers;
+  }
+
+  startDraft(room, socketId) {
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can start the draft.' };
+
+    const activeDrafters = this.getActiveDrafters(room);
+    if (activeDrafters.length < 2) {
+      return { error: 'Add at least 2 players (or a CPU Bot) to tip off!' };
+    }
+
+    this.clearTimers(room);
+    room.phase = 'drafting';
+    room.roundNumber = 0;
+    room.draftedIds = new Set();
+    room.deck = getPoolPlayers(room.settings.poolPreset);
+    room.auction = null;
+    room.snake = null;
+    room.lastSoldBanner = null;
+    room.revealQueue = [];
+    room.revealedHistory = [];
+    room.currentReveal = null;
+    room.simulation = null;
+    room.votes = {};
+
+    // Ensure every active drafter has fresh budget & roster; host in custom-host gets empty observer roster
+    for (const m of room.managers) {
+      m.budget = room.settings.startingBudget;
+      m.roster = createEmptyRoster(room.settings.rosterSize, room.settings.positionMode);
+      m.passedCurrent = false;
+      m.wildcardUsed = false;
+      m.isHostOnly =
+        room.playStyle === 'online' &&
+        room.settings.hostMode === 'custom-host' &&
+        m.socketId === room.hostSocketId &&
+        !m.isBot;
+    }
+
+    this.addFeed(
+      room,
+      `TIP OFF! ${room.settings.rosterSize}-player draft • $${room.settings.startingBudget} budget • ${room.settings.mode.toUpperCase()}`,
+      'gold'
+    );
+
+    if (room.settings.mode === 'random-team-snake') {
+      this.initSnakeDraft(room);
+    } else if (room.settings.hostMode === 'custom-host' && isAuctionFamily(room.settings.mode)) {
+      // Wait for host to put first player on the block (or host can click Auto-Draw)
+      room.auction = {
+        status: 'awaiting-host',
+        roundNumber: 0,
+        player: null,
+        customClue: null,
+        cluesShown: 1,
+        highBid: 0,
+        highBidderId: null,
+        highBidderName: null,
+        bidsHistory: [],
+        timeLeft: room.settings.shotClockSeconds,
+        maxTime: room.settings.shotClockSeconds,
+        phaseLabel: 'HOST PICKING NEXT PLAYER',
+        sealedBids: {},
+        sealedRevealed: false,
+      };
+      this.emit(room);
+    } else {
+      this.startNextAuctionRound(room);
+    }
+
+    return { ok: true };
+  }
+
+  getRemainingDrafters(room) {
+    return room.managers.filter((m) => !m.isHostOnly && !isRosterFull(m.roster));
+  }
+
+  drawNextDeckPlayer(room) {
+    while (room.deck.length > 0) {
+      const candidate = room.deck.pop();
+      if (!room.draftedIds.has(candidate.id)) {
+        return candidate;
+      }
+    }
+    // Safety fallback: pull an undrafted player from global pool
+    const extras = shuffle(PLAYERS.filter((p) => !room.draftedIds.has(p.id)));
+    return extras[0] || PLAYERS[0];
+  }
+
+  awardPlayerToManager(
+    room,
+    manager,
+    player,
+    pricePaid,
+    { source = 'auction', customClue = null, cluesShown = 1, forcedBy = null, forcedCost = 0 } = {}
+  ) {
+    room.draftedIds.add(player.id);
+    const blindEnd = isBlindLikeMode(room.settings.mode) && room.settings.blindRevealTiming === 'end';
+    const slotIdx = blindEnd ? findBlindSlotIndex(manager.roster) : findBestSlotIndex(manager.roster, player);
+    if (slotIdx === -1) return null;
+
+    if (forcedBy) {
+      // The forcing manager pays the cash, while the target manager receives the player at $0!
+      forcedBy.budget = Math.max(0, forcedBy.budget - forcedCost);
+    } else {
+      manager.budget = Math.max(0, manager.budget - pricePaid);
+    }
+
+    const pickId = makeId('pk');
+    const slot = manager.roster[slotIdx];
+    const clueShown = customClue || (room.settings.mode === 'mystery-stats'
+      ? `${player.stats.ppg} PPG • ${player.stats.rpg} RPG • ${player.stats.apg} APG`
+      : player.clues[0]);
+
+    slot.pick = {
+      pickId,
+      player,
+      pricePaid: forcedBy ? 0 : pricePaid,
+      revealed: !blindEnd,
+      clueShown,
+      customClue,
+      cluesShown,
+      revealMode: room.settings.mode,
+      source: forcedBy ? 'forced' : source,
+      forcedByName: forcedBy ? forcedBy.name : null,
+      forcedCost: forcedBy ? forcedCost : 0,
+    };
+
+    if (blindEnd) {
+      room.revealQueue.push({
+        managerId: manager.id,
+        managerName: manager.name,
+        slotIndex: slotIdx,
+        slotType: slot.slotType,
+        pickId,
+      });
+    }
+
+    const displayName = blindEnd ? 'MYSTERY PLAYER' : player.name;
+    room.lastSoldBanner = {
+      id: makeId('sold'),
+      managerId: manager.id,
+      managerName: manager.name,
+      pricePaid: forcedBy ? forcedCost : pricePaid,
+      source: forcedBy ? 'forced' : source,
+      forcedByName: forcedBy ? forcedBy.name : null,
+      isHidden: blindEnd,
+      player: sanitizePlayerPublic(player, {
+        hideIdentity: blindEnd,
+        cluesShown,
+        customClue,
+        mode: room.settings.mode,
+      }),
+    };
+
+    if (forcedBy) {
+      this.addFeed(
+        room,
+        `${forcedBy.name} paid $${forcedCost} to FORCE ${displayName} onto ${manager.name}!`,
+        'red'
+      );
+    } else {
+      const sourceTag = source === 'leftover' ? ' (Leftover Deal)' : source === 'snake' ? ' (Drafted)' : '';
+      this.addFeed(
+        room,
+        `${manager.name} landed ${displayName} for $${pricePaid}${sourceTag}!`,
+        blindEnd ? 'gold' : 'emerald'
+      );
+    }
+
+    return slot.pick;
+  }
+
+  // Handle end-of-draft & remainder auto-fill just like both YouTube Shorts!
+  checkDraftProgressOrRemainders(room) {
+    const remaining = this.getRemainingDrafters(room);
+
+    // 1. Everyone is full!
+    if (remaining.length === 0) {
+      this.finishDraftingPhase(room);
+      return true;
+    }
+
+    // 2. Only ONE manager still has open slots -> deal leftover players automatically
+    if (remaining.length === 1) {
+      const solo = remaining[0];
+      const needed = countOpenSlots(solo.roster);
+      for (let i = 0; i < needed; i++) {
+        const leftoverPlayer = this.drawNextDeckPlayer(room);
+        const price =
+          room.settings.budgetRule === 'reserve-one' && solo.budget > 0
+            ? Math.min(1, solo.budget)
+            : 0;
+        this.awardPlayerToManager(room, solo, leftoverPlayer, price, { source: 'leftover' });
+      }
+      this.addFeed(room, `${solo.name}'s remaining ${needed} spot(s) filled via leftover players!`, 'gold');
+      this.finishDraftingPhase(room);
+      return true;
+    }
+
+    // 3. Everyone remaining has $0 budget -> deal remaining picks cleanly in round-robin
+    const anyCanAfford = remaining.some((m) => getMaxLegalBid(m, room.settings.budgetRule) > 0);
+    if (!anyCanAfford && room.settings.mode !== 'random-team-snake') {
+      let guard = 0;
+      while (this.getRemainingDrafters(room).length > 0 && guard < 30) {
+        const rem = this.getRemainingDrafters(room);
+        const target = rem[guard % rem.length];
+        const p = this.drawNextDeckPlayer(room);
+        this.awardPlayerToManager(room, target, p, 0, { source: 'leftover' });
+        guard++;
+      }
+      this.addFeed(room, `All budgets hit $0 — remaining spots dealt evenly!`, 'amber');
+      this.finishDraftingPhase(room);
+      return true;
+    }
+
+    return false;
+  }
+
+  finishDraftingPhase(room) {
+    this.clearTimers(room);
+    room.auction = null;
+    room.snake = null;
+
+    if (room.revealQueue.length > 0) {
+      room.phase = 'revealing';
+      room.currentReveal = null;
+      this.addFeed(room, `DRAFT COMPLETE! Time for the GRAND REVEAL (${room.revealQueue.length} mystery picks)!`, 'gold');
+      this.emit(room);
+    } else {
+      this.enterShowdownPhase(room);
+    }
+  }
+
+  enterShowdownPhase(room) {
+    this.clearTimers(room);
+    room.phase = 'showdown';
+    room.currentReveal = null;
+    // Automatically run first simulation so Showdown is instantly exciting
+    const active = room.managers.filter((m) => !m.isHostOnly);
+    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+    this.addFeed(room, `SHOWDOWN LIVE (${room.simulation.formatLabel})! Cast your votes or re-sim.`, 'gold');
+    this.emit(room);
+  }
+
+  // ====================== AUCTION & SEALED-BID LOGIC ======================
+
+  startNextAuctionRound(room, overridePlayer = null, customClue = null) {
+    this.clearTimers(room);
+    if (this.checkDraftProgressOrRemainders(room)) return;
+
+    const player = overridePlayer || this.drawNextDeckPlayer(room);
+    room.roundNumber += 1;
+
+    for (const m of room.managers) {
+      m.passedCurrent = isRosterFull(m.roster) || m.isHostOnly;
+    }
+
+    const isSealed = room.settings.mode === 'sealed-bid';
+    const maxTime = isSealed ? Math.max(12, room.settings.shotClockSeconds + 4) : room.settings.shotClockSeconds;
+
+    room.auction = {
+      status: isSealed ? 'sealed-open' : 'open',
+      roundNumber: room.roundNumber,
+      player,
+      customClue: customClue ? customClue.trim().slice(0, 140) : null,
+      cluesShown: 1,
+      highBid: 0,
+      highBidderId: null,
+      highBidderName: null,
+      bidIntent: 'take', // 'take' | 'force'
+      forceTargetId: null,
+      forceTargetName: null,
+      bidsHistory: [],
+      timeLeft: maxTime,
+      maxTime,
+      phaseLabel: isSealed ? 'SECRET BIDS OPEN' : 'OPEN BIDDING',
+      sealedBids: {}, // managerId -> amount
+      sealedRevealed: false,
+      sealedResults: null,
+    };
+
+    const label = isBlindLikeMode(room.settings.mode)
+      ? `Mystery Player #${room.roundNumber} is on the block!`
+      : `Round #${room.roundNumber}: ${player.name} is on the block!`;
+    this.addFeed(room, label, 'blue');
+
+    this.startAuctionClock(room);
+    this.scheduleBotActionsForRound(room);
+    this.emit(room);
+  }
+
+  putCustomPlayerOnBlock(room, socketId, { playerId, customName, customPos, customClue }) {
+    if (room.phase !== 'drafting') return { error: 'Not currently drafting.' };
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can send players to the block.' };
+    if (!room.auction || room.auction.status !== 'awaiting-host') {
+      return { error: 'Wait for the current round to finish.' };
+    }
+
+    let player = null;
+    if (playerId === 'AUTO') {
+      player = this.drawNextDeckPlayer(room);
+    } else if (playerId) {
+      player = getPlayerById(playerId);
+      if (!player) return { error: 'Player not found.' };
+      if (room.draftedIds.has(player.id)) return { error: 'Player was already drafted!' };
+    } else if (customName && customName.trim()) {
+      const pos = ['PG', 'SG', 'SF', 'PF', 'C'].includes(customPos) ? customPos : 'SF';
+      player = {
+        id: makeId('custom'),
+        nbaId: null,
+        name: customName.trim().slice(0, 32),
+        nickname: 'Custom Pick',
+        primaryPos: pos,
+        eligiblePos: [pos],
+        team: 'NBA',
+        teamName: 'Custom',
+        teamColor: '#F59E0B',
+        secondaryColor: '#0F172A',
+        jersey: '00',
+        eras: ['current'],
+        ovr: 88,
+        tier: 'A',
+        stats: { ppg: 18.0, rpg: 6.0, apg: 4.5, rings: 1, allStars: 4, mvps: 0, dpoys: 0, draftYear: 2020, draftPick: 1, height: "6'6\"" },
+        ratings: { offense: 88, defense: 82, playmaking: 82, rebounding: 78, clutch: 85 },
+        clues: [customClue?.trim() || 'Mystery custom player picked by the host!'],
+      };
+    } else {
+      player = this.drawNextDeckPlayer(room);
+    }
+
+    this.startNextAuctionRound(room, player, customClue);
+    return { ok: true };
+  }
+
+  startAuctionClock(room) {
+    if (room.timers.clockInterval) clearInterval(room.timers.clockInterval);
+
+    room.timers.clockInterval = setInterval(() => {
+      if (!room.auction || (room.auction.status !== 'open' && room.auction.status !== 'sealed-open')) {
+        clearInterval(room.timers.clockInterval);
+        room.timers.clockInterval = null;
+        return;
+      }
+
+      room.auction.timeLeft = Math.max(0, room.auction.timeLeft - 1);
+
+      if (room.auction.status === 'open') {
+        if (room.auction.highBid > 0) {
+          if (room.auction.timeLeft === 2) {
+            room.auction.phaseLabel = 'GOING ONCE!';
+          } else if (room.auction.timeLeft === 1) {
+            room.auction.phaseLabel = 'GOING TWICE!';
+          }
+        }
+      }
+
+      if (room.auction.timeLeft <= 0) {
+        clearInterval(room.timers.clockInterval);
+        room.timers.clockInterval = null;
+        if (room.auction.status === 'sealed-open') {
+          this.resolveSealedBids(room);
+        } else {
+          this.resolveAuctionRound(room);
+        }
+      } else {
+        this.emit(room);
+      }
+    }, 1000);
+  }
+
+  placeBid(room, socketId, managerId, amount) {
+    if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
+      return { error: 'Bidding is not currently open.' };
+    }
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr || mgr.isHostOnly) return { error: 'Invalid manager.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only bid for your own team.' };
+    }
+    if (isRosterFull(mgr.roster)) return { error: 'Your roster is already full!' };
+    if (room.auction.highBidderId === mgr.id) return { error: 'You already hold the highest bid!' };
+
+    const numericBid = Math.floor(Number(amount));
+    const maxLegal = getMaxLegalBid(mgr, room.settings.budgetRule);
+    const minBid = Math.max(1, room.auction.highBid + 1);
+
+    if (Number.isNaN(numericBid) || numericBid < minBid) {
+      return { error: `Bid must be at least $${minBid}.` };
+    }
+    if (numericBid > maxLegal) {
+      return { error: `Max legal bid is $${maxLegal} (budget rule: ${room.settings.budgetRule === 'reserve-one' ? '$1 reserve/slot' : 'can go to $0'}).` };
+    }
+
+    mgr.passedCurrent = false;
+    room.auction.highBid = numericBid;
+    room.auction.highBidderId = mgr.id;
+    room.auction.highBidderName = mgr.name;
+    room.auction.bidIntent = 'take';
+    room.auction.forceTargetId = null;
+    room.auction.forceTargetName = null;
+    room.auction.bidsHistory.unshift({
+      id: makeId('bid'),
+      managerId: mgr.id,
+      managerName: mgr.name,
+      amount: numericBid,
+      intent: 'take',
+      targetName: null,
+      ts: Date.now(),
+    });
+    if (room.auction.bidsHistory.length > 10) room.auction.bidsHistory.length = 10;
+
+    // Snappy clock reset on late bids
+    room.auction.timeLeft = Math.max(5, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 6)));
+    room.auction.phaseLabel = 'OPEN BIDDING';
+
+    this.checkAllOthersPassed(room);
+    if (room.auction?.status === 'open') {
+      this.scheduleBotResponses(room);
+      this.emit(room);
+    }
+    return { ok: true };
+  }
+
+  // Pay cash to FORCE/DUMP the player onto an opponent's open roster slot!
+  forceBid(room, socketId, managerId, targetManagerId, amount) {
+    if (!room.settings.allowForceDump) {
+      return { error: 'Pay-to-Force is disabled in this room.' };
+    }
+    if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
+      return { error: 'Bidding is not currently open.' };
+    }
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr || mgr.isHostOnly) return { error: 'Invalid manager.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only force using your own budget.' };
+    }
+    if (isRosterFull(mgr.roster)) return { error: 'Your roster is already full!' };
+
+    const target = room.managers.find((m) => m.id === targetManagerId);
+    if (!target || target.isHostOnly || target.id === mgr.id) {
+      return { error: 'Pick a valid opponent to force this player onto.' };
+    }
+    if (isRosterFull(target.roster)) {
+      return { error: `${target.name}'s roster is already full!` };
+    }
+    if (
+      room.auction.highBidderId === mgr.id &&
+      room.auction.bidIntent === 'force' &&
+      room.auction.forceTargetId === target.id
+    ) {
+      return { error: `You are already forcing this player onto ${target.name}!` };
+    }
+
+    const numericBid = Math.floor(Number(amount));
+    const maxForceBid =
+      room.settings.budgetRule === 'reserve-one'
+        ? Math.max(0, mgr.budget - countOpenSlots(mgr.roster))
+        : Math.max(0, mgr.budget);
+    const minBid = Math.max(1, room.auction.highBid + 1);
+
+    if (Number.isNaN(numericBid) || numericBid < minBid) {
+      return { error: `Force bid must be at least $${minBid}.` };
+    }
+    if (numericBid > maxForceBid) {
+      return { error: `Max legal force bid is $${maxForceBid}.` };
+    }
+
+    mgr.passedCurrent = false;
+    room.auction.highBid = numericBid;
+    room.auction.highBidderId = mgr.id;
+    room.auction.highBidderName = mgr.name;
+    room.auction.bidIntent = 'force';
+    room.auction.forceTargetId = target.id;
+    room.auction.forceTargetName = target.name;
+    room.auction.bidsHistory.unshift({
+      id: makeId('bid'),
+      managerId: mgr.id,
+      managerName: mgr.name,
+      amount: numericBid,
+      intent: 'force',
+      targetName: target.name,
+      ts: Date.now(),
+    });
+    if (room.auction.bidsHistory.length > 10) room.auction.bidsHistory.length = 10;
+
+    room.auction.timeLeft = Math.max(5, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 6)));
+    room.auction.phaseLabel = `FORCING ON ${target.name.toUpperCase()}!`;
+    this.addFeed(room, `${mgr.name} bid $${numericBid} to FORCE this player onto ${target.name}!`, 'red');
+
+    this.checkAllOthersPassed(room);
+    if (room.auction?.status === 'open') {
+      this.scheduleBotResponses(room);
+      this.emit(room);
+    }
+    return { ok: true };
+  }
+
+  passTurn(room, socketId, managerId) {
+    if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
+      return { error: 'Cannot pass right now.' };
+    }
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr || mgr.isHostOnly) return { error: 'Invalid manager.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only pass for your own team.' };
+    }
+    if (room.auction.highBidderId === mgr.id) return { error: 'High bidder cannot pass!' };
+
+    mgr.passedCurrent = true;
+    this.addFeed(room, `${mgr.name} passed.`);
+    if (!this.checkAllOthersPassed(room)) {
+      this.emit(room);
+    }
+    return { ok: true };
+  }
+
+  checkAllOthersPassed(room) {
+    if (!room.auction || room.auction.status !== 'open') return false;
+    const remaining = this.getRemainingDrafters(room);
+
+    const activeCompetitors = remaining.filter((m) => {
+      if (m.id === room.auction.highBidderId) return false;
+      if (m.passedCurrent) return false;
+      const maxLegal = getMaxLegalBid(m, room.settings.budgetRule);
+      return maxLegal >= Math.max(1, room.auction.highBid + 1);
+    });
+
+    if (activeCompetitors.length === 0) {
+      // Everyone else passed or can't outbid!
+      this.resolveAuctionRound(room);
+      return true;
+    }
+    return false;
+  }
+
+  revealBonusClue(room, socketId) {
+    if (!room.auction || (room.auction.status !== 'open' && room.auction.status !== 'sealed-open')) {
+      return { error: 'No active player.' };
+    }
+    if (!isBlindLikeMode(room.settings.mode)) return { error: 'Clues only apply in blind modes.' };
+    const total = room.auction.customClue ? 1 : room.auction.player.clues.length;
+    if (room.auction.cluesShown >= total) return { error: 'All clues are already revealed.' };
+    room.auction.cluesShown += 1;
+    room.auction.timeLeft = Math.max(room.auction.timeLeft, 6);
+    this.addFeed(room, `Bonus clue revealed!`, 'amber');
+    this.emit(room);
+    return { ok: true };
+  }
+
+  resolveAuctionRound(room) {
+    this.clearTimers(room);
+    if (!room.auction) return;
+
+    const { player, highBidderId, highBid, bidIntent, forceTargetId, customClue, cluesShown } = room.auction;
+    room.auction.status = 'sold';
+
+    if (highBidderId) {
+      const winner = room.managers.find((m) => m.id === highBidderId);
+      if (bidIntent === 'force' && forceTargetId && winner) {
+        const target = room.managers.find((m) => m.id === forceTargetId);
+        if (target && !isRosterFull(target.roster)) {
+          room.auction.phaseLabel = `FORCED ONTO ${target.name.toUpperCase()} ($${highBid} PAID BY ${winner.name.toUpperCase()})!`;
+          this.awardPlayerToManager(room, target, player, 0, {
+            source: 'forced',
+            customClue,
+            cluesShown,
+            forcedBy: winner,
+            forcedCost: highBid,
+          });
+        } else {
+          room.auction.phaseLabel = `SOLD TO ${winner.name.toUpperCase()} — $${highBid}!`;
+          this.awardPlayerToManager(room, winner, player, highBid, {
+            source: 'auction',
+            customClue,
+            cluesShown,
+          });
+        }
+      } else if (winner) {
+        room.auction.phaseLabel = `SOLD TO ${winner.name.toUpperCase()} — $${highBid}!`;
+        this.awardPlayerToManager(room, winner, player, highBid, {
+          source: 'auction',
+          customClue,
+          cluesShown,
+        });
+      }
+    } else {
+      // Nobody bid! Either auto-give at $0 if forced or skip cleanly
+      const rem = this.getRemainingDrafters(room);
+      if (room.settings.budgetRule === 'reserve-one' && rem.length > 0) {
+        const target = [...rem].sort((a, b) => countOpenSlots(b.roster) - countOpenSlots(a.roster))[0];
+        const price = Math.min(1, target.budget);
+        room.auction.phaseLabel = `NO BIDS — ASSIGNED TO ${target.name.toUpperCase()} ($${price})`;
+        this.awardPlayerToManager(room, target, player, price, { source: 'leftover', customClue, cluesShown });
+      } else if (room.deck.length <= 2 && rem.length > 0) {
+        const target = [...rem].sort((a, b) => countOpenSlots(b.roster) - countOpenSlots(a.roster))[0];
+        room.auction.phaseLabel = `ASSIGNED TO ${target.name.toUpperCase()} ($0)`;
+        this.awardPlayerToManager(room, target, player, 0, { source: 'leftover', customClue, cluesShown });
+      } else {
+        room.auction.phaseLabel = 'NO BIDS — PASSED!';
+        this.addFeed(room, `Nobody bid — player returned to the shadows.`, 'amber');
+      }
+    }
+
+    this.emit(room);
+
+    // Pause briefly for dramatic SOLD! beat before next player
+    room.timers.phaseTimeout = setTimeout(() => {
+      if (room.phase !== 'drafting') return;
+      if (this.checkDraftProgressOrRemainders(room)) return;
+      if (room.settings.hostMode === 'custom-host') {
+        room.auction = {
+          status: 'awaiting-host',
+          roundNumber: room.roundNumber,
+          player: null,
+          customClue: null,
+          cluesShown: 1,
+          highBid: 0,
+          highBidderId: null,
+          highBidderName: null,
+          bidsHistory: [],
+          timeLeft: room.settings.shotClockSeconds,
+          maxTime: room.settings.shotClockSeconds,
+          phaseLabel: 'HOST PICKING NEXT PLAYER',
+          sealedBids: {},
+          sealedRevealed: false,
+        };
+        this.emit(room);
+      } else {
+        this.startNextAuctionRound(room);
+      }
+    }, 2200);
+  }
+
+  submitSealedBid(room, socketId, managerId, amount) {
+    if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'sealed-open') {
+      return { error: 'Sealed bidding is not open.' };
+    }
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr || mgr.isHostOnly || isRosterFull(mgr.roster)) return { error: 'Cannot bid right now.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only submit your own bid.' };
+    }
+
+    const maxLegal = getMaxLegalBid(mgr, room.settings.budgetRule);
+    const val = clamp(Math.floor(Number(amount) || 0), 0, maxLegal);
+    room.auction.sealedBids[mgr.id] = val;
+
+    const rem = this.getRemainingDrafters(room);
+    const allSubmitted = rem.every((m) => room.auction.sealedBids[m.id] !== undefined);
+    if (allSubmitted) {
+      this.resolveSealedBids(room);
+    } else {
+      this.emit(room);
+    }
+    return { ok: true, amount: val };
+  }
+
+  resolveSealedBids(room) {
+    this.clearTimers(room);
+    if (!room.auction || room.auction.status !== 'sealed-open') return;
+
+    const rem = this.getRemainingDrafters(room);
+    const entries = rem.map((m) => ({
+      managerId: m.id,
+      managerName: m.name,
+      amount: room.auction.sealedBids[m.id] ?? 0,
+      openSlots: countOpenSlots(m.roster),
+      budget: m.budget,
+    }));
+
+    // Highest bid wins; tie-breaker: more open slots, then higher budget, then random
+    entries.sort((a, b) =>
+      b.amount - a.amount ||
+      b.openSlots - a.openSlots ||
+      b.budget - a.budget ||
+      (Math.random() - 0.5)
+    );
+
+    const winnerEntry = entries[0];
+    const winner = room.managers.find((m) => m.id === winnerEntry.managerId);
+
+    room.auction.status = 'sealed-revealed';
+    room.auction.sealedRevealed = true;
+    room.auction.sealedResults = entries;
+    room.auction.highBid = winnerEntry.amount;
+    room.auction.highBidderId = winnerEntry.managerId;
+    room.auction.highBidderName = winnerEntry.managerName;
+    room.auction.phaseLabel = `${winnerEntry.managerName.toUpperCase()} WINS ($${winnerEntry.amount})`;
+
+    if (winner) {
+      this.awardPlayerToManager(room, winner, room.auction.player, winnerEntry.amount, { source: 'sealed' });
+    }
+
+    this.emit(room);
+
+    room.timers.phaseTimeout = setTimeout(() => {
+      if (room.phase !== 'drafting') return;
+      if (!this.checkDraftProgressOrRemainders(room)) {
+        this.startNextAuctionRound(room);
+      }
+    }, 3400);
+  }
+
+  // ====================== RANDOM TEAM SNAKE DRAFT ======================
+
+  initSnakeDraft(room) {
+    const drafters = room.managers.filter((m) => !m.isHostOnly);
+    const order = [];
+    for (let r = 0; r < room.settings.rosterSize; r++) {
+      const roundOrder = r % 2 === 0 ? drafters : [...drafters].reverse();
+      for (const m of roundOrder) {
+        order.push({ round: r + 1, managerId: m.id, managerName: m.name });
+      }
+    }
+
+    room.snake = {
+      pickOrder: order,
+      pickIndex: 0,
+      currentTeam: null, // { code, name, color, accent }
+      spinning: false,
+      spinNonce: 0,
+      availablePlayers: [], // players matching currentTeam
+      status: 'awaiting-spin', // 'awaiting-spin' | 'awaiting-pick'
+    };
+
+    this.emit(room);
+    this.scheduleSnakeBotIfNeeded(room);
+  }
+
+  getValidSnakeTeams(room) {
+    const counts = new Map();
+    for (const p of PLAYERS) {
+      if (room.draftedIds.has(p.id)) continue;
+      counts.set(p.team, (counts.get(p.team) || 0) + 1);
+    }
+    return Array.from(counts.keys()).map((code) => getTeamInfo(code));
+  }
+
+  spinTeamWheel(room, socketId, managerId) {
+    if (room.phase !== 'drafting' || !room.snake || room.snake.status !== 'awaiting-spin') {
+      return { error: 'Wheel cannot be spun right now.' };
+    }
+    const turn = room.snake.pickOrder[room.snake.pickIndex];
+    if (!turn) return { error: 'Draft already complete.' };
+    const mgr = room.managers.find((m) => m.id === turn.managerId);
+    if (!mgr) return { error: 'Manager missing.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: `It's ${mgr.name}'s turn to spin!` };
+    }
+
+    const validTeams = this.getValidSnakeTeams(room);
+    const chosen = validTeams[Math.floor(Math.random() * validTeams.length)];
+    const teamPlayers = PLAYERS.filter((p) => p.team === chosen.code && !room.draftedIds.has(p.id))
+      .sort((a, b) => b.ovr - a.ovr);
+
+    room.snake.spinning = true;
+    room.snake.spinNonce += 1;
+    room.snake.currentTeam = chosen;
+    room.snake.availablePlayers = teamPlayers;
+    room.snake.status = 'awaiting-pick';
+    this.addFeed(room, `${mgr.name} spun the ${chosen.name.toUpperCase()} (${chosen.code})!`, 'gold');
+    this.emit(room);
+
+    setTimeout(() => {
+      if (room.snake) {
+        room.snake.spinning = false;
+        this.emit(room);
+        this.scheduleSnakeBotIfNeeded(room);
+      }
+    }, 1400);
+
+    return { ok: true, team: chosen };
+  }
+
+  pickSnakePlayer(room, socketId, playerId) {
+    if (room.phase !== 'drafting' || !room.snake || room.snake.status !== 'awaiting-pick') {
+      return { error: 'Spin the wheel first!' };
+    }
+    const turn = room.snake.pickOrder[room.snake.pickIndex];
+    const mgr = room.managers.find((m) => m.id === turn.managerId);
+    if (!mgr) return { error: 'Manager missing.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: `It's ${mgr.name}'s turn to pick!` };
+    }
+
+    const player = room.snake.availablePlayers.find((p) => p.id === playerId);
+    if (!player || room.draftedIds.has(player.id)) {
+      return { error: 'Player not available from that team.' };
+    }
+
+    this.awardPlayerToManager(room, mgr, player, 0, { source: 'snake' });
+    room.snake.pickIndex += 1;
+    room.snake.currentTeam = null;
+    room.snake.availablePlayers = [];
+    room.snake.status = 'awaiting-spin';
+
+    if (room.snake.pickIndex >= room.snake.pickOrder.length) {
+      this.finishDraftingPhase(room);
+    } else {
+      this.emit(room);
+      this.scheduleSnakeBotIfNeeded(room);
+    }
+    return { ok: true };
+  }
+
+  useSnakeWildcard(room, socketId) {
+    if (room.phase !== 'drafting' || !room.snake) return { error: 'Not in snake mode.' };
+    const turn = room.snake.pickOrder[room.snake.pickIndex];
+    const mgr = room.managers.find((m) => m.id === turn.managerId);
+    if (!mgr || mgr.wildcardUsed) return { error: 'Wildcard already used!' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: `It's ${mgr.name}'s turn!` };
+    }
+    mgr.wildcardUsed = true;
+    room.snake.status = 'awaiting-spin';
+    room.snake.currentTeam = null;
+    room.snake.availablePlayers = [];
+    this.addFeed(room, `${mgr.name} burned their Wildcard Re-Spin!`, 'amber');
+    return this.spinTeamWheel(room, socketId, mgr.id);
+  }
+
+  scheduleSnakeBotIfNeeded(room) {
+    if (!room.snake || room.phase !== 'drafting') return;
+    const turn = room.snake.pickOrder[room.snake.pickIndex];
+    if (!turn) return;
+    const mgr = room.managers.find((m) => m.id === turn.managerId);
+    if (!mgr || !mgr.isBot) return;
+
+    if (room.snake.status === 'awaiting-spin') {
+      this.scheduleBot(room, () => {
+        if (room.phase === 'drafting' && room.snake?.status === 'awaiting-spin') {
+          this.spinTeamWheel(room, null, mgr.id);
+        }
+      }, 950);
+    } else if (room.snake.status === 'awaiting-pick' && !room.snake.spinning) {
+      this.scheduleBot(room, () => {
+        if (room.phase !== 'drafting' || room.snake?.status !== 'awaiting-pick') return;
+        const options = room.snake.availablePlayers;
+        if (!options.length) return;
+        // Prefer natural open slot + high OVR
+        const sorted = [...options].sort((a, b) => {
+          const fitA = mgr.roster.some((s) => !s.pick && evaluateSlotFit(a, s.slotType, true).fit === 'natural') ? 4 : 0;
+          const fitB = mgr.roster.some((s) => !s.pick && evaluateSlotFit(b, s.slotType, true).fit === 'natural') ? 4 : 0;
+          return (b.ovr + fitB) - (a.ovr + fitA);
+        });
+        this.pickSnakePlayer(room, null, sorted[0].id);
+      }, 1100);
+    }
+  }
+
+  // ====================== AI BOT BIDDING ======================
+
+  estimateBotMaxWilling(bot, player, room) {
+    const budget = bot.budget;
+    const open = countOpenSlots(bot.roster);
+    const maxLegal = getMaxLegalBid(bot, room.settings.budgetRule);
+    if (maxLegal <= 0 || open <= 0) return 0;
+
+    // In blind mode, bots guess loosely from clues / stats (so they can get tricked too!)
+    if (room.settings.mode === 'blind-clue') {
+      const baseRatio = bot.botPersonality === 'star-chaser' ? 0.52 : bot.botPersonality === 'value-sniper' ? 0.30 : 0.40;
+      const noise = (Math.random() - 0.32) * 0.25;
+      const target = Math.round((budget / Math.max(1, open)) * (1.25 + baseRatio + noise));
+      return clamp(target, 1, maxLegal);
+    }
+
+    // Open auction / Mystery stats / Sealed bid: evaluate actual OVR relative to budget
+    const avgBudgetPerSlot = room.settings.startingBudget / room.settings.rosterSize;
+    let multiplier =
+      player.ovr >= 96 ? 2.6 :
+      player.ovr >= 93 ? 2.0 :
+      player.ovr >= 90 ? 1.55 :
+      player.ovr >= 86 ? 1.05 :
+      player.ovr >= 82 ? 0.72 : 0.42;
+
+    if (bot.botPersonality === 'star-chaser' && player.ovr >= 92) multiplier *= 1.25;
+    if (bot.botPersonality === 'value-sniper') multiplier *= 0.85;
+
+    // Check position fit urgency
+    const hasNaturalOpen = bot.roster.some((s) => !s.pick && !s.isBench && evaluateSlotFit(player, s.slotType, true).fit === 'natural');
+    if (hasNaturalOpen) multiplier *= 1.12;
+
+    const fair = Math.round(avgBudgetPerSlot * multiplier + (Math.random() * 2 - 1));
+    return clamp(Math.max(1, fair), 1, maxLegal);
+  }
+
+  scheduleBotActionsForRound(room) {
+    this.clearBotTimers(room);
+    if (!room.auction) return;
+
+    const bots = this.getRemainingDrafters(room).filter((m) => m.isBot);
+    for (const bot of bots) {
+      if (room.auction.status === 'sealed-open') {
+        const delay = 1400 + Math.random() * 2800;
+        this.scheduleBot(room, () => {
+          if (room.phase !== 'drafting' || room.auction?.status !== 'sealed-open') return;
+          const bid = this.estimateBotMaxWilling(bot, room.auction.player, room);
+          this.submitSealedBid(room, null, bot.id, Math.max(0, bid - Math.floor(Math.random() * 2)));
+        }, delay);
+      } else if (room.auction.status === 'open') {
+        this.scheduleSingleBotBidCheck(room, bot, 1200 + Math.random() * 1800);
+      }
+    }
+  }
+
+  scheduleBotResponses(room) {
+    this.clearBotTimers(room);
+    if (!room.auction || room.auction.status !== 'open') return;
+    const bots = this.getRemainingDrafters(room).filter(
+      (m) => m.isBot && !m.passedCurrent && m.id !== room.auction.highBidderId
+    );
+    for (const bot of bots) {
+      this.scheduleSingleBotBidCheck(room, bot, 900 + Math.random() * 1600);
+    }
+  }
+
+  scheduleSingleBotBidCheck(room, bot, delay) {
+    this.scheduleBot(room, () => {
+      if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') return;
+      if (bot.passedCurrent || bot.id === room.auction.highBidderId || isRosterFull(bot.roster)) return;
+
+      const player = room.auction.player;
+      const nextBid = Math.max(1, room.auction.highBid + 1);
+      const maxLegal = getMaxLegalBid(bot, room.settings.budgetRule);
+
+      // In Open Auction, bots sometimes pay $1-$3 to FORCE trap/low-tier players onto an opponent!
+      if (
+        room.settings.allowForceDump &&
+        room.settings.mode === 'open-auction' &&
+        player &&
+        player.tier === 'C' &&
+        nextBid <= 3 &&
+        nextBid <= maxLegal &&
+        Math.random() < 0.45
+      ) {
+        const opps = this.getRemainingDrafters(room).filter((m) => m.id !== bot.id && !isRosterFull(m.roster));
+        if (opps.length > 0) {
+          const target = opps[Math.floor(Math.random() * opps.length)];
+          this.forceBid(room, null, bot.id, target.id, nextBid);
+          return;
+        }
+      }
+
+      const willingness = this.estimateBotMaxWilling(bot, player, room);
+
+      if (nextBid <= willingness && nextBid <= maxLegal) {
+        const jump = nextBid + 2 <= willingness && Math.random() < 0.2 ? 2 : 1;
+        this.placeBid(room, null, bot.id, Math.min(maxLegal, Math.max(1, room.auction.highBid + jump)));
+      } else {
+        this.passTurn(room, null, bot.id);
+      }
+    }, delay);
+  }
+
+  // ====================== ROSTER SWAPPING, REVEAL, SHOWDOWN ======================
+
+  swapRosterSlots(room, socketId, managerId, idxA, idxB) {
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr) return { error: 'Manager not found.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only rearrange your own roster.' };
+    }
+    const a = Number(idxA);
+    const b = Number(idxB);
+    if (a === b || a < 0 || b < 0 || a >= mgr.roster.length || b >= mgr.roster.length) {
+      return { error: 'Invalid slot indices.' };
+    }
+
+    const temp = mgr.roster[a].pick;
+    mgr.roster[a].pick = mgr.roster[b].pick;
+    mgr.roster[b].pick = temp;
+
+    // Re-run simulation if already in showdown so ratings update live
+    if (room.phase === 'showdown') {
+      const active = room.managers.filter((m) => !m.isHostOnly);
+      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+    }
+
+    this.emit(room);
+    return { ok: true };
+  }
+
+  revealNextPick(room) {
+    if (room.phase !== 'revealing') return { error: 'Not in reveal phase.' };
+    if (room.revealQueue.length === 0) {
+      this.enterShowdownPhase(room);
+      return { ok: true, finished: true };
+    }
+
+    const next = room.revealQueue.shift();
+    const mgr = room.managers.find((m) => m.id === next.managerId);
+    if (!mgr) return this.revealNextPick(room);
+
+    const slot = mgr.roster[next.slotIndex];
+    if (!slot || !slot.pick) return this.revealNextPick(room);
+
+    slot.pick.revealed = true;
+    const grade = gradePickValue(slot.pick.player, slot.pick.pricePaid);
+    const entry = {
+      id: makeId('rev'),
+      managerId: mgr.id,
+      managerName: mgr.name,
+      slotType: slot.slotType,
+      pricePaid: slot.pick.pricePaid,
+      forcedByName: slot.pick.forcedByName || null,
+      forcedCost: slot.pick.forcedCost || 0,
+      clueShown: slot.pick.clueShown,
+      player: slot.pick.player,
+      grade,
+    };
+    room.currentReveal = entry;
+    room.revealedHistory.unshift(entry);
+    this.addFeed(room, `REVEALED! ${mgr.name}'s $${slot.pick.pricePaid} pick is ${slot.pick.player.name} (${grade.tag})!`, grade.tone === 'emerald' ? 'emerald' : grade.tone === 'red' ? 'red' : 'gold');
+    this.emit(room);
+    return { ok: true, entry, remaining: room.revealQueue.length };
+  }
+
+  revealAllPicks(room) {
+    if (room.phase !== 'revealing') return { error: 'Not in reveal phase.' };
+    while (room.revealQueue.length > 0) {
+      const next = room.revealQueue.shift();
+      const mgr = room.managers.find((m) => m.id === next.managerId);
+      const slot = mgr?.roster[next.slotIndex];
+      if (slot?.pick) {
+        slot.pick.revealed = true;
+        room.revealedHistory.unshift({
+          id: makeId('rev'),
+          managerId: mgr.id,
+          managerName: mgr.name,
+          slotType: slot.slotType,
+          pricePaid: slot.pick.pricePaid,
+          clueShown: slot.pick.clueShown,
+          player: slot.pick.player,
+          grade: gradePickValue(slot.pick.player, slot.pick.pricePaid),
+        });
+      }
+    }
+    this.enterShowdownPhase(room);
+    return { ok: true };
+  }
+
+  runSimulation(room, overrideSeriesLength = undefined) {
+    if (room.phase !== 'showdown') return { error: 'Draft is not finished yet.' };
+    if (overrideSeriesLength !== undefined && [1, 3, 5, 7].includes(Number(overrideSeriesLength))) {
+      room.settings.seriesLength = Number(overrideSeriesLength);
+    }
+    const active = room.managers.filter((m) => !m.isHostOnly);
+    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+    this.addFeed(
+      room,
+      `${room.simulation.formatLabel} simulated! Champion: ${room.simulation.championName}!`,
+      'gold'
+    );
+    this.emit(room);
+    return { ok: true };
+  }
+
+  castVote(room, voterKey, managerId) {
+    if (room.phase !== 'showdown') return { error: 'Voting opens in Showdown.' };
+    const target = room.managers.find((m) => m.id === managerId && !m.isHostOnly);
+    if (!target) return { error: 'Invalid team.' };
+    room.votes[voterKey] = managerId;
+    this.emit(room);
+    return { ok: true };
+  }
+
+  rematch(room, socketId) {
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can start a rematch.' };
+    this.clearTimers(room);
+    room.phase = 'lobby';
+    room.roundNumber = 0;
+    room.auction = null;
+    room.snake = null;
+    room.lastSoldBanner = null;
+    room.revealQueue = [];
+    room.revealedHistory = [];
+    room.currentReveal = null;
+    room.simulation = null;
+    room.votes = {};
+    for (const m of room.managers) {
+      m.budget = room.settings.startingBudget;
+      m.roster = [];
+      m.passedCurrent = false;
+      m.wildcardUsed = false;
+      m.isHostOnly = false;
+    }
+    this.addFeed(room, 'Back to the lobby — tweak modes or tip off again!', 'gold');
+    this.emit(room);
+    return { ok: true };
+  }
+
+  // ====================== SANITIZED PUBLIC SNAPSHOT ======================
+
+  getPublicRoomState(room, viewerSocketId) {
+    const isHost = viewerSocketId === room.hostSocketId;
+    const isCustomHostViewer = isHost && room.settings.hostMode === 'custom-host' && room.playStyle === 'online';
+    const isSealed = room.settings.mode === 'sealed-bid';
+
+    const managers = room.managers.map((m) => {
+      const canSeeSecrets = isCustomHostViewer || room.phase === 'showdown';
+      const roster = m.roster.map((slot) => {
+        if (!slot.pick) return { ...slot, pick: null };
+        const hidePick = !slot.pick.revealed && !canSeeSecrets;
+        const fit = !hidePick ? evaluateSlotFit(slot.pick.player, slot.slotType, room.settings.oopPenaltyEnabled) : null;
+        return {
+          ...slot,
+          fit,
+          pick: {
+            pickId: slot.pick.pickId,
+            pricePaid: slot.pick.pricePaid,
+            revealed: slot.pick.revealed,
+            clueShown: slot.pick.clueShown,
+            source: slot.pick.source,
+            forcedByName: slot.pick.forcedByName || null,
+            forcedCost: slot.pick.forcedCost || 0,
+            player: sanitizePlayerPublic(slot.pick.player, {
+              hideIdentity: hidePick,
+              cluesShown: slot.pick.cluesShown || 1,
+              customClue: slot.pick.customClue,
+              mode: slot.pick.revealMode || room.settings.mode,
+            }),
+          },
+        };
+      });
+
+      const showMetrics = room.phase === 'showdown' || (!isBlindLikeMode(room.settings.mode) && room.phase !== 'lobby');
+      const metrics = showMetrics ? calculateTeamMetrics(m.roster, room.settings.oopPenaltyEnabled) : null;
+
+      return {
+        id: m.id,
+        name: m.name,
+        isBot: m.isBot,
+        botPersonality: m.botPersonality,
+        isHostOnly: Boolean(m.isHostOnly),
+        isYou: room.playStyle === 'online' ? m.socketId === viewerSocketId : true,
+        isHostSeat: m.socketId === room.hostSocketId && !m.isBot,
+        connected: m.connected,
+        budget: m.budget,
+        maxLegalBid: getMaxLegalBid(m, room.settings.budgetRule),
+        openSlots: countOpenSlots(m.roster),
+        passedCurrent: m.passedCurrent,
+        wildcardUsed: m.wildcardUsed,
+        hasSubmittedSealed: room.auction?.sealedBids?.[m.id] !== undefined,
+        roster,
+        metrics,
+      };
+    });
+
+    let publicAuction = null;
+    if (room.auction) {
+      const hideCurrent =
+        room.auction.player &&
+        isBlindLikeMode(room.settings.mode) &&
+        !isCustomHostViewer &&
+        !(room.auction.status === 'sold' && room.settings.blindRevealTiming === 'on-win');
+
+      const myManager = room.playStyle === 'online'
+        ? room.managers.find((m) => m.socketId === viewerSocketId)
+        : null;
+
+      publicAuction = {
+        status: room.auction.status,
+        roundNumber: room.auction.roundNumber,
+        phaseLabel: room.auction.phaseLabel,
+        timeLeft: room.auction.timeLeft,
+        maxTime: room.auction.maxTime,
+        highBid: room.auction.highBid,
+        highBidderId: room.auction.highBidderId,
+        highBidderName: room.auction.highBidderName,
+        bidIntent: room.auction.bidIntent || 'take',
+        forceTargetId: room.auction.forceTargetId || null,
+        forceTargetName: room.auction.forceTargetName || null,
+        bidsHistory: room.auction.bidsHistory,
+        cluesShown: room.auction.cluesShown,
+        player: room.auction.player
+          ? sanitizePlayerPublic(room.auction.player, {
+              hideIdentity: hideCurrent,
+              cluesShown: room.auction.cluesShown,
+              customClue: room.auction.customClue,
+              mode: room.settings.mode,
+            })
+          : null,
+        sealedRevealed: Boolean(room.auction.sealedRevealed),
+        sealedResults: room.auction.sealedRevealed ? room.auction.sealedResults : null,
+        mySealedBid:
+          isSealed && myManager && room.auction.sealedBids?.[myManager.id] !== undefined
+            ? room.auction.sealedBids[myManager.id]
+            : null,
+        remainingPlayersCount: room.deck.length,
+      };
+    }
+
+    // Vote tally
+    const voteCounts = {};
+    for (const targetId of Object.values(room.votes)) {
+      voteCounts[targetId] = (voteCounts[targetId] || 0) + 1;
+    }
+
+    return {
+      code: room.code,
+      playStyle: room.playStyle,
+      isHost,
+      isCustomHostViewer,
+      hostName: room.hostName,
+      phase: room.phase,
+      settings: room.settings,
+      roundNumber: room.roundNumber,
+      managers,
+      spectatorsCount: room.spectators.length,
+      auction: publicAuction,
+      snake: room.snake
+        ? {
+            pickIndex: room.snake.pickIndex,
+            totalPicks: room.snake.pickOrder.length,
+            currentTurn: room.snake.pickOrder[room.snake.pickIndex] || null,
+            nextTurns: room.snake.pickOrder.slice(room.snake.pickIndex + 1, room.snake.pickIndex + 5),
+            currentTeam: room.snake.currentTeam,
+            spinning: room.snake.spinning,
+            spinNonce: room.snake.spinNonce,
+            status: room.snake.status,
+            availablePlayers: room.snake.availablePlayers,
+          }
+        : null,
+      feed: room.feed,
+      lastSoldBanner: room.lastSoldBanner,
+      revealRemaining: room.revealQueue.length,
+      currentReveal: room.currentReveal,
+      revealedHistory: room.revealedHistory,
+      simulation: room.simulation,
+      voteCounts,
+      totalVotes: Object.keys(room.votes).length,
+      awards: room.phase === 'showdown' ? computeDraftAwards(room.managers.filter((m) => !m.isHostOnly), room.settings.oopPenaltyEnabled) : [],
+      availableCatalog: isCustomHostViewer
+        ? PLAYERS.filter((p) => !room.draftedIds.has(p.id)).map((p) => ({
+            id: p.id,
+            name: p.name,
+            primaryPos: p.primaryPos,
+            team: p.team,
+            ovr: p.ovr,
+            tier: p.tier,
+            clue: p.clues[0],
+          }))
+        : undefined,
+    };
+  }
+}
+
+function isAuctionFamily(mode) {
+  return mode === 'blind-clue' || mode === 'open-auction' || mode === 'mystery-stats' || mode === 'sealed-bid';
+}

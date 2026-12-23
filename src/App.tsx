@@ -1,0 +1,334 @@
+import { useState, useEffect, useRef } from 'react';
+import { Flame, ScrollText } from 'lucide-react';
+import { DraftMode, RoomSettings, RoomState } from './types';
+import { emitAck, getSocket } from './utils/socket';
+import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
+import { TopBar } from './components/TopBar';
+import { HomeScreen } from './components/HomeScreen';
+import { LobbyScreen } from './components/LobbyScreen';
+import { AuctionStage } from './components/AuctionStage';
+import { RosterBoard } from './components/RosterBoard';
+import { RevealCeremony } from './components/RevealCeremony';
+import { ShowdownScreen } from './components/ShowdownScreen';
+
+export default function App() {
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [muted, setMuted] = useState(() => isSoundMuted());
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone: 'gold' | 'red' | 'emerald' } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [myVote, setMyVote] = useState<string | null>(null);
+
+  const prevStateRef = useRef<{
+    highBid: number;
+    timeLeft: number;
+    soldId: string | null;
+    revealId: string | null;
+    phase: string | null;
+    spinNonce: number;
+  }>({
+    highBid: 0,
+    timeLeft: 10,
+    soldId: null,
+    revealId: null,
+    phase: null,
+    spinNonce: 0,
+  });
+
+  const showToast = (text: string, tone: 'gold' | 'red' | 'emerald' = 'gold') => {
+    setToast({ text, tone });
+    setTimeout(() => {
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 2800);
+  };
+
+  useEffect(() => {
+    const socket = getSocket();
+
+    const handleState = (next: RoomState) => {
+      const prev = prevStateRef.current;
+
+      // Trigger tasteful synthesized Web Audio cues on state changes
+      if (next.auction) {
+        if (next.auction.status === 'open' && next.auction.highBid > prev.highBid && next.auction.highBid > 0) {
+          sfx.bid();
+        }
+        if (
+          next.auction.status === 'open' &&
+          next.auction.timeLeft <= 3 &&
+          next.auction.timeLeft > 0 &&
+          next.auction.timeLeft !== prev.timeLeft
+        ) {
+          sfx.tick(next.auction.timeLeft === 1);
+        }
+      }
+
+      if (next.lastSoldBanner && next.lastSoldBanner.id !== prev.soldId) {
+        sfx.gavel();
+        if (next.lastSoldBanner.source === 'forced') {
+          showToast(
+            `${next.lastSoldBanner.forcedByName} paid $${next.lastSoldBanner.pricePaid} to FORCE a player onto ${next.lastSoldBanner.managerName}!`,
+            'red'
+          );
+        } else {
+          showToast(
+            `${next.lastSoldBanner.managerName} got ${
+              next.lastSoldBanner.isHidden ? 'a Mystery Pick' : next.lastSoldBanner.player.name
+            } ($${next.lastSoldBanner.pricePaid})`,
+            'emerald'
+          );
+        }
+      }
+
+      if (next.currentReveal && next.currentReveal.id !== prev.revealId) {
+        sfx.flip();
+      }
+
+      if (next.phase === 'showdown' && prev.phase && prev.phase !== 'showdown') {
+        sfx.fanfare();
+      }
+
+      if (next.snake && next.snake.spinNonce > prev.spinNonce) {
+        sfx.wheelTick();
+      }
+
+      prevStateRef.current = {
+        highBid: next.auction?.highBid ?? 0,
+        timeLeft: next.auction?.timeLeft ?? 10,
+        soldId: next.lastSoldBanner?.id ?? null,
+        revealId: next.currentReveal?.id ?? null,
+        phase: next.phase,
+        spinNonce: next.snake?.spinNonce ?? 0,
+      };
+
+      setRoom(next);
+      if (next.phase === 'lobby') setMyVote(null);
+    };
+
+    socket.on('room:state', handleState);
+
+    return () => {
+      socket.off('room:state', handleState);
+    };
+  }, []);
+
+  const toggleMute = () => {
+    const next = !muted;
+    setSoundMuted(next);
+    setMuted(next);
+  };
+
+  const handleCreateOnline = async (name: string, mode: DraftMode = 'blind-clue') => {
+    setBusy(true);
+    setError(null);
+    const res = await emitAck<{ code: string; clientToken: string; state: RoomState }>('room:create', {
+      hostName: name,
+      playStyle: 'online',
+      initialSettings: { mode },
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || 'Could not create room.');
+      return;
+    }
+    if (res.clientToken) localStorage.setItem(`cc_tok_${res.code}`, res.clientToken);
+    setRoom(res.state);
+  };
+
+  const handleCreateLocal = async (name: string, mode: DraftMode = 'blind-clue') => {
+    setBusy(true);
+    setError(null);
+    const res = await emitAck<{ code: string; clientToken: string; state: RoomState }>('room:create', {
+      hostName: name,
+      playStyle: 'local',
+      initialSettings: { mode },
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || 'Could not start local party.');
+      return;
+    }
+    setRoom(res.state);
+  };
+
+  const handleJoinRoom = async (code: string, name: string) => {
+    setBusy(true);
+    setError(null);
+    const clean = code.toUpperCase().trim();
+    const clientToken = localStorage.getItem(`cc_tok_${clean}`) || undefined;
+    const res = await emitAck<{ code: string; clientToken: string; state: RoomState }>('room:join', {
+      code: clean,
+      name,
+      clientToken,
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || 'Could not join room.');
+      return;
+    }
+    if (res.clientToken) localStorage.setItem(`cc_tok_${res.code}`, res.clientToken);
+    setRoom(res.state);
+  };
+
+  const handleLeave = async () => {
+    await emitAck('room:leave');
+    setRoom(null);
+    setError(null);
+    setMyVote(null);
+    if (window.location.search.includes('room=')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  };
+
+  const callAction = async (event: string, payload: Record<string, unknown> = {}) => {
+    setError(null);
+    const res = await emitAck(event, payload);
+    if (!res.ok && res.error) {
+      setError(res.error);
+      showToast(res.error, 'red');
+    }
+  };
+
+  return (
+    <div className="min-h-screen text-slate-100">
+      <TopBar room={room} muted={muted} onToggleMute={toggleMute} onLeave={handleLeave} />
+
+      {/* Live Toast */}
+      {toast && (
+        <div className="pointer-events-none fixed left-1/2 top-16 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up">
+          <div
+            className={`flex items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wide shadow-2xl backdrop-blur-md ${
+              toast.tone === 'red'
+                ? 'border-rose-400/60 bg-rose-950/90 text-rose-100'
+                : toast.tone === 'emerald'
+                ? 'border-emerald-400/60 bg-emerald-950/90 text-emerald-100'
+                : 'border-amber-400/60 bg-amber-950/90 text-amber-100'
+            }`}
+          >
+            {toast.tone === 'red' && <Flame className="h-4 w-4 shrink-0 text-rose-400" />}
+            {toast.text}
+          </div>
+        </div>
+      )}
+
+      {/* Phase Router */}
+      {!room && (
+        <HomeScreen
+          onCreateOnline={handleCreateOnline}
+          onCreateLocal={handleCreateLocal}
+          onJoinRoom={handleJoinRoom}
+          error={error}
+          busy={busy}
+        />
+      )}
+
+      {room?.phase === 'lobby' && (
+        <LobbyScreen
+          room={room}
+          onUpdateSettings={(patch: Partial<RoomSettings>) => callAction('room:updateSettings', patch)}
+          onAddBot={() => callAction('room:addBot')}
+          onAddLocalManager={(name) => callAction('room:addLocalManager', { name })}
+          onRemoveManager={(managerId) => callAction('room:removeManager', { managerId })}
+          onRenameManager={(managerId, name) => callAction('room:renameManager', { managerId, name })}
+          onStart={() => callAction('room:start')}
+          error={error}
+        />
+      )}
+
+      {room?.phase === 'drafting' && (
+        <main className="mx-auto max-w-7xl px-4 py-5 pb-16">
+          <div className="grid gap-5 lg:grid-cols-12">
+            {/* Stage + Feed */}
+            <div className="space-y-4 lg:col-span-6">
+              <AuctionStage
+                room={room}
+                onBid={(managerId, amount) => callAction('auction:bid', { managerId, amount })}
+                onForceBid={(managerId, targetManagerId, amount) =>
+                  callAction('auction:forceBid', { managerId, targetManagerId, amount })
+                }
+                onPass={(managerId) => {
+                  sfx.pass();
+                  callAction('auction:pass', { managerId });
+                }}
+                onBonusClue={() => callAction('auction:bonusClue')}
+                onSealedBid={(managerId, amount) => callAction('auction:sealedBid', { managerId, amount })}
+                onHostPutPlayer={(payload) => callAction('host:putCustomPlayer', payload)}
+                onSpinWheel={(managerId) => callAction('snake:spinWheel', { managerId })}
+                onPickSnake={(playerId) => callAction('snake:pickPlayer', { playerId })}
+                onWildcard={() => callAction('snake:wildcard')}
+              />
+
+              {/* Compact Broadcast Log */}
+              <div className="rounded-2xl border border-slate-800 bg-[#111726]/85 p-3.5">
+                <div className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
+                  <ScrollText className="h-3.5 w-3.5 text-amber-400" />
+                  Live Draft Wire
+                </div>
+                <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-xs">
+                  {room.feed.slice(0, 10).map((item) => (
+                    <div
+                      key={item.id}
+                      className={
+                        item.tone === 'gold'
+                          ? 'font-semibold text-amber-300'
+                          : item.tone === 'red'
+                          ? 'font-semibold text-rose-300'
+                          : item.tone === 'emerald'
+                          ? 'font-semibold text-emerald-300'
+                          : item.tone === 'blue'
+                          ? 'text-sky-300'
+                          : 'text-slate-400'
+                      }
+                    >
+                      {item.text}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Live Side-by-Side Rosters */}
+            <div className="lg:col-span-6">
+              <RosterBoard
+                room={room}
+                onSwapSlots={(managerId, idxA, idxB) =>
+                  callAction('roster:swap', { managerId, idxA, idxB })
+                }
+                compact
+              />
+            </div>
+          </div>
+        </main>
+      )}
+
+      {room?.phase === 'revealing' && (
+        <RevealCeremony
+          room={room}
+          onRevealNext={() => callAction('reveal:next')}
+          onRevealAll={() => callAction('reveal:all')}
+          onSwapSlots={(managerId, idxA, idxB) =>
+            callAction('roster:swap', { managerId, idxA, idxB })
+          }
+        />
+      )}
+
+      {room?.phase === 'showdown' && (
+        <ShowdownScreen
+          room={room}
+          myVote={myVote}
+          onSimulate={(seriesLength) =>
+            callAction('showdown:simulate', seriesLength ? { seriesLength } : {})
+          }
+          onVote={(managerId) => {
+            setMyVote(managerId);
+            callAction('showdown:vote', { managerId });
+          }}
+          onSwapSlots={(managerId, idxA, idxB) =>
+            callAction('roster:swap', { managerId, idxA, idxB })
+          }
+          onRematch={() => callAction('room:rematch')}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,384 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import express from 'express';
+import { Server } from 'socket.io';
+import { PLAYERS, NBA_TEAMS } from '../shared/players.js';
+import { RoomManager } from './roomManager.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+const DIST = path.join(ROOT, 'dist');
+const SHARE_MODE = process.argv.includes('--share') || process.env.SHARE_TUNNEL === '1';
+
+const app = express();
+app.set('trust proxy', 1);
+app.use(express.json());
+
+let activePublicUrl = process.env.PUBLIC_URL || null;
+let activeTunnel = null;
+
+function withPublicMeta(state) {
+  return { ...state, publicUrl: activePublicUrl };
+}
+
+const httpServer = createServer(app);
+const io = new Server(httpServer, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST'],
+  },
+});
+
+const roomManager = new RoomManager((room) => {
+  // Broadcast individually sanitized snapshots per connected socket so blind clues never leak!
+  const socketsInRoom = io.sockets.adapter.rooms.get(room.code);
+  if (!socketsInRoom) return;
+  for (const sid of socketsInRoom) {
+    const sock = io.sockets.sockets.get(sid);
+    if (sock) {
+      sock.emit('room:state', withPublicMeta(roomManager.getPublicRoomState(room, sid)));
+    }
+  }
+});
+
+// Track socket -> active room code
+const socketRoomMap = new Map();
+
+function replyErr(cb, error) {
+  if (typeof cb === 'function') cb({ ok: false, error });
+}
+
+function replyOk(cb, payload = {}) {
+  if (typeof cb === 'function') cb({ ok: true, ...payload });
+}
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    players: PLAYERS.length,
+    teams: NBA_TEAMS.length,
+    rooms: roomManager.rooms.size,
+    publicUrl: activePublicUrl,
+  });
+});
+
+app.get('/api/teams', (_req, res) => {
+  res.json({ teams: NBA_TEAMS });
+});
+
+// Serve production Vite build when available
+if (fs.existsSync(DIST)) {
+  app.use(express.static(DIST));
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(DIST, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.send('NBA Draft Arena backend is running. Build frontend with npm.cmd run build.');
+  });
+}
+
+io.on('connection', (socket) => {
+  function getActiveRoom() {
+    const code = socketRoomMap.get(socket.id);
+    return code ? roomManager.getRoom(code) : null;
+  }
+
+  socket.on('room:create', ({ hostName, playStyle, initialSettings } = {}, cb) => {
+    const prev = socketRoomMap.get(socket.id);
+    if (prev) socket.leave(prev);
+
+    const room = roomManager.createRoom({
+      hostSocketId: socket.id,
+      hostName,
+      playStyle,
+      initialSettings,
+    });
+    socket.join(room.code);
+    socketRoomMap.set(socket.id, room.code);
+
+    const state = withPublicMeta(roomManager.getPublicRoomState(room, socket.id));
+    socket.emit('room:state', state);
+    replyOk(cb, {
+      code: room.code,
+      state,
+      clientToken: room.managers[0]?.clientToken || null,
+    });
+  });
+
+  socket.on('room:join', ({ code, name, clientToken } = {}, cb) => {
+    const result = roomManager.joinRoom({ code, socketId: socket.id, name, clientToken });
+    if (result.error) return replyErr(cb, result.error);
+
+    const prev = socketRoomMap.get(socket.id);
+    if (prev && prev !== result.room.code) socket.leave(prev);
+
+    socket.join(result.room.code);
+    socketRoomMap.set(socket.id, result.room.code);
+
+    const state = withPublicMeta(roomManager.getPublicRoomState(result.room, socket.id));
+    socket.emit('room:state', state);
+    replyOk(cb, {
+      code: result.room.code,
+      role: result.role,
+      clientToken: result.manager?.clientToken || null,
+      state,
+    });
+  });
+
+  socket.on('room:leave', (_payload, cb) => {
+    const prev = socketRoomMap.get(socket.id);
+    if (prev) {
+      socket.leave(prev);
+      socketRoomMap.delete(socket.id);
+    }
+    replyOk(cb);
+  });
+
+  socket.on('room:updateSettings', (patch = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.updateSettings(room, socket.id, patch);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('room:addLocalManager', ({ name } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.addLocalManager(room, socket.id, name);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, { managerId: res.manager.id });
+  });
+
+  socket.on('room:renameManager', ({ managerId, name } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.renameManager(room, socket.id, managerId, name);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('room:addBot', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.addBot(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('room:removeManager', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.removeManager(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('room:start', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.startDraft(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('auction:bid', ({ managerId, amount } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.placeBid(room, socket.id, managerId, amount);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('auction:forceBid', ({ managerId, targetManagerId, amount } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.forceBid(room, socket.id, managerId, targetManagerId, amount);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('auction:pass', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.passTurn(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('auction:bonusClue', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.revealBonusClue(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('auction:sealedBid', ({ managerId, amount } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.submitSealedBid(room, socket.id, managerId, amount);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, { amount: res.amount });
+  });
+
+  socket.on('host:putCustomPlayer', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.putCustomPlayerOnBlock(room, socket.id, payload);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('snake:spinWheel', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.spinTeamWheel(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, { team: res.team });
+  });
+
+  socket.on('snake:pickPlayer', ({ playerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.pickSnakePlayer(room, socket.id, playerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('snake:wildcard', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.useSnakeWildcard(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('roster:swap', ({ managerId, idxA, idxB } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.swapRosterSlots(room, socket.id, managerId, idxA, idxB);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('reveal:next', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.revealNextPick(room);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, res);
+  });
+
+  socket.on('reveal:all', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.revealAllPicks(room);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('showdown:simulate', ({ seriesLength } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.runSimulation(room, seriesLength);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('showdown:vote', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.castVote(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('room:rematch', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.rematch(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('disconnect', () => {
+    socketRoomMap.delete(socket.id);
+    roomManager.handleDisconnect(socket.id);
+  });
+});
+
+const PORT = Number(process.env.PORT || 3001);
+
+function startPublicTunnel(port) {
+  try {
+    const child = spawn(
+      'ssh',
+      [
+        '-T',
+        '-o', 'StrictHostKeyChecking=no',
+        '-o', 'ServerAliveInterval=30',
+        '-o', 'ExitOnForwardFailure=yes',
+        '-R', `80:127.0.0.1:${port}`,
+        'nokey@localhost.run',
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    activeTunnel = child;
+
+    const handleOutput = (chunk) => {
+      const text = String(chunk || '');
+      const match = text.match(/https:\/\/[a-zA-Z0-9.-]+\.lhr\.life/);
+      if (match && match[0] !== activePublicUrl) {
+        activePublicUrl = match[0];
+        console.log(`\n================================================`);
+        console.log(`PUBLIC INTERNET URL: ${activePublicUrl}`);
+        console.log(`Share this link with friends anywhere to play!`);
+        console.log(`================================================\n`);
+        for (const room of roomManager.rooms.values()) {
+          roomManager.emit(room);
+        }
+      }
+    };
+
+    child.stdout.on('data', handleOutput);
+    child.stderr.on('data', handleOutput);
+
+    child.on('error', (err) => {
+      console.error('SSH tunnel error:', err?.message || err);
+    });
+
+    child.on('exit', (code) => {
+      if (code && code !== 0) {
+        console.warn(`localhost.run tunnel exited with code ${code}`);
+      }
+      activeTunnel = null;
+    });
+  } catch (err) {
+    console.error('Failed to start localhost.run tunnel:', err?.message || err);
+  }
+}
+
+function shutdown() {
+  if (activeTunnel) {
+    try { activeTunnel.kill(); } catch {}
+    activeTunnel = null;
+  }
+  httpServer.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500);
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+httpServer.listen(PORT, () => {
+  console.log(`Court Call NBA Draft server running on http://localhost:${PORT} (${PLAYERS.length} players loaded)`);
+  if (SHARE_MODE) {
+    startPublicTunnel(PORT);
+  }
+});

@@ -343,9 +343,9 @@ export const MODE_META: Record<
   'blind-clue': {
     title: 'Blind Clue Auction',
     short: 'Blind Clue',
-    badge: 'MOST VIRAL',
+    badge: 'FAN FAVORITE',
     desc: 'Bid blind on mystery NBA players from cryptic wordplay clues. Dramatic Grand Reveal at the end!',
-    inspiration: 'Like the Talk Yours Short',
+    inspiration: 'Cryptic Clues • Grand Reveal',
     accent: 'from-amber-500/20 to-orange-600/10 border-amber-500/40',
   },
   'open-auction': {
@@ -353,7 +353,7 @@ export const MODE_META: Record<
     short: 'Open Auction',
     badge: 'CLASSIC',
     desc: 'Stars & role players hit the block face-up. Manage your $20 budget carefully in live bidding wars.',
-    inspiration: 'Like the DKHITS Short',
+    inspiration: 'Live Bidding • Face-Up Stars',
     accent: 'from-emerald-500/20 to-teal-600/10 border-emerald-500/40',
   },
   'mystery-stats': {
@@ -361,7 +361,7 @@ export const MODE_META: Record<
     short: 'Stat Blind',
     badge: 'BIG BRAIN',
     desc: 'Name redacted — bid purely off career PPG, RPG, APG, rings, draft year, and height.',
-    inspiration: 'Blind Auction Variant',
+    inspiration: 'Hidden Names • Pure Stats',
     accent: 'from-sky-500/20 to-indigo-600/10 border-sky-500/40',
   },
   'sealed-bid': {
@@ -369,15 +369,15 @@ export const MODE_META: Record<
     short: 'Sealed Bid',
     badge: 'MIND GAMES',
     desc: 'Everyone locks in one hidden bid simultaneously. Bids reveal together — highest offer steals them.',
-    inspiration: 'Blind Strategy Twist',
+    inspiration: 'Hidden Offers • Bluffing',
     accent: 'from-violet-500/20 to-purple-600/10 border-violet-500/40',
   },
   'random-team-snake': {
     title: 'Random Team Snake',
     short: 'Team Wheel',
-    badge: 'BONUS MODE',
+    badge: 'WHEEL DRAFT',
     desc: 'Spin the NBA franchise wheel each turn and draft from that team. Includes 1 Wildcard re-spin!',
-    inspiration: 'Party Classic',
+    inspiration: 'Franchise Wheel • Snake Order',
     accent: 'from-rose-500/20 to-pink-600/10 border-rose-500/40',
   },
 };

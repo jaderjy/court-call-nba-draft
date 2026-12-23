@@ -65,7 +65,7 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
           </h1>
 
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-300 sm:text-lg">
-            Play viral NBA Blind Clue &amp; Open Auction drafts with your friends online or on one screen.
+            Draft NBA legends, current stars, and sneaky trap picks in live head-to-head auctions with friends.
             Manage your <span className="font-mono-num font-bold text-emerald-400">$20</span> budget,
             survive sneaky trap picks, reveal the squads, and simulate a Best-of-7 Finals.
           </p>
@@ -90,7 +90,7 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
               maxLength={20}
               value={name}
               onChange={(e) => persistName(e.target.value)}
-              placeholder="e.g. Corbe, Dom, Kirt..."
+              placeholder="Enter your GM name..."
               className="w-full rounded-xl border border-slate-700 bg-slate-950/90 px-4 py-3 text-base font-semibold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
             />
           </div>

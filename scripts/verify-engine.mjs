@@ -226,6 +226,12 @@ io.on('connection', (socket) => {
   socket.on('auction:pickTeamPlayer', (p, cb) => cb(rm.pickTeamAuctionPlayer(getR(), socket.id, p?.playerId)));
   socket.on('powerup:use', (p, cb) => cb(rm.usePowerUp(getR(), socket.id, p)));
   socket.on('cap:submit', (p, cb) => cb(rm.submitSalaryCapSquad(getR(), socket.id, p)));
+  socket.on('deepcut:guess', (p, cb) => {
+    const res = rm.submitDeepCutGuess(getR(), socket.id, p?.managerId, p?.guess);
+    cb(res.error ? { ok: false, ...res } : { ok: true, ...res });
+  });
+  socket.on('deepcut:skip', (p, cb) => cb(rm.skipDeepCutRound(getR(), socket.id, p?.managerId)));
+  socket.on('deepcut:next', (_p, cb) => cb(rm.advanceDeepCutRound(getR(), socket.id)));
   socket.on('roster:autoOptimize', (p, cb) => cb(rm.autoOptimizeRoster(getR(), socket.id, p?.managerId)));
   socket.on('reveal:all', (_p, cb) => cb(rm.revealAllPicks(getR())));
   socket.on('showdown:simulate', (p, cb) => cb(rm.runSimulation(getR(), p?.seriesLength)));
@@ -642,32 +648,34 @@ assert(dyShare.includes('https://example.com/daily?c=abc'));
 
 // LeaderboardStore unit + HTTP checks (use isolated test dateKey so we don't pollute live data)
 const testDate = '2099-01-01';
-const lb = new LeaderboardStore();
-const globalSeed = lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: '', clientId: '' });
+const lb = new LeaderboardStore({ databaseUrl: '' });
+await lb.init();
+assert.equal(lb.storageMode, 'file', 'Unset databaseUrl should use file/memory storageMode');
+const globalSeed = await lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: '', clientId: '' });
 assert.equal(globalSeed.top.length, 6, 'Global board should seed 6 realistic benchmark rows');
 assert(globalSeed.top.every((r) => r.seeded));
 
-const emptyGroup = lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: 'TESTGRP', clientId: '' });
+const emptyGroup = await lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: 'TESTGRP', clientId: '' });
 assert.equal(emptyGroup.top.length, 0, 'Friends Group board must have ZERO seeded bots');
 
 // Best-score-only upsert + tiebreaker ordering
-const sub1 = lb.submit({
+const sub1 = await lb.submit({
   mode: 'deep-cut', dateKey: testDate, name: 'Alex', groupCode: 'TESTGRP',
   score: 520, tiebreaker: 15000, meta: { hits: 7, comboOddsText: '1 in 15,000' }, clientId: 'cid_test_alex',
 });
 assert.equal(sub1.improved, true);
-const subWorse = lb.submit({
+const subWorse = await lb.submit({
   mode: 'deep-cut', dateKey: testDate, name: 'Alex', groupCode: 'TESTGRP',
   score: 400, tiebreaker: 2000, meta: { hits: 6, comboOddsText: '1 in 2,000' }, clientId: 'cid_test_alex',
 });
 assert.equal(subWorse.improved, false, 'Lower score must not overwrite better score');
 assert.equal(subWorse.entry.score, 520);
-const subTie = lb.submit({
+const subTie = await lb.submit({
   mode: 'deep-cut', dateKey: testDate, name: 'Alex', groupCode: 'TESTGRP',
   score: 520, tiebreaker: 25000, meta: { hits: 7, comboOddsText: '1 in 25,000' }, clientId: 'cid_test_alex',
 });
 assert.equal(subTie.improved, true, 'Higher tiebreaker on tied score must improve');
-const subFriend = lb.submit({
+const subFriend = await lb.submit({
   mode: 'deep-cut', dateKey: testDate, name: 'Jordan', groupCode: 'TESTGRP',
   score: 520, tiebreaker: 30000, meta: { hits: 7, comboOddsText: '1 in 30,000' }, clientId: 'cid_test_jordan',
 });
@@ -678,21 +686,22 @@ assert.equal(subFriend.totalEntries, 2, 'Group board must contain only the 2 rea
 // Clean up test date entries from store and verify HTTP endpoints
 const lbApp = express();
 lbApp.use(express.json());
-lbApp.get('/api/leaderboard/:mode', (req, res) => {
+lbApp.get('/api/leaderboard/:mode', async (req, res) => {
   const mode = String(req.params.mode || '').toLowerCase();
   if (!VALID_LEADERBOARD_MODES.has(mode)) return res.status(400).json({ ok: false });
-  res.json({ ok: true, ...lb.getBoard({ mode, dateKey: req.query.dateKey, groupCode: req.query.group, clientId: req.query.clientId }) });
+  res.json({ ok: true, ...(await lb.getBoard({ mode, dateKey: req.query.dateKey, groupCode: req.query.group, clientId: req.query.clientId })) });
 });
-lbApp.post('/api/leaderboard/:mode', (req, res) => {
+lbApp.post('/api/leaderboard/:mode', async (req, res) => {
   const mode = String(req.params.mode || '').toLowerCase();
   if (!VALID_LEADERBOARD_MODES.has(mode)) return res.status(400).json({ ok: false });
-  res.json({ ok: true, ...lb.submit({ mode, ...(req.body || {}) }) });
+  res.json({ ok: true, ...(await lb.submit({ mode, ...(req.body || {}) })) });
 });
 const lbServer = createServer(lbApp);
 await new Promise((r) => lbServer.listen(0, r));
 const lbPort = lbServer.address().port;
 const getDC = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/deep-cut?dateKey=${testDate}`)).json();
 assert.equal(getDC.ok, true);
+assert.equal(getDC.storage, 'file');
 assert(getDC.totalEntries >= 8, `Expected >= 8 global entries (6 seed + 2 real), got ${getDC.totalEntries}`);
 const postDY = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/dynasty`, {
   method: 'POST',
@@ -708,7 +717,75 @@ const getDY = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/dyn
 assert.equal(getDY.ok, true);
 assert.equal(getDY.top.length, 1);
 lbServer.close();
-console.log('✓ Endless Dynasty (R1-R10 escalation), LeaderboardStore & HTTP /api/leaderboard/* verified.');
+console.log('✓ Endless Dynasty (R1-R10 escalation), LeaderboardStore (file/pg-ready) & HTTP /api/leaderboard/* verified.');
+
+console.log('=== 9. Live Multiplayer Deep Cut Duel E2E Test ===');
+const duelCreated = await emit(c1, 'room:create', {
+  hostName: 'RivalA',
+  playStyle: 'online',
+  initialSettings: { mode: 'deep-cut-duel', shotClockSeconds: 25 },
+});
+assert(duelCreated.ok);
+const duelJoined = await emit(c2, 'room:join', { code: duelCreated.code, name: 'RivalB' });
+assert(duelJoined.ok);
+const duelRoom = rm.getRoom(duelCreated.code);
+const rivalAId = duelRoom.managers[0].id;
+const rivalBId = duelRoom.managers[1].id;
+
+await emit(c1, 'room:start');
+assert.equal(duelRoom.deepCut.status, 'playing');
+assert.equal(duelRoom.deepCut.totalRounds, 7);
+
+// Unrecognized player returns amber feedback and does NOT burn a try
+const badName = await emit(c1, 'deepcut:guess', { managerId: rivalAId, guess: 'zzzzqqqq' });
+assert.equal(badName.ok, false);
+assert.equal(badName.feedbackTone, 'amber');
+assert.equal(duelRoom.deepCut.roundAnswers[rivalAId].triesLeft, 3, 'Unrecognized name must NOT burn a try');
+
+// Find a valid player matching Round 1 prompt and lock in RivalA ONLY
+const r1Prompt = duelRoom.deepCut.prompts[0];
+const r1Match = ALL_NBA_DIRECTORY.find((p) => r1Prompt.matches(p));
+assert(r1Match, `No player matched round 1 prompt ${r1Prompt.id}`);
+const lockA = await emit(c1, 'deepcut:guess', { managerId: rivalAId, guess: r1Match.name });
+assert.equal(lockA.ok, true);
+assert.equal(duelRoom.deepCut.status, 'playing', 'Round must stay open until RivalB locks in');
+
+// Verify RivalB CANNOT see RivalA's secret pick while round is playing!
+const pubB = rm.getPublicRoomState(duelRoom, c2.id);
+const aFromB = pubB.deepCut.players.find((p) => p.id === rivalAId);
+assert.equal(aFromB.locked, true, 'RivalB should see RivalA is locked');
+assert.equal(aFromB.myRoundResult, null, 'RivalB MUST NOT see RivalA pick while playing!');
+
+// RivalB locks in the exact SAME player -> triggers round-reveal with duplicatePick: true!
+const lockB = await emit(c2, 'deepcut:guess', { managerId: rivalBId, guess: r1Match.name });
+assert.equal(lockB.ok, true);
+assert.equal(duelRoom.deepCut.status, 'round-reveal', 'Round should reveal once both players lock in');
+assert.equal(duelRoom.deepCut.lastRoundReveal.entries.length, 2);
+assert(duelRoom.deepCut.lastRoundReveal.entries.every((e) => e.duplicatePick === true), 'Identical picks must be flagged duplicatePick');
+
+// Play rounds 2..7 cleanly to finish & verify standings + sessionLeaderboard
+for (let r = 1; r < 7; r++) {
+  await emit(c1, 'deepcut:next');
+  assert.equal(duelRoom.deepCut.roundIdx, r);
+  const pr = duelRoom.deepCut.prompts[r];
+  const usedA = new Set(duelRoom.deepCut.scores[rivalAId].usedPlayerIds);
+  const matchA = ALL_NBA_DIRECTORY.find((p) => !usedA.has(p.id) && pr.matches(p));
+  assert(matchA);
+  await emit(c1, 'deepcut:guess', { managerId: rivalAId, guess: matchA.name });
+  await emit(c2, 'deepcut:skip', { managerId: rivalBId });
+  assert.equal(duelRoom.deepCut.status, 'round-reveal');
+}
+
+await emit(c1, 'deepcut:next');
+assert.equal(duelRoom.deepCut.status, 'finished');
+assert.equal(duelRoom.phase, 'showdown');
+const finalDuelPub = rm.getPublicRoomState(duelRoom, c1.id);
+assert.equal(finalDuelPub.deepCut.standings[0].name, 'RivalA');
+assert.equal(finalDuelPub.deepCut.standings[0].hits, 7);
+assert.equal(finalDuelPub.sessionLeaderboard[0].name, 'RivalA');
+assert.equal(finalDuelPub.sessionLeaderboard[0].titles, 1);
+rm.clearTimers(duelRoom);
+console.log(`✓ Live Deep Cut Duel verified (secret lock-in, SAME PICK flag, 7-round finish, RivalA ${finalDuelPub.deepCut.standings[0].totalPoints} pts & Room Leaderboard win).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

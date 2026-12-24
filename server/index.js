@@ -64,6 +64,7 @@ app.get('/api/health', (_req, res) => {
     players: PLAYERS.length,
     teams: NBA_TEAMS.length,
     rooms: roomManager.rooms.size,
+    leaderboardStorage: leaderboardStore.storageMode,
     publicUrl: activePublicUrl,
   });
 });
@@ -72,37 +73,47 @@ app.get('/api/teams', (_req, res) => {
   res.json({ teams: NBA_TEAMS });
 });
 
-app.get('/api/leaderboard/:mode', (req, res) => {
-  const mode = String(req.params.mode || '').toLowerCase();
-  if (!VALID_LEADERBOARD_MODES.has(mode)) {
-    return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
+app.get('/api/leaderboard/:mode', async (req, res) => {
+  try {
+    const mode = String(req.params.mode || '').toLowerCase();
+    if (!VALID_LEADERBOARD_MODES.has(mode)) {
+      return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
+    }
+    const board = await leaderboardStore.getBoard({
+      mode,
+      dateKey: req.query.dateKey,
+      groupCode: req.query.group,
+      clientId: req.query.clientId,
+    });
+    res.json({ ok: true, ...board });
+  } catch (err) {
+    console.error('GET /api/leaderboard error:', err?.message || err);
+    res.status(500).json({ ok: false, error: 'Leaderboard error.' });
   }
-  const board = leaderboardStore.getBoard({
-    mode,
-    dateKey: req.query.dateKey,
-    groupCode: req.query.group,
-    clientId: req.query.clientId,
-  });
-  res.json({ ok: true, ...board });
 });
 
-app.post('/api/leaderboard/:mode', (req, res) => {
-  const mode = String(req.params.mode || '').toLowerCase();
-  if (!VALID_LEADERBOARD_MODES.has(mode)) {
-    return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
+app.post('/api/leaderboard/:mode', async (req, res) => {
+  try {
+    const mode = String(req.params.mode || '').toLowerCase();
+    if (!VALID_LEADERBOARD_MODES.has(mode)) {
+      return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
+    }
+    const { dateKey, name, groupCode, score, tiebreaker, meta, clientId } = req.body || {};
+    const result = await leaderboardStore.submit({
+      mode,
+      dateKey,
+      name,
+      groupCode,
+      score,
+      tiebreaker,
+      meta,
+      clientId,
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('POST /api/leaderboard error:', err?.message || err);
+    res.status(500).json({ ok: false, error: 'Failed to submit score.' });
   }
-  const { dateKey, name, groupCode, score, tiebreaker, meta, clientId } = req.body || {};
-  const result = leaderboardStore.submit({
-    mode,
-    dateKey,
-    name,
-    groupCode,
-    score,
-    tiebreaker,
-    meta,
-    clientId,
-  });
-  res.json({ ok: true, ...result });
 });
 
 // Serve production Vite build when available
@@ -302,6 +313,33 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
+  socket.on('deepcut:guess', ({ managerId, guess } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.submitDeepCutGuess(room, socket.id, managerId, guess);
+    if (res.error) {
+      if (typeof cb === 'function') cb({ ok: false, ...res });
+      return;
+    }
+    replyOk(cb, res);
+  });
+
+  socket.on('deepcut:skip', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.skipDeepCutRound(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('deepcut:next', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.advanceDeepCutRound(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
   socket.on('room:reaction', ({ emoji, senderName } = {}) => {
     const room = getActiveRoom();
     if (!room || !emoji) return;
@@ -465,6 +503,7 @@ function shutdown() {
     try { activeTunnel.kill(); } catch {}
     activeTunnel = null;
   }
+  leaderboardStore.close().catch(() => {});
   httpServer.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500);
 }
@@ -472,9 +511,20 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-httpServer.listen(PORT, () => {
-  console.log(`HoopDuel server running on http://localhost:${PORT} (${PLAYERS.length} players loaded)`);
-  if (SHARE_MODE) {
-    startPublicTunnel(PORT);
+async function startServer() {
+  try {
+    await leaderboardStore.init();
+  } catch (err) {
+    console.warn('LeaderboardStore init error:', err?.message || err);
   }
-});
+  httpServer.listen(PORT, () => {
+    console.log(
+      `HoopDuel server running on http://localhost:${PORT} (${PLAYERS.length} players loaded, leaderboard=${leaderboardStore.storageMode})`
+    );
+    if (SHARE_MODE) {
+      startPublicTunnel(PORT);
+    }
+  });
+}
+
+startServer();

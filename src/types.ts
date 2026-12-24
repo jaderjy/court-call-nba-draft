@@ -6,7 +6,8 @@ export type DraftMode =
   | 'mystery-stats'
   | 'sealed-bid'
   | 'salary-cap'
-  | 'random-team-snake';
+  | 'random-team-snake'
+  | 'deep-cut-duel';
 
 export type RosterSize = 5 | 7;
 export type PositionMode = 'strict' | 'flex';
@@ -235,6 +236,87 @@ export interface SessionLeaderEntry {
   bestTeamOvr: number;
 }
 
+export interface DeepCutDuelPrompt {
+  id: string;
+  category: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+}
+
+export interface DeepCutDuelRoundEntry {
+  managerId: string;
+  managerName: string;
+  isBot: boolean;
+  valid: boolean;
+  reason: string | null;
+  player: PublicPlayer | null;
+  autocorrected?: boolean;
+  duplicatePick?: boolean;
+  points: number;
+  multiplier: number;
+  pickPct: number;
+  rarityTier: string;
+  rarityTone: string;
+  promptTitle?: string;
+  roundIdx?: number;
+}
+
+export interface DeepCutDuelPlayer {
+  id: string;
+  name: string;
+  isBot: boolean;
+  isYou: boolean;
+  totalPoints: number;
+  hits: number;
+  totalMultiplier: number;
+  comboOddsText: string;
+  locked: boolean;
+  triesLeft: number;
+  myRoundResult: DeepCutDuelRoundEntry | null;
+  history: DeepCutDuelRoundEntry[];
+}
+
+export interface DeepCutDuelReveal {
+  roundIdx: number;
+  prompt: DeepCutDuelPrompt;
+  entries: DeepCutDuelRoundEntry[];
+  bestDeepCut: {
+    id: string;
+    name: string;
+    team: string;
+    pos: string;
+    years?: string;
+    points: number;
+    multiplier: number;
+    pickPct: number;
+  } | null;
+}
+
+export interface DeepCutDuelStanding {
+  rank: number;
+  managerId: string;
+  name: string;
+  isBot: boolean;
+  totalPoints: number;
+  hits: number;
+  totalMultiplier: number;
+  comboOddsText: string;
+  history: DeepCutDuelRoundEntry[];
+}
+
+export interface DeepCutDuelState {
+  status: 'playing' | 'round-reveal' | 'finished';
+  roundIdx: number;
+  totalRounds: number;
+  timeLeft: number;
+  maxTime: number;
+  currentPrompt: DeepCutDuelPrompt | null;
+  players: DeepCutDuelPlayer[];
+  lastRoundReveal: DeepCutDuelReveal | null;
+  standings: DeepCutDuelStanding[];
+}
+
 export interface ReactionEvent {
   id: string;
   emoji: string;
@@ -441,6 +523,7 @@ export interface RoomState {
   auction: AuctionState | null;
   snake: SnakeState | null;
   salaryCap: SalaryCapState | null;
+  deepCut?: DeepCutDuelState | null;
   sessionLeaderboard: SessionLeaderEntry[];
   feed: FeedItem[];
   lastSoldBanner: LastSoldBanner | null;
@@ -521,6 +604,14 @@ export const MODE_META: Record<
     desc: 'Spin the NBA franchise wheel each turn and draft from that team. Includes 1 Wildcard re-spin!',
     inspiration: 'Franchise Wheel • Snake Order',
     accent: 'from-rose-500/20 to-pink-600/10 border-rose-500/40',
+  },
+  'deep-cut-duel': {
+    title: 'Deep Cut Duel (Live)',
+    short: 'Deep Cut Duel',
+    badge: 'LIVE 1v1',
+    desc: 'Race 2–6 players on the exact same 7 trivia prompts! Pure recall, secret lock-in & deeper cuts win.',
+    inspiration: '5,200+ Players • Pure Recall',
+    accent: 'from-violet-500/25 to-fuchsia-600/15 border-violet-500/45',
   },
 };
 

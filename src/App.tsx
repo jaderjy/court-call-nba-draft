@@ -12,6 +12,7 @@ import { RevealCeremony } from './components/RevealCeremony';
 import { ShowdownScreen } from './components/ShowdownScreen';
 import { ReactionOverlay } from './components/ReactionOverlay';
 import { DeepCutGame } from './components/DeepCutGame';
+import { DeepCutDuelStage } from './components/DeepCutDuelStage';
 import { DailyCapGame } from './components/DailyCapGame';
 import { LegalFooter, LegalPage } from './components/LegalFooter';
 
@@ -286,7 +287,15 @@ export default function App() {
 
       {!room && soloView === 'deep-cut' && (
         <>
-          <DeepCutGame onBackHome={() => navigateSolo('home')} />
+          <DeepCutGame
+            onBackHome={() => navigateSolo('home')}
+            onHostLiveDuel={() =>
+              handleCreateOnline(
+                (typeof localStorage !== 'undefined' && localStorage.getItem('cc_name')?.trim()) || 'Hooper',
+                'deep-cut-duel'
+              )
+            }
+          />
           <LegalFooter
             onOpenPrivacy={() => navigateSolo('privacy')}
             onOpenTerms={() => navigateSolo('terms')}
@@ -321,7 +330,33 @@ export default function App() {
         />
       )}
 
-      {room?.phase === 'drafting' && (
+      {room && room.phase !== 'lobby' && room.settings.mode === 'deep-cut-duel' && room.deepCut && (
+        <DeepCutDuelStage
+          room={room}
+          onGuess={async (managerId, guess) => {
+            const res = await emitAck<{
+              locked?: boolean;
+              valid?: boolean;
+              feedbackTone?: string;
+              feedbackTitle?: string;
+            }>('deepcut:guess', { managerId, guess });
+            return {
+              ok: res.ok,
+              error: res.error,
+              feedbackTone: (res as any).feedbackTone,
+              feedbackTitle: (res as any).feedbackTitle,
+              locked: res.locked,
+              valid: res.valid,
+            };
+          }}
+          onSkip={(managerId) => callAction('deepcut:skip', { managerId })}
+          onNextRound={() => callAction('deepcut:next')}
+          onRematch={() => callAction('room:rematch')}
+          onLeave={handleLeave}
+        />
+      )}
+
+      {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (
         <main className="mx-auto max-w-7xl px-4 py-5 pb-16">
           <div className="grid gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
@@ -394,7 +429,7 @@ export default function App() {
         </main>
       )}
 
-      {room?.phase === 'revealing' && (
+      {room?.phase === 'revealing' && room.settings.mode !== 'deep-cut-duel' && (
         <RevealCeremony
           room={room}
           onRevealNext={() => callAction('reveal:next')}
@@ -407,7 +442,7 @@ export default function App() {
         />
       )}
 
-      {room?.phase === 'showdown' && (
+      {room?.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel' && (
         <ShowdownScreen
           room={room}
           myVote={myVote}

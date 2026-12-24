@@ -9,6 +9,13 @@
 import { randomUUID } from 'node:crypto';
 import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, getPlayerById, getTeamInfo, shuffle } from '../shared/players.js';
 import {
+  ALL_NBA_DIRECTORY,
+  getDeepCutRoundPrompts,
+  resolveTypedPlayer,
+  evaluateDeepCutAnswer,
+  formatRarityOdds,
+} from '../shared/soloEngine.js';
+import {
   createEmptyRoster,
   findBestSlotIndex,
   findBlindSlotIndex,
@@ -196,6 +203,7 @@ export class RoomManager {
       auction: null, // active lot (open/blind/stats/sealed/leftover-deal/team-auction/draft-class-auction)
       snake: null, // active random-team snake state
       salaryCap: null, // active salary-cap builder state
+      deepCut: null, // active live multiplayer Deep Cut Duel state
       sessionStats: {}, // persists across rematches! nameLower -> { name, titles, draftsPlayed, totalVotes, bestTeamOvr }
       sessionRecordedForDraft: false,
       lastDraftWinnerKey: null,
@@ -415,6 +423,7 @@ export class RoomManager {
       'sealed-bid',
       'salary-cap',
       'random-team-snake',
+      'deep-cut-duel',
     ];
     const allowedPools = [
       'all-time',
@@ -440,6 +449,9 @@ export class RoomManager {
         } else if (prevMode === 'salary-cap') {
           room.settings.startingBudget = room.settings.rosterSize === 7 ? 30 : 20;
         }
+      }
+      if (patch.shotClockSeconds === undefined && patch.mode === 'deep-cut-duel' && prevMode !== 'deep-cut-duel') {
+        room.settings.shotClockSeconds = 25;
       }
     }
     if (patch.rosterSize !== undefined) {
@@ -591,6 +603,7 @@ export class RoomManager {
     room.auction = null;
     room.snake = null;
     room.salaryCap = null;
+    room.deepCut = null;
     room.sessionRecordedForDraft = false;
     room.lastDraftWinnerKey = null;
     room.lastSoldBanner = null;
@@ -624,7 +637,9 @@ export class RoomManager {
       'gold'
     );
 
-    if (room.settings.mode === 'random-team-snake') {
+    if (room.settings.mode === 'deep-cut-duel') {
+      this.initDeepCutDuel(room);
+    } else if (room.settings.mode === 'random-team-snake') {
       this.initSnakeDraft(room);
     } else if (room.settings.mode === 'salary-cap') {
       this.initSalaryCapDraft(room);
@@ -2329,6 +2344,463 @@ export class RoomManager {
     }, delay);
   }
 
+  // ====================== LIVE MULTIPLAYER DEEP CUT DUEL ======================
+
+  initDeepCutDuel(room) {
+    const prompts = getDeepCutRoundPrompts({
+      mode: 'endless',
+      seed: Math.floor(Math.random() * 1e9),
+    });
+    const maxTime = clamp(Math.round(Number(room.settings.shotClockSeconds) || 25), 10, 45);
+    const scores = {};
+    for (const m of room.managers) {
+      scores[m.id] = {
+        totalPoints: 0,
+        totalMultiplier: 1,
+        hits: 0,
+        usedPlayerIds: [],
+        history: [],
+      };
+    }
+
+    room.deepCut = {
+      status: 'playing',
+      prompts,
+      roundIdx: 0,
+      totalRounds: prompts.length,
+      timeLeft: maxTime,
+      maxTime,
+      roundAnswers: {},
+      scores,
+      lastRoundReveal: null,
+      standings: [],
+    };
+
+    this.addFeed(room, `LIVE DEEP CUT DUEL started! ${prompts.length} prompts • ${maxTime}s shot clock!`, 'gold');
+    this.startDeepCutRound(room, 0);
+  }
+
+  startDeepCutRound(room, roundIdx) {
+    const dc = room.deepCut;
+    if (!dc) return;
+    this.clearTimers(room);
+
+    dc.roundIdx = roundIdx;
+    dc.status = 'playing';
+    dc.timeLeft = dc.maxTime;
+    dc.lastRoundReveal = null;
+    dc.roundAnswers = {};
+
+    for (const m of room.managers) {
+      dc.roundAnswers[m.id] = {
+        locked: false,
+        triesLeft: 3,
+        triedWrongIds: [],
+        valid: false,
+        player: null,
+        points: 0,
+        multiplier: 0,
+        pickPct: 0,
+        rarityTier: '',
+        rarityTone: 'slate',
+        autocorrected: false,
+        duplicatePick: false,
+        reason: null,
+      };
+    }
+
+    const prompt = dc.prompts[roundIdx];
+    this.addFeed(room, `Prompt #${roundIdx + 1}: ${prompt.title}`, 'blue');
+
+    room.timers.clockInterval = setInterval(() => {
+      if (!room.deepCut || room.deepCut.status !== 'playing') return;
+      room.deepCut.timeLeft = Math.max(0, room.deepCut.timeLeft - 1);
+      if (room.deepCut.timeLeft <= 0) {
+        this.resolveDeepCutRound(room);
+      } else {
+        this.emit(room);
+      }
+    }, 1000);
+
+    this.scheduleDeepCutBots(room);
+    this.emit(room);
+  }
+
+  scheduleDeepCutBots(room) {
+    const dc = room.deepCut;
+    if (!dc || dc.status !== 'playing') return;
+    const prompt = dc.prompts[dc.roundIdx];
+    if (!prompt) return;
+
+    const bots = room.managers.filter((m) => m.isBot);
+    for (const bot of bots) {
+      const delay = Math.round(2500 + Math.random() * 6500);
+      this.scheduleBot(room, () => {
+        if (!room.deepCut || room.deepCut.status !== 'playing') return;
+        const ans = room.deepCut.roundAnswers[bot.id];
+        if (!ans || ans.locked) return;
+
+        // Small miss chance for realism
+        if (Math.random() < 0.12) {
+          this.skipDeepCutRound(room, null, bot.id);
+          return;
+        }
+
+        const score = room.deepCut.scores[bot.id];
+        const used = new Set(score?.usedPlayerIds || []);
+        const candidates = ALL_NBA_DIRECTORY.filter((p) => !used.has(p.id) && prompt.matches(p));
+        if (candidates.length === 0) {
+          this.skipDeepCutRound(room, null, bot.id);
+          return;
+        }
+
+        // Weight pick by bot personality
+        const ranked = [...candidates].sort((a, b) => {
+          const scoreA = (a.curated ? 100 : 0) + (a.ppg || 0) * 3 + (a.allStars || 0) * 15;
+          const scoreB = (b.curated ? 100 : 0) + (b.ppg || 0) * 3 + (b.allStars || 0) * 15;
+          return scoreB - scoreA;
+        });
+
+        let poolSlice = ranked;
+        if (bot.botPersonality === 'star-chaser') {
+          poolSlice = ranked.slice(0, Math.max(5, Math.floor(ranked.length * 0.2)));
+        } else if (bot.botPersonality === 'value-sniper') {
+          const start = Math.floor(ranked.length * 0.35);
+          poolSlice = ranked.slice(start, Math.max(start + 5, Math.floor(ranked.length * 0.85)));
+        } else {
+          const start = Math.floor(ranked.length * 0.1);
+          poolSlice = ranked.slice(start, Math.max(start + 8, Math.floor(ranked.length * 0.55)));
+        }
+        const pick = poolSlice[Math.floor(Math.random() * poolSlice.length)] || ranked[0];
+        this.submitDeepCutGuess(room, null, bot.id, pick.name);
+      }, delay);
+    }
+  }
+
+  submitDeepCutGuess(room, socketId, managerId, rawGuess) {
+    const dc = room.deepCut;
+    if (!dc || dc.status !== 'playing') return { error: 'Round is not accepting answers.' };
+
+    const mgr = managerId
+      ? room.managers.find((m) => m.id === managerId)
+      : room.managers.find((m) => m.socketId === socketId && !m.isBot);
+    if (!mgr) return { error: 'Player not found.' };
+
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only answer for yourself.' };
+    }
+
+    const ans = dc.roundAnswers[mgr.id];
+    const score = dc.scores[mgr.id];
+    if (!ans || !score) return { error: 'Player state unavailable.' };
+    if (ans.locked) return { error: 'Your answer is already locked in!' };
+
+    const prompt = dc.prompts[dc.roundIdx];
+    const raw = String(rawGuess || '').trim();
+    if (!raw) return { error: 'Type a player name first!', feedbackTone: 'amber', feedbackTitle: 'Empty Guess' };
+
+    const resolved = resolveTypedPlayer(raw, [...score.usedPlayerIds, ...ans.triedWrongIds]);
+
+    if (resolved.status === 'not-found') {
+      return {
+        error: `Couldn't find "${raw}" in the ${ALL_NBA_DIRECTORY.length.toLocaleString('en-US')}-player database. Check spelling (no try used!).`,
+        feedbackTone: 'amber',
+        feedbackTitle: 'Not Recognized',
+      };
+    }
+
+    if (resolved.status === 'ambiguous') {
+      return {
+        error: `There are ${resolved.count} players with that last name — type their full name! (No try used.)`,
+        feedbackTone: 'amber',
+        feedbackTitle: 'Full Name Needed',
+      };
+    }
+
+    if (resolved.status === 'duplicate' && resolved.player) {
+      return {
+        error: `You already used ${resolved.player.name}. Try someone else! (No try used.)`,
+        feedbackTone: 'amber',
+        feedbackTitle: 'Already Used',
+      };
+    }
+
+    const player = resolved.player;
+    if (!player) {
+      return { error: 'Player not found.', feedbackTone: 'amber', feedbackTitle: 'Not Recognized' };
+    }
+
+    const evalRes = evaluateDeepCutAnswer(prompt, player.id, score.usedPlayerIds);
+
+    if (evalRes.valid) {
+      ans.locked = true;
+      ans.valid = true;
+      ans.player = evalRes.player;
+      ans.points = evalRes.points;
+      ans.multiplier = evalRes.multiplier;
+      ans.pickPct = evalRes.pickPct;
+      ans.rarityTier = evalRes.rarityTier;
+      ans.rarityTone = evalRes.rarityTone;
+      ans.autocorrected = Boolean(resolved.autocorrected);
+      ans.reason = null;
+
+      score.usedPlayerIds.push(evalRes.player.id);
+      score.totalPoints += evalRes.points;
+      score.hits += 1;
+      score.totalMultiplier *= Math.max(1, evalRes.multiplier);
+
+      this.addFeed(room, `🔒 ${mgr.name} locked in a pick!`, 'emerald');
+
+      if (room.managers.every((m) => dc.roundAnswers[m.id]?.locked)) {
+        this.resolveDeepCutRound(room);
+      } else {
+        this.emit(room);
+      }
+      return { ok: true, locked: true, valid: true };
+    }
+
+    // Wrong stat — costs 1 try!
+    ans.triesLeft = Math.max(0, ans.triesLeft - 1);
+    ans.triedWrongIds.push(player.id);
+    const autoNote = resolved.autocorrected ? ` (matched "${player.name}")` : '';
+
+    if (ans.triesLeft > 0) {
+      this.emit(room);
+      return {
+        error: `${evalRes.reason}${autoNote} ${ans.triesLeft} ${ans.triesLeft === 1 ? 'try' : 'tries'} left!`,
+        feedbackTone: 'red',
+        feedbackTitle: 'Incorrect!',
+        triesLeft: ans.triesLeft,
+      };
+    }
+
+    // Out of tries — lock as miss
+    ans.locked = true;
+    ans.valid = false;
+    ans.player = evalRes.player;
+    ans.points = 0;
+    ans.multiplier = 0;
+    ans.pickPct = 0;
+    ans.rarityTier = 'INCORRECT';
+    ans.rarityTone = 'red';
+    ans.autocorrected = Boolean(resolved.autocorrected);
+    ans.reason = `${evalRes.reason}${autoNote}`;
+
+    this.addFeed(room, `${mgr.name} struck out on prompt #${dc.roundIdx + 1}.`, 'red');
+
+    if (room.managers.every((m) => dc.roundAnswers[m.id]?.locked)) {
+      this.resolveDeepCutRound(room);
+    } else {
+      this.emit(room);
+    }
+    return { ok: true, locked: true, valid: false };
+  }
+
+  skipDeepCutRound(room, socketId, managerId) {
+    const dc = room.deepCut;
+    if (!dc || dc.status !== 'playing') return { error: 'Round is not active.' };
+
+    const mgr = managerId
+      ? room.managers.find((m) => m.id === managerId)
+      : room.managers.find((m) => m.socketId === socketId && !m.isBot);
+    if (!mgr) return { error: 'Player not found.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'Not allowed.' };
+    }
+
+    const ans = dc.roundAnswers[mgr.id];
+    if (!ans || ans.locked) return { ok: true };
+
+    ans.locked = true;
+    ans.valid = false;
+    ans.points = 0;
+    ans.multiplier = 0;
+    ans.pickPct = 0;
+    ans.rarityTier = 'SKIPPED';
+    ans.rarityTone = 'red';
+    ans.reason = 'Skipped prompt.';
+
+    this.addFeed(room, `${mgr.name} skipped prompt #${dc.roundIdx + 1}.`, 'neutral');
+
+    if (room.managers.every((m) => dc.roundAnswers[m.id]?.locked)) {
+      this.resolveDeepCutRound(room);
+    } else {
+      this.emit(room);
+    }
+    return { ok: true };
+  }
+
+  resolveDeepCutRound(room) {
+    const dc = room.deepCut;
+    if (!dc || dc.status !== 'playing') return;
+    this.clearTimers(room);
+
+    const prompt = dc.prompts[dc.roundIdx];
+    const pickCounts = {};
+
+    for (const m of room.managers) {
+      const ans = dc.roundAnswers[m.id];
+      if (!ans.locked) {
+        ans.locked = true;
+        ans.valid = false;
+        ans.points = 0;
+        ans.multiplier = 0;
+        ans.pickPct = 0;
+        ans.rarityTier = 'TIMEOUT';
+        ans.rarityTone = 'red';
+        ans.reason = 'Time expired — no answer locked in!';
+      }
+      if (ans.valid && ans.player?.id) {
+        pickCounts[ans.player.id] = (pickCounts[ans.player.id] || 0) + 1;
+      }
+    }
+
+    const entries = room.managers.map((m) => {
+      const ans = dc.roundAnswers[m.id];
+      const duplicatePick = Boolean(ans.valid && ans.player?.id && pickCounts[ans.player.id] > 1);
+      ans.duplicatePick = duplicatePick;
+
+      const entry = {
+        managerId: m.id,
+        managerName: m.name,
+        isBot: m.isBot,
+        valid: ans.valid,
+        reason: ans.reason,
+        player: ans.player,
+        autocorrected: Boolean(ans.autocorrected),
+        duplicatePick,
+        points: ans.points,
+        multiplier: ans.multiplier,
+        pickPct: ans.pickPct,
+        rarityTier: ans.rarityTier,
+        rarityTone: ans.rarityTone,
+        promptTitle: prompt.title,
+        roundIdx: dc.roundIdx,
+      };
+      dc.scores[m.id].history.push(entry);
+      return entry;
+    });
+
+    entries.sort((a, b) => b.points - a.points || b.multiplier - a.multiplier);
+
+    const bestDeepCut = evaluateDeepCutAnswer(prompt, null, []).bestDeepCut;
+    dc.lastRoundReveal = {
+      roundIdx: dc.roundIdx,
+      prompt: {
+        id: prompt.id,
+        category: prompt.category,
+        title: prompt.title,
+        subtitle: prompt.subtitle,
+        badge: prompt.badge,
+      },
+      entries,
+      bestDeepCut,
+    };
+
+    const topWinner = entries.find((e) => e.valid);
+    if (topWinner) {
+      this.addFeed(
+        room,
+        `Round ${dc.roundIdx + 1} winner: ${topWinner.managerName} with ${topWinner.player.name} (+${topWinner.points} pts)!`,
+        'gold'
+      );
+    } else {
+      this.addFeed(room, `Round ${dc.roundIdx + 1}: Nobody hit ${prompt.title}!`, 'red');
+    }
+
+    dc.status = 'round-reveal';
+    dc.timeLeft = 7;
+
+    room.timers.clockInterval = setInterval(() => {
+      if (!room.deepCut || room.deepCut.status !== 'round-reveal') return;
+      room.deepCut.timeLeft = Math.max(0, room.deepCut.timeLeft - 1);
+      if (room.deepCut.timeLeft <= 0) {
+        this.advanceDeepCutRound(room, room.hostSocketId, true);
+      } else {
+        this.emit(room);
+      }
+    }, 1000);
+
+    this.emit(room);
+  }
+
+  advanceDeepCutRound(room, _socketId, _isAuto = false) {
+    const dc = room.deepCut;
+    if (!dc || dc.status !== 'round-reveal') return { error: 'Not waiting for next round.' };
+    this.clearTimers(room);
+
+    if (dc.roundIdx + 1 < dc.totalRounds) {
+      this.startDeepCutRound(room, dc.roundIdx + 1);
+    } else {
+      this.finishDeepCutDuel(room);
+    }
+    return { ok: true };
+  }
+
+  finishDeepCutDuel(room) {
+    const dc = room.deepCut;
+    if (!dc) return;
+    this.clearTimers(room);
+
+    const standings = room.managers
+      .map((m) => {
+        const s = dc.scores[m.id];
+        return {
+          managerId: m.id,
+          name: m.name,
+          isBot: m.isBot,
+          totalPoints: s.totalPoints,
+          hits: s.hits,
+          totalMultiplier: s.totalMultiplier,
+          comboOddsText: s.hits > 0 ? formatRarityOdds(s.totalMultiplier) : '—',
+          history: s.history,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.totalPoints - a.totalPoints ||
+          b.totalMultiplier - a.totalMultiplier ||
+          b.hits - a.hits
+      )
+      .map((st, idx) => ({ ...st, rank: idx + 1 }));
+
+    dc.standings = standings;
+    dc.status = 'finished';
+    dc.timeLeft = 0;
+    room.phase = 'showdown';
+
+    // Record into Room Leaderboard so rematches track Deep Cut Duel wins!
+    if (!room.sessionRecordedForDraft && standings.length > 0) {
+      room.sessionRecordedForDraft = true;
+      const champId = standings[0].managerId;
+      for (const st of standings) {
+        const key = st.name.toLowerCase();
+        if (!room.sessionStats[key]) {
+          room.sessionStats[key] = {
+            name: st.name,
+            titles: 0,
+            draftsPlayed: 0,
+            totalVotes: 0,
+            bestTeamOvr: 0,
+          };
+        }
+        room.sessionStats[key].draftsPlayed += 1;
+        if (st.managerId === champId) room.sessionStats[key].titles += 1;
+      }
+    }
+
+    const winner = standings[0];
+    if (winner) {
+      this.addFeed(
+        room,
+        `🏆 ${winner.name} wins Deep Cut Duel (${winner.totalPoints}/700 pts • ${winner.comboOddsText})!`,
+        'gold'
+      );
+    }
+
+    this.emit(room);
+  }
+
   // ====================== ROSTER SWAPPING, REVEAL, SHOWDOWN ======================
 
   swapRosterSlots(room, socketId, managerId, idxA, idxB) {
@@ -2471,6 +2943,7 @@ export class RoomManager {
     room.auction = null;
     room.snake = null;
     room.salaryCap = null;
+    room.deepCut = null;
     room.lastSoldBanner = null;
     room.revealQueue = [];
     room.revealedHistory = [];
@@ -2533,7 +3006,9 @@ export class RoomManager {
         };
       });
 
-      const showMetrics = room.phase === 'showdown' || (!isBlindLikeMode(room.settings.mode) && room.phase !== 'lobby');
+      const showMetrics =
+        room.settings.mode !== 'deep-cut-duel' &&
+        (room.phase === 'showdown' || (!isBlindLikeMode(room.settings.mode) && room.phase !== 'lobby'));
       const metrics = showMetrics ? calculateTeamMetrics(m.roster, room.settings.oopPenaltyEnabled) : null;
 
       return {
@@ -2680,6 +3155,77 @@ export class RoomManager {
               return me ? me.capPicks || [] : [];
             })(),
           }
+        : null,
+      deepCut: room.deepCut
+        ? (() => {
+            const dc = room.deepCut;
+            const curr = dc.prompts[dc.roundIdx] || null;
+            return {
+              status: dc.status,
+              roundIdx: dc.roundIdx,
+              totalRounds: dc.totalRounds,
+              timeLeft: dc.timeLeft,
+              maxTime: dc.maxTime,
+              currentPrompt: curr
+                ? {
+                    id: curr.id,
+                    category: curr.category,
+                    title: curr.title,
+                    subtitle: curr.subtitle,
+                    badge: curr.badge,
+                  }
+                : null,
+              players: room.managers.map((m) => {
+                const isYou = room.playStyle === 'online' ? m.socketId === viewerSocketId : true;
+                const ans = dc.roundAnswers[m.id];
+                const sc = dc.scores[m.id] || {
+                  totalPoints: 0,
+                  hits: 0,
+                  totalMultiplier: 1,
+                  history: [],
+                };
+                // Never leak an opponent's pick while the round is still playing!
+                const canSeePick =
+                  dc.status !== 'playing' || (room.playStyle === 'online' && isYou && !m.isBot);
+                const myRoundResult =
+                  canSeePick && ans && ans.locked
+                    ? {
+                        managerId: m.id,
+                        managerName: m.name,
+                        isBot: m.isBot,
+                        valid: ans.valid,
+                        reason: ans.reason,
+                        player: ans.player,
+                        autocorrected: Boolean(ans.autocorrected),
+                        duplicatePick: Boolean(ans.duplicatePick),
+                        points: ans.points,
+                        multiplier: ans.multiplier,
+                        pickPct: ans.pickPct,
+                        rarityTier: ans.rarityTier,
+                        rarityTone: ans.rarityTone,
+                        promptTitle: curr?.title,
+                        roundIdx: dc.roundIdx,
+                      }
+                    : null;
+                return {
+                  id: m.id,
+                  name: m.name,
+                  isBot: m.isBot,
+                  isYou,
+                  totalPoints: sc.totalPoints,
+                  hits: sc.hits,
+                  totalMultiplier: sc.totalMultiplier,
+                  comboOddsText: sc.hits > 0 ? formatRarityOdds(sc.totalMultiplier) : '—',
+                  locked: Boolean(ans?.locked),
+                  triesLeft: ans?.triesLeft ?? 3,
+                  myRoundResult,
+                  history: sc.history || [],
+                };
+              }),
+              lastRoundReveal: dc.status === 'round-reveal' ? dc.lastRoundReveal : null,
+              standings: dc.status === 'finished' ? dc.standings : [],
+            };
+          })()
         : null,
       sessionLeaderboard: Object.values(room.sessionStats || {}).sort(
         (a, b) => b.titles - a.titles || b.bestTeamOvr - a.bestTeamOvr || b.draftsPlayed - a.draftsPlayed

@@ -38,6 +38,7 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'sealed-bid': Lock,
   'salary-cap': Wallet,
   'random-team-snake': Shuffle,
+  'deep-cut-duel': Sparkles,
 };
 
 function getSavedStreak(key: string, fallbackKey?: string) {
@@ -293,10 +294,10 @@ export function HomeScreen({
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="font-display text-2xl font-bold uppercase text-white">
-                8 Multiplayer Draft Modes
+                9 Multiplayer Modes
               </h2>
               <p className="text-xs text-slate-400">
-                Switch between all 8 modes anytime inside your room lobby.
+                Switch between all 9 draft &amp; trivia duel modes anytime inside your room lobby.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">

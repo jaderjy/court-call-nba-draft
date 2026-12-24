@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import { hashDateSeed, mulberry32 } from '../shared/players.js';
+
+const { Pool } = pg;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -121,11 +124,77 @@ function buildSeededEntries(mode, dateKey) {
 }
 
 export class LeaderboardStore {
-  constructor() {
-    // Map structure: { [mode]: { [dateKey]: { [scopeKey]: Array<Entry> } } }
-    // where scopeKey === '' for Global, or uppercase group code for Friends Group
+  constructor({ databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '' } = {}) {
+    // Map structure for file/memory fallback:
+    // { [mode]: { [dateKey]: { [scopeKey]: Array<Entry> } } }
+    this.databaseUrl = String(databaseUrl || '').trim();
+    this.storageMode = 'file';
+    this.pool = null;
     this.data = {};
     this._load();
+  }
+
+  async init() {
+    if (!this.databaseUrl) {
+      this.storageMode = 'file';
+      return this.storageMode;
+    }
+
+    let pool = null;
+    try {
+      const isLocal = /localhost|127\.0\.0\.1/.test(this.databaseUrl);
+      pool = new Pool({
+        connectionString: this.databaseUrl,
+        max: 5,
+        ssl: isLocal ? false : { rejectUnauthorized: false },
+      });
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS daily_leaderboard_entries (
+          mode TEXT NOT NULL,
+          date_key TEXT NOT NULL,
+          scope_key TEXT NOT NULL DEFAULT '',
+          client_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          tiebreaker DOUBLE PRECISION NOT NULL DEFAULT 0,
+          meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_at BIGINT NOT NULL,
+          PRIMARY KEY (mode, date_key, scope_key, client_id)
+        );
+      `);
+
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_daily_lb_rank
+        ON daily_leaderboard_entries (mode, date_key, scope_key, score DESC, tiebreaker DESC, updated_at ASC);
+      `);
+
+      this.pool = pool;
+      this.storageMode = 'postgres';
+      console.log('LeaderboardStore connected to Postgres.');
+      return this.storageMode;
+    } catch (err) {
+      console.warn(
+        `LeaderboardStore Postgres init failed (${err?.message || err}); falling back to file/memory storage.`
+      );
+      if (pool) {
+        try {
+          await pool.end();
+        } catch {}
+      }
+      this.pool = null;
+      this.storageMode = 'file';
+      return this.storageMode;
+    }
+  }
+
+  async close() {
+    if (this.pool) {
+      try {
+        await this.pool.end();
+      } catch {}
+      this.pool = null;
+    }
   }
 
   _load() {
@@ -193,11 +262,9 @@ export class LeaderboardStore {
     return improved;
   }
 
-  _formatBoard(mode, dateKey, groupCode, clientId) {
-    const scopeKey = sanitizeGroupCode(groupCode);
+  _buildBoardPayload(mode, dateKey, scopeKey, clientId, rawEntries) {
     const cleanClientId = clientId ? sanitizeClientId(clientId) : '';
-    const bucket = this._getBucket(mode, dateKey, scopeKey);
-    const sorted = this._sortEntries(bucket);
+    const sorted = this._sortEntries(rawEntries);
     const totalEntries = sorted.length;
 
     let myRank = null;
@@ -230,6 +297,7 @@ export class LeaderboardStore {
       mode,
       dateKey,
       groupCode: scopeKey,
+      storage: this.storageMode,
       totalEntries,
       myRank,
       myEntry,
@@ -238,7 +306,90 @@ export class LeaderboardStore {
     };
   }
 
-  submit({ mode, dateKey, name, groupCode = '', score, tiebreaker = 0, meta = {}, clientId }) {
+  async _pgUpsertScope(mode, dateKey, scopeKey, candidate) {
+    const prevRes = await this.pool.query(
+      `SELECT score, tiebreaker FROM daily_leaderboard_entries
+       WHERE mode = $1 AND date_key = $2 AND scope_key = $3 AND client_id = $4`,
+      [mode, dateKey, scopeKey, candidate.clientId]
+    );
+
+    const prev = prevRes.rows[0] || null;
+    const improved =
+      !prev ||
+      candidate.score > Number(prev.score) ||
+      (candidate.score === Number(prev.score) && candidate.tiebreaker > Number(prev.tiebreaker || 0));
+
+    await this.pool.query(
+      `INSERT INTO daily_leaderboard_entries
+         (mode, date_key, scope_key, client_id, name, score, tiebreaker, meta, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+       ON CONFLICT (mode, date_key, scope_key, client_id) DO UPDATE SET
+         name = EXCLUDED.name,
+         score = CASE
+           WHEN EXCLUDED.score > daily_leaderboard_entries.score
+             OR (EXCLUDED.score = daily_leaderboard_entries.score AND EXCLUDED.tiebreaker > daily_leaderboard_entries.tiebreaker)
+           THEN EXCLUDED.score
+           ELSE daily_leaderboard_entries.score
+         END,
+         tiebreaker = CASE
+           WHEN EXCLUDED.score > daily_leaderboard_entries.score
+             OR (EXCLUDED.score = daily_leaderboard_entries.score AND EXCLUDED.tiebreaker > daily_leaderboard_entries.tiebreaker)
+           THEN EXCLUDED.tiebreaker
+           ELSE daily_leaderboard_entries.tiebreaker
+         END,
+         meta = CASE
+           WHEN EXCLUDED.score > daily_leaderboard_entries.score
+             OR (EXCLUDED.score = daily_leaderboard_entries.score AND EXCLUDED.tiebreaker > daily_leaderboard_entries.tiebreaker)
+           THEN EXCLUDED.meta
+           ELSE daily_leaderboard_entries.meta
+         END,
+         updated_at = CASE
+           WHEN EXCLUDED.score > daily_leaderboard_entries.score
+             OR (EXCLUDED.score = daily_leaderboard_entries.score AND EXCLUDED.tiebreaker > daily_leaderboard_entries.tiebreaker)
+           THEN EXCLUDED.updated_at
+           ELSE daily_leaderboard_entries.updated_at
+         END`,
+      [
+        mode,
+        dateKey,
+        scopeKey,
+        candidate.clientId,
+        candidate.name,
+        candidate.score,
+        candidate.tiebreaker,
+        JSON.stringify(candidate.meta || {}),
+        candidate.updatedAt,
+      ]
+    );
+
+    return improved;
+  }
+
+  async _pgGetEntries(mode, dateKey, scopeKey) {
+    const res = await this.pool.query(
+      `SELECT client_id, name, score, tiebreaker, meta, updated_at
+       FROM daily_leaderboard_entries
+       WHERE mode = $1 AND date_key = $2 AND scope_key = $3`,
+      [mode, dateKey, scopeKey]
+    );
+
+    const realRows = res.rows.map((r) => ({
+      clientId: r.client_id,
+      name: r.name,
+      score: Number(r.score),
+      tiebreaker: Number(r.tiebreaker || 0),
+      meta: r.meta && typeof r.meta === 'object' ? r.meta : {},
+      seeded: false,
+      updatedAt: Number(r.updated_at || 0),
+    }));
+
+    if (scopeKey === '') {
+      return [...buildSeededEntries(mode, dateKey), ...realRows];
+    }
+    return realRows;
+  }
+
+  async submit({ mode, dateKey, name, groupCode = '', score, tiebreaker = 0, meta = {}, clientId }) {
     const cleanDate = sanitizeDateKey(dateKey);
     const cleanName = sanitizeName(name);
     const cleanGroup = sanitizeGroupCode(groupCode);
@@ -257,15 +408,27 @@ export class LeaderboardStore {
       updatedAt: Date.now(),
     };
 
-    const improvedGlobal = this._upsertIntoScope(mode, cleanDate, '', entry);
+    let improvedGlobal = false;
     let improvedGroup = false;
-    if (cleanGroup) {
-      improvedGroup = this._upsertIntoScope(mode, cleanDate, cleanGroup, entry);
+    let board = null;
+
+    if (this.pool) {
+      improvedGlobal = await this._pgUpsertScope(mode, cleanDate, '', entry);
+      if (cleanGroup) {
+        improvedGroup = await this._pgUpsertScope(mode, cleanDate, cleanGroup, entry);
+      }
+      const entries = await this._pgGetEntries(mode, cleanDate, cleanGroup);
+      board = this._buildBoardPayload(mode, cleanDate, cleanGroup, cleanClientId, entries);
+    } else {
+      improvedGlobal = this._upsertIntoScope(mode, cleanDate, '', entry);
+      if (cleanGroup) {
+        improvedGroup = this._upsertIntoScope(mode, cleanDate, cleanGroup, entry);
+      }
+      this._save();
+      const bucket = this._getBucket(mode, cleanDate, cleanGroup);
+      board = this._buildBoardPayload(mode, cleanDate, cleanGroup, cleanClientId, bucket);
     }
 
-    this._save();
-
-    const board = this._formatBoard(mode, cleanDate, cleanGroup, cleanClientId);
     return {
       entry: board.myEntry || { ...entry, rank: board.myRank, isYou: true },
       improved: cleanGroup ? improvedGroup || improvedGlobal : improvedGlobal,
@@ -276,11 +439,18 @@ export class LeaderboardStore {
       groupCode: cleanGroup,
       dateKey: cleanDate,
       mode,
+      storage: this.storageMode,
     };
   }
 
-  getBoard({ mode, dateKey, groupCode = '', clientId = '' }) {
+  async getBoard({ mode, dateKey, groupCode = '', clientId = '' }) {
     const cleanDate = sanitizeDateKey(dateKey);
-    return this._formatBoard(mode, cleanDate, groupCode, clientId);
+    const cleanGroup = sanitizeGroupCode(groupCode);
+    if (this.pool) {
+      const entries = await this._pgGetEntries(mode, cleanDate, cleanGroup);
+      return this._buildBoardPayload(mode, cleanDate, cleanGroup, clientId, entries);
+    }
+    const bucket = this._getBucket(mode, cleanDate, cleanGroup);
+    return this._buildBoardPayload(mode, cleanDate, cleanGroup, clientId, bucket);
   }
 }

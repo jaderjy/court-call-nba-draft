@@ -15,6 +15,7 @@ import {
   Plus,
   ShieldAlert,
   Shuffle,
+  Sparkles,
   Trash2,
   Trophy,
   UserPlus,
@@ -53,6 +54,7 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'sealed-bid': Lock,
   'salary-cap': Wallet,
   'random-team-snake': Shuffle,
+  'deep-cut-duel': Sparkles,
 };
 
 export function LobbyScreen({
@@ -199,7 +201,47 @@ export function LobbyScreen({
             </div>
           </section>
 
-          {/* 2. Roster Format & Player Pool */}
+          {/* 2. Roster Format & Player Pool (hidden in Deep Cut Duel) */}
+          {s.mode === 'deep-cut-duel' ? (
+            <section className="rounded-3xl border border-violet-500/40 bg-gradient-to-br from-violet-950/35 via-[#111726] to-slate-950 p-5">
+              <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-violet-300">
+                <Sparkles className="h-4 w-4" /> Live 1v1 / Party Trivia Duel
+              </div>
+              <h2 className="font-display text-2xl font-bold uppercase text-white">
+                Deep Cut Duel Rules
+              </h2>
+              <p className="mt-1 text-sm text-slate-300">
+                Everyone races the exact same <strong>7 prompts</strong> from all <strong>5,200+ NBA players</strong>. No autocomplete list — pure ball knowledge with fuzzy typo autocorrect! Answers stay hidden until everyone locks in.
+              </p>
+              <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Shot Clock Timer per Prompt
+                  </span>
+                  <span className="font-mono-num text-xl font-extrabold text-amber-400">
+                    {s.shotClockSeconds}s
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {[15, 20, 25, 30].map((sec) => (
+                    <button
+                      key={sec}
+                      disabled={!isHost}
+                      onClick={() => onUpdateSettings({ shotClockSeconds: sec })}
+                      className={`rounded-xl border py-2 font-mono-num text-xs font-bold transition ${
+                        s.shotClockSeconds === sec
+                          ? 'border-violet-400 bg-violet-500/25 text-violet-200'
+                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'
+                      }`}
+                    >
+                      {sec}s
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          ) : (
+          <>
           <section className="grid gap-4 sm:grid-cols-2">
             {/* Roster Size */}
             <div className="rounded-3xl border border-slate-800 bg-[#111726]/90 p-5">
@@ -638,6 +680,8 @@ export function LobbyScreen({
               )}
             </div>
           </section>
+          </>
+          )}
         </div>
 
         {/* Right: Managers Panel & Tip Off */}
@@ -767,7 +811,7 @@ export function LobbyScreen({
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 py-4 font-display text-2xl font-bold uppercase tracking-wider text-slate-950 shadow-lg shadow-amber-500/25 transition hover:scale-[1.01] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="h-6 w-6 fill-slate-950" />
-                Tip Off Draft
+                {s.mode === 'deep-cut-duel' ? 'Tip Off Duel' : 'Tip Off Draft'}
               </button>
             ) : (
               <div className="mt-5 rounded-2xl border border-slate-700 bg-slate-950/70 p-4 text-center text-sm font-semibold text-slate-300">

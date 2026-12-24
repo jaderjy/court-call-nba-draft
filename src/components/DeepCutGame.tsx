@@ -92,7 +92,13 @@ function saveStats(stats: SavedDailyDeepCut) {
   } catch {}
 }
 
-export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
+export function DeepCutGame({
+  onBackHome,
+  onHostLiveDuel,
+}: {
+  onBackHome: () => void;
+  onHostLiveDuel?: () => void;
+}) {
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const challenge = useMemo(() => readChallengeFromUrl<DeepCutChallenge>(), []);
   const effectiveDateKey = challenge?.d && /^\d{4}-\d{2}-\d{2}$/.test(challenge.d) ? challenge.d : todayKey;
@@ -376,6 +382,15 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
 
           <div className="flex flex-col items-end gap-2">
             <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {onHostLiveDuel && (
+                <button
+                  type="button"
+                  onClick={onHostLiveDuel}
+                  className="flex items-center gap-1 rounded-xl border border-fuchsia-400/60 bg-gradient-to-r from-violet-500/30 to-fuchsia-500/30 px-2.5 py-1 text-[11px] font-extrabold text-fuchsia-100 transition hover:brightness-125"
+                >
+                  <Swords className="h-3.5 w-3.5" /> Live 1v1 Duel
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowLeaderboard((v) => !v)}
@@ -754,6 +769,15 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
             </div>
 
             <div className="flex flex-wrap gap-2.5 pt-2">
+              {onHostLiveDuel && (
+                <button
+                  type="button"
+                  onClick={onHostLiveDuel}
+                  className="flex flex-1 min-w-[165px] items-center justify-center gap-2 rounded-2xl border border-fuchsia-400/60 bg-fuchsia-500/20 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-fuchsia-100 shadow-lg transition hover:bg-fuchsia-500/30"
+                >
+                  <Swords className="h-4 w-4" /> Host Live 1v1 Duel
+                </button>
+              )}
               <button
                 type="button"
                 onClick={copyChallengeLink}

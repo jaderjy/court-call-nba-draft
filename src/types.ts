@@ -9,7 +9,7 @@ export type DraftMode =
   | 'random-team-snake'
   | 'deep-cut-duel';
 
-export type RosterSize = 5 | 7;
+export type RosterSize = 5 | 6 | 7 | 8 | 9 | 10;
 export type PositionMode = 'strict' | 'flex';
 export type PoolPreset =
   | 'all-time'
@@ -151,6 +151,7 @@ export interface RoomSettings {
   budgetRule: BudgetRule;
   shotClockSeconds: number;
   oopPenaltyEnabled: boolean;
+  minutesAllocationEnabled: boolean;
   injuriesEnabled: boolean;
   allowForceDump: boolean;
   powerUpsEnabled: boolean;

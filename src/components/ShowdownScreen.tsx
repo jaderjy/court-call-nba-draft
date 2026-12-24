@@ -42,7 +42,9 @@ export function ShowdownScreen({
   const drafters = room.managers.filter((m) => !m.isHostOnly);
   const showRatings = room.settings.showRatings !== false;
 
-  // Live Play-by-Play playback state (defaults to slow live play-by-play!)
+  // 2-stage broadcast state: Regular Season (for 3–6 player tournaments) -> Finals Series
+  const isTournament = Boolean(sim && sim.format === 'tournament' && (sim.matchups?.length || 0) > 0);
+  const [stage, setStage] = useState<'regular' | 'finals'>(() => (isTournament ? 'regular' : 'finals'));
   const [gameIdx, setGameIdx] = useState(0);
   const [playIdx, setPlayIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -53,33 +55,70 @@ export function ShowdownScreen({
 
   // Reset to live play-by-play whenever a new simulation runs
   useEffect(() => {
+    setStage(isTournament ? 'regular' : 'finals');
     setGameIdx(0);
     setPlayIdx(0);
     setIsPlaying(true);
     setGameEndedPause(false);
     setSeriesFinished(false);
-  }, [sim?.simulatedAt]);
+  }, [sim?.simulatedAt, isTournament]);
 
-  const games = sim?.series.games || [];
+  const regGames = sim?.matchups || [];
+  const finalsGames = sim?.series.games || [];
+  const games = stage === 'regular' ? regGames : finalsGames;
   const activeGame = games[gameIdx] || null;
   const plays = activeGame?.plays || [];
   const currentPlay = plays[Math.min(playIdx, Math.max(0, plays.length - 1))] || null;
   const isLastGame = gameIdx >= games.length - 1;
 
+  const activeTeamA = useMemo(() => {
+    if (!sim || !activeGame) return { id: '', name: '', ovr: 0 };
+    if (stage === 'regular') {
+      const st = sim.standings.find((x) => x.id === activeGame.teamAId);
+      return { id: activeGame.teamAId || '', name: activeGame.teamAName || st?.name || 'Team A', ovr: st?.ovr || 0 };
+    }
+    return sim.series.teamA;
+  }, [sim, activeGame, stage]);
+
+  const activeTeamB = useMemo(() => {
+    if (!sim || !activeGame) return { id: '', name: '', ovr: 0 };
+    if (stage === 'regular') {
+      const st = sim.standings.find((x) => x.id === activeGame.teamBId);
+      return { id: activeGame.teamBId || '', name: activeGame.teamBName || st?.name || 'Team B', ovr: st?.ovr || 0 };
+    }
+    return sim.series.teamB;
+  }, [sim, activeGame, stage]);
+
   // Advance plays slowly like a real live broadcast
   useEffect(() => {
     if (!sim || !isPlaying || seriesFinished || !activeGame) return;
 
-    // If no play-by-play data exists, finish immediately
+    // If no play-by-play data exists, finish stage immediately
     if (plays.length === 0) {
-      setSeriesFinished(true);
-      setIsPlaying(false);
+      if (stage === 'regular') {
+        setStage('finals');
+        setGameIdx(0);
+        setPlayIdx(0);
+        setGameEndedPause(false);
+      } else {
+        setSeriesFinished(true);
+        setIsPlaying(false);
+      }
       return;
     }
 
-    // Intermission pause at end of a game before tipping off the next game
+    // Intermission pause at end of a game before tipping off the next game (or Finals!)
     if (gameEndedPause) {
       if (isLastGame) {
+        if (stage === 'regular') {
+          const nextTimer = setTimeout(() => {
+            setStage('finals');
+            setGameIdx(0);
+            setPlayIdx(0);
+            setGameEndedPause(false);
+          }, speed === 2 ? 1200 : 2400);
+          return () => clearTimeout(nextTimer);
+        }
         setSeriesFinished(true);
         setIsPlaying(false);
         return;
@@ -96,6 +135,8 @@ export function ShowdownScreen({
     const id = setTimeout(() => {
       if (playIdx < plays.length - 1) {
         setPlayIdx((p) => p + 1);
+      } else if (stage === 'regular') {
+        setGameEndedPause(true);
       } else if (isLastGame) {
         setSeriesFinished(true);
         setIsPlaying(false);
@@ -105,25 +146,67 @@ export function ShowdownScreen({
     }, delayMs);
 
     return () => clearTimeout(id);
-  }, [sim, isPlaying, seriesFinished, activeGame, plays.length, playIdx, gameEndedPause, isLastGame, speed]);
+  }, [sim, isPlaying, seriesFinished, activeGame, plays.length, playIdx, gameEndedPause, isLastGame, speed, stage]);
 
-  // Live series score counting ONLY completed games so far (spoiler-free!)
+  // Live Finals series score counting ONLY completed Finals games so far (spoiler-free!)
   const { liveWinsA, liveWinsB } = useMemo(() => {
-    if (!sim) return { liveWinsA: 0, liveWinsB: 0 };
+    if (!sim || stage === 'regular') return { liveWinsA: 0, liveWinsB: 0 };
     let wA = 0;
     let wB = 0;
-    const completedCount = seriesFinished ? games.length : gameEndedPause ? gameIdx + 1 : gameIdx;
-    for (let i = 0; i < completedCount && i < games.length; i++) {
-      if (games[i].winnerId === sim.series.teamA.id) wA += 1;
+    const completedCount = seriesFinished ? finalsGames.length : gameEndedPause ? gameIdx + 1 : gameIdx;
+    for (let i = 0; i < completedCount && i < finalsGames.length; i++) {
+      if (finalsGames[i].winnerId === sim.series.teamA.id) wA += 1;
       else wB += 1;
     }
     return { liveWinsA: wA, liveWinsB: wB };
-  }, [sim, games, gameIdx, gameEndedPause, seriesFinished]);
+  }, [sim, finalsGames, gameIdx, gameEndedPause, seriesFinished, stage]);
+
+  // Spoiler-free Regular Season standings calculated ONLY from completed regular-season games!
+  const completedRegCount = useMemo(() => {
+    if (!isTournament) return 0;
+    if (stage === 'finals' || seriesFinished) return regGames.length;
+    return gameEndedPause ? gameIdx + 1 : gameIdx;
+  }, [isTournament, stage, seriesFinished, regGames.length, gameEndedPause, gameIdx]);
+
+  const regularSeasonDone = !isTournament || stage === 'finals' || completedRegCount >= regGames.length;
+
+  const liveStandings = useMemo(() => {
+    if (!sim || !isTournament) return sim?.standings || [];
+    if (regularSeasonDone) return sim.standings;
+    const map = new Map(
+      sim.standings.map((s) => [s.id, { ...s, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0 }])
+    );
+    for (let i = 0; i < completedRegCount && i < regGames.length; i++) {
+      const gm = regGames[i];
+      const recA = map.get(gm.teamAId || '');
+      const recB = map.get(gm.teamBId || '');
+      if (recA && recB) {
+        recA.pointsFor += gm.scoreA;
+        recA.pointsAgainst += gm.scoreB;
+        recB.pointsFor += gm.scoreB;
+        recB.pointsAgainst += gm.scoreA;
+        if (gm.winnerId === recA.id) {
+          recA.wins += 1;
+          recB.losses += 1;
+        } else {
+          recB.wins += 1;
+          recA.losses += 1;
+        }
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        b.wins - a.wins ||
+        (b.pointsFor - (b.pointsAgainst ?? b.pointsFor)) -
+          (a.pointsFor - (a.pointsAgainst ?? a.pointsFor)) ||
+        b.ovr - a.ovr
+    );
+  }, [sim, isTournament, regularSeasonDone, completedRegCount, regGames]);
 
   const handleJumpGame = () => {
     if (!activeGame) return;
     setPlayIdx(Math.max(0, plays.length - 1));
-    if (isLastGame) {
+    if (stage === 'finals' && isLastGame) {
       setSeriesFinished(true);
       setIsPlaying(false);
       setGameEndedPause(false);
@@ -133,8 +216,22 @@ export function ShowdownScreen({
     }
   };
 
+  const handleSkipRegularSeason = () => {
+    if (!sim || !isTournament) return;
+    setStage('finals');
+    setGameIdx(0);
+    setPlayIdx(0);
+    setGameEndedPause(false);
+    setSeriesFinished(false);
+    setIsPlaying(true);
+  };
+
   const handleNextGame = () => {
     if (isLastGame) {
+      if (stage === 'regular') {
+        handleSkipRegularSeason();
+        return;
+      }
       setSeriesFinished(true);
       setIsPlaying(false);
       return;
@@ -147,9 +244,10 @@ export function ShowdownScreen({
 
   const handleJumpSeries = () => {
     if (!sim) return;
-    const lastG = Math.max(0, games.length - 1);
+    setStage('finals');
+    const lastG = Math.max(0, finalsGames.length - 1);
     setGameIdx(lastG);
-    setPlayIdx(Math.max(0, (games[lastG]?.plays?.length || 1) - 1));
+    setPlayIdx(Math.max(0, (finalsGames[lastG]?.plays?.length || 1) - 1));
     setGameEndedPause(false);
     setSeriesFinished(true);
     setIsPlaying(false);
@@ -183,7 +281,9 @@ export function ShowdownScreen({
                 {!seriesFinished ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/50 bg-red-500/20 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-red-200">
                     <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" />
-                    Live Play-by-Play • Game {activeGame.game}
+                    {stage === 'regular'
+                      ? `Regular Season • Matchup ${gameIdx + 1}/${regGames.length}`
+                      : `Finals Live • Game ${activeGame.game}`}
                   </span>
                 ) : (
                   <span className="rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-emerald-300">
@@ -203,6 +303,15 @@ export function ShowdownScreen({
                     Vote below if you think a different team is actually better!
                   </p>
                 </>
+              ) : stage === 'regular' ? (
+                <>
+                  <h1 className="font-display text-3xl font-bold uppercase text-white sm:text-5xl">
+                    {activeTeamA.name} <span className="text-amber-400">vs</span> {activeTeamB.name}
+                  </h1>
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Round-Robin Regular Season • Top 2 Advance to {sim.formatLabel} Finals
+                  </p>
+                </>
               ) : (
                 <>
                   <h1 className="font-display text-3xl font-bold uppercase text-white sm:text-5xl">
@@ -211,7 +320,7 @@ export function ShowdownScreen({
                   <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
                     {sim.seriesLength === 1
                       ? 'Winner takes all'
-                      : `Series Score: ${sim.series.teamA.name} ${liveWinsA} — ${liveWinsB} ${sim.series.teamB.name}`}
+                      : `Finals Series Score: ${sim.series.teamA.name} ${liveWinsA} — ${liveWinsB} ${sim.series.teamB.name}`}
                   </p>
                 </>
               )}
@@ -298,11 +407,11 @@ export function ShowdownScreen({
               <div className="flex items-center justify-between gap-2 md:justify-end">
                 <div className="text-left md:text-right">
                   <div className="font-display text-2xl font-bold uppercase text-white sm:text-3xl">
-                    {sim.series.teamA.name}
+                    {activeTeamA.name}
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {showRatings ? `${sim.series.teamA.ovr} Team OVR` : 'Finalist'}
-                    {sim.seriesLength > 1 ? ` • ${liveWinsA}W` : ''}
+                    {showRatings && activeTeamA.ovr > 0 ? `${activeTeamA.ovr} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
+                    {stage === 'finals' && sim.seriesLength > 1 ? ` • ${liveWinsA}W` : ''}
                   </div>
                 </div>
                 <div
@@ -317,7 +426,7 @@ export function ShowdownScreen({
               {/* Center Clock & Status */}
               <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-900/90 px-4 py-2 text-center">
                 <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
-                  Game {activeGame.game} {activeGame.overtime ? '• OT' : ''}
+                  {stage === 'regular' ? `Matchup ${gameIdx + 1}` : `Game ${activeGame.game}`} {activeGame.overtime ? '• OT' : ''}
                 </div>
                 <div className="font-mono-num text-xl font-extrabold text-white">
                   {seriesFinished || gameEndedPause
@@ -339,11 +448,11 @@ export function ShowdownScreen({
                 </div>
                 <div className="text-right md:text-left">
                   <div className="font-display text-2xl font-bold uppercase text-white sm:text-3xl">
-                    {sim.series.teamB.name}
+                    {activeTeamB.name}
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {showRatings ? `${sim.series.teamB.ovr} Team OVR` : 'Finalist'}
-                    {sim.seriesLength > 1 ? ` • ${liveWinsB}W` : ''}
+                    {showRatings && activeTeamB.ovr > 0 ? `${activeTeamB.ovr} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
+                    {stage === 'finals' && sim.seriesLength > 1 ? ` • ${liveWinsB}W` : ''}
                   </div>
                 </div>
               </div>
@@ -371,7 +480,7 @@ export function ShowdownScreen({
                       onClick={handleJumpGame}
                       className="flex items-center gap-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-sky-200 hover:bg-sky-500/25"
                     >
-                      <SkipForward className="h-3.5 w-3.5" /> Jump Through Game
+                      <SkipForward className="h-3.5 w-3.5" /> Skip 1 Game
                     </button>
                   </>
                 ) : (
@@ -380,17 +489,33 @@ export function ShowdownScreen({
                     className="flex items-center gap-1.5 rounded-xl bg-emerald-400 px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-300"
                   >
                     <Play className="h-3.5 w-3.5" />
-                    {isLastGame ? 'Reveal Champion →' : `Tip Off Game ${activeGame.game + 1} →`}
+                    {isLastGame
+                      ? stage === 'regular'
+                        ? 'Start Finals →'
+                        : 'Reveal Champion →'
+                      : stage === 'regular'
+                      ? `Next Matchup (${gameIdx + 2}/${regGames.length}) →`
+                      : `Tip Off Game ${activeGame.game + 1} →`}
                   </button>
                 )}
 
-                <button
-                  onClick={handleJumpSeries}
-                  className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-200 hover:bg-amber-500/25"
-                >
-                  <FastForward className="h-3.5 w-3.5" />
-                  {sim.seriesLength === 1 ? 'Skip To Final' : 'Jump Through Whole Series'}
-                </button>
+                {stage === 'regular' ? (
+                  <button
+                    onClick={handleSkipRegularSeason}
+                    className="flex items-center gap-1.5 rounded-xl border border-[#F97316]/60 bg-[#F97316]/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-orange-200 hover:bg-[#F97316]/25"
+                  >
+                    <FastForward className="h-3.5 w-3.5" />
+                    Skip Regular Season → Start Finals
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleJumpSeries}
+                    className="flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-200 hover:bg-amber-500/25"
+                  >
+                    <FastForward className="h-3.5 w-3.5" />
+                    {sim.seriesLength === 1 ? 'Skip To Final' : 'Skip to End of Finals'}
+                  </button>
+                )}
               </div>
             )}
 
@@ -485,12 +610,12 @@ export function ShowdownScreen({
               ) : (
                 <div className="mt-3 grid gap-3 lg:grid-cols-2">
                   {([
-                    { id: sim.series.teamA.id, name: sim.series.teamA.name, rows: activeGame.boxScoreA || [] },
-                    { id: sim.series.teamB.id, name: sim.series.teamB.name, rows: activeGame.boxScoreB || [] },
+                    { id: activeTeamA.id, name: activeTeamA.name, rows: activeGame.boxScoreA || [] },
+                    { id: activeTeamB.id, name: activeTeamB.name, rows: activeGame.boxScoreB || [] },
                   ] as { id: string; name: string; rows: BoxScoreRow[] }[]).map((tbl) => (
                     <div key={tbl.id} className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90 p-2.5">
                       <div className="mb-1.5 font-display text-sm font-bold uppercase text-amber-300">
-                        {tbl.name} — Game {activeGame.game} Box Score
+                        {tbl.name} — {stage === 'regular' ? `Matchup ${gameIdx + 1}` : `Game ${activeGame.game}`} Box Score
                       </div>
                       <table className="w-full text-left text-[11px]">
                         <thead>
@@ -588,7 +713,6 @@ export function ShowdownScreen({
             {games.map((g, idx) => {
               const isRevealed = seriesFinished || idx < gameIdx || (idx === gameIdx && gameEndedPause);
               const isLive = !seriesFinished && idx === gameIdx && !gameEndedPause;
-              const aWon = g.winnerId === sim.series.teamA.id;
               return (
                 <button
                   key={g.game}
@@ -610,16 +734,21 @@ export function ShowdownScreen({
                   }`}
                 >
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {sim.seriesLength === 1 ? 'Final Score' : `Game ${g.game}`} {isLive ? '• LIVE' : g.overtime && isRevealed ? '(OT)' : ''}
+                    {stage === 'regular'
+                      ? `Matchup ${idx + 1}`
+                      : sim.seriesLength === 1
+                      ? 'Final Score'
+                      : `Game ${g.game}`}{' '}
+                    {isLive ? '• LIVE' : g.overtime && isRevealed ? '(OT)' : ''}
                   </div>
                   {isRevealed ? (
                     <div className="mt-1 space-y-0.5 font-mono-num text-xs">
-                      <div className={`flex justify-between ${aWon ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
-                        <span className="truncate pr-1">{sim.series.teamA.name}</span>
+                      <div className={`flex justify-between ${g.winnerId === (stage === 'regular' ? g.teamAId : sim.series.teamA.id) ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
+                        <span className="truncate pr-1">{stage === 'regular' ? g.teamAName : sim.series.teamA.name}</span>
                         <span>{g.scoreA}</span>
                       </div>
-                      <div className={`flex justify-between ${!aWon ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
-                        <span className="truncate pr-1">{sim.series.teamB.name}</span>
+                      <div className={`flex justify-between ${g.winnerId === (stage === 'regular' ? g.teamBId : sim.series.teamB.id) ? 'font-extrabold text-amber-300' : 'text-slate-400'}`}>
+                        <span className="truncate pr-1">{stage === 'regular' ? g.teamBName : sim.series.teamB.name}</span>
                         <span>{g.scoreB}</span>
                       </div>
                     </div>
@@ -637,15 +766,15 @@ export function ShowdownScreen({
         </div>
       )}
 
-      {/* Round-Robin Tournament Standings & Results (3–6 Players) */}
+      {/* Round-Robin Tournament Standings & Results (3–6 Players, Spoiler-Free!) */}
       {sim && sim.format === 'tournament' && sim.standings.length > 2 && (
         <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl font-bold uppercase text-white">
-              Round-Robin Standings
+              {regularSeasonDone ? 'Final Round-Robin Standings' : `Live Round-Robin Standings (${completedRegCount}/${regGames.length})`}
             </h2>
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-              Top 2 Advance To Finals
+              {regularSeasonDone ? 'Top 2 Advanced To Finals' : 'Top 2 Advance To Finals'}
             </span>
           </div>
           <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/75">
@@ -660,14 +789,14 @@ export function ShowdownScreen({
                 </tr>
               </thead>
               <tbody>
-                {sim.standings.map((st, idx) => {
+                {liveStandings.map((st, idx) => {
                   const ptDiff = st.pointsFor - (st.pointsAgainst ?? st.pointsFor);
                   return (
                     <tr key={st.id} className="border-b border-slate-900/80 last:border-0">
                       <td className="px-3 py-2.5 font-mono-num font-bold text-slate-400">#{idx + 1}</td>
                       <td className="px-3 py-2.5 font-bold text-white">
                         {st.name}
-                        {idx < 2 && (
+                        {regularSeasonDone && idx < 2 && (
                           <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-amber-300">
                             Finals
                           </span>
@@ -692,22 +821,32 @@ export function ShowdownScreen({
           </div>
           {sim.matchups && sim.matchups.length > 0 && (
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {sim.matchups.map((gm) => (
-                <div
-                  key={`rr_${gm.game}`}
-                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/65 px-3 py-2 text-xs"
-                >
-                  <span className={gm.winnerId === gm.teamAId ? 'font-bold text-amber-300' : 'text-slate-400'}>
-                    {gm.teamAName} {gm.scoreA}
-                  </span>
-                  <span className="text-[10px] font-bold uppercase text-slate-600">
-                    {gm.overtime ? 'OT' : 'vs'}
-                  </span>
-                  <span className={gm.winnerId === gm.teamBId ? 'font-bold text-amber-300' : 'text-slate-400'}>
-                    {gm.scoreB} {gm.teamBName}
-                  </span>
-                </div>
-              ))}
+              {sim.matchups.map((gm, idx) => {
+                const done = regularSeasonDone || idx < completedRegCount;
+                const liveNow = !regularSeasonDone && stage === 'regular' && idx === gameIdx && !gameEndedPause;
+                return (
+                  <div
+                    key={`rr_${gm.game}`}
+                    className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
+                      liveNow
+                        ? 'border-red-500/50 bg-red-950/25'
+                        : done
+                        ? 'border-slate-800 bg-slate-950/65'
+                        : 'border-slate-800/60 bg-slate-950/35 opacity-60'
+                    }`}
+                  >
+                    <span className={done && gm.winnerId === gm.teamAId ? 'font-bold text-amber-300' : 'text-slate-400'}>
+                      {gm.teamAName} {done ? gm.scoreA : ''}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase text-slate-500">
+                      {liveNow ? 'LIVE' : done ? (gm.overtime ? 'OT' : 'FINAL') : 'vs'}
+                    </span>
+                    <span className={done && gm.winnerId === gm.teamBId ? 'font-bold text-amber-300' : 'text-slate-400'}>
+                      {done ? `${gm.scoreB} ` : ''}{gm.teamBName}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

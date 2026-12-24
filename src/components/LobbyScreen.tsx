@@ -3,6 +3,7 @@ import {
   Bot,
   Calendar,
   Check,
+  Clock,
   Copy,
   Crown,
   Disc3,
@@ -244,29 +245,30 @@ export function LobbyScreen({
             {/* Roster Size */}
             <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
               <h2 className="mb-3 font-display text-xl font-bold uppercase text-white">
-                2. Roster Size
+                2. Roster Size (5–10)
               </h2>
-              <div className="grid grid-cols-2 gap-2.5">
-                {[
-                  { val: 5 as const, label: '5 Players', sub: 'Starting Five' },
-                  { val: 7 as const, label: '7 Players', sub: '5 + 6th Man & Bench' },
-                ].map((opt) => (
-                  <button
-                    key={opt.val}
-                    disabled={!isHost}
-                    onClick={() => onUpdateSettings({ rosterSize: opt.val })}
-                    className={`rounded-2xl border p-3.5 text-left transition ${
-                      s.rosterSize === opt.val
-                        ? 'border-amber-400 bg-amber-500/15'
-                        : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
-                    }`}
-                  >
-                    <div className="font-display text-xl font-bold uppercase text-white">
-                      {opt.label}
-                    </div>
-                    <div className="text-[11px] font-medium text-slate-400">{opt.sub}</div>
-                  </button>
-                ))}
+              <div className="grid grid-cols-3 gap-2">
+                {([5, 6, 7, 8, 9, 10] as const).map((val) => {
+                  const bench = val - 5;
+                  const sub = bench === 0 ? 'Starting 5' : `5 + ${bench} Bench`;
+                  return (
+                    <button
+                      key={val}
+                      disabled={!isHost}
+                      onClick={() => onUpdateSettings({ rosterSize: val })}
+                      className={`rounded-xl border p-2.5 text-left transition ${
+                        s.rosterSize === val
+                          ? 'border-amber-400 bg-amber-500/15'
+                          : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="font-display text-lg font-bold uppercase leading-tight text-white">
+                        {val} Players
+                      </div>
+                      <div className="text-[10px] font-medium text-slate-400">{sub}</div>
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="mt-3">
@@ -332,43 +334,69 @@ export function LobbyScreen({
 
             <div className="grid gap-4 sm:grid-cols-2">
               {/* Starting Budget */}
-              {s.mode !== 'random-team-snake' && (
-                <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                      {s.mode === 'salary-cap' ? 'Salary Cap Limit' : 'Starting Budget'}
-                    </span>
-                    <span className="font-mono-num text-xl font-extrabold text-emerald-400">
-                      ${s.startingBudget}
-                    </span>
+              {s.mode !== 'random-team-snake' && (() => {
+                const recBudget = s.mode === 'salary-cap' ? s.rosterSize * 3 : s.rosterSize * 4;
+                const presets = Array.from(
+                  new Set([
+                    Math.max(10, recBudget - (s.mode === 'salary-cap' ? 3 : 6)),
+                    recBudget,
+                    recBudget + (s.mode === 'salary-cap' ? 3 : 6),
+                    recBudget + (s.mode === 'salary-cap' ? 6 : 12),
+                  ])
+                ).sort((a, b) => a - b);
+                return (
+                  <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                        {s.mode === 'salary-cap' ? 'Salary Cap Limit' : 'Starting Budget'}
+                      </span>
+                      <span className="font-mono-num text-xl font-extrabold text-emerald-400">
+                        ${s.startingBudget}
+                      </span>
+                    </div>
+                    <div className="mb-2 flex items-center justify-between text-[11px]">
+                      <span className="text-zinc-400">
+                        Recommended for {s.rosterSize}P:{' '}
+                        <strong className="font-mono-num text-emerald-300">${recBudget}</strong>
+                      </span>
+                      {s.startingBudget !== recBudget && isHost && (
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSettings({ startingBudget: recBudget })}
+                          className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/25"
+                        >
+                          Use ${recBudget}
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={80}
+                      disabled={!isHost}
+                      value={s.startingBudget}
+                      onChange={(e) => onUpdateSettings({ startingBudget: Number(e.target.value) })}
+                      className="w-full accent-emerald-400"
+                    />
+                    <div className="mt-2 flex gap-1.5">
+                      {presets.map((v) => (
+                        <button
+                          key={v}
+                          disabled={!isHost}
+                          onClick={() => onUpdateSettings({ startingBudget: v })}
+                          className={`flex-1 rounded-lg border py-1 font-mono-num text-[11px] font-bold transition ${
+                            s.startingBudget === v
+                              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                              : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'
+                          }`}
+                        >
+                          ${v}{v === recBudget ? '★' : ''}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min={10}
-                    max={50}
-                    disabled={!isHost}
-                    value={s.startingBudget}
-                    onChange={(e) => onUpdateSettings({ startingBudget: Number(e.target.value) })}
-                    className="w-full accent-emerald-400"
-                  />
-                  <div className="mt-2 flex gap-1.5">
-                    {(s.mode === 'salary-cap' ? [12, 15, 18, 21, 25] : [15, 20, 25, 30, 40]).map((v) => (
-                      <button
-                        key={v}
-                        disabled={!isHost}
-                        onClick={() => onUpdateSettings({ startingBudget: v })}
-                        className={`flex-1 rounded-lg border py-1 font-mono-num text-[11px] font-bold transition ${
-                          s.startingBudget === v
-                            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
-                            : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'
-                        }`}
-                      >
-                        ${v}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Shot Clock */}
               {s.mode !== 'random-team-snake' && s.mode !== 'salary-cap' && (
@@ -608,6 +636,34 @@ export function LobbyScreen({
                   }`}
                 >
                   {s.oopPenaltyEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Minutes Allocation Toggle */}
+              <button
+                disabled={!isHost}
+                onClick={() => onUpdateSettings({ minutesAllocationEnabled: s.minutesAllocationEnabled === false })}
+                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                  s.minutesAllocationEnabled !== false
+                    ? 'border-[#F97316]/50 bg-[#F97316]/10'
+                    : 'border-slate-800 bg-slate-950/65'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
+                    <Clock className={`h-4 w-4 ${s.minutesAllocationEnabled !== false ? 'text-[#F97316]' : 'text-slate-500'}`} />
+                    Minutes Allocation
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    ON lets you edit rotation minutes (heavy load &gt;38m adds fatigue). OFF uses balanced auto-rotations.
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                    s.minutesAllocationEnabled !== false ? 'bg-[#F97316] text-zinc-950' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {s.minutesAllocationEnabled !== false ? 'ON' : 'OFF'}
                 </span>
               </button>
 

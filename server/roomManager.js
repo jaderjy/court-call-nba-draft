@@ -16,6 +16,8 @@ import {
   formatRarityOdds,
 } from '../shared/soloEngine.js';
 import {
+  clampRosterSize,
+  getRecommendedBudget,
   createEmptyRoster,
   getDefaultMinutes,
   normalizeMinutesArray,
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS = {
   budgetRule: 'shorts-zero', // 'shorts-zero' | 'reserve-one'
   shotClockSeconds: 20, // 10 | 15 | 20 | 25 | 30
   oopPenaltyEnabled: true,
+  minutesAllocationEnabled: true,
   injuriesEnabled: false,
   allowForceDump: true, // Pay cash to force/dump the player onto an opponent's roster!
   powerUpsEnabled: true, // 1-per-game Re-Spin / Freeze / Blind Swap power-ups
@@ -398,8 +401,9 @@ export class RoomManager {
   createRoom({ hostSocketId, hostName, playStyle = 'online', initialSettings = {} }) {
     const code = generateRoomCode(this.rooms);
     const settings = { ...DEFAULT_SETTINGS, ...initialSettings };
-    if (settings.rosterSize === 7 && !initialSettings.startingBudget) {
-      settings.startingBudget = 30;
+    settings.rosterSize = clampRosterSize(settings.rosterSize);
+    if (!initialSettings.startingBudget) {
+      settings.startingBudget = getRecommendedBudget(settings.rosterSize, settings.mode);
     }
 
     const room = {
@@ -664,10 +668,8 @@ export class RoomManager {
         room.settings.hostMode = 'auto';
       }
       if (patch.startingBudget === undefined && patch.mode !== prevMode) {
-        if (patch.mode === 'salary-cap') {
-          room.settings.startingBudget = room.settings.rosterSize === 7 ? 21 : 15;
-        } else if (prevMode === 'salary-cap') {
-          room.settings.startingBudget = room.settings.rosterSize === 7 ? 30 : 20;
+        if (patch.mode === 'salary-cap' || prevMode === 'salary-cap') {
+          room.settings.startingBudget = getRecommendedBudget(room.settings.rosterSize, room.settings.mode);
         }
       }
       if (patch.shotClockSeconds === undefined && patch.mode === 'deep-cut-duel' && prevMode !== 'deep-cut-duel') {
@@ -675,12 +677,9 @@ export class RoomManager {
       }
     }
     if (patch.rosterSize !== undefined) {
-      room.settings.rosterSize = Number(patch.rosterSize) === 7 ? 7 : 5;
+      room.settings.rosterSize = clampRosterSize(patch.rosterSize);
       if (prevRoster !== room.settings.rosterSize && patch.startingBudget === undefined) {
-        room.settings.startingBudget =
-          room.settings.mode === 'salary-cap'
-            ? (room.settings.rosterSize === 7 ? 21 : 15)
-            : (room.settings.rosterSize === 7 ? 30 : 20);
+        room.settings.startingBudget = getRecommendedBudget(room.settings.rosterSize, room.settings.mode);
       }
     }
     if (patch.positionMode === 'strict' || patch.positionMode === 'flex') {
@@ -690,7 +689,7 @@ export class RoomManager {
       room.settings.poolPreset = patch.poolPreset;
     }
     if (patch.startingBudget !== undefined) {
-      room.settings.startingBudget = clamp(Math.round(Number(patch.startingBudget) || 20), 10, 100);
+      room.settings.startingBudget = clamp(Math.round(Number(patch.startingBudget) || 20), 10, 120);
     }
     if (patch.budgetRule === 'shorts-zero' || patch.budgetRule === 'reserve-one') {
       room.settings.budgetRule = patch.budgetRule;
@@ -700,6 +699,9 @@ export class RoomManager {
     }
     if (patch.oopPenaltyEnabled !== undefined) {
       room.settings.oopPenaltyEnabled = Boolean(patch.oopPenaltyEnabled);
+    }
+    if (patch.minutesAllocationEnabled !== undefined) {
+      room.settings.minutesAllocationEnabled = Boolean(patch.minutesAllocationEnabled);
     }
     if (patch.injuriesEnabled !== undefined) {
       room.settings.injuriesEnabled = Boolean(patch.injuriesEnabled);
@@ -1136,7 +1138,7 @@ export class RoomManager {
   // ====================== SALARY CAP BUILDER MODE ======================
   initSalaryCapDraft(room) {
     this.clearTimers(room);
-    const cap = room.settings.startingBudget || (room.settings.rosterSize === 7 ? 21 : 15);
+    const cap = room.settings.startingBudget || getRecommendedBudget(room.settings.rosterSize, 'salary-cap');
     const tiers = buildSalaryCapBoard(room.settings.poolPreset);
     room.salaryCap = {
       cap,
@@ -1389,6 +1391,9 @@ export class RoomManager {
   }
 
   setRosterMinutes(room, socketId, managerId, minutesBySlot) {
+    if (room.settings.minutesAllocationEnabled === false) {
+      return { error: 'Minutes allocation is disabled in this room.' };
+    }
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr) return { error: 'Manager not found.' };
     if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {

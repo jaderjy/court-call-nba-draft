@@ -119,7 +119,7 @@ export function TopBar({
             </span>
             {room.settings.mode !== 'deep-cut-duel' && (
               <span className="rounded-md border border-zinc-800 bg-[#121419] px-2.5 py-1 text-[11px] font-medium text-zinc-400">
-                {room.settings.rosterSize === 7 ? '7-Man' : '5-Man'} •{' '}
+                {room.settings.rosterSize}-Man •{' '}
                 {room.settings.positionMode === 'flex' ? 'G/G/F/F/C' : 'PG–C'}
               </span>
             )}

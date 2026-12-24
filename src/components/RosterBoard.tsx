@@ -22,20 +22,31 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
     setMinutesOpenFor(null);
   }, [room.phase, room.code]);
 
-  const defaultForRoster = (size: number) =>
-    size === 7 ? [38, 38, 38, 36, 36, 32, 22] : [42, 42, 42, 42, 42];
+  const defaultForRoster = (size: number) => {
+    switch (size) {
+      case 5: return [38, 38, 38, 38, 38];
+      case 6: return [41, 41, 40, 40, 40, 38];
+      case 7: return [38, 38, 36, 36, 36, 30, 26];
+      case 8: return [36, 36, 36, 34, 34, 24, 22, 18];
+      case 9: return [36, 35, 35, 34, 34, 22, 18, 14, 12];
+      case 10: return [35, 34, 34, 33, 33, 20, 17, 14, 12, 8];
+      default: return new Array(size).fill(Math.max(10, Math.round(240 / Math.max(1, size))));
+    }
+  };
+
+  const minutesEnabled = room.settings.minutesAllocationEnabled !== false;
 
   const getActiveMinutes = (m: ManagerState) => {
     if (draftMinutes[m.id] && draftMinutes[m.id].length === m.roster.length) {
       return draftMinutes[m.id];
     }
     const defs = defaultForRoster(m.roster.length);
-    return m.roster.map((s, idx) => s.minutes ?? defs[idx] ?? 36);
+    return m.roster.map((s, idx) => s.minutes ?? defs[idx] ?? 30);
   };
 
   const updateLocalMinute = (m: ManagerState, idx: number, val: number) => {
-    const isSeven = m.roster.length === 7;
-    const minLo = isSeven ? 0 : 24;
+    const hasBench = m.roster.length > 5;
+    const minLo = hasBench ? 0 : 24;
     const clamped = Math.max(minLo, Math.min(48, Math.round(val)));
     const next = [...getActiveMinutes(m)];
     next[idx] = clamped;
@@ -43,36 +54,50 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   };
 
   const applyPresetMinutes = (m: ManagerState, preset: 'tight' | 'balanced' | 'star-heavy') => {
-    const isSeven = m.roster.length === 7;
+    const size = m.roster.length;
+    const hasBench = size > 5;
     let next: number[];
-    if (isSeven) {
+    if (hasBench) {
       if (preset === 'balanced') {
-        next = [36, 36, 36, 34, 34, 34, 30];
+        const base = Math.floor(240 / size);
+        next = new Array(size).fill(base);
+        for (let i = 0; i < 240 - base * size; i++) next[i] += 1;
       } else if (preset === 'tight') {
-        next = [42, 42, 40, 40, 38, 28, 10];
+        const starters = [42, 42, 40, 40, 38];
+        const rem = Math.max(0, 240 - starters.reduce((s, v) => s + v, 0));
+        const benchCount = size - 5;
+        const bEach = Math.floor(rem / benchCount);
+        const bench = new Array(benchCount).fill(bEach);
+        for (let i = 0; i < rem - bEach * benchCount; i++) bench[i] += 1;
+        next = [...starters, ...bench];
       } else {
-        // Put highest-OVR player at 44, lowest at 12 (sum 240)
         const ranked = m.roster
           .map((s, idx) => ({ idx, ovr: s.pick?.player?.ovr ?? 80 }))
           .sort((a, b) => b.ovr - a.ovr);
-        const alloc = [44, 42, 38, 36, 36, 28, 16];
-        next = new Array(7).fill(34);
-        ranked.forEach((r, i) => {
-          next[r.idx] = alloc[i] ?? 24;
-        });
+        const raw = ranked.map((_, i) => (i === 0 ? 44 : i === 1 ? 42 : i < 5 ? 36 : Math.max(4, 24 - (i - 5) * 4)));
+        let total = raw.reduce((s, v) => s + v, 0);
+        let guard = 0;
+        while (total !== 240 && guard < 400) {
+          guard += 1;
+          const step = total < 240 ? 1 : -1;
+          for (let i = 0; i < raw.length && total !== 240; i++) {
+            const nxt = raw[i] + step;
+            if (nxt >= 0 && nxt <= 48) { raw[i] = nxt; total += step; }
+          }
+        }
+        next = new Array(size).fill(24);
+        ranked.forEach((r, i) => { next[r.idx] = raw[i]; });
       }
     } else {
-      if (preset === 'balanced') next = [42, 42, 42, 42, 42];
-      else if (preset === 'tight') next = [44, 44, 42, 40, 40];
+      if (preset === 'balanced') next = [38, 38, 38, 38, 38];
+      else if (preset === 'tight') next = [42, 42, 40, 38, 38];
       else {
         const ranked = m.roster
           .map((s, idx) => ({ idx, ovr: s.pick?.player?.ovr ?? 80 }))
           .sort((a, b) => b.ovr - a.ovr);
-        const alloc = [46, 44, 42, 38, 36];
-        next = new Array(5).fill(42);
-        ranked.forEach((r, i) => {
-          next[r.idx] = alloc[i] ?? 40;
-        });
+        const alloc = [46, 44, 40, 36, 34];
+        next = new Array(5).fill(38);
+        ranked.forEach((r, i) => { next[r.idx] = alloc[i] ?? 36; });
       }
     }
     setDraftMinutes((prev) => ({ ...prev, [m.id]: next }));
@@ -286,7 +311,8 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
               </div>
 
               <div className="flex items-center gap-1.5">
-                {onSetMinutes &&
+                {minutesEnabled &&
+                  onSetMinutes &&
                   canSwap &&
                   m.roster.some((s) => s.pick && !s.pick.player.isHidden) && (
                     <button
@@ -363,15 +389,15 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
               )}
 
               {/* Playoff / Game Minutes Allocation Panel */}
-              {minutesOpenFor === m.id && onSetMinutes && canSwap && (() => {
+              {minutesEnabled && minutesOpenFor === m.id && onSetMinutes && canSwap && (() => {
                 const mins = getActiveMinutes(m);
                 const total = mins.reduce((s, v) => s + v, 0);
-                const isSeven = m.roster.length === 7;
+                const hasBench = m.roster.length > 5;
                 return (
                   <div className="mt-2 space-y-2 rounded-lg border border-zinc-700 bg-[#0D0F13] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
-                        Rotation Minutes {isSeven ? `(${total}/240)` : `(${total} total)`}
+                        Rotation Minutes {hasBench ? `(${total}/240)` : `(${total} total)`}
                       </span>
                       <div className="flex gap-1">
                         {(['tight', 'balanced', 'star-heavy'] as const).map((preset) => (
@@ -389,8 +415,9 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
 
                     <div className="space-y-1.5">
                       {m.roster.map((slot, idx) => {
-                        const val = mins[idx] ?? 36;
-                        const fatigued = val > 42;
+                        const val = mins[idx] ?? 30;
+                        const mildFatigue = val > 38 && val <= 42;
+                        const heavyFatigue = val > 42;
                         const label = slot.pick?.player?.isHidden
                           ? 'Mystery'
                           : slot.pick?.player?.name?.split(' ').slice(-1)[0] || slot.slotType;
@@ -404,14 +431,22 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                             </span>
                             <input
                               type="range"
-                              min={isSeven ? 0 : 24}
+                              min={hasBench ? 0 : 24}
                               max={48}
                               value={val}
                               onChange={(e) => updateLocalMinute(m, idx, Number(e.target.value))}
                               className="min-w-0 flex-1 accent-[#F97316]"
                             />
-                            <span className={`w-12 shrink-0 text-right font-mono-num font-bold ${fatigued ? 'text-amber-400' : 'text-zinc-200'}`}>
-                              {val}m{fatigued ? '!' : ''}
+                            <span
+                              className={`w-12 shrink-0 text-right font-mono-num font-bold ${
+                                heavyFatigue
+                                  ? 'text-rose-400'
+                                  : mildFatigue
+                                  ? 'text-amber-400'
+                                  : 'text-zinc-200'
+                              }`}
+                            >
+                              {val}m{heavyFatigue ? '!!' : mildFatigue ? '!' : ''}
                             </span>
                           </div>
                         );
@@ -420,7 +455,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
 
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span className="text-[10px] text-zinc-500">
-                        {isSeven ? 'Auto-balances to 240m. ' : ''}Over 42m adds fatigue (-0.4/m).
+                        {hasBench ? 'Auto-balances to 240m. ' : ''}&gt;38m adds fatigue (-1.4 at 42m, -8.0 at 48m).
                       </span>
                       <button
                         type="button"

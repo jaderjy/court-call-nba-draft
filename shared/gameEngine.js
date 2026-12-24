@@ -5,37 +5,66 @@ import { getPlayerInjuryRisk } from './players.js';
 
 const POS_INDEX = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
 
+export function clampRosterSize(size = 5) {
+  const n = Math.round(Number(size) || 5);
+  return Math.max(5, Math.min(10, n));
+}
+
+export function getRecommendedBudget(rosterSize = 5, mode = 'open-auction') {
+  const r = clampRosterSize(rosterSize);
+  return mode === 'salary-cap' ? r * 3 : r * 4;
+}
+
+export function computeFatiguePenalty(mins) {
+  const m = Number(mins) || 0;
+  if (m <= 38) return 0;
+  if (m <= 42) return Number(((m - 38) * 0.35).toFixed(2));
+  return Number((1.4 + (m - 42) * 1.1).toFixed(2));
+}
+
 export function getRosterSlots(rosterSize = 5, positionMode = 'strict') {
+  const size = clampRosterSize(rosterSize);
   const starters =
     positionMode === 'flex'
       ? ['G', 'G', 'F', 'F', 'C']
       : ['PG', 'SG', 'SF', 'PF', 'C'];
 
-  if (Number(rosterSize) === 7) {
-    return [...starters, '6TH', 'BN'];
-  }
-  return starters;
+  const benchCount = size - 5;
+  if (benchCount <= 0) return starters;
+  if (benchCount === 1) return [...starters, '6TH'];
+  if (benchCount === 2) return [...starters, '6TH', 'BN'];
+  const extra = [];
+  for (let i = 1; i < benchCount; i++) extra.push(`BN${i}`);
+  return [...starters, '6TH', ...extra];
 }
 
 export function getDefaultMinutes(rosterSize = 5) {
-  return Number(rosterSize) === 7 ? [38, 38, 38, 36, 36, 32, 22] : [42, 42, 42, 42, 42];
+  switch (clampRosterSize(rosterSize)) {
+    case 5: return [38, 38, 38, 38, 38];
+    case 6: return [41, 41, 40, 40, 40, 38];
+    case 7: return [38, 38, 36, 36, 36, 30, 26];
+    case 8: return [36, 36, 36, 34, 34, 24, 22, 18];
+    case 9: return [36, 35, 35, 34, 34, 22, 18, 14, 12];
+    case 10: return [35, 34, 34, 33, 33, 20, 17, 14, 12, 8];
+    default: return [38, 38, 38, 38, 38];
+  }
 }
 
 export function normalizeMinutesArray(rawMinutes, rosterSize = 5) {
-  const count = Number(rosterSize) === 7 ? 7 : 5;
+  const count = clampRosterSize(rosterSize);
   const defaults = getDefaultMinutes(count);
+  const hasBench = count > 5;
+  const lo = hasBench ? 0 : 24;
   const clamped = defaults.map((def, i) => {
     const val = rawMinutes?.[i];
     if (val === undefined || val === null || Number.isNaN(Number(val))) return def;
-    const lo = count === 7 ? 0 : 24;
     return Math.max(lo, Math.min(48, Math.round(Number(val))));
   });
-  if (count === 7) {
+  if (hasBench) {
     let total = clamped.reduce((s, v) => s + v, 0);
-    // Normalize softly to 240 total minutes across 7-man rotation
     if (total === 0) return [...defaults];
     let guard = 0;
-    while (total !== 240 && guard < 300) {
+    while (total !== 240 && guard < 400) {
       guard += 1;
       const diff = 240 - total;
       const step = diff > 0 ? 1 : -1;
@@ -59,10 +88,14 @@ export function createEmptyRoster(rosterSize = 5, positionMode = 'strict') {
   return getRosterSlots(rosterSize, positionMode).map((slotType, index) => ({
     slotIndex: index,
     slotType,
-    isBench: slotType === '6TH' || slotType === 'BN',
-    minutes: defaults[index] ?? 36,
+    isBench: index >= 5,
+    minutes: defaults[index] ?? 30,
     pick: null, // { pickId, player, pricePaid, revealed, clueShown, source, oopPenalty }
   }));
+}
+
+export function isBenchSlotType(slotType) {
+  return slotType === '6TH' || slotType === 'BN' || /^BN\d+$/.test(String(slotType || ''));
 }
 
 export function evaluateSlotFit(player, slotType, oopPenaltyEnabled = true) {
@@ -70,7 +103,7 @@ export function evaluateSlotFit(player, slotType, oopPenaltyEnabled = true) {
     return { fit: 'empty', penalty: 0, label: 'Empty' };
   }
   // Bench spots accept any position with zero penalty
-  if (slotType === '6TH' || slotType === 'BN') {
+  if (isBenchSlotType(slotType)) {
     return { fit: 'natural', penalty: 0, label: slotType === '6TH' ? '6th Man' : 'Bench' };
   }
 
@@ -155,7 +188,8 @@ export function isRosterFull(roster) {
   return countOpenSlots(roster) === 0;
 }
 
-// Exact optimal assignment of revealed picks to roster slots to maximize team rating & eliminate OOP penalties.
+// Exact fast optimal assignment of revealed picks to roster slots (supports 5–10 man rosters).
+// Maximizes starter OVR + position fit while placing remaining highest-OVR players in 6TH, BN1, ...
 export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
   const filledPicks = roster.filter((s) => s.pick && s.pick.player && s.pick.revealed !== false).map((s) => s.pick);
   const hasUnrevealed = roster.some((s) => s.pick && s.pick.revealed === false);
@@ -163,80 +197,136 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
     return roster.map((s) => ({ ...s }));
   }
 
-  const slotCount = roster.length;
-  const pickCount = filledPicks.length;
-  const items = [...filledPicks];
-  while (items.length < slotCount) items.push(null);
-
-  let bestScore = -Infinity;
-  let bestPerm = items.slice();
-
   const starterIndices = [];
   const benchIndices = [];
-  let sixthIdx = -1;
-  for (let i = 0; i < slotCount; i++) {
-    if (roster[i].isBench) {
-      benchIndices.push(i);
-      if (roster[i].slotType === '6TH') sixthIdx = i;
-    } else {
-      starterIndices.push(i);
-    }
+  for (let i = 0; i < roster.length; i++) {
+    if (roster[i].isBench) benchIndices.push(i);
+    else starterIndices.push(i);
   }
+  const sCount = starterIndices.length;
+  const k = filledPicks.length;
+  const takeCount = Math.min(sCount, k);
 
-  const used = new Array(slotCount).fill(false);
-  const current = new Array(slotCount);
-  const candidateSlots = roster.map((s) => ({ ...s, pick: null }));
+  // Precompute penalty matrix [pickIdx][starterPos]
+  const penTable = filledPicks.map((pk) =>
+    starterIndices.map((si) => evaluateSlotFit(pk.player, roster[si].slotType, oopPenaltyEnabled).penalty)
+  );
+  const ovrs = filledPicks.map((pk) => pk.player.ovr ?? 80);
 
-  function evaluateCurrent() {
-    let emptyStarters = 0;
-    let filledBench = 0;
-    for (let i = 0; i < starterIndices.length; i++) {
-      if (!current[starterIndices[i]]) emptyStarters += 1;
-    }
-    for (let i = 0; i < benchIndices.length; i++) {
-      if (current[benchIndices[i]]) filledBench += 1;
-    }
-    if (emptyStarters > 0 && filledBench > 0) return;
+  let bestScore = -Infinity;
+  let bestStarterAssign = new Array(sCount).fill(-1);
+  let bestBenchOrder = [];
 
-    for (let i = 0; i < slotCount; i++) {
-      candidateSlots[i].pick = current[i];
-    }
-    const m = calculateTeamMetrics(candidateSlots, oopPenaltyEnabled);
-    const sixthManOvr = sixthIdx !== -1 && current[sixthIdx]?.player ? current[sixthIdx].player.ovr : 0;
-    const score = m.teamOvr * 100 - m.oopCount * 5 + m.starterOvr * 0.5 + sixthManOvr * 0.02;
-    if (score > bestScore) {
-      bestScore = score;
-      bestPerm = current.slice();
-    }
-  }
+  const curAssign = new Array(sCount).fill(-1);
+  const usedPick = new Array(k).fill(false);
 
-  function dfs(pos) {
-    if (pos === slotCount) {
-      evaluateCurrent();
+  const permuteStarters = (pos, starterIdxList, subsetMaskScore) => {
+    if (pos === takeCount) {
+      let effSum = 0;
+      let oopCount = 0;
+      for (let s = 0; s < takeCount; s++) {
+        const pi = curAssign[s];
+        const pen = penTable[pi][s];
+        effSum += Math.max(55, ovrs[pi] + pen);
+        if (pen < 0) oopCount += 1;
+      }
+      const starterAvg = effSum / Math.max(1, takeCount);
+      const score = starterAvg * 100 - oopCount * 5 + subsetMaskScore;
+      if (score > bestScore) {
+        bestScore = score;
+        bestStarterAssign = new Array(sCount).fill(-1);
+        for (let s = 0; s < takeCount; s++) bestStarterAssign[s] = curAssign[s];
+        bestBenchOrder = [];
+        for (let i = 0; i < k; i++) {
+          if (!usedPick[i]) bestBenchOrder.push(i);
+        }
+        bestBenchOrder.sort((a, b) => ovrs[b] - ovrs[a]);
+      }
       return;
     }
-    let triedNull = false;
-    for (let i = 0; i < slotCount; i++) {
-      if (used[i]) continue;
-      if (items[i] === null) {
-        if (triedNull) continue;
-        triedNull = true;
-      }
-      used[i] = true;
-      current[pos] = items[i];
-      dfs(pos + 1);
-      used[i] = false;
+    for (let i = 0; i < starterIdxList.length; i++) {
+      const pi = starterIdxList[i];
+      if (usedPick[pi]) continue;
+      usedPick[pi] = true;
+      curAssign[pos] = pi;
+      permuteStarters(pos + 1, starterIdxList, subsetMaskScore);
+      usedPick[pi] = false;
     }
+  };
+
+  if (k <= sCount) {
+    // Partial or full starting 5: assign each pick to its BEST starter slot (e.g. Shaq -> C, Curry -> PG)
+    const slotUsed = new Array(sCount).fill(false);
+    const partialAssign = new Array(sCount).fill(-1);
+    const assignPicks = (pickPos) => {
+      if (pickPos === k) {
+        let effSum = 0;
+        let oopCount = 0;
+        for (let s = 0; s < sCount; s++) {
+          const pi = partialAssign[s];
+          if (pi === -1) continue;
+          const pen = penTable[pi][s];
+          effSum += Math.max(55, ovrs[pi] + pen);
+          if (pen < 0) oopCount += 1;
+        }
+        const score = (effSum / Math.max(1, k)) * 100 - oopCount * 5;
+        if (score > bestScore) {
+          bestScore = score;
+          bestStarterAssign = partialAssign.slice();
+          bestBenchOrder = [];
+        }
+        return;
+      }
+      for (let s = 0; s < sCount; s++) {
+        if (slotUsed[s]) continue;
+        slotUsed[s] = true;
+        partialAssign[s] = pickPos;
+        assignPicks(pickPos + 1);
+        partialAssign[s] = -1;
+        slotUsed[s] = false;
+      }
+    };
+    assignPicks(0);
+  } else {
+    // Enumerate C(k, sCount) starter subsets (max C(10,5)=252)
+    const chosen = [];
+    const pickSubset = (start) => {
+      if (chosen.length === sCount) {
+        const chosenSet = new Set(chosen);
+        let benchSum = 0;
+        let benchMax = 0;
+        let benchCount = 0;
+        for (let i = 0; i < k; i++) {
+          if (!chosenSet.has(i)) {
+            benchSum += ovrs[i];
+            if (ovrs[i] > benchMax) benchMax = ovrs[i];
+            benchCount += 1;
+          }
+        }
+        const benchAvg = benchCount > 0 ? benchSum / benchCount : 0;
+        const bonus = benchAvg * 20 + benchMax * 0.05;
+        permuteStarters(0, chosen, bonus);
+        return;
+      }
+      const need = sCount - chosen.length;
+      for (let i = start; i <= k - need; i++) {
+        chosen.push(i);
+        pickSubset(i + 1);
+        chosen.pop();
+      }
+    };
+    pickSubset(0);
   }
 
-  if (pickCount <= 7 && slotCount <= 7) {
-    dfs(0);
+  const next = roster.map((s) => ({ ...s, pick: null }));
+  for (let s = 0; s < sCount; s++) {
+    const pi = bestStarterAssign[s];
+    if (pi !== -1) next[starterIndices[s]].pick = filledPicks[pi];
   }
-
-  return roster.map((slot, idx) => ({
-    ...slot,
-    pick: bestPerm[idx] || null,
-  }));
+  for (let b = 0; b < benchIndices.length && b < bestBenchOrder.length; b++) {
+    next[benchIndices[b]].pick = filledPicks[bestBenchOrder[b]];
+  }
+  return next;
 }
 
 export function getMaxLegalBid(manager, budgetRule = 'shorts-zero') {
@@ -282,7 +372,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
     if (raw === undefined || raw === null || Number.isNaN(Number(raw))) return def;
     return Math.max(0, Math.min(48, Number(raw)));
   };
-  const fatiguePenalty = (mins) => (mins > 42 ? Number(((mins - 42) * 0.4).toFixed(2)) : 0);
+  const fatiguePenalty = computeFatiguePenalty;
 
   let totalPenalty = 0;
   let oopCount = 0;
@@ -353,8 +443,8 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
   } else {
     // 5-man rotation: if starters are rested below 200 total min, blend mild replacement impact (76 OVR)
     rawTeamOvr = starterOvr;
-    if (filledStarters.length === 5 && starterMinSum < 200) {
-      const repWeight = (200 - starterMinSum) / 240;
+    if (filledStarters.length === 5 && starterMinSum < 180) {
+      const repWeight = (180 - starterMinSum) / 240;
       rawTeamOvr = starterOvr * (1 - repWeight) + 76 * repWeight;
     }
   }
@@ -755,9 +845,10 @@ function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabl
         const risk = getPlayerInjuryRisk(item.p);
         const baseChance = INJURY_RISK_BASE[risk] ?? 0.025;
         const loadMult =
-          item.scheduledMin >= 46 ? 1.75 :
-          item.scheduledMin >= 43 ? 1.4 :
-          item.scheduledMin <= 28 ? 0.75 : 1.0;
+          item.scheduledMin >= 45 ? 2.0 :
+          item.scheduledMin >= 42 ? 1.5 :
+          item.scheduledMin >= 39 ? 1.15 :
+          item.scheduledMin <= 30 ? 0.75 : 1.0;
         const chance = baseChance * loadMult;
         if (Math.random() < chance) {
           triggered = { item, risk };

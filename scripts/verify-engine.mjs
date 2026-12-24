@@ -23,6 +23,8 @@ import express from 'express';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from '../server/leaderboardStore.js';
 import {
   getRosterSlots,
+  getRecommendedBudget,
+  computeFatiguePenalty,
   createEmptyRoster,
   countOpenSlots,
   evaluateSlotFit,
@@ -957,7 +959,10 @@ assert.equal(countOpenSlots(ptMgrB.roster), slotsBBefore, 'Player B must not be 
 rm.clearTimers(ptRoom);
 console.log('✓ Per-turn clock reset, Accept Free ($0) with slot pick, and double-pass clean skip verified.');
 
-// 11c. Playoff / Game Minutes Allocation (7-man 240-min rotation, fatigue >42m, box score MIN & 0m=>0pts)
+// 11c. Playoff / Game Minutes Allocation (7-man 240-min rotation, stronger fatigue curve, toggle OFF)
+assert.equal(computeFatiguePenalty(38), 0, '38m should have 0 fatigue');
+assert.equal(computeFatiguePenalty(42), 1.4, '42m should have 1.4 fatigue');
+assert.equal(computeFatiguePenalty(48), 8.0, '48m should have 8.0 fatigue');
 const minRoom = rm.createRoom({
   hostSocketId: 'mnA',
   hostName: 'CoachA',
@@ -974,13 +979,37 @@ const mB = minRoom.managers[1];
 });
 minRoom.phase = 'showdown';
 const ovrDefault = calculateTeamMetrics(mA.roster, true).teamOvr;
-// Give Scalabrine (BN, slot 6) 0 minutes & push stars to 40-46 minutes
-const minRes = rm.setRosterMinutes(minRoom, 'mnA', mA.id, [40, 40, 46, 40, 40, 34, 0]);
+// Give Scalabrine (BN, slot 6) 0 minutes & push starters to 40-41 (moderate fatigue)
+const minRes = rm.setRosterMinutes(minRoom, 'mnA', mA.id, [41, 40, 41, 40, 40, 38, 0]);
 assert(minRes.ok);
 assert.equal(mA.roster.reduce((s, sl) => s + sl.minutes, 0), 240, '7-man minutes must sum to 240');
 assert.equal(mA.roster[6].minutes, 0, 'Scalabrine should stay at 0 minutes');
 const ovrCustom = calculateTeamMetrics(mA.roster, true).teamOvr;
 assert(ovrCustom > ovrDefault, `Benching Scalabrine (0m) should raise Team OVR (${ovrDefault} -> ${ovrCustom})`);
+// Confirm extreme 48m overload drops Team OVR noticeably vs balanced 38m!
+const overworked = createEmptyRoster(5, 'strict');
+const fresh = createEmptyRoster(5, 'strict');
+[byName('Stephen Curry'), byName('Klay Thompson'), byName('LeBron James'), byName('Tim Duncan'), byName("Shaquille O'Neal")].forEach((pl, i) => {
+  overworked[i].pick = { pickId: `ow_${i}`, player: pl, pricePaid: 4, revealed: true };
+  overworked[i].minutes = 48;
+  fresh[i].pick = { pickId: `fr_${i}`, player: pl, pricePaid: 4, revealed: true };
+  fresh[i].minutes = 38;
+});
+const ovrFresh = calculateTeamMetrics(fresh, true).teamOvr;
+const ovrOverworked = calculateTeamMetrics(overworked, true).teamOvr;
+assert(ovrFresh - ovrOverworked >= 6, `Expected 48m fatigue drop >= 6 OVR (${ovrFresh} -> ${ovrOverworked})`);
+// Confirm minutesAllocationEnabled: false rejects setRosterMinutes
+const noMinRoom = rm.createRoom({
+  hostSocketId: 'nm1',
+  hostName: 'NoMin',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 5, minutesAllocationEnabled: false },
+});
+rm.joinRoom({ code: noMinRoom.code, socketId: 'nm2', name: 'NoMinB' });
+rm.startDraft(noMinRoom, 'nm1');
+const deniedMin = rm.setRosterMinutes(noMinRoom, 'nm1', noMinRoom.managers[0].id, [42, 42, 42, 42, 42]);
+assert(deniedMin.error && deniedMin.error.includes('disabled'), `Expected minutes disabled error, got ${JSON.stringify(deniedMin)}`);
+rm.clearTimers(noMinRoom);
 // Confirm box score includes MIN & 0-min player gets 0 pts
 const gm1 = minRoom.simulation.series.games[0];
 const benchRow = gm1.boxScoreA.find((r) => r.name === 'Brian Scalabrine');
@@ -1114,6 +1143,61 @@ for (let i = 0; i < 30; i++) {
 assert(fragileInjTotal > 0, `Expected fragile 46m roster to suffer injuries over 30 Bo7 series, got ${fragileInjTotal}`);
 assert(fragileInjTotal > ironInjTotal, `Expected fragile roster (${fragileInjTotal}) > Ironman roster (${ironInjTotal}) injuries`);
 console.log(`✓ Injury Simulation verified (OFF: 0; ON over 30 Bo7s — Fragile 46m: ${fragileInjTotal} vs Ironman 36m: ${ironInjTotal}, box-score integrity intact).`);
+
+console.log('=== 13. 5–10 Player Rosters, Recommended Budgets & 3-Team 8-Man Tournament ===');
+for (const r of [5, 6, 7, 8, 9, 10]) {
+  const slots = getRosterSlots(r, 'strict');
+  assert.equal(slots.length, r, `Expected ${r} slots, got ${slots.length}`);
+  assert.equal(getRecommendedBudget(r, 'open-auction'), r * 4);
+  assert.equal(getRecommendedBudget(r, 'salary-cap'), r * 3);
+}
+// Fast exact optimizer on a scrambled 10-man roster
+const tenRoster = createEmptyRoster(10, 'strict');
+const tenPlayers = [
+  byName('Brian Scalabrine'),
+  byName('Alex Caruso'),
+  byName('Austin Reaves'),
+  byName("Shaquille O'Neal"),
+  byName('LeBron James'),
+  byName('Tim Duncan'),
+  byName('Stephen Curry'),
+  byName('Klay Thompson'),
+  byName('Derrick Jones Jr.'),
+  byName('Aaron Gordon'),
+];
+tenPlayers.forEach((p, i) => {
+  tenRoster[i].pick = { pickId: `t10_${i}`, player: p, pricePaid: 2, revealed: true };
+});
+const tStart = Date.now();
+const optTen = optimizeRosterPositions(tenRoster, true);
+const elapsedMs = Date.now() - tStart;
+assert(elapsedMs < 100, `10-man optimize took too long: ${elapsedMs}ms`);
+const starterOvrs = optTen.slice(0, 5).map((s) => s.pick.player.ovr);
+const benchOvrs = optTen.slice(5).map((s) => s.pick.player.ovr);
+assert(Math.min(...starterOvrs) >= Math.max(...benchOvrs) - 4, `Expected top starters in PG-C, got starters ${starterOvrs} vs bench ${benchOvrs}`);
+for (let i = 1; i < benchOvrs.length; i++) {
+  assert(benchOvrs[i - 1] >= benchOvrs[i], `Bench slots must be sorted descending by OVR, got ${benchOvrs}`);
+}
+// updateSettings({ rosterSize: 8 }) auto-sets recommended $32 budget + 3-team 8-man tournament sim
+const trRoom = rm.createRoom({ hostSocketId: 'tr1', hostName: 'T1', playStyle: 'online', initialSettings: { mode: 'open-auction' } });
+rm.updateSettings(trRoom, 'tr1', { rosterSize: 8 });
+assert.equal(trRoom.settings.rosterSize, 8);
+assert.equal(trRoom.settings.startingBudget, 32, 'Switching to 8 players must auto-set recommended $32 budget');
+rm.joinRoom({ code: trRoom.code, socketId: 'tr2', name: 'T2' });
+rm.joinRoom({ code: trRoom.code, socketId: 'tr3', name: 'T3' });
+rm.startDraft(trRoom, 'tr1');
+assert.equal(trRoom.managers[0].roster.length, 8);
+trRoom.managers.forEach((mgr) => {
+  for (let i = 0; i < 8; i++) {
+    mgr.roster[i].pick = { pickId: `${mgr.id}_${i}`, player: rm.drawNextDeckPlayer(trRoom), pricePaid: 2, revealed: true };
+  }
+});
+rm.enterShowdownPhase(trRoom);
+assert.equal(trRoom.simulation.format, 'tournament');
+assert.equal(trRoom.simulation.matchups.length, 3, '3-team tournament must have 3 regular-season matchups');
+assert(trRoom.simulation.series.games.length >= 4, 'Finals must be a full Bo7 series');
+rm.clearTimers(trRoom);
+console.log(`✓ 5–10 rosters, recommended budgets, 10-man exact optimizer (${elapsedMs}ms) & 3-team 8-man tournament verified.`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

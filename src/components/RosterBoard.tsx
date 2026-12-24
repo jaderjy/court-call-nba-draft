@@ -239,7 +239,9 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
           <div
             key={m.id}
             className={`flex flex-col overflow-hidden rounded-xl border bg-[#121419] transition ${
-              room.auction?.highBidderId === m.id && room.auction.status === 'open'
+              room.auction?.status === 'open' && room.auction.activeTurnManagerId === m.id
+                ? 'border-[#F97316] ring-1 ring-[#F97316]/50'
+                : room.auction?.highBidderId === m.id && room.auction.status === 'open'
                 ? room.auction.bidIntent === 'force'
                   ? 'border-rose-500/60 ring-1 ring-rose-500/30'
                   : 'border-emerald-500/60 ring-1 ring-emerald-500/30'
@@ -259,6 +261,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   {m.isYou && room.playStyle === 'online' && (
                     <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-amber-300">
                       You
+                    </span>
+                  )}
+                  {room.auction?.status === 'open' && room.auction.activeTurnManagerId === m.id && (
+                    <span className="rounded bg-[#F97316]/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#F97316]">
+                      On Clock
                     </span>
                   )}
                 </div>

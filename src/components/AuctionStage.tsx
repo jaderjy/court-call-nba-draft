@@ -589,7 +589,13 @@ export function AuctionStage({
 
   // ===================== AUCTION / SEALED STAGE =====================
   const pct = auction.maxTime > 0 ? Math.max(0, Math.min(100, (auction.timeLeft / auction.maxTime) * 100)) : 0;
-  const urgent = (auction.status === 'open' || auction.status === 'sealed-open') && auction.timeLeft <= 3;
+  const activeTurnId = auction.activeTurnManagerId || null;
+  const isTurnBasedOpen = auction.status === 'open' && Boolean(activeTurnId);
+  const isMyTurnOnline = Boolean(myManager && (!activeTurnId || activeTurnId === myManager.id));
+  const isWaitingOnline = room.playStyle === 'online' && isTurnBasedOpen && !isMyTurnOnline;
+  const urgent =
+    ((auction.status === 'open' && !isWaitingOnline) || auction.status === 'sealed-open') &&
+    auction.timeLeft <= 3;
   const isForceActive = auction.bidIntent === 'force' && Boolean(auction.forceTargetName);
   const nextMinBid = Math.max(1, auction.highBid + 1);
   const isSealed = room.settings.mode === 'sealed-bid';
@@ -641,11 +647,32 @@ export function AuctionStage({
               <Lightbulb className="h-3.5 w-3.5" /> Bonus Clue
             </button>
           )}
-          <div className={`flex items-center gap-1.5 font-mono-num text-xl font-extrabold ${urgent ? 'text-red-400' : 'text-white'}`}>
-            <Timer className="h-4 w-4 text-amber-400" />
-            {auction.timeLeft}s
-            <span className="text-[10px] font-semibold uppercase text-zinc-500">/ turn</span>
-          </div>
+          {isTurnBasedOpen ? (
+            <div
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-num text-sm font-extrabold sm:text-base ${
+                isWaitingOnline
+                  ? 'border-zinc-700 bg-[#0D0F13] text-zinc-400'
+                  : urgent
+                  ? 'border-red-500/60 bg-red-500/20 text-red-300'
+                  : 'border-[#F97316]/60 bg-[#F97316]/15 text-[#F97316]'
+              }`}
+            >
+              <Timer className="h-4 w-4" />
+              <span>
+                {room.playStyle === 'online' && isMyTurnOnline
+                  ? 'YOUR TURN'
+                  : `${auction.activeTurnManagerName}’s Turn`}
+              </span>
+              <span className={isWaitingOnline ? 'text-zinc-300' : urgent ? 'text-red-200' : 'text-white'}>
+                • {auction.timeLeft}s
+              </span>
+            </div>
+          ) : (
+            <div className={`flex items-center gap-1.5 font-mono-num text-xl font-extrabold ${urgent ? 'text-red-400' : 'text-white'}`}>
+              <Timer className="h-4 w-4 text-amber-400" />
+              {auction.timeLeft}s
+            </div>
+          )}
         </div>
       </div>
 
@@ -653,7 +680,9 @@ export function AuctionStage({
       <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-slate-950">
         <div
           className={`h-full transition-all duration-700 ease-linear ${
-            urgent
+            isWaitingOnline
+              ? 'bg-zinc-600'
+              : urgent
               ? 'bg-gradient-to-r from-red-600 to-rose-400'
               : isForceActive
               ? 'bg-gradient-to-r from-rose-500 to-orange-400'
@@ -901,7 +930,8 @@ export function AuctionStage({
             const beingTargeted = auction.bidIntent === 'force' && auction.forceTargetId === myManager.id;
             const isFrozen = myManager.frozenUntil > Date.now();
             const frozenSec = isFrozen ? Math.ceil((myManager.frozenUntil - Date.now()) / 1000) : 0;
-            const bidBlocked = isHighLeaderTaking || isFrozen || needsTwoBlocked;
+            const notMyTurn = isWaitingOnline;
+            const bidBlocked = isHighLeaderTaking || isFrozen || needsTwoBlocked || notMyTurn;
 
             const sliderMax = Math.max(nextMinBid, myManager.maxLegalBid);
             const parsedCustom = Math.floor(Number(customAmount));
@@ -921,6 +951,24 @@ export function AuctionStage({
 
             return (
               <>
+                {notMyTurn ? (
+                  <div className="flex items-center justify-between rounded-xl border border-zinc-700 bg-[#0D0F13] px-3.5 py-2.5 text-xs text-zinc-300">
+                    <span>
+                      Waiting on <strong className="text-white">{auction.activeTurnManagerName}</strong> — your clock is paused.
+                    </span>
+                    <span className="rounded bg-zinc-800 px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-zinc-400">
+                      Turn {auction.timeLeft}s
+                    </span>
+                  </div>
+                ) : isTurnBasedOpen ? (
+                  <div className="flex items-center justify-between rounded-xl border border-[#F97316]/50 bg-[#F97316]/12 px-3.5 py-2 text-xs text-orange-100">
+                    <span className="font-bold uppercase tracking-wider text-[#F97316]">Your Turn</span>
+                    <span className="font-mono-num text-[11px] font-semibold text-zinc-200">
+                      Bid, force-dump, or pass ({auction.timeLeft}s)
+                    </span>
+                  </div>
+                ) : null}
+
                 {isFrozen && (
                   <div className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/70 bg-sky-500/25 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-sky-100 animate-pulse">
                     <Snowflake className="h-4 w-4" />
@@ -982,7 +1030,7 @@ export function AuctionStage({
                 )}
 
                 {/* Uncontested Free Acceptance Banner when opponents all passed at $0 */}
-                {auction.uncontestedAcceptorId === myManager.id && (
+                {auction.uncontestedAcceptorId === myManager.id && !notMyTurn && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
                     <span>Opponent passed. Take this player free for <strong>$0</strong> or pass to skip.</span>
                     <button
@@ -1020,7 +1068,7 @@ export function AuctionStage({
                   ))}
 
                   <button
-                    disabled={auction.highBidderId === myManager.id}
+                    disabled={notMyTurn || auction.highBidderId === myManager.id}
                     onClick={() => onPass(myManager.id)}
                     className={`flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-35 ${
                       myManager.passedCurrent
@@ -1105,6 +1153,7 @@ export function AuctionStage({
                         <button
                           key={i}
                           disabled={
+                            notMyTurn ||
                             isFrozen ||
                             !canForce ||
                             amt > maxForce ||
@@ -1141,6 +1190,7 @@ export function AuctionStage({
                         <button
                           type="submit"
                           disabled={
+                            notMyTurn ||
                             isFrozen ||
                             !canForce ||
                             !validForceCustom ||
@@ -1181,8 +1231,9 @@ export function AuctionStage({
               const needsTwoBlocked = isPkg && m.openSlots < 2;
               const isFrozen = m.frozenUntil > Date.now();
               const frozenSec = isFrozen ? Math.ceil((m.frozenUntil - Date.now()) / 1000) : 0;
+              const isTurnActive = !activeTurnId || activeTurnId === m.id;
               const isHighTaking = auction.highBidderId === m.id && auction.bidIntent === 'take';
-              const bidBlocked = isHighTaking || isFrozen || needsTwoBlocked;
+              const bidBlocked = isHighTaking || isFrozen || needsTwoBlocked || !isTurnActive;
               const opps = room.managers.filter(
                 (x) => x.id !== m.id && !x.isHostOnly && x.openSlots >= (isPkg ? 2 : 1)
               );
@@ -1199,18 +1250,22 @@ export function AuctionStage({
                 : !Number.isNaN(parsedAmt) && parsedAmt >= nextMinBid
                 ? parsedAmt
                 : nextMinBid;
-              const canForceAmt = !isFrozen && Boolean(chosenOpp) && forceAmt <= maxForce;
+              const canForceAmt = isTurnActive && !isFrozen && Boolean(chosenOpp) && forceAmt <= maxForce;
 
               return (
                 <div
                   key={m.id}
-                  className={`rounded-2xl border p-3 ${
-                    auction.highBidderId === m.id
+                  className={`rounded-2xl border p-3 transition ${
+                    isTurnActive && isTurnBasedOpen
+                      ? 'border-[#F97316] bg-orange-950/20 ring-1 ring-[#F97316]/40'
+                      : auction.highBidderId === m.id
                       ? isForceActive
                         ? 'border-rose-500/60 bg-rose-950/30'
                         : 'border-emerald-500/60 bg-emerald-950/25'
                       : isFrozen
                       ? 'border-sky-400/60 bg-sky-950/25'
+                      : !isTurnActive && isTurnBasedOpen
+                      ? 'border-slate-800/80 bg-slate-950/60 opacity-60'
                       : 'border-slate-800 bg-slate-950/75'
                   }`}
                 >
@@ -1219,6 +1274,16 @@ export function AuctionStage({
                       <span className="truncate font-display text-base font-bold uppercase text-white">
                         {m.name}
                       </span>
+                      {isTurnBasedOpen && isTurnActive && (
+                        <span className="shrink-0 rounded bg-[#F97316]/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#F97316]">
+                          Your Turn
+                        </span>
+                      )}
+                      {isTurnBasedOpen && !isTurnActive && !full && (
+                        <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-zinc-400">
+                          Waiting
+                        </span>
+                      )}
                       {isFrozen && (
                         <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-sky-200">
                           <Snowflake className="h-2.5 w-2.5" /> {frozenSec}s
@@ -1254,7 +1319,7 @@ export function AuctionStage({
                       )}
 
                       {/* Uncontested Free Acceptance when opponents passed at $0 */}
-                      {auction.uncontestedAcceptorId === m.id && (
+                      {auction.uncontestedAcceptorId === m.id && isTurnActive && (
                         <button
                           type="button"
                           onClick={() => onAcceptFree(m.id, localSlotByMgr[m.id] ?? null)}
@@ -1297,7 +1362,7 @@ export function AuctionStage({
                           </button>
                         )}
                         <button
-                          disabled={auction.highBidderId === m.id}
+                          disabled={!isTurnActive || auction.highBidderId === m.id}
                           onClick={() => onPass(m.id)}
                           className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-300 hover:border-red-400/50 disabled:opacity-35"
                         >

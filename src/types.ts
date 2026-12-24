@@ -197,6 +197,8 @@ export interface AuctionState {
   highBid: number;
   highBidderId: string | null;
   highBidderName: string | null;
+  activeTurnManagerId?: string | null;
+  activeTurnManagerName?: string | null;
   bidIntent: 'take' | 'force';
   forceTargetId: string | null;
   forceTargetName: string | null;

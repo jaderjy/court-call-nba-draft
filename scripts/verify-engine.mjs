@@ -872,43 +872,56 @@ assert.equal(slotRoom.managers[0].roster[4].pick?.player.id, curryNow.id, 'enter
 rm.clearTimers(slotRoom);
 console.log('✓ Manual position slot picking verified (Curry held in C slot through 2nd pick & Showdown).');
 
-console.log('=== 11. Per-Turn Timer, Double-Pass Skip, Accept Free ($0), Quality Deck & Minutes ===');
-// 11a. Quality-weighted deck (non-chaos): <= 1 low OVR (<=79) & >= 10 quality (84+) in 15-lot window!
+console.log('=== 11. Turn-Based Auction, Balanced Deck, Accept Free ($0) & Minutes ===');
+// 11a. Balanced un-stacked deck (non-chaos): 2–4 superstars (91+), <= 1 low OVR (<=79), >= 14 playable (80+), real variety!
 for (let run = 0; run < 20; run++) {
   const qDeck = buildBalancedDraftDeck(curPool, 2, 5, 'current');
   const win15 = [...qDeck].reverse().slice(0, 15);
   const lows = win15.filter((p) => p.ovr <= 79).length;
-  const good = win15.filter((p) => p.ovr >= 84).length;
+  const stars = win15.filter((p) => p.ovr >= 91).length;
+  const nonStars = win15.filter((p) => p.ovr <= 90).length;
+  const playable = win15.filter((p) => p.ovr >= 80).length;
   assert(lows <= 1, `Too many low-OVR players in run ${run}: ${lows} players <= 79`);
-  assert(good >= 10, `Expected >= 10 stars/starters (84+) in run ${run}, got ${good}`);
+  assert(stars >= 2 && stars <= 4, `Expected 2–4 superstars (91+) in run ${run}, got ${stars}`);
+  assert(nonStars >= 10, `Expected >= 10 non-superstars (<=90) in run ${run}, got ${nonStars}`);
+  assert(playable >= 14, `Expected >= 14 playable players (80+) in run ${run}, got ${playable}`);
 }
-console.log('✓ Quality-weighted Current NBA deck verified across 20 runs (<=1 low OVR, >=10 players 84+).');
+console.log('✓ Balanced un-stacked Current NBA deck verified across 20 runs (2–4 stars, >=10 starters/roles, <=1 low OVR).');
 
-// 11b. Per-turn shot clock reset + Uncontested Accept Free ($0) + Double-Pass clean skip
+// 11b. Turn-based auction + active-player-only clock + out-of-turn block + timeout auto-pass
 const ptRoom = rm.createRoom({
   hostSocketId: 'ptA',
   hostName: 'TurnA',
   playStyle: 'online',
-  initialSettings: { mode: 'open-auction', poolPreset: 'current', rosterSize: 5, startingBudget: 20, shotClockSeconds: 20, budgetRule: 'reserve-one' },
+  initialSettings: { mode: 'open-auction', poolPreset: 'current', rosterSize: 5, startingBudget: 20, shotClockSeconds: 20, budgetRule: 'reserve-one', packageDealsEnabled: false },
 });
 rm.joinRoom({ code: ptRoom.code, socketId: 'ptB', name: 'TurnB' });
 rm.startDraft(ptRoom, 'ptA');
 const ptMgrA = ptRoom.managers[0];
 const ptMgrB = ptRoom.managers[1];
 
-// Tick clock down to 4s -> placing a bid resets clock to full 20s!
+assert.equal(ptRoom.auction.activeTurnManagerId, ptMgrA.id, 'Round 1 must start on TurnA');
+const outOfTurn = rm.placeBid(ptRoom, 'ptB', ptMgrB.id, 1);
+assert(outOfTurn.error && outOfTurn.error.includes("TurnA's turn"), `Expected out-of-turn block, got ${JSON.stringify(outOfTurn)}`);
+const outOfTurnPass = rm.passTurn(ptRoom, 'ptB', ptMgrB.id);
+assert(outOfTurnPass.error && outOfTurnPass.error.includes("TurnA's turn"));
+
+// Tick clock down to 4s -> TurnA bids -> clock resets to 20s AND turn hands cleanly to TurnB!
 ptRoom.auction.timeLeft = 4;
 const ptBid = rm.placeBid(ptRoom, 'ptA', ptMgrA.id, 2);
 assert(ptBid.ok);
 assert.equal(ptRoom.auction.timeLeft, 20, 'Per-turn timer must reset to full maxTime (20s) on every bid');
+assert.equal(ptRoom.auction.activeTurnManagerId, ptMgrB.id, 'Turn must hand off to TurnB after TurnA bids');
 
-// Fresh round: simulate down to 3s -> Player B passes at $0 -> clock resets to 20s & Player A can Accept Free ($0)!
+// Fresh round: starts on TurnB! Simulate down to 3s -> TurnB passes at $0 -> clock resets to 20s & TurnA gets Accept Free ($0)!
 rm.startNextAuctionRound(ptRoom);
+assert.equal(ptRoom.auction.activeTurnManagerId, ptMgrB.id, 'Round 2 opening turn must rotate to TurnB');
 const freePlayer = ptRoom.auction.player;
 ptRoom.auction.timeLeft = 3;
 const ptPassB = rm.passTurn(ptRoom, 'ptB', ptMgrB.id);
 assert(ptPassB.ok);
 assert.equal(ptRoom.auction.status, 'open', 'Auction must stay open for remaining player to Accept Free or Pass');
+assert.equal(ptRoom.auction.activeTurnManagerId, ptMgrA.id, 'Turn must hand to TurnA after TurnB passes');
 assert.equal(ptRoom.auction.timeLeft, 20, 'Per-turn timer must reset to 20s after opponent passes');
 const ptPubA = rm.getPublicRoomState(ptRoom, 'ptA');
 assert.equal(ptPubA.auction.uncontestedAcceptorId, ptMgrA.id, 'Player A should be offered Accept Free ($0)');
@@ -918,12 +931,26 @@ assert(acceptRes.ok, `acceptUncontested failed: ${JSON.stringify(acceptRes)}`);
 assert.equal(ptMgrA.budget, 20, 'Accept Free ($0) must keep budget at $20');
 assert.equal(ptMgrA.roster[2].pick?.player.id, freePlayer.id, 'Accepted free player must land in chosen slot 2');
 
+// Fresh round: TurnA times out -> ONLY TurnA auto-passes, TurnB gets a fresh 20s clock!
+rm.startNextAuctionRound(ptRoom);
+assert.equal(ptRoom.auction.activeTurnManagerId, ptMgrA.id, 'Round 3 opening turn rotates back to TurnA');
+ptRoom.auction.timeLeft = 0;
+rm.handleTurnTimeout(ptRoom);
+assert.equal(ptMgrA.passedCurrent, true, 'Timeout must auto-pass ONLY the active player (TurnA)');
+assert.equal(ptMgrB.passedCurrent, false, 'Waiting player (TurnB) must NOT be auto-passed on TurnA timeout');
+assert.equal(ptRoom.auction.status, 'open', 'Round must stay open for TurnB after TurnA times out');
+assert.equal(ptRoom.auction.activeTurnManagerId, ptMgrB.id, 'Turn must hand off to TurnB on TurnA timeout');
+assert.equal(ptRoom.auction.timeLeft, 20, 'TurnB must receive a fresh 20s clock');
+rm.passTurn(ptRoom, 'ptB', ptMgrB.id);
+assert.equal(ptRoom.auction.phaseLabel, 'NO BIDS — PASSED!', 'Double-pass must skip cleanly even under reserve-one');
+
 // Fresh round: BOTH players pass on reserve-one -> clean skip (NO forced assignment!)
 rm.startNextAuctionRound(ptRoom);
+assert.equal(ptRoom.auction.activeTurnManagerId, ptMgrB.id, 'Round 4 opening turn rotates to TurnB');
 const slotsABefore = countOpenSlots(ptMgrA.roster);
 const slotsBBefore = countOpenSlots(ptMgrB.roster);
-rm.passTurn(ptRoom, 'ptA', ptMgrA.id);
-rm.passTurn(ptRoom, 'ptB', ptMgrB.id);
+assert(rm.passTurn(ptRoom, 'ptB', ptMgrB.id).ok);
+assert(rm.passTurn(ptRoom, 'ptA', ptMgrA.id).ok);
 assert.equal(ptRoom.auction.phaseLabel, 'NO BIDS — PASSED!', 'Double-pass must skip cleanly even under reserve-one');
 assert.equal(countOpenSlots(ptMgrA.roster), slotsABefore, 'Player A must not be forced a skipped player');
 assert.equal(countOpenSlots(ptMgrB.roster), slotsBBefore, 'Player B must not be forced a skipped player');

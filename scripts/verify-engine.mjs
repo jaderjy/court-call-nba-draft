@@ -15,7 +15,12 @@ import {
   buildGauntletBosses,
   simulateGauntletSeries,
   buildGauntletShareText,
+  buildDynastyBoss,
+  simulateDynastySeries,
+  buildDynastyShareText,
 } from '../shared/soloEngine.js';
+import express from 'express';
+import { LeaderboardStore, VALID_LEADERBOARD_MODES } from '../server/leaderboardStore.js';
 import {
   getRosterSlots,
   createEmptyRoster,
@@ -606,6 +611,104 @@ assert(gSeries.games.length >= 4 && gSeries.games.length <= 7);
 const gShare = buildGauntletShareText({ mode: 'daily', challengeNum: 5, roundResults: [gSeries], wonAll: false });
 assert(gShare.includes('HOOPDUEL $15 GAUNTLET'));
 console.log(`✓ Balanced PG-C boards, fuzzy autocorrect (danis jenkins -> Daniss Jenkins) & 4-round Playoff Gauntlet verified (R1 ${gSeries.won ? 'WIN' : 'LOSS'} ${gSeries.seriesScore}).`);
+
+console.log('=== 8. Endless Dynasty & Daily Leaderboard Store + HTTP API Checks ===');
+const dynastyBosses = Array.from({ length: 10 }, (_, i) => buildDynastyBoss(i + 1, '2026-12-24'));
+assert.equal(dynastyBosses.length, 10);
+for (const b of dynastyBosses) {
+  assert.equal(b.squad.length, 5, `Dynasty boss R${b.round} must have 5 players`);
+  assert.deepEqual(b.squad.map((p) => p.slotPos), ['PG', 'SG', 'SF', 'PF', 'C']);
+}
+assert(
+  dynastyBosses[9].metrics.teamOvr + dynastyBosses[9].boost >
+  dynastyBosses[0].metrics.teamOvr + dynastyBosses[0].boost,
+  'Round 10 boss must be harder than Round 1 boss'
+);
+assert(dynastyBosses[5].boost > 0 && dynastyBosses[9].boost > dynastyBosses[5].boost, 'R6+ boost must escalate');
+const dySeries = simulateDynastySeries(userSquadByPos, dynastyBosses[0], 1, '2026-12-24', 0);
+assert(dySeries.userWins === 4 || dySeries.bossWins === 4);
+assert.equal(dySeries.rewardCash, dySeries.won ? 1 : 0);
+const dyShare = buildDynastyShareText({
+  mode: 'daily',
+  challengeNum: 5,
+  rings: 5,
+  totalWins: 21,
+  totalLosses: 9,
+  finalOvr: 92.3,
+  challengeUrl: 'https://example.com/daily?c=abc',
+});
+assert(dyShare.includes('HOOPDUEL $15 ENDLESS DYNASTY'));
+assert(dyShare.includes('https://example.com/daily?c=abc'));
+
+// LeaderboardStore unit + HTTP checks (use isolated test dateKey so we don't pollute live data)
+const testDate = '2099-01-01';
+const lb = new LeaderboardStore();
+const globalSeed = lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: '', clientId: '' });
+assert.equal(globalSeed.top.length, 6, 'Global board should seed 6 realistic benchmark rows');
+assert(globalSeed.top.every((r) => r.seeded));
+
+const emptyGroup = lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: 'TESTGRP', clientId: '' });
+assert.equal(emptyGroup.top.length, 0, 'Friends Group board must have ZERO seeded bots');
+
+// Best-score-only upsert + tiebreaker ordering
+const sub1 = lb.submit({
+  mode: 'deep-cut', dateKey: testDate, name: 'Alex', groupCode: 'TESTGRP',
+  score: 520, tiebreaker: 15000, meta: { hits: 7, comboOddsText: '1 in 15,000' }, clientId: 'cid_test_alex',
+});
+assert.equal(sub1.improved, true);
+const subWorse = lb.submit({
+  mode: 'deep-cut', dateKey: testDate, name: 'Alex', groupCode: 'TESTGRP',
+  score: 400, tiebreaker: 2000, meta: { hits: 6, comboOddsText: '1 in 2,000' }, clientId: 'cid_test_alex',
+});
+assert.equal(subWorse.improved, false, 'Lower score must not overwrite better score');
+assert.equal(subWorse.entry.score, 520);
+const subTie = lb.submit({
+  mode: 'deep-cut', dateKey: testDate, name: 'Alex', groupCode: 'TESTGRP',
+  score: 520, tiebreaker: 25000, meta: { hits: 7, comboOddsText: '1 in 25,000' }, clientId: 'cid_test_alex',
+});
+assert.equal(subTie.improved, true, 'Higher tiebreaker on tied score must improve');
+const subFriend = lb.submit({
+  mode: 'deep-cut', dateKey: testDate, name: 'Jordan', groupCode: 'TESTGRP',
+  score: 520, tiebreaker: 30000, meta: { hits: 7, comboOddsText: '1 in 30,000' }, clientId: 'cid_test_jordan',
+});
+assert.equal(subFriend.top[0].name, 'Jordan', 'Higher tiebreaker should rank ahead');
+assert.equal(subFriend.top[1].name, 'Alex');
+assert.equal(subFriend.totalEntries, 2, 'Group board must contain only the 2 real friends');
+
+// Clean up test date entries from store and verify HTTP endpoints
+const lbApp = express();
+lbApp.use(express.json());
+lbApp.get('/api/leaderboard/:mode', (req, res) => {
+  const mode = String(req.params.mode || '').toLowerCase();
+  if (!VALID_LEADERBOARD_MODES.has(mode)) return res.status(400).json({ ok: false });
+  res.json({ ok: true, ...lb.getBoard({ mode, dateKey: req.query.dateKey, groupCode: req.query.group, clientId: req.query.clientId }) });
+});
+lbApp.post('/api/leaderboard/:mode', (req, res) => {
+  const mode = String(req.params.mode || '').toLowerCase();
+  if (!VALID_LEADERBOARD_MODES.has(mode)) return res.status(400).json({ ok: false });
+  res.json({ ok: true, ...lb.submit({ mode, ...(req.body || {}) }) });
+});
+const lbServer = createServer(lbApp);
+await new Promise((r) => lbServer.listen(0, r));
+const lbPort = lbServer.address().port;
+const getDC = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/deep-cut?dateKey=${testDate}`)).json();
+assert.equal(getDC.ok, true);
+assert(getDC.totalEntries >= 8, `Expected >= 8 global entries (6 seed + 2 real), got ${getDC.totalEntries}`);
+const postDY = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/dynasty`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    dateKey: testDate, name: 'KobeFan', groupCode: 'HTTPGRP',
+    score: 7, tiebreaker: 30940, meta: { gamesRecord: '30-14', finalOvr: 94.0 }, clientId: 'cid_http_1',
+  }),
+})).json();
+assert.equal(postDY.ok, true);
+assert.equal(postDY.myRank, 1);
+const getDY = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/dynasty?dateKey=${testDate}&group=HTTPGRP&clientId=cid_http_1`)).json();
+assert.equal(getDY.ok, true);
+assert.equal(getDY.top.length, 1);
+lbServer.close();
+console.log('✓ Endless Dynasty (R1-R10 escalation), LeaderboardStore & HTTP /api/leaderboard/* verified.');
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

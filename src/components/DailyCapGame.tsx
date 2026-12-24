@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Shield,
   Sparkles,
+  Swords,
   Trophy,
   Wallet,
 } from 'lucide-react';
@@ -22,33 +23,49 @@ import {
   getTodayDateKey,
   getDailyChallengeNumber,
   buildDailySalaryCapBoard,
-  buildGauntletBosses,
-  simulateGauntletSeries,
-  buildGauntletShareText,
+  buildDynastyBoss,
+  simulateDynastySeries,
+  buildDynastyShareText,
 } from '../../shared/soloEngine.js';
 import { PlayerAvatar } from './PlayerCard';
+import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
+import {
+  DynastyChallenge,
+  buildChallengeUrl,
+  readChallengeFromUrl,
+} from '../utils/challengeLink';
 
 const POS_COLS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 type PosKey = typeof POS_COLS[number];
 
-interface SavedGauntletStats {
+interface SavedDynastyStats {
   streak: number;
   lastPlayedDate: string;
-  titles: number;
-  bestRound: number;
+  bestRings: number;
+  totalRings: number;
 }
 
-const STORAGE_KEY = 'hd_gauntlet_v1';
+const STORAGE_KEY = 'hd_dynasty_v1';
 
-function loadStats(): SavedGauntletStats {
+function loadStats(): SavedDynastyStats {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
+    const oldRaw = localStorage.getItem('hd_gauntlet_v1');
+    if (oldRaw) {
+      const old = JSON.parse(oldRaw);
+      return {
+        streak: old.streak || 0,
+        lastPlayedDate: old.lastPlayedDate || '',
+        bestRings: old.titles || old.bestRound || 0,
+        totalRings: old.titles || 0,
+      };
+    }
   } catch {}
-  return { streak: 0, lastPlayedDate: '', titles: 0, bestRound: 0 };
+  return { streak: 0, lastPlayedDate: '', bestRings: 0, totalRings: 0 };
 }
 
-function saveStats(s: SavedGauntletStats) {
+function saveStats(s: SavedDynastyStats) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
   } catch {}
@@ -58,14 +75,18 @@ type Stage = 'build' | 'matchup' | 'simming' | 'upgrade' | 'summary';
 
 export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const todayKey = useMemo(() => getTodayDateKey(), []);
-  const challengeNum = useMemo(() => getDailyChallengeNumber(todayKey), [todayKey]);
+  const challenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
+  const effectiveDateKey = challenge?.d && /^\d{4}-\d{2}-\d{2}$/.test(challenge.d) ? challenge.d : todayKey;
+  const challengeNum = useMemo(() => getDailyChallengeNumber(effectiveDateKey), [effectiveDateKey]);
 
   const [mode, setMode] = useState<'daily' | 'random'>('daily');
   const [seedNonce, setSeedNonce] = useState(0);
   const [hideOvr, setHideOvr] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
 
   const [stage, setStage] = useState<Stage>('build');
   const [budgetTotal, setBudgetTotal] = useState(15);
+  const [userChemBonus, setUserChemBonus] = useState(0);
   const [squadByPos, setSquadByPos] = useState<Record<PosKey, any | null>>({
     PG: null,
     SG: null,
@@ -79,21 +100,42 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const [revealedGames, setRevealedGames] = useState(0);
   const [roundResults, setRoundResults] = useState<any[]>([]);
   const [copied, setCopied] = useState(false);
-  const [stats, setStats] = useState<SavedGauntletStats>(() => loadStats());
+  const [copiedChallenge, setCopiedChallenge] = useState(false);
+  const [stats, setStats] = useState<SavedDynastyStats>(() => loadStats());
 
-  const seedKey = mode === 'daily' ? todayKey : `rand-${seedNonce}-${todayKey}`;
+  const seedKey = mode === 'daily' ? effectiveDateKey : `rand-${seedNonce}-${todayKey}`;
 
   const tiers: any[] = useMemo(() => {
-    if (mode === 'daily') return buildDailySalaryCapBoard(todayKey);
+    if (mode === 'daily') return buildDailySalaryCapBoard(effectiveDateKey);
     return buildSalaryCapBoard('all-time');
-  }, [mode, todayKey, seedNonce]);
+  }, [mode, effectiveDateKey, seedNonce]);
 
-  const bosses: any[] = useMemo(() => buildGauntletBosses(seedKey), [seedKey]);
-  const currentBoss = bosses[roundIdx] || bosses[bosses.length - 1];
+  const currentBoss: any = useMemo(
+    () => buildDynastyBoss(roundIdx + 1, seedKey),
+    [roundIdx, seedKey]
+  );
+  const nextBoss: any = useMemo(
+    () => buildDynastyBoss(roundIdx + 2, seedKey),
+    [roundIdx, seedKey]
+  );
 
   const spent = POS_COLS.reduce((sum, pos) => sum + (squadByPos[pos]?.capCost || 0), 0);
   const cashLeft = budgetTotal - spent;
   const filledCount = POS_COLS.filter((pos) => Boolean(squadByPos[pos])).length;
+
+  const rings = useMemo(() => roundResults.filter((r) => r.won).length, [roundResults]);
+  const totalGameWins = useMemo(
+    () => roundResults.reduce((s, r) => s + (r.userWins || 0), 0),
+    [roundResults]
+  );
+  const totalGameLosses = useMemo(
+    () => roundResults.reduce((s, r) => s + (r.bossWins || 0), 0),
+    [roundResults]
+  );
+  const finalOvr = useMemo(() => {
+    const last = roundResults[roundResults.length - 1];
+    return last?.userOvr ?? 0;
+  }, [roundResults]);
 
   // Game-by-game playoff series ticker
   useEffect(() => {
@@ -101,7 +143,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     if (revealedGames >= activeSeries.games.length) return;
     const id = setTimeout(() => {
       setRevealedGames((g) => g + 1);
-    }, 420);
+    }, 380);
     return () => clearTimeout(id);
   }, [stage, activeSeries, revealedGames]);
 
@@ -120,7 +162,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
   const handlePlaySeries = () => {
     if (filledCount !== 5) return;
-    const sim = simulateGauntletSeries(squadByPos, currentBoss, roundIdx, seedKey);
+    const sim = simulateDynastySeries(squadByPos, currentBoss, roundIdx + 1, seedKey, userChemBonus);
     setActiveSeries(sim);
     setRevealedGames(1);
     setStage('simming');
@@ -131,21 +173,24 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     const nextResults = [...roundResults, activeSeries];
     setRoundResults(nextResults);
 
-    if (activeSeries.won && roundIdx < 3) {
-      // Award +$2 bonus upgrade cash between rounds!
-      setBudgetTotal((b) => b + activeSeries.rewardCash);
+    if (activeSeries.won) {
+      // Uncapped Endless Dynasty! +$1 upgrade cash up to $25, then +0.6 Dynasty Chemistry Boost per ring!
+      if (budgetTotal < 25) {
+        setBudgetTotal((b) => Math.min(25, b + 1));
+      } else {
+        setUserChemBonus((c) => Number((c + 0.6).toFixed(1)));
+      }
       setStage('upgrade');
     } else {
-      // Champion or Eliminated
-      const wonAll = activeSeries.won && roundIdx === 3;
+      const finalRings = nextResults.filter((r) => r.won).length;
       if (mode === 'daily') {
         const prev = loadStats();
         const alreadyToday = prev.lastPlayedDate === todayKey;
-        const updated: SavedGauntletStats = {
+        const updated: SavedDynastyStats = {
           streak: alreadyToday ? prev.streak : prev.streak + 1,
           lastPlayedDate: todayKey,
-          titles: prev.titles + (wonAll && !alreadyToday ? 1 : 0),
-          bestRound: Math.max(prev.bestRound || 0, wonAll ? 4 : roundIdx + 1),
+          bestRings: Math.max(prev.bestRings || 0, finalRings),
+          totalRings: (prev.totalRings || 0) + finalRings,
         };
         saveStats(updated);
         setStats(updated);
@@ -159,26 +204,70 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     setSeedNonce((n) => n + 1);
     setStage('build');
     setBudgetTotal(15);
+    setUserChemBonus(0);
     setSquadByPos({ PG: null, SG: null, SF: null, PF: null, C: null });
     setRoundIdx(0);
     setActiveSeries(null);
     setRevealedGames(0);
     setRoundResults([]);
     setCopied(false);
+    setCopiedChallenge(false);
+  };
+
+  const buildCurrentChallengeUrl = () => {
+    const myName = (() => {
+      try {
+        return localStorage.getItem('cc_name') || 'Hooper';
+      } catch {
+        return 'Hooper';
+      }
+    })();
+    const payload: DynastyChallenge = {
+      n: myName.trim().slice(0, 20) || 'Hooper',
+      d: effectiveDateKey,
+      r: rings,
+      w: totalGameWins,
+      l: totalGameLosses,
+      ovr: finalOvr,
+    };
+    return buildChallengeUrl('/daily', payload);
   };
 
   const copyShare = () => {
-    const wonAll = roundResults.length === 4 && roundResults[3]?.won;
-    const text = buildGauntletShareText({
+    const text = buildDynastyShareText({
       mode,
       challengeNum,
-      roundResults,
-      wonAll,
+      rings,
+      totalWins: totalGameWins,
+      totalLosses: totalGameLosses,
+      finalOvr,
+      challengeUrl: mode === 'daily' ? buildCurrentChallengeUrl() : undefined,
     });
     navigator.clipboard?.writeText(text).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
+
+  const copyChallengeLink = () => {
+    const url = buildCurrentChallengeUrl();
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedChallenge(true);
+    setTimeout(() => setCopiedChallenge(false), 2000);
+  };
+
+  const myLeaderboardSubmission = useMemo(() => {
+    if (stage !== 'summary' || mode !== 'daily' || effectiveDateKey !== todayKey) return null;
+    return {
+      score: rings,
+      tiebreaker: totalGameWins * 1000 + Math.round(finalOvr * 10),
+      meta: {
+        gamesRecord: `${totalGameWins}-${totalGameLosses}`,
+        finalOvr,
+      },
+    };
+  }, [stage, mode, effectiveDateKey, todayKey, rings, totalGameWins, totalGameLosses, finalOvr]);
+
+  const atMaxCap = budgetTotal >= 25;
 
   const renderBalancedBoard = (upgradeMode: boolean) => (
     <div className="space-y-3 rounded-3xl border border-slate-800 bg-[#111726]/95 p-4 shadow-2xl sm:p-5">
@@ -186,14 +275,22 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-950/40 px-4 py-3">
           <div>
             <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-300">
-              Series Victory Bonus!
+              🏆 Ring #{rings} Secured!
             </div>
             <div className="text-sm font-bold text-white">
-              You earned <span className="text-amber-300">+$2 Upgrade Cash</span>! Swap any position below to strengthen your squad for {bosses[roundIdx + 1]?.stage}.
+              {atMaxCap && userChemBonus > 0 ? (
+                <>
+                  Cap maxed at $25! You gained <span className="text-amber-300">+0.6 Dynasty Chem</span> (now +{userChemBonus.toFixed(1)} OVR). Swap any position below or defend vs {nextBoss.stage}!
+                </>
+              ) : (
+                <>
+                  You earned <span className="text-amber-300">+$1 Upgrade Cash</span>! Swap any position below (refunding outgoing cost) or save it for a bigger jump later.
+                </>
+              )}
             </div>
           </div>
           <span className="rounded-xl bg-emerald-400 px-3 py-1.5 font-mono-num text-sm font-extrabold text-slate-950">
-            ${cashLeft} Available
+            ${cashLeft} Unspent
           </span>
         </div>
       )}
@@ -298,13 +395,18 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-xs font-bold text-slate-300">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-300">
             <span>
               Lineup: <strong className="text-white">{filledCount}/5</strong>
             </span>
             <span className="rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-2.5 py-1 font-mono-num text-sm font-extrabold text-emerald-300">
               ${cashLeft} Left
             </span>
+            {userChemBonus > 0 && (
+              <span className="rounded-lg border border-amber-400/40 bg-amber-950/40 px-2 py-1 font-mono-num text-xs font-extrabold text-amber-300">
+                +{userChemBonus.toFixed(1)} Chem
+              </span>
+            )}
             {!upgradeMode && filledCount > 0 && (
               <button
                 type="button"
@@ -327,7 +429,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               }}
               className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 py-2.5 font-display text-lg font-bold uppercase tracking-wider text-slate-950 shadow-lg hover:brightness-110"
             >
-              Face {bosses[roundIdx + 1]?.stage} <ArrowRight className="h-4 w-4" />
+              Defend Title — Round {roundIdx + 2} <ArrowRight className="h-4 w-4" />
             </button>
           ) : (
             <button
@@ -336,7 +438,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               onClick={() => setStage('matchup')}
               className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-lime-400 to-emerald-400 px-6 py-2.5 font-display text-lg font-bold uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-35"
             >
-              Start Playoff Gauntlet <ArrowRight className="h-4 w-4" />
+              Start Endless Dynasty <ArrowRight className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -351,7 +453,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const liveBossWins = activeSeries
     ? activeSeries.games.slice(0, revealedGames).filter((g: any) => !g.userWon).length
     : 0;
-  const wonAll = roundResults.length === 4 && roundResults[3]?.won;
 
   return (
     <main className="arena-grid min-h-[calc(100vh-58px)] px-4 pb-16 pt-6 sm:pt-8">
@@ -361,27 +462,39 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           <div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-lime-300">
               <Wallet className="h-3.5 w-3.5" />
-              {mode === 'daily' ? `Daily Gauntlet #${challengeNum}` : 'Random Gauntlet'}
+              {mode === 'daily' ? `Daily Dynasty #${challengeNum}` : 'Random Dynasty Run'}
               {stats.streak > 0 && (
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] text-amber-300">
                   <Flame className="h-3 w-3" /> {stats.streak}d
                 </span>
               )}
-              {stats.titles > 0 && (
+              {stats.bestRings > 0 && (
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-300">
-                  <Crown className="h-3 w-3" /> {stats.titles}
+                  <Crown className="h-3 w-3" /> Best: {stats.bestRings}
                 </span>
               )}
             </div>
             <h1 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">
-              $15 Playoff <span className="text-lime-400">Gauntlet</span>
+              $15 Endless <span className="text-lime-400">Dynasty</span>
             </h1>
             <p className="text-xs text-slate-400">
-              Balanced PG–C lineup under $15. Beat 4 escalating Playoff Bosses — earn +$2 upgrade cash after every win!
+              Balanced PG–C lineup under $15. Defend your title endlessly — earn +$1 upgrade cash after every ring &amp; chase Today’s High Score Leaderboard!
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLeaderboard((v) => !v)}
+              className={`flex items-center gap-1 rounded-xl border px-3 py-1.5 text-[11px] font-extrabold uppercase transition ${
+                showLeaderboard
+                  ? 'border-lime-400 bg-lime-500/20 text-lime-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-lime-400/50'
+              }`}
+            >
+              <Trophy className="h-3.5 w-3.5" /> Leaderboard
+            </button>
+
             <button
               type="button"
               onClick={() => setHideOvr((v) => !v)}
@@ -418,31 +531,67 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           </div>
         </div>
 
-        {/* 4-Round Bracket Stepper */}
-        <div className="grid grid-cols-4 gap-2">
-          {bosses.map((b, idx) => {
-            const res = roundResults[idx];
-            const isCurrent = idx === roundIdx && (stage === 'matchup' || stage === 'simming');
-            return (
-              <div
-                key={b.round}
-                className={`rounded-xl border px-2.5 py-2 text-center transition ${
-                  res
-                    ? res.won
-                      ? 'border-emerald-400/60 bg-emerald-950/40 text-emerald-200'
-                      : 'border-rose-500/60 bg-rose-950/40 text-rose-200'
-                    : isCurrent
-                    ? 'border-amber-400 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40'
-                    : 'border-slate-800 bg-slate-950/60 text-slate-500'
+        {/* Friend Challenge Banner */}
+        {challenge && stage !== 'summary' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-lime-500/15 to-slate-950 px-4 py-3 text-xs font-bold text-amber-100 shadow-lg">
+            <div className="flex items-center gap-2">
+              <Swords className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                <strong className="uppercase tracking-wider text-amber-300">
+                  ⚔️ Dynasty Challenge from {challenge.n}:
+                </strong>{' '}
+                Beat <strong>{challenge.r} {challenge.r === 1 ? 'Ring' : 'Rings'}</strong> ({challenge.w}-{challenge.l})!
+              </span>
+            </div>
+            <span className="font-mono-num text-[11px] text-lime-200">
+              Current: {rings} 🏆
+            </span>
+          </div>
+        )}
+
+        {/* Header Leaderboard Peek */}
+        {showLeaderboard && stage !== 'summary' && (
+          <DailyLeaderboardPanel
+            mode="dynasty"
+            dateKey={effectiveDateKey}
+            accent="lime"
+            compact
+          />
+        )}
+
+        {/* Endless Dynasty Streak Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/80 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-extrabold">
+            <span className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 font-mono-num text-amber-200">
+              🏆 {rings} {rings === 1 ? 'Ring' : 'Rings'}
+            </span>
+            <span className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono-num text-slate-200">
+              Record: {totalGameWins}-{totalGameLosses}
+            </span>
+            <span className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-2.5 py-1 font-mono-num text-emerald-300">
+              ${budgetTotal} Cap{userChemBonus > 0 ? ` • +${userChemBonus.toFixed(1)} Chem` : ''}
+            </span>
+          </div>
+
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto py-0.5">
+            {roundResults.map((res) => (
+              <span
+                key={res.round}
+                className={`shrink-0 rounded-lg border px-2 py-0.5 font-mono-num text-[10px] font-extrabold ${
+                  res.won
+                    ? 'border-emerald-400/50 bg-emerald-950/40 text-emerald-200'
+                    : 'border-rose-500/50 bg-rose-950/40 text-rose-200'
                 }`}
               >
-                <div className="text-[9px] font-extrabold uppercase tracking-wider">{b.badge}</div>
-                <div className="truncate text-[11px] font-bold">
-                  {res ? (res.won ? `Won ${res.seriesScore}` : `Lost ${res.seriesScore}`) : b.stage}
-                </div>
-              </div>
-            );
-          })}
+                R{res.round} {res.won ? '🏆' : '✕'} {res.seriesScore}
+              </span>
+            ))}
+            {stage !== 'summary' && (
+              <span className="shrink-0 rounded-lg border border-amber-400/60 bg-amber-500/20 px-2 py-0.5 font-mono-num text-[10px] font-extrabold text-amber-200">
+                R{stage === 'upgrade' ? roundIdx + 2 : roundIdx + 1} NOW
+              </span>
+            )}
+          </div>
         </div>
 
         {/* STAGE 1: Balanced Build Board */}
@@ -453,8 +602,13 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           <div className="space-y-4 rounded-3xl border border-amber-400/45 bg-[#111726]/95 p-5 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
-                  <Shield className="h-3.5 w-3.5" /> {currentBoss.badge} • Best of 7
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                  <Shield className="h-3.5 w-3.5" /> {currentBoss.badge} • {currentBoss.stage} • Best of 7
+                  {currentBoss.boost > 0 && (
+                    <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[9px] text-rose-200">
+                      +{currentBoss.boost.toFixed(1)} Boss Boost
+                    </span>
+                  )}
                 </div>
                 <h2 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">
                   Your Squad <span className="text-amber-400">vs</span> {currentBoss.name}
@@ -478,7 +632,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               {/* User Squad */}
               <div className="rounded-2xl border border-emerald-500/35 bg-slate-950/75 p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-extrabold uppercase text-emerald-300">
-                  <span>Your Squad</span>
+                  <span>Your Squad{userChemBonus > 0 ? ` (+${userChemBonus.toFixed(1)} Chem)` : ''}</span>
                   {activeSeries && !hideOvr && <span>{activeSeries.userOvr} OVR</span>}
                 </div>
                 <div className="space-y-1.5">
@@ -504,7 +658,11 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <div className="rounded-2xl border border-rose-500/35 bg-slate-950/75 p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-extrabold uppercase text-rose-300">
                   <span>{currentBoss.name}</span>
-                  {!hideOvr && <span>{currentBoss.metrics.teamOvr} OVR</span>}
+                  {!hideOvr && (
+                    <span>
+                      {(currentBoss.metrics.teamOvr + (currentBoss.boost || 0)).toFixed(1)} OVR
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   {currentBoss.squad.map((p: any) => (
@@ -576,10 +734,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                       <div>
                         <div className="font-display text-2xl font-bold uppercase text-white">
                           {activeSeries.won
-                            ? roundIdx === 3
-                              ? '🏆 YOU WON THE FINALS!'
-                              : `Series Win! (${activeSeries.seriesScore})`
-                            : `Eliminated in ${currentBoss.stage} (${activeSeries.seriesScore})`}
+                            ? `🏆 Ring #${rings + 1} Won! (${activeSeries.seriesScore})`
+                            : `Dynasty Ended in Round ${roundIdx + 1} (${activeSeries.seriesScore})`}
                         </div>
                         {activeSeries.mvp && (
                           <div className="text-xs text-slate-300">
@@ -592,7 +748,11 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                         onClick={finishSeriesBeat}
                         className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-5 py-2.5 font-display text-lg font-bold uppercase text-slate-950 hover:bg-amber-300"
                       >
-                        {activeSeries.won && roundIdx < 3 ? 'Upgrade Squad (+$2) →' : 'See Final Summary →'}
+                        {activeSeries.won
+                          ? budgetTotal < 25
+                            ? 'Upgrade Shop (+$1) →'
+                            : 'Next Defense (+0.6 Chem) →'
+                          : 'See Dynasty Summary →'}
                       </button>
                     </div>
                   </div>
@@ -609,33 +769,70 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         {stage === 'summary' && (
           <div className="space-y-4 rounded-3xl border border-amber-400/50 bg-gradient-to-br from-[#1E190C] via-[#111726] to-[#0A0D14] p-6 text-center shadow-2xl animate-slide-up">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
-              {wonAll ? <Crown className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {wonAll ? 'Undisputed Gauntlet Champion' : `Reached ${bosses[roundResults.length - 1]?.stage || 'Round 1'}`}
+              {rings >= 4 ? <Crown className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {rings >= 6
+                ? 'Legendary Mythic Dynasty'
+                : rings >= 4
+                ? 'All-Time Dynasty Run'
+                : rings >= 1
+                ? `Reached Round ${roundResults.length}`
+                : 'First-Round Exit'}
             </div>
             <h2 className="font-display text-4xl font-bold uppercase text-white sm:text-6xl">
-              {wonAll ? (
-                <>
-                  Gauntlet <span className="text-amber-400">Cleared!</span>
-                </>
-              ) : (
-                <>
-                  Run Over — <span className="text-rose-400">Try Again!</span>
-                </>
-              )}
+              {rings} <span className="text-amber-400">{rings === 1 ? 'Ring' : 'Rings'}</span> Won
             </h2>
+            <p className="text-sm font-semibold text-lime-300">
+              Playoff Record: {totalGameWins}-{totalGameLosses} • Final Team OVR: {finalOvr}
+              {stats.bestRings > 0 ? ` • Personal Best: ${stats.bestRings} Rings` : ''}
+            </p>
 
-            <div className="mx-auto grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* Head-to-Head Friend Challenge Verdict */}
+            {challenge && (
+              <div
+                className={`rounded-2xl border p-4 text-center ${
+                  rings > challenge.r
+                    ? 'border-emerald-400/60 bg-emerald-950/40'
+                    : rings < challenge.r
+                    ? 'border-rose-500/60 bg-rose-950/40'
+                    : 'border-amber-400/60 bg-amber-950/40'
+                }`}
+              >
+                <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                  <Swords className="h-3.5 w-3.5" /> Head-to-Head Verdict
+                </div>
+                <div className="font-display text-3xl font-bold uppercase text-white">
+                  {rings > challenge.r
+                    ? `YOU BEAT ${challenge.n.toUpperCase()}!`
+                    : rings < challenge.r
+                    ? `${challenge.n.toUpperCase()} WON THIS DUEL`
+                    : `DEADLOCK TIE WITH ${challenge.n.toUpperCase()}!`}
+                </div>
+                <div className="mt-2 flex items-center justify-center gap-6 font-mono-num text-sm font-extrabold">
+                  <span className="text-emerald-300">
+                    You: {rings} 🏆 ({totalGameWins}-{totalGameLosses})
+                  </span>
+                  <span className="text-slate-500">vs</span>
+                  <span className="text-lime-300">
+                    {challenge.n}: {challenge.r} 🏆 ({challenge.w}-{challenge.l})
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
               {roundResults.map((res) => (
                 <div
                   key={res.round}
-                  className={`rounded-xl border p-2.5 text-center text-xs ${
+                  className={`rounded-xl border px-3 py-2 text-center text-xs ${
                     res.won
                       ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
                       : 'border-rose-500/40 bg-rose-950/30 text-rose-200'
                   }`}
                 >
-                  <div className="font-bold uppercase">{res.stage}</div>
-                  <div className="font-mono-num text-base font-extrabold">{res.seriesScore}</div>
+                  <div className="font-bold uppercase">R{res.round} • {res.stage}</div>
+                  <div className="font-mono-num text-base font-extrabold">
+                    {res.won ? '🏆' : '❌'} {res.seriesScore}
+                  </div>
                 </div>
               ))}
             </div>
@@ -657,18 +854,26 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             <div className="flex flex-wrap justify-center gap-2.5 pt-2">
               <button
                 type="button"
+                onClick={copyChallengeLink}
+                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-lime-400 to-emerald-400 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 shadow-lg hover:brightness-110"
+              >
+                {copiedChallenge ? <Check className="h-4 w-4" /> : <Swords className="h-4 w-4" />}
+                {copiedChallenge ? 'Challenge Link Copied!' : 'Challenge a Friend'}
+              </button>
+              <button
+                type="button"
                 onClick={copyShare}
                 className="flex items-center gap-2 rounded-2xl bg-amber-400 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-300"
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                {copied ? 'Copied Bracket!' : 'Copy Shareable Bracket'}
+                {copied ? 'Copied Streak!' : 'Copy Shareable Streak'}
               </button>
               <button
                 type="button"
                 onClick={() => resetRun('random')}
                 className="flex items-center gap-2 rounded-2xl border border-lime-400/50 bg-lime-500/15 px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-lime-200 hover:bg-lime-500/25"
               >
-                <RefreshCw className="h-4 w-4" /> New Random Gauntlet
+                <RefreshCw className="h-4 w-4" /> New Random Dynasty
               </button>
               <button
                 type="button"
@@ -678,6 +883,14 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 <Trophy className="h-3.5 w-3.5" /> Home
               </button>
             </div>
+
+            {/* Global & Friends Daily Leaderboard */}
+            <DailyLeaderboardPanel
+              mode="dynasty"
+              dateKey={effectiveDateKey}
+              mySubmission={myLeaderboardSubmission}
+              accent="lime"
+            />
           </div>
         )}
       </div>

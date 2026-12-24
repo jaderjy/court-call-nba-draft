@@ -7,6 +7,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 import { PLAYERS, NBA_TEAMS } from '../shared/players.js';
 import { RoomManager } from './roomManager.js';
+import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,6 +48,7 @@ const roomManager = new RoomManager((room) => {
 
 // Track socket -> active room code
 const socketRoomMap = new Map();
+const leaderboardStore = new LeaderboardStore();
 
 function replyErr(cb, error) {
   if (typeof cb === 'function') cb({ ok: false, error });
@@ -68,6 +70,39 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/teams', (_req, res) => {
   res.json({ teams: NBA_TEAMS });
+});
+
+app.get('/api/leaderboard/:mode', (req, res) => {
+  const mode = String(req.params.mode || '').toLowerCase();
+  if (!VALID_LEADERBOARD_MODES.has(mode)) {
+    return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
+  }
+  const board = leaderboardStore.getBoard({
+    mode,
+    dateKey: req.query.dateKey,
+    groupCode: req.query.group,
+    clientId: req.query.clientId,
+  });
+  res.json({ ok: true, ...board });
+});
+
+app.post('/api/leaderboard/:mode', (req, res) => {
+  const mode = String(req.params.mode || '').toLowerCase();
+  if (!VALID_LEADERBOARD_MODES.has(mode)) {
+    return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
+  }
+  const { dateKey, name, groupCode, score, tiebreaker, meta, clientId } = req.body || {};
+  const result = leaderboardStore.submit({
+    mode,
+    dateKey,
+    name,
+    groupCode,
+    score,
+    tiebreaker,
+    meta,
+    clientId,
+  });
+  res.json({ ok: true, ...result });
 });
 
 // Serve production Vite build when available

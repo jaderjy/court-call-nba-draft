@@ -212,7 +212,9 @@ export default function App() {
       privacy: '/privacy',
       terms: '/terms',
     };
-    window.history.replaceState({}, '', pathMap[view]);
+    const nextPath = pathMap[view];
+    const currentSearch = window.location.pathname === nextPath ? window.location.search : '';
+    window.history.replaceState({}, '', `${nextPath}${currentSearch}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

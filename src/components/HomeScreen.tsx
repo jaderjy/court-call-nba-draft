@@ -40,9 +40,9 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'random-team-snake': Shuffle,
 };
 
-function getSavedStreak(key: string) {
+function getSavedStreak(key: string, fallbackKey?: string) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(key) || (fallbackKey ? localStorage.getItem(fallbackKey) : null);
     if (!raw) return { streak: 0, doneToday: false };
     const parsed = JSON.parse(raw);
     const today = getTodayDateKey();
@@ -74,7 +74,7 @@ export function HomeScreen({
     const roomParam = params.get('room');
     if (roomParam) setJoinCode(roomParam.toUpperCase().slice(0, 6));
     setDeepCutMeta(getSavedStreak('hd_deepcut_v2'));
-    setDailyCapMeta(getSavedStreak('hd_gauntlet_v1'));
+    setDailyCapMeta(getSavedStreak('hd_dynasty_v1', 'hd_gauntlet_v1'));
   }, []);
 
   const persistName = (val: string) => {
@@ -104,7 +104,7 @@ export function HomeScreen({
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-300 sm:text-lg">
             Go head-to-head in live basketball auctions with friends, survive sneaky trap picks, or jump straight into today’s solo{' '}
             <span className="font-bold text-violet-300">Deep Cut 7</span> &amp;{' '}
-            <span className="font-bold text-lime-300">$15 Salary Cap</span> challenges.
+            <span className="font-bold text-lime-300">$15 Endless Dynasty</span> challenges.
           </p>
         </div>
 
@@ -247,7 +247,7 @@ export function HomeScreen({
                   Deep Cut <span className="text-violet-400">7</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-slate-300">
-                  Pure ball knowledge — no autocomplete list! Type any of 5,200+ players (typos autocorrect). Deeper cuts earn up to 100 pts!
+                  Pure ball knowledge — no autocomplete list! Global &amp; Friends Daily Leaderboards plus 1-click Beat-My-Score challenge links.
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-violet-300">
@@ -274,14 +274,14 @@ export function HomeScreen({
                   )}
                 </div>
                 <div className="font-display text-3xl font-bold uppercase text-white">
-                  $15 Playoff <span className="text-lime-400">Gauntlet</span>
+                  $15 Endless <span className="text-lime-400">Dynasty</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-slate-300">
-                  Position-balanced PG–C board under $15. Survive 4 escalating Playoff Bosses &amp; earn +$2 upgrade cash after every win!
+                  Balanced PG–C board under $15. Earn +$1 per ring endlessly, climb Today’s Ring Streak Leaderboard &amp; challenge friends!
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-lime-300">
-                {dailyCapMeta.doneToday ? 'Play Random Gauntlet' : 'Play Daily Gauntlet'}
+                {dailyCapMeta.doneToday ? 'Play Random Dynasty' : 'Play Endless Dynasty'}
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
               </div>
             </button>

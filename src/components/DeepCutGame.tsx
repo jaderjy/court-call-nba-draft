@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Swords,
   Timer,
   Trophy,
 } from 'lucide-react';
@@ -26,6 +27,12 @@ import {
   buildDeepCutShareText,
 } from '../../shared/soloEngine.js';
 import { PlayerAvatar } from './PlayerCard';
+import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
+import {
+  DeepCutChallenge,
+  buildChallengeUrl,
+  readChallengeFromUrl,
+} from '../utils/challengeLink';
 
 interface DeepCutPrompt {
   id: string;
@@ -87,7 +94,9 @@ function saveStats(stats: SavedDailyDeepCut) {
 
 export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
   const todayKey = useMemo(() => getTodayDateKey(), []);
-  const challengeNum = useMemo(() => getDailyChallengeNumber(todayKey), [todayKey]);
+  const challenge = useMemo(() => readChallengeFromUrl<DeepCutChallenge>(), []);
+  const effectiveDateKey = challenge?.d && /^\d{4}-\d{2}-\d{2}$/.test(challenge.d) ? challenge.d : todayKey;
+  const challengeNum = useMemo(() => getDailyChallengeNumber(effectiveDateKey), [effectiveDateKey]);
 
   const [mode, setMode] = useState<'daily' | 'endless'>('daily');
   const [runSeed, setRunSeed] = useState<number>(() => Math.floor(Math.random() * 1e9));
@@ -97,16 +106,18 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
   const [triedWrongIds, setTriedWrongIds] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ tone: 'red' | 'amber'; title: string; message: string } | null>(null);
   const [showScoringHelp, setShowScoringHelp] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<DeepCutResult[]>([]);
   const [lockedResult, setLockedResult] = useState<DeepCutResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [stats, setStats] = useState<SavedDailyDeepCut>(() => loadStats());
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const prompts: DeepCutPrompt[] = useMemo(
-    () => getDeepCutRoundPrompts({ mode, dateKey: todayKey, seed: runSeed }),
-    [mode, todayKey, runSeed]
+    () => getDeepCutRoundPrompts({ mode, dateKey: effectiveDateKey, seed: runSeed }),
+    [mode, effectiveDateKey, runSeed]
   );
 
   const isFinished = results.length >= 7 && !lockedResult;
@@ -268,6 +279,35 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
     setQuery('');
     setTimeLeft(25);
     setCopied(false);
+    setCopiedChallenge(false);
+  };
+
+  const buildCurrentChallengeUrl = () => {
+    const sq = results
+      .map((r) => {
+        if (!r.valid) return '🟥';
+        if (r.points >= 90) return '🟪';
+        if (r.points >= 70) return '🟩';
+        if (r.points >= 40) return '🟦';
+        return '🟨';
+      })
+      .join('');
+    const myName = (() => {
+      try {
+        return localStorage.getItem('cc_name') || 'Hooper';
+      } catch {
+        return 'Hooper';
+      }
+    })();
+    const payload: DeepCutChallenge = {
+      n: myName.trim().slice(0, 20) || 'Hooper',
+      d: effectiveDateKey,
+      pts: totalPoints,
+      hits,
+      mult: Math.max(1, Math.round(totalMultiplier)),
+      sq,
+    };
+    return buildChallengeUrl('/deep-cut', payload);
   };
 
   const copyShare = () => {
@@ -277,11 +317,31 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
       results,
       totalPoints,
       totalMultiplier,
+      challengeUrl: mode === 'daily' ? buildCurrentChallengeUrl() : undefined,
     });
     navigator.clipboard?.writeText(text).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
+
+  const copyChallengeLink = () => {
+    const url = buildCurrentChallengeUrl();
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedChallenge(true);
+    setTimeout(() => setCopiedChallenge(false), 2000);
+  };
+
+  const myLeaderboardSubmission = useMemo(() => {
+    if (!isFinished || mode !== 'daily' || effectiveDateKey !== todayKey) return null;
+    return {
+      score: totalPoints,
+      tiebreaker: Math.round(totalMultiplier),
+      meta: {
+        hits,
+        comboOddsText: hits > 0 ? formatRarityOdds(totalMultiplier) : '—',
+      },
+    };
+  }, [isFinished, mode, effectiveDateKey, todayKey, totalPoints, totalMultiplier, hits]);
 
   const toneClass = (tone: string) => {
     if (tone === 'violet') return 'border-violet-400/60 bg-violet-500/20 text-violet-200';
@@ -315,7 +375,18 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
           </div>
 
           <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowLeaderboard((v) => !v)}
+                className={`flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ${
+                  showLeaderboard
+                    ? 'border-violet-400 bg-violet-500/20 text-violet-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-violet-400/50'
+                }`}
+              >
+                <Trophy className="h-3.5 w-3.5" /> Leaderboard
+              </button>
               <button
                 type="button"
                 onClick={() => setShowScoringHelp((v) => !v)}
@@ -357,6 +428,34 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
             </div>
           </div>
         </div>
+
+        {/* Friend Challenge Banner */}
+        {challenge && !isFinished && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-violet-500/15 to-slate-950 px-4 py-3 text-xs font-bold text-amber-100 shadow-lg">
+            <div className="flex items-center gap-2">
+              <Swords className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>
+                <strong className="uppercase tracking-wider text-amber-300">
+                  ⚔️ Challenge from {challenge.n}:
+                </strong>{' '}
+                Beat <strong>{challenge.pts}/700 pts</strong> ({challenge.hits}/7 • {formatRarityOdds(challenge.mult)})!
+              </span>
+            </div>
+            <span className="font-mono-num text-[11px] text-violet-200">
+              Your Pace: {totalPoints} pts
+            </span>
+          </div>
+        )}
+
+        {/* Header Leaderboard Peek */}
+        {showLeaderboard && !isFinished && (
+          <DailyLeaderboardPanel
+            mode="deep-cut"
+            dateKey={effectiveDateKey}
+            accent="violet"
+            compact
+          />
+        )}
 
         {/* Collapsible Scoring Guide */}
         {showScoringHelp && (
@@ -598,6 +697,39 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
               </p>
             </div>
 
+            {/* Head-to-Head Friend Challenge Verdict */}
+            {challenge && (
+              <div
+                className={`rounded-2xl border p-4 text-center ${
+                  totalPoints > challenge.pts
+                    ? 'border-emerald-400/60 bg-emerald-950/40'
+                    : totalPoints < challenge.pts
+                    ? 'border-rose-500/60 bg-rose-950/40'
+                    : 'border-amber-400/60 bg-amber-950/40'
+                }`}
+              >
+                <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                  <Swords className="h-3.5 w-3.5" /> Head-to-Head Verdict
+                </div>
+                <div className="font-display text-3xl font-bold uppercase text-white">
+                  {totalPoints > challenge.pts
+                    ? `YOU BEAT ${challenge.n.toUpperCase()}!`
+                    : totalPoints < challenge.pts
+                    ? `${challenge.n.toUpperCase()} WON THIS DUEL`
+                    : `DEADLOCK TIE WITH ${challenge.n.toUpperCase()}!`}
+                </div>
+                <div className="mt-2 flex items-center justify-center gap-6 font-mono-num text-sm font-extrabold">
+                  <span className="text-emerald-300">
+                    You: {totalPoints} pts ({hits}/7)
+                  </span>
+                  <span className="text-slate-500">vs</span>
+                  <span className="text-violet-300">
+                    {challenge.n}: {challenge.pts} pts ({challenge.hits}/7)
+                  </span>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               {results.map((r, i) => (
                 <div
@@ -624,8 +756,16 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
             <div className="flex flex-wrap gap-2.5 pt-2">
               <button
                 type="button"
+                onClick={copyChallengeLink}
+                className="flex flex-1 min-w-[170px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-500 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow-lg transition hover:brightness-110"
+              >
+                {copiedChallenge ? <Check className="h-4 w-4" /> : <Swords className="h-4 w-4" />}
+                {copiedChallenge ? 'Challenge Link Copied!' : 'Challenge a Friend'}
+              </button>
+              <button
+                type="button"
                 onClick={copyShare}
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300"
+                className="flex flex-1 min-w-[160px] items-center justify-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300"
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 {copied ? 'Copied Score!' : 'Copy Shareable Grid'}
@@ -633,7 +773,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => startRun('endless')}
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-500/15 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-emerald-200 hover:bg-emerald-500/25"
+                className="flex flex-1 min-w-[150px] items-center justify-center gap-2 rounded-2xl border border-emerald-400/50 bg-emerald-500/15 px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-emerald-200 hover:bg-emerald-500/25"
               >
                 <RefreshCw className="h-4 w-4" /> Play Endless Run
               </button>
@@ -645,6 +785,14 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                 Home
               </button>
             </div>
+
+            {/* Global & Friends Daily Leaderboard */}
+            <DailyLeaderboardPanel
+              mode="deep-cut"
+              dateKey={effectiveDateKey}
+              mySubmission={myLeaderboardSubmission}
+              accent="violet"
+            />
           </div>
         )}
       </div>

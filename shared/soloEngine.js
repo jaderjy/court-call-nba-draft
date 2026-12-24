@@ -784,7 +784,7 @@ export function getDeepCutRank(totalPoints, hits) {
   return { label: 'Casual Fan', tone: 'slate' };
 }
 
-export function buildDeepCutShareText({ mode, challengeNum, results, totalPoints, totalMultiplier }) {
+export function buildDeepCutShareText({ mode, challengeNum, results, totalPoints, totalMultiplier, challengeUrl }) {
   const squares = results
     .map((r) => {
       if (!r.valid) return '🟥';
@@ -802,7 +802,7 @@ export function buildDeepCutShareText({ mode, challengeNum, results, totalPoints
     header,
     `${squares} (${hits}/7)`,
     `Score: ${totalPoints}/700 pts • Combo: ${hits > 0 ? formatRarityOdds(totalMultiplier) : '—'}`,
-    'Play at HoopDuel',
+    challengeUrl || 'Play at HoopDuel',
   ].join('\n');
 }
 
@@ -1092,5 +1092,216 @@ export function buildGauntletShareText({ mode, challengeNum, roundResults, wonAl
     badges.join(' • '),
     wonAll ? 'UNDISPUTED CHAMPION!' : `Eliminated in Round ${roundResults.length}`,
     'Play at HoopDuel',
+  ].join('\n');
+}
+
+// ====================== $15 ENDLESS DYNASTY RUN (UNCAPPED RING STREAK) ======================
+
+export function buildDynastyBoss(roundNumber = 1, seedKey = getTodayDateKey()) {
+  const r = Math.max(1, Math.floor(Number(roundNumber) || 1));
+  const rng = mulberry32(hashDateSeed(`dynasty-boss:${seedKey}:r${r}`));
+
+  let stage;
+  let name;
+  let lo;
+  let hi;
+  let boost;
+
+  if (r === 1) {
+    stage = '1st Round';
+    name = 'Play-In Spoilers';
+    lo = 81;
+    hi = 85;
+    boost = 0;
+  } else if (r === 2) {
+    stage = 'Conf. Semis';
+    name = 'Gritty Contenders';
+    lo = 85;
+    hi = 88;
+    boost = 0;
+  } else if (r === 3) {
+    stage = 'Conf. Finals';
+    name = 'Title Heavyweights';
+    lo = 88;
+    hi = 91;
+    boost = 0;
+  } else if (r === 4) {
+    stage = 'Finals';
+    name = 'Championship Superteam';
+    lo = 91;
+    hi = 94;
+    boost = 0.4;
+  } else if (r === 5) {
+    stage = 'Title Defense #1';
+    name = 'Hall of Fame Squad';
+    lo = 93;
+    hi = 97;
+    boost = 1.0;
+  } else {
+    stage = `Title Defense #${r - 4}`;
+    name = `Mythic Dynasty Lv.${r - 5}`;
+    lo = 95;
+    hi = 99;
+    boost = Number((1.4 + (r - 6) * 1.15).toFixed(1));
+  }
+
+  const usedIds = new Set();
+  const squad = [];
+  const roster = createEmptyRoster(5, 'strict');
+  GAUNTLET_POS_ORDER.forEach((pos, idx) => {
+    const exact = seededShuffle(
+      PLAYERS.filter((p) => !usedIds.has(p.id) && p.primaryPos === pos && p.ovr >= lo && p.ovr <= hi),
+      rng
+    );
+    const fallback = PLAYERS
+      .filter((p) => !usedIds.has(p.id) && p.primaryPos === pos)
+      .sort((a, b) => Math.abs(a.ovr - (lo + hi) / 2) - Math.abs(b.ovr - (lo + hi) / 2));
+    const pick = exact[0] || fallback[0] || PLAYERS.find((p) => p.primaryPos === pos);
+    if (pick) {
+      usedIds.add(pick.id);
+      squad.push({ ...pick, slotPos: pos });
+      roster[idx].pick = { pickId: `dy_${r}_${idx}`, player: pick, pricePaid: 0, revealed: true };
+    }
+  });
+
+  const metrics = calculateTeamMetrics(roster, true);
+  return {
+    round: r,
+    stage,
+    name,
+    badge: `ROUND ${r}`,
+    boost,
+    squad,
+    roster,
+    metrics,
+  };
+}
+
+export function simulateDynastySeries(
+  userSquadByPos,
+  boss,
+  roundNumber = 1,
+  seedKey = getTodayDateKey(),
+  userChemBonus = 0
+) {
+  const userRoster = createEmptyRoster(5, 'strict');
+  const bossRoster = createEmptyRoster(5, 'strict');
+
+  GAUNTLET_POS_ORDER.forEach((pos, idx) => {
+    const up = userSquadByPos[pos];
+    if (up) {
+      userRoster[idx].pick = { pickId: `u_${pos}`, player: up, pricePaid: up.capCost ?? 0, revealed: true };
+    }
+    const bp = boss.squad[idx];
+    if (bp) {
+      bossRoster[idx].pick = { pickId: `b_${pos}`, player: bp, pricePaid: 0, revealed: true };
+    }
+  });
+
+  const userMetrics = calculateTeamMetrics(userRoster, true);
+  const bossMetrics = calculateTeamMetrics(bossRoster, true);
+  const bossBoost = Number(boss.boost || 0);
+  const userBoost = Number(userChemBonus || 0);
+
+  const effUserOvr = Number((userMetrics.teamOvr + userBoost).toFixed(1));
+  const effBossOvr = Number((bossMetrics.teamOvr + bossBoost).toFixed(1));
+  const effUserOff = userMetrics.offense + userBoost;
+  const effUserDef = userMetrics.defense + userBoost;
+  const effUserClutch = userMetrics.clutch + userBoost;
+  const effBossOff = bossMetrics.offense + bossBoost;
+  const effBossDef = bossMetrics.defense + bossBoost;
+  const effBossClutch = bossMetrics.clutch + bossBoost;
+
+  const idSig = GAUNTLET_POS_ORDER.map((pos) => userSquadByPos[pos]?.id || 'x').join(',');
+  const rng = mulberry32(hashDateSeed(`dynasty-sim:${seedKey}:r${roundNumber}:${idSig}:${userBoost.toFixed(1)}`));
+
+  let userWins = 0;
+  let bossWins = 0;
+  const games = [];
+  const diff = effUserOvr - effBossOvr;
+
+  for (let g = 1; g <= 7 && userWins < 4 && bossWins < 4; g++) {
+    const baseU = 108 + (effUserOff - 84) * 0.55 - (effBossDef - 82) * 0.3 + diff * 0.72;
+    const baseB = 108 + (effBossOff - 84) * 0.55 - (effUserDef - 82) * 0.3 - diff * 0.72;
+    let userScore = Math.round(baseU + (rng() * 20 - 10));
+    let bossScore = Math.round(baseB + (rng() * 20 - 10));
+    let ot = false;
+    if (userScore === bossScore) {
+      ot = true;
+      if ((effUserClutch - effBossClutch) * 0.25 + (rng() - 0.5) * 6 >= 0) userScore += 4;
+      else bossScore += 4;
+    }
+    const userWon = userScore > bossScore;
+    if (userWon) userWins += 1;
+    else bossWins += 1;
+
+    const actorPool = (userWon ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
+    const actor = actorPool[Math.floor(rng() * actorPool.length)];
+    const lineFn = CLUTCH_LINES[Math.floor(rng() * CLUTCH_LINES.length)];
+    games.push({
+      game: g,
+      userScore,
+      bossScore,
+      userWon,
+      ot,
+      highlight: actor ? lineFn(actor.name) : `${userWon ? 'You win' : boss.name + ' wins'} Game ${g}!`,
+    });
+  }
+
+  const won = userWins === 4;
+  const seriesScore = `${Math.max(userWins, bossWins)}-${Math.min(userWins, bossWins)}`;
+  const winPlayers = (won ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
+  const topStar = [...winPlayers].sort((a, b) => (b.ovr ?? 80) - (a.ovr ?? 80))[0] || null;
+  const mvp = topStar
+    ? {
+        name: topStar.name,
+        team: topStar.team,
+        nbaId: topStar.nbaId,
+        teamColor: topStar.teamColor,
+        secondaryColor: topStar.secondaryColor,
+        jersey: topStar.jersey,
+        statLine: `${(topStar.stats.ppg * (0.98 + rng() * 0.16)).toFixed(1)} PPG • ${(topStar.stats.rpg * (0.95 + rng() * 0.15)).toFixed(1)} RPG • ${(topStar.stats.apg * (0.95 + rng() * 0.15)).toFixed(1)} APG`,
+      }
+    : null;
+
+  return {
+    round: roundNumber,
+    stage: boss.stage,
+    bossName: boss.name,
+    won,
+    userWins,
+    bossWins,
+    seriesScore,
+    games,
+    userOvr: effUserOvr,
+    bossOvr: effBossOvr,
+    bossBoost,
+    mvp,
+    rewardCash: won ? 1 : 0,
+  };
+}
+
+export function buildDynastyShareText({
+  mode,
+  challengeNum,
+  rings,
+  totalWins,
+  totalLosses,
+  finalOvr,
+  challengeUrl,
+}) {
+  const header = mode === 'daily'
+    ? `HOOPDUEL $15 ENDLESS DYNASTY #${challengeNum}`
+    : 'HOOPDUEL $15 ENDLESS DYNASTY (RANDOM)';
+  const ringEmojis = rings === 0
+    ? '❌'
+    : rings <= 10
+      ? `${'🏆'.repeat(rings)}❌`
+      : `🏆x${rings} ❌`;
+  return [
+    header,
+    ringEmojis,
+    `Rings: ${rings} • Playoff Record: ${totalWins}-${totalLosses} • Final OVR: ${finalOvr}`,
+    challengeUrl || 'Play at HoopDuel',
   ].join('\n');
 }

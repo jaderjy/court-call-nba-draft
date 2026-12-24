@@ -2,13 +2,25 @@ export type DraftMode =
   | 'blind-clue'
   | 'open-auction'
   | 'team-auction'
+  | 'draft-class-auction'
   | 'mystery-stats'
   | 'sealed-bid'
+  | 'salary-cap'
   | 'random-team-snake';
 
 export type RosterSize = 5 | 7;
 export type PositionMode = 'strict' | 'flex';
-export type PoolPreset = 'all-time' | 'current' | 'legends-90s' | '2000s' | '2010s' | 'chaos';
+export type PoolPreset =
+  | 'all-time'
+  | 'current'
+  | 'legends-90s'
+  | '2000s'
+  | '2010s'
+  | 'chaos'
+  | 'international'
+  | 'all-defense'
+  | 'snipers'
+  | 'dunkers';
 export type BudgetRule = 'shorts-zero' | 'reserve-one';
 export type SeriesLength = 1 | 3 | 5 | 7;
 export type BlindRevealTiming = 'end' | 'on-win';
@@ -116,7 +128,10 @@ export interface ManagerState {
   openSlots: number;
   passedCurrent: boolean;
   wildcardUsed: boolean;
+  powerUpUsed: boolean;
+  frozenUntil: number;
   hasSubmittedSealed: boolean;
+  hasLockedCap: boolean;
   roster: RosterSlot[];
   metrics: TeamMetrics | null;
 }
@@ -131,6 +146,8 @@ export interface RoomSettings {
   shotClockSeconds: number;
   oopPenaltyEnabled: boolean;
   allowForceDump: boolean;
+  powerUpsEnabled: boolean;
+  packageDealsEnabled: boolean;
   seriesLength: SeriesLength;
   blindRevealTiming: BlindRevealTiming;
   hostMode: HostMode;
@@ -177,10 +194,13 @@ export interface AuctionState {
   bidsHistory: BidEvent[];
   cluesShown: number;
   player: PublicPlayer | null;
+  isPackageDeal?: boolean;
+  packagePlayers?: PublicPlayer[];
   sealedRevealed: boolean;
   sealedResults: SealedResultEntry[] | null;
   leftoverRemaining?: number;
   spunTeam?: SnakeTeam | null;
+  spunClassYear?: number | null;
   teamPlayers?: PublicPlayer[];
   spinNonce?: number;
   pickerId?: string | null;
@@ -189,6 +209,36 @@ export interface AuctionState {
   pickForcedByName?: string | null;
   mySealedBid: number | null;
   remainingPlayersCount: number;
+}
+
+export interface SalaryCapTier {
+  cost: number;
+  label: string;
+  players: (PublicPlayer & { capCost: number })[];
+}
+
+export interface SalaryCapState {
+  cap: number;
+  tiers: SalaryCapTier[];
+  timeLeft: number;
+  maxTime: number;
+  status: 'building' | 'done';
+  myPicks: string[];
+}
+
+export interface SessionLeaderEntry {
+  name: string;
+  titles: number;
+  draftsPlayed: number;
+  totalVotes: number;
+  bestTeamOvr: number;
+}
+
+export interface ReactionEvent {
+  id: string;
+  emoji: string;
+  senderName: string;
+  x: number;
 }
 
 export interface SnakeTurn {
@@ -282,6 +332,25 @@ export interface GameMvp {
   ast: number;
 }
 
+export interface BoxScoreRow {
+  playerId: string;
+  name: string;
+  nbaId: number | null;
+  teamColor: string;
+  jersey: string;
+  slotType: string;
+  isBench: boolean;
+  pts: number;
+  reb: number;
+  ast: number;
+  stl: number;
+  blk: number;
+  fgm: number;
+  fga: number;
+  tpm: number;
+  tpa: number;
+}
+
 export interface SimGame {
   game: number;
   scoreA: number;
@@ -291,6 +360,8 @@ export interface SimGame {
   note: string;
   plays?: PlayEvent[];
   gameMvp?: GameMvp | null;
+  boxScoreA?: BoxScoreRow[];
+  boxScoreB?: BoxScoreRow[];
   teamAId?: string;
   teamAName?: string;
   teamBId?: string;
@@ -368,6 +439,8 @@ export interface RoomState {
   spectatorsCount: number;
   auction: AuctionState | null;
   snake: SnakeState | null;
+  salaryCap: SalaryCapState | null;
+  sessionLeaderboard: SessionLeaderEntry[];
   feed: FeedItem[];
   lastSoldBanner: LastSoldBanner | null;
   revealRemaining: number;
@@ -403,10 +476,18 @@ export const MODE_META: Record<
   'team-auction': {
     title: 'Team Spin Auction',
     short: 'Team Auction',
-    badge: 'NEW MODE',
+    badge: 'POPULAR',
     desc: 'Spins a random NBA franchise each round — bid for the rights to draft any available player from that team!',
     inspiration: 'Team Wheel • Rights Auction',
     accent: 'from-orange-500/20 to-amber-600/10 border-orange-500/40',
+  },
+  'draft-class-auction': {
+    title: 'Draft Class Auction',
+    short: 'Draft Class',
+    badge: 'NEW MODE',
+    desc: 'Spins an iconic NBA Draft Year (2003, 1996, 2018…) — bid for rights to draft from that class!',
+    inspiration: 'Draft Year Wheel • Bidding',
+    accent: 'from-cyan-500/20 to-blue-600/10 border-cyan-500/40',
   },
   'mystery-stats': {
     title: 'Mystery Stat Sheet',
@@ -424,6 +505,14 @@ export const MODE_META: Record<
     inspiration: 'Hidden Offers • Bluffing',
     accent: 'from-violet-500/20 to-purple-600/10 border-violet-500/40',
   },
+  'salary-cap': {
+    title: '$15 Salary Cap',
+    short: 'Salary Cap',
+    badge: 'NEW MODE',
+    desc: 'Build a secret squad from $5 / $4 / $3 / $2 / $1 price tiers without going over the cap!',
+    inspiration: 'Tiered Board • Simultaneous Reveal',
+    accent: 'from-lime-500/20 to-emerald-600/10 border-lime-500/40',
+  },
   'random-team-snake': {
     title: 'Random Team Snake',
     short: 'Team Wheel',
@@ -440,5 +529,9 @@ export const POOL_LABELS: Record<PoolPreset, { label: string; desc: string }> = 
   'legends-90s': { label: '80s/90s Legends', desc: 'MJ, Magic, Bird, Hakeem, Shaq, Kobe & icons' },
   '2000s': { label: '2000s Era', desc: 'Kobe, Duncan, AI, T-Mac, Wade, Melo & more' },
   '2010s': { label: '2010s Era', desc: 'Prime LeBron, Steph, KD, Kawhi, Harden, Russ' },
-  'chaos': { label: 'Chaos Trap Pool', desc: 'Superstars mixed with MAX meme/trap picks!' },
+  'chaos': { label: 'Chaos Trap Pool', desc: 'Superstars mixed with MAX trap picks!' },
+  'international': { label: 'International', desc: 'Jokic, Luka, Giannis, Wemby, Dirk, Hakeem & more' },
+  'all-defense': { label: 'All-Defense', desc: 'Elite clampers, rim protectors & DPOYs' },
+  'snipers': { label: '3-Point Snipers', desc: 'Deadeye shooters & spacing superstars' },
+  'dunkers': { label: 'High-Flyers', desc: 'Dunk contest legends & rim-rockers' },
 };

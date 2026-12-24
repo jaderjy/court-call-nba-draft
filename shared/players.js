@@ -1505,6 +1505,47 @@ export function shuffle(list) {
   return arr;
 }
 
+const INTERNATIONAL_IDS = new Set([
+  'nikola-jokic', 'luka-doncic', 'giannis-antetokounmpo', 'victor-wembanyama',
+  'shai-gilgeous-alexander', 'dirk-nowitzki', 'hakeem-olajuwon', 'steve-nash',
+  'tony-parker', 'manu-ginobili', 'pau-gasol', 'marc-gasol', 'yao-ming',
+  'domantas-sabonis', 'pascal-siakam', 'rudy-gobert', 'alperen-sengun',
+  'franz-wagner', 'lauri-markkanen', 'dikembe-mutombo', 'andrei-kirilenko',
+  'joel-embiid', 'luis-scola', 'boban-marjanovic', 'bol-bol', 'manute-bol',
+  'ben-simmons', 'og-anunoby', 'dillon-brooks', 'kyrie-irving', 'tim-duncan',
+  'patrick-ewing', 'detlef-schrempf', 'peja-stojakovic', 'jamal-murray',
+  'kristaps-porzingis', 'deni-avdija', 'josh-giddey', 'rj-barrett',
+  'andrew-wiggins', 'arvydas-sabonis', 'toni-kukoc', 'vlade-divac',
+  'drazen-petrovic', 'boris-diaw', 'leandro-barbosa', 'goran-dragic',
+  'nikola-vucevic', 'serge-ibaka', 'steven-adams', 'luguentz-dort',
+]);
+
+const SNIPER_IDS = new Set([
+  'stephen-curry', 'kevin-durant', 'klay-thompson', 'ray-allen', 'reggie-miller',
+  'damian-lillard', 'larry-bird', 'dirk-nowitzki', 'devin-booker', 'jayson-tatum',
+  'luka-doncic', 'james-harden', 'trae-young', 'kyrie-irving', 'karl-anthony-towns',
+  'paul-george', 'desmond-bane', 'lauri-markkanen', 'tyrese-haliburton', 'tyrese-maxey',
+  'carmelo-anthony', 'danny-green', 'derrick-white', 'mikal-bridges', 'jrue-holiday',
+  'khris-middleton', 'joe-johnson', 'robert-horry', 'shane-battier', 'jason-terry',
+  'brook-lopez', 'naz-reid', 'austin-reaves', 'jordan-poole', 'zach-lavine',
+  'peja-stojakovic', 'kyle-korver', 'jj-redick', 'buddy-hield', 'michael-porter-jr',
+  'duncan-robinson', 'tyler-herro', 'jamal-murray', 'donovan-mitchell', 'jr-smith',
+  'nick-young', 'danny-ainge', 'jalen-brunson', 'anthony-edwards', 'chris-mullin',
+]);
+
+const DUNKER_IDS = new Set([
+  'michael-jordan', 'lebron-james', 'kobe-bryant', 'vince-carter', 'tracy-mcgrady',
+  'dominique-wilkins', 'julius-erving', 'shaquille-oneal', 'giannis-antetokounmpo',
+  'anthony-edwards', 'ja-morant', 'zion-williamson', 'blake-griffin', 'aaron-gordon',
+  'zach-lavine', 'donovan-mitchell', 'nate-robinson', 'spud-webb', 'dwight-howard',
+  'josh-smith', 'russell-westbrook', 'derrick-rose', 'jaylen-brown', 'dwyane-wade',
+  'paul-george', 'demar-derozan', 'clyde-drexler', 'shawn-kemp', 'javale-mcgee',
+  'john-wall', 'jalen-johnson', 'paolo-banchero', 'jr-smith', 'david-robinson',
+  'kevin-garnett', 'charles-barkley', 'anthony-davis', 'victor-wembanyama',
+  'lamelo-ball', 'ob-toppin', 'jalen-green', 'shaedon-sharpe', 'kenyon-martin',
+  'amar-e-stoudemire', 'jason-richardson', 'gerald-green', 'derrick-jones-jr',
+]);
+
 export function getPoolPlayers(poolPreset = 'all-time') {
   let base;
   switch (poolPreset) {
@@ -1528,6 +1569,18 @@ export function getPoolPlayers(poolPreset = 'all-time') {
       base = [...stars, ...traps, ...roles];
       break;
     }
+    case 'international':
+      base = PLAYERS.filter((p) => INTERNATIONAL_IDS.has(p.id));
+      break;
+    case 'all-defense':
+      base = PLAYERS.filter((p) => (p.ratings?.defense ?? 0) >= 86);
+      break;
+    case 'snipers':
+      base = PLAYERS.filter((p) => SNIPER_IDS.has(p.id) || ((p.ratings?.offense ?? 0) >= 92 && p.primaryPos !== 'C'));
+      break;
+    case 'dunkers':
+      base = PLAYERS.filter((p) => DUNKER_IDS.has(p.id));
+      break;
     case 'all-time':
     default:
       base = [...PLAYERS];
@@ -1542,6 +1595,47 @@ export function getPoolPlayers(poolPreset = 'all-time') {
   }
 
   return shuffle(base);
+}
+
+// Build a balanced 5-tier ($5/$4/$3/$2/$1) Salary Cap Builder board with 5 unique players per tier.
+export function buildSalaryCapBoard(poolPreset = 'all-time') {
+  const pool = getPoolPlayers(poolPreset);
+  const used = new Set();
+
+  const buckets = {
+    5: shuffle(pool.filter((p) => p.ovr >= 94)),
+    4: shuffle(pool.filter((p) => p.ovr >= 90 && p.ovr <= 93)),
+    3: shuffle(pool.filter((p) => p.ovr >= 86 && p.ovr <= 89)),
+    2: shuffle(pool.filter((p) => p.ovr >= 81 && p.ovr <= 85)),
+    1: shuffle(pool.filter((p) => p.ovr <= 80)),
+  };
+
+  // Global fallback sorted by OVR so every tier always has 5 distinct players
+  const sortedAll = [...PLAYERS].sort((a, b) => b.ovr - a.ovr);
+  const globalBuckets = {
+    5: shuffle(sortedAll.filter((p) => p.ovr >= 94)),
+    4: shuffle(sortedAll.filter((p) => p.ovr >= 90 && p.ovr <= 93)),
+    3: shuffle(sortedAll.filter((p) => p.ovr >= 86 && p.ovr <= 89)),
+    2: shuffle(sortedAll.filter((p) => p.ovr >= 81 && p.ovr <= 85)),
+    1: shuffle(sortedAll.filter((p) => p.ovr <= 80)),
+  };
+
+  const tiers = [];
+  for (const cost of [5, 4, 3, 2, 1]) {
+    const picks = [];
+    for (const candidate of [...buckets[cost], ...globalBuckets[cost], ...sortedAll]) {
+      if (picks.length >= 5) break;
+      if (used.has(candidate.id)) continue;
+      used.add(candidate.id);
+      picks.push({ ...candidate, capCost: cost });
+    }
+    tiers.push({
+      cost,
+      label: cost === 5 ? 'Superstars' : cost === 4 ? 'All-NBA' : cost === 3 ? 'All-Stars' : cost === 2 ? 'Role Players' : 'Bargains / Traps',
+      players: picks,
+    });
+  }
+  return tiers;
 }
 
 export function getPlayerById(id) {

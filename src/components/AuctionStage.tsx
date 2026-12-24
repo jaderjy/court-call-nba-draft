@@ -5,11 +5,15 @@ import {
   Hand,
   Lightbulb,
   Lock,
+  Package,
+  RefreshCw,
   Search,
   Shuffle,
+  Snowflake,
   Sparkles,
   Timer,
   Trophy,
+  Wallet,
 } from 'lucide-react';
 import { ManagerState, POOL_LABELS, RoomState } from '../types';
 import { PlayerAvatar, PlayerCard } from './PlayerCard';
@@ -22,6 +26,8 @@ interface AuctionStageProps {
   onBonusClue: () => void;
   onNextLeftover: () => void;
   onPickTeamPlayer: (playerId: string) => void;
+  onUsePowerUp: (payload: { managerId: string; type: 'respin' | 'freeze'; targetManagerId?: string }) => void;
+  onSubmitSalaryCap: (managerId: string, playerIds: string[]) => void;
   onSealedBid: (managerId: string, amount: number) => void;
   onHostPutPlayer: (payload: { playerId?: string; customName?: string; customPos?: string; customClue?: string }) => void;
   onSpinWheel: (managerId?: string) => void;
@@ -37,6 +43,8 @@ export function AuctionStage({
   onBonusClue,
   onNextLeftover,
   onPickTeamPlayer,
+  onUsePowerUp,
+  onSubmitSalaryCap,
   onSealedBid,
   onHostPutPlayer,
   onSpinWheel,
@@ -46,6 +54,8 @@ export function AuctionStage({
   const [customAmount, setCustomAmount] = useState<string>('');
   const [sealedInputs, setSealedInputs] = useState<Record<string, string>>({});
   const [forceTargetId, setForceTargetId] = useState<string>('');
+  const [capSelection, setCapSelection] = useState<Record<string, string[]>>({});
+  const [localCapMgrId, setLocalCapMgrId] = useState<string>('');
   const [hostSearch, setHostSearch] = useState('');
   const [hostCustomClue, setHostCustomClue] = useState('');
   const [hostCustomName, setHostCustomName] = useState('');
@@ -54,6 +64,7 @@ export function AuctionStage({
 
   const auction = room.auction;
   const snake = room.snake;
+  const salaryCap = room.salaryCap;
   const myManager: ManagerState | undefined =
     room.playStyle === 'online'
       ? room.managers.find((m) => m.isYou && !m.isBot && !m.isHostOnly)
@@ -68,7 +79,7 @@ export function AuctionStage({
     }
   }, [myManager?.id, room.managers, forceTargetId]);
 
-  // Fun spinning team-code ticker animation for Random Team Snake & Team Spin Auction
+  // Fun spinning ticker for Random Team Snake, Team Spin Auction & Draft Class Auction
   useEffect(() => {
     const isTeamSpinning = Boolean(snake?.spinning || auction?.status === 'team-spinning');
     if (!isTeamSpinning) {
@@ -76,14 +87,164 @@ export function AuctionStage({
       else if (snake?.currentTeam) setWheelLabel(snake.currentTeam.code);
       return;
     }
-    const codes = ['LAL', 'BOS', 'CHI', 'GSW', 'MIA', 'SAS', 'NYK', 'PHI', 'DAL', 'PHX', 'DEN', 'OKC', 'MIL', 'HOU'];
+    const isClass = room.settings.mode === 'draft-class-auction';
+    const codes = isClass
+      ? ['1984', '1996', '1999', '2003', '2007', '2009', '2011', '2014', '2017', '2018', '2021']
+      : ['LAL', 'BOS', 'CHI', 'GSW', 'MIA', 'SAS', 'NYK', 'PHI', 'DAL', 'PHX', 'DEN', 'OKC', 'MIL', 'HOU'];
     let i = 0;
     const id = setInterval(() => {
       setWheelLabel(codes[i % codes.length]);
       i++;
     }, 80);
     return () => clearInterval(id);
-  }, [snake?.spinning, snake?.spinNonce, snake?.currentTeam, auction?.status, auction?.spinNonce, auction?.spunTeam]);
+  }, [snake?.spinning, snake?.spinNonce, snake?.currentTeam, auction?.status, auction?.spinNonce, auction?.spunTeam, room.settings.mode]);
+
+  // ===================== SALARY CAP BUILDER MODE =====================
+  if (room.settings.mode === 'salary-cap' && salaryCap) {
+    const humanDrafters = room.managers.filter((m) => !m.isBot && !m.isHostOnly);
+    const activeMgr =
+      room.playStyle === 'online'
+        ? myManager
+        : humanDrafters.find((m) => m.id === localCapMgrId) || humanDrafters[0];
+
+    const selectedIds = activeMgr ? capSelection[activeMgr.id] || [] : [];
+    const costMap = new Map<string, number>();
+    salaryCap.tiers.forEach((t) => t.players.forEach((p) => costMap.set(p.id, t.cost)));
+    const spent = selectedIds.reduce((sum, id) => sum + (costMap.get(id) || 0), 0);
+    const remainingCap = salaryCap.cap - spent;
+    const need = room.settings.rosterSize;
+    const isLocked = Boolean(activeMgr?.hasLockedCap);
+
+    const togglePick = (pid: string, cost: number) => {
+      if (!activeMgr || isLocked) return;
+      const cur = capSelection[activeMgr.id] || [];
+      if (cur.includes(pid)) {
+        setCapSelection((prev) => ({ ...prev, [activeMgr.id]: cur.filter((x) => x !== pid) }));
+      } else if (cur.length < need && spent + cost <= salaryCap.cap) {
+        setCapSelection((prev) => ({ ...prev, [activeMgr.id]: [...cur, pid] }));
+      }
+    };
+
+    return (
+      <div className="rounded-3xl border border-lime-500/40 bg-[#111726]/95 p-4 shadow-2xl sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-lime-300">
+              <Wallet className="h-3.5 w-3.5" /> Salary Cap Builder • Pick {need} Players
+            </div>
+            <h2 className="font-display text-2xl font-bold uppercase text-white sm:text-3xl">
+              Build Under ${salaryCap.cap} Cap
+            </h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 py-1.5 text-center">
+              <div className="font-mono-num text-xl font-extrabold text-emerald-300">${remainingCap}</div>
+              <div className="text-[9px] font-bold uppercase text-emerald-200/70">Left</div>
+            </div>
+            <div className="flex items-center gap-1 font-mono-num text-lg font-extrabold text-amber-300">
+              <Timer className="h-4 w-4" /> {salaryCap.timeLeft}s
+            </div>
+          </div>
+        </div>
+
+        {/* Local Manager Switcher */}
+        {room.playStyle === 'local' && humanDrafters.length > 1 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {humanDrafters.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setLocalCapMgrId(m.id)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-extrabold uppercase ${
+                  activeMgr?.id === m.id
+                    ? 'border-lime-400 bg-lime-500/20 text-lime-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-400'
+                }`}
+              >
+                {m.name} {m.hasLockedCap ? '✓' : ''}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Tier Rows */}
+        <div className="space-y-3">
+          {salaryCap.tiers.map((tier) => (
+            <div key={tier.cost} className="rounded-2xl border border-slate-800 bg-slate-950/75 p-2.5">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <span className="rounded-md bg-amber-500/20 px-2 py-0.5 font-mono-num text-xs font-extrabold text-amber-300">
+                  ${tier.cost} TIER
+                </span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{tier.label}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                {tier.players.map((p) => {
+                  const picked = selectedIds.includes(p.id);
+                  const disabled = isLocked || (!picked && (selectedIds.length >= need || spent + tier.cost > salaryCap.cap));
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => togglePick(p.id, tier.cost)}
+                      className={`flex flex-col items-center rounded-xl border p-2 text-center transition ${
+                        picked
+                          ? 'border-lime-400 bg-lime-500/20 ring-1 ring-lime-400'
+                          : 'border-slate-800 bg-slate-900/80 hover:border-slate-600'
+                      } disabled:opacity-35`}
+                    >
+                      <PlayerAvatar player={p} size="sm" />
+                      <div className="mt-1 line-clamp-1 text-[11px] font-bold text-white">{p.name}</div>
+                      <div className="text-[9px] font-semibold text-slate-400">
+                        {p.primaryPos} • <span className="text-amber-300">{p.ovr}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Lock In Footer */}
+        {activeMgr && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-950/85 p-3">
+            <div className="text-xs font-bold text-slate-300">
+              {activeMgr.name}: <span className="text-white">{selectedIds.length}/{need}</span> selected •{' '}
+              <span className="font-mono-num text-emerald-400">${spent}/${salaryCap.cap}</span>
+            </div>
+            {isLocked ? (
+              <span className="rounded-xl bg-emerald-500/20 px-4 py-2 text-xs font-extrabold uppercase text-emerald-300">
+                Squad Locked In ✓
+              </span>
+            ) : (
+              <button
+                disabled={selectedIds.length !== need || spent > salaryCap.cap}
+                onClick={() => onSubmitSalaryCap(activeMgr.id, selectedIds)}
+                className="rounded-xl bg-lime-400 px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-lime-300 disabled:opacity-35"
+              >
+                Lock In Squad ({selectedIds.length}/{need})
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {room.managers
+            .filter((m) => !m.isHostOnly)
+            .map((m) => (
+              <span
+                key={m.id}
+                className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                  m.hasLockedCap ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
+                }`}
+              >
+                {m.name}: {m.hasLockedCap ? 'Locked ✓' : 'Building...'}
+              </span>
+            ))}
+        </div>
+      </div>
+    );
+  }
 
   // ===================== RANDOM TEAM SNAKE MODE =====================
   if (room.settings.mode === 'random-team-snake' && snake) {
@@ -371,11 +532,26 @@ export function AuctionStage({
         />
       </div>
 
-      {/* Player / Mystery Card */}
-      {auction.player && <PlayerCard player={auction.player} variant="stage" />}
+      {/* Package Deal Dual Card */}
+      {auction.isPackageDeal && auction.packagePlayers && auction.packagePlayers.length === 2 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-violet-400/50 bg-violet-500/20 py-1.5 text-xs font-extrabold uppercase tracking-[0.2em] text-violet-200">
+            <Package className="h-4 w-4 text-violet-300" />
+            Package Deal — Takes 2 Roster Spots!
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <PlayerCard player={auction.packagePlayers[0]} variant="compact" />
+            <PlayerCard player={auction.packagePlayers[1]} variant="compact" />
+          </div>
+        </div>
+      )}
 
-      {/* Team Spin Auction: Spinning Wheel */}
-      {room.settings.mode === 'team-auction' && auction.status === 'team-spinning' && (
+      {/* Player / Mystery Card */}
+      {!auction.isPackageDeal && auction.player && <PlayerCard player={auction.player} variant="stage" />}
+
+      {/* Team Spin / Draft Class Auction: Spinning Wheel */}
+      {(room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') &&
+        auction.status === 'team-spinning' && (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-500/40 bg-slate-950/85 py-10">
           <div className="flex h-36 w-36 animate-pulse flex-col items-center justify-center rounded-full border-4 border-amber-400 bg-gradient-to-br from-slate-800 to-slate-950 shadow-2xl">
             <span className="font-display text-4xl font-bold tracking-wider text-amber-300">
@@ -391,8 +567,8 @@ export function AuctionStage({
         </div>
       )}
 
-      {/* Team Spin Auction: Franchise Banner + Available Players */}
-      {room.settings.mode === 'team-auction' &&
+      {/* Team Spin / Draft Class Auction: Franchise/Class Banner + Available Players */}
+      {(room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') &&
         auction.spunTeam &&
         (auction.status === 'open' || auction.status === 'team-picking') && (() => {
           const team = auction.spunTeam;
@@ -574,12 +750,54 @@ export function AuctionStage({
             const canForce = room.settings.allowForceDump && opps.length > 0 && maxForce >= nextMinBid;
             const targetOpp = opps.find((o) => o.id === forceTargetId) || opps[0];
             const beingTargeted = auction.bidIntent === 'force' && auction.forceTargetId === myManager.id;
+            const isFrozen = myManager.frozenUntil > Date.now();
+            const frozenSec = isFrozen ? Math.ceil((myManager.frozenUntil - Date.now()) / 1000) : 0;
 
             return (
               <>
+                {isFrozen && (
+                  <div className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/70 bg-sky-500/25 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-sky-100 animate-pulse">
+                    <Snowflake className="h-4 w-4" />
+                    You are FROZEN for {frozenSec}s!
+                  </div>
+                )}
+
                 {beingTargeted && (
                   <div className="rounded-xl border border-rose-400/60 bg-rose-500/20 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-rose-200 animate-pulse">
                     Warning! {auction.highBidderName} is trying to FORCE this player onto your team! Bid to deflect or keep!
+                  </div>
+                )}
+
+                {/* 1-Per-Game Power-Ups Bar */}
+                {room.settings.powerUpsEnabled && !myManager.powerUpUsed && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-950/25 px-3 py-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">
+                      Your 1x Power-Up
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onUsePowerUp({ managerId: myManager.id, type: 'respin' })}
+                        className="flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-[11px] font-extrabold uppercase text-amber-200 hover:bg-amber-500/25"
+                      >
+                        <RefreshCw className="h-3 w-3" /> Re-Spin / Veto
+                      </button>
+                      {targetOpp && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUsePowerUp({
+                              managerId: myManager.id,
+                              type: 'freeze',
+                              targetManagerId: targetOpp.id,
+                            })
+                          }
+                          className="flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2.5 py-1 text-[11px] font-extrabold uppercase text-sky-100 hover:bg-sky-500/30"
+                        >
+                          <Snowflake className="h-3 w-3" /> Freeze {targetOpp.name} (6s)
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   Crown,
+  Download,
   FastForward,
   Pause,
   Play,
@@ -11,7 +12,8 @@ import {
   Trophy,
   RefreshCw,
 } from 'lucide-react';
-import { RoomState, SeriesLength } from '../types';
+import { BoxScoreRow, RoomState, SeriesLength } from '../types';
+import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
 
@@ -21,6 +23,7 @@ interface ShowdownScreenProps {
   onSimulate: (seriesLength?: SeriesLength) => void;
   onVote: (managerId: string) => void;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
+  onAutoOptimize: (managerId: string) => void;
   onRematch: () => void;
 }
 
@@ -30,6 +33,7 @@ export function ShowdownScreen({
   onSimulate,
   onVote,
   onSwapSlots,
+  onAutoOptimize,
   onRematch,
 }: ShowdownScreenProps) {
   const sim = room.simulation;
@@ -42,6 +46,7 @@ export function ShowdownScreen({
   const [speed, setSpeed] = useState<1 | 2>(1);
   const [gameEndedPause, setGameEndedPause] = useState(false);
   const [seriesFinished, setSeriesFinished] = useState(false);
+  const [feedTab, setFeedTab] = useState<'pbp' | 'box'>('pbp');
 
   // Reset to live play-by-play whenever a new simulation runs
   useEffect(() => {
@@ -264,6 +269,13 @@ export function ShowdownScreen({
                   >
                     <RefreshCw className="h-3.5 w-3.5" /> Re-Sim
                   </button>
+                  <button
+                    onClick={() => downloadMatchupCard(room)}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/25"
+                    title="Download shareable PNG matchup card"
+                  >
+                    <Download className="h-3.5 w-3.5" /> PNG
+                  </button>
                   {room.isHost && (
                     <button
                       onClick={onRematch}
@@ -385,9 +397,29 @@ export function ShowdownScreen({
               </div>
             )}
 
+            {/* Play-by-Play vs Full Box Score Toggle */}
+            <div className="mt-4 flex items-center justify-center gap-1.5">
+              <button
+                onClick={() => setFeedTab('pbp')}
+                className={`rounded-lg px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
+                  feedTab === 'pbp' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-400 hover:text-white'
+                }`}
+              >
+                Play-by-Play
+              </button>
+              <button
+                onClick={() => setFeedTab('box')}
+                className={`rounded-lg px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
+                  feedTab === 'box' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-400 hover:text-white'
+                }`}
+              >
+                Full Box Score
+              </button>
+            </div>
+
             {/* Live Play-by-Play Feed */}
-            {shownPlays.length > 0 && (
-              <div className="mt-4 max-h-60 space-y-1.5 overflow-y-auto pr-1">
+            {feedTab === 'pbp' && shownPlays.length > 0 && (
+              <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
                 {shownPlays.map((p, idx) => (
                   <div
                     key={p.id}
@@ -418,6 +450,53 @@ export function ShowdownScreen({
                     <div className="shrink-0 font-mono-num text-[11px] font-extrabold text-slate-200">
                       {p.scoreA}-{p.scoreB}
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Full Player Box Scores */}
+            {feedTab === 'box' && activeGame && (
+              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                {([
+                  { name: sim.series.teamA.name, rows: activeGame.boxScoreA || [] },
+                  { name: sim.series.teamB.name, rows: activeGame.boxScoreB || [] },
+                ] as { name: string; rows: BoxScoreRow[] }[]).map((tbl) => (
+                  <div key={tbl.name} className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90 p-2.5">
+                    <div className="mb-1.5 font-display text-sm font-bold uppercase text-amber-300">
+                      {tbl.name} — Game {activeGame.game} Box Score
+                    </div>
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-[9px] uppercase text-slate-400">
+                          <th className="py-1 pr-2">Player</th>
+                          <th className="px-1 text-right">PTS</th>
+                          <th className="px-1 text-right">REB</th>
+                          <th className="px-1 text-right">AST</th>
+                          <th className="px-1 text-right">STL</th>
+                          <th className="px-1 text-right">BLK</th>
+                          <th className="pl-1 text-right">FG</th>
+                          <th className="pl-1 text-right">3PT</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tbl.rows.map((r) => (
+                          <tr key={r.playerId} className="border-b border-slate-900/80 last:border-0">
+                            <td className="py-1 pr-2 font-semibold text-white">
+                              <span className="truncate">{r.name}</span>
+                              {r.isBench && <span className="ml-1 text-[9px] text-indigo-300">(BN)</span>}
+                            </td>
+                            <td className="px-1 text-right font-mono-num font-extrabold text-amber-300">{r.pts}</td>
+                            <td className="px-1 text-right font-mono-num text-slate-300">{r.reb}</td>
+                            <td className="px-1 text-right font-mono-num text-slate-300">{r.ast}</td>
+                            <td className="px-1 text-right font-mono-num text-slate-400">{r.stl}</td>
+                            <td className="px-1 text-right font-mono-num text-slate-400">{r.blk}</td>
+                            <td className="pl-1 text-right font-mono-num text-slate-400">{r.fgm}/{r.fga}</td>
+                            <td className="pl-1 text-right font-mono-num text-slate-400">{r.tpm}/{r.tpa}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 ))}
               </div>
@@ -629,12 +708,44 @@ export function ShowdownScreen({
         </div>
       </div>
 
+      {/* Session Leaderboard */}
+      {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
+        <div className="rounded-3xl border border-amber-500/35 bg-[#111726]/92 p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-amber-400" />
+            <h2 className="font-display text-2xl font-bold uppercase text-white">
+              Session Leaderboard
+            </h2>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {room.sessionLeaderboard.map((entry, idx) => (
+              <div
+                key={entry.name}
+                className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3"
+              >
+                <div>
+                  <div className="font-display text-lg font-bold uppercase text-white">
+                    {idx === 0 ? '👑 ' : `#${idx + 1} `}{entry.name}
+                  </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'} • Best {entry.bestTeamOvr} OVR
+                  </div>
+                </div>
+                <div className="font-mono-num text-xl font-extrabold text-amber-400">
+                  {entry.titles}W
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Final Squads */}
       <div>
         <h2 className="mb-3 font-display text-2xl font-bold uppercase text-white">
-          Final Squads (Click Two Slots To Rearrange Your Team)
+          Final Squads (Click Two Slots To Rearrange Or Hit Auto-Fix)
         </h2>
-        <RosterBoard room={room} onSwapSlots={onSwapSlots} />
+        <RosterBoard room={room} onSwapSlots={onSwapSlots} onAutoOptimize={onAutoOptimize} />
       </div>
     </div>
   );

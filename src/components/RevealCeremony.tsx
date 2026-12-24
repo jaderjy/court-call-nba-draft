@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FastForward, Flame, Play, Sparkles, Trophy } from 'lucide-react';
+import { FastForward, Flame, Play, Shuffle, Sparkles, Trophy } from 'lucide-react';
 import { RoomState } from '../types';
 import { PlayerCard } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
@@ -9,6 +9,8 @@ interface RevealCeremonyProps {
   onRevealNext: () => void;
   onRevealAll: () => void;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
+  onAutoOptimize: (managerId: string) => void;
+  onUsePowerUp: (payload: { managerId: string; type: 'blind-swap'; targetManagerId: string }) => void;
 }
 
 export function RevealCeremony({
@@ -16,8 +18,30 @@ export function RevealCeremony({
   onRevealNext,
   onRevealAll,
   onSwapSlots,
+  onAutoOptimize,
+  onUsePowerUp,
 }: RevealCeremonyProps) {
   const [autoPlaying, setAutoPlaying] = useState(false);
+  const [swapTargetId, setSwapTargetId] = useState('');
+
+  const myManager =
+    room.playStyle === 'online'
+      ? room.managers.find((m) => m.isYou && !m.isBot && !m.isHostOnly)
+      : room.managers.find((m) => !m.isBot && !m.isHostOnly && !m.powerUpUsed);
+
+  const swapOpps = myManager
+    ? room.managers.filter(
+        (m) =>
+          m.id !== myManager.id &&
+          !m.isHostOnly &&
+          m.roster.some((s) => s.pick && !s.pick.revealed)
+      )
+    : [];
+  const myHasUnrevealed = Boolean(myManager?.roster.some((s) => s.pick && !s.pick.revealed));
+  const canBlindSwap =
+    room.settings.powerUpsEnabled &&
+    Boolean(myManager && !myManager.powerUpUsed && myHasUnrevealed && swapOpps.length > 0);
+  const chosenSwapTarget = swapOpps.find((o) => o.id === swapTargetId) || swapOpps[0];
 
   useEffect(() => {
     if (!autoPlaying) return;
@@ -125,10 +149,43 @@ export function RevealCeremony({
             </button>
           )}
         </div>
+
+        {/* Blind Swap Power-Up */}
+        {canBlindSwap && myManager && chosenSwapTarget && (
+          <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-violet-500/45 bg-violet-950/35 px-4 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-violet-200">
+              <Shuffle className="h-4 w-4 text-violet-400" />
+              1x Blind Swap Power-Up
+            </span>
+            {swapOpps.length > 1 && (
+              <select
+                value={chosenSwapTarget.id}
+                onChange={(e) => setSwapTargetId(e.target.value)}
+                className="rounded-lg border border-violet-400/40 bg-slate-950 px-2.5 py-1 text-xs font-bold text-white"
+              >
+                {swapOpps.map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            )}
+            <button
+              onClick={() =>
+                onUsePowerUp({
+                  managerId: myManager.id,
+                  type: 'blind-swap',
+                  targetManagerId: chosenSwapTarget.id,
+                })
+              }
+              className="rounded-xl bg-violet-500 px-3.5 py-1.5 text-xs font-extrabold uppercase text-white hover:bg-violet-400"
+            >
+              Swap Mystery Pick w/ {chosenSwapTarget.name}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Live Updating Rosters */}
-      <RosterBoard room={room} onSwapSlots={onSwapSlots} />
+      <RosterBoard room={room} onSwapSlots={onSwapSlots} onAutoOptimize={onAutoOptimize} />
     </div>
   );
 }

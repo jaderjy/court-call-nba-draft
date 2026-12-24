@@ -114,6 +114,69 @@ export function isRosterFull(roster) {
   return countOpenSlots(roster) === 0;
 }
 
+// Exact optimal assignment of revealed picks to roster slots to maximize team rating & eliminate OOP penalties.
+export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
+  const filledPicks = roster.filter((s) => s.pick && s.pick.player && s.pick.revealed !== false).map((s) => s.pick);
+  const hasUnrevealed = roster.some((s) => s.pick && s.pick.revealed === false);
+  if (filledPicks.length < 2 || hasUnrevealed) {
+    return roster.map((s) => ({ ...s }));
+  }
+
+  const slotCount = roster.length;
+  const pickCount = filledPicks.length;
+  // Represent candidates as picks + nulls to fill empty slots
+  const items = [...filledPicks];
+  while (items.length < slotCount) items.push(null);
+
+  let bestScore = -Infinity;
+  let bestPerm = items.slice();
+
+  function scoreSlot(item, slot) {
+    if (!item) return 0;
+    const fit = evaluateSlotFit(item.player, slot.slotType, oopPenaltyEnabled);
+    // Prioritize putting highest OVR players in starter slots, bench spots accept anyone with 0 penalty
+    if (slot.isBench) {
+      return item.player.ovr * 0.16;
+    }
+    return item.player.ovr + fit.penalty * 4;
+  }
+
+  const used = new Array(slotCount).fill(false);
+  const current = new Array(slotCount);
+
+  function dfs(pos, acc) {
+    if (pos === slotCount) {
+      if (acc > bestScore) {
+        bestScore = acc;
+        bestPerm = current.slice();
+      }
+      return;
+    }
+    const slot = roster[pos];
+    let triedNull = false;
+    for (let i = 0; i < slotCount; i++) {
+      if (used[i]) continue;
+      if (items[i] === null) {
+        if (triedNull) continue;
+        triedNull = true;
+      }
+      used[i] = true;
+      current[pos] = items[i];
+      dfs(pos + 1, acc + scoreSlot(items[i], slot));
+      used[i] = false;
+    }
+  }
+
+  if (pickCount <= 7 && slotCount <= 7) {
+    dfs(0, 0);
+  }
+
+  return roster.map((slot, idx) => ({
+    ...slot,
+    pick: bestPerm[idx] || null,
+  }));
+}
+
 export function getMaxLegalBid(manager, budgetRule = 'shorts-zero') {
   const open = countOpenSlots(manager.roster);
   if (open <= 0) return 0;
@@ -511,6 +574,74 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum) {
   return plays;
 }
 
+function generateTeamBoxScore(team, targetScore) {
+  const filled = team.roster.filter((s) => s.pick?.player);
+  if (filled.length === 0) return [];
+
+  const weighted = filled.map((slot) => {
+    const p = slot.pick.player;
+    const roleMult = slot.isBench ? 0.55 : 1.0;
+    const scoreWeight = Math.max(8, ((p.ratings?.offense ?? 80) * 0.45 + (p.stats?.ppg ?? 12) * 2.1) * roleMult);
+    return { slot, p, roleMult, weight: scoreWeight * randRange(0.8, 1.25) };
+  });
+
+  const totalW = weighted.reduce((sum, x) => sum + x.weight, 0);
+  let assigned = 0;
+  const rows = weighted.map((item) => {
+    const pts = Math.max(2, Math.round((item.weight / totalW) * targetScore));
+    assigned += pts;
+    const p = item.p;
+    const reb = Math.max(0, Math.round((p.stats?.rpg ?? 4) * item.roleMult * randRange(0.65, 1.35)));
+    const ast = Math.max(0, Math.round((p.stats?.apg ?? 2.5) * item.roleMult * randRange(0.6, 1.4)));
+    const stl = Math.max(0, Math.round(((p.ratings?.defense ?? 75) / 85) * item.roleMult * randRange(0, 2.4)));
+    const blk = Math.max(
+      0,
+      Math.round((p.primaryPos === 'C' || p.primaryPos === 'PF' ? 1.4 : 0.45) * ((p.ratings?.defense ?? 75) / 80) * item.roleMult * randRange(0, 2.1))
+    );
+    const tpm = p.primaryPos === 'C' && p.id !== 'nikola-jokic' && p.id !== 'karl-anthony-towns' && p.id !== 'brook-lopez'
+      ? Math.round(randRange(0, 1))
+      : Math.max(0, Math.min(Math.floor(pts / 3), Math.round(((p.ratings?.offense ?? 80) / 30) * randRange(0.2, 2.1))));
+    const tpa = Math.max(tpm, tpm + Math.round(randRange(0, 4)));
+    const twoPts = Math.max(0, pts - tpm * 3);
+    const fts = Math.min(twoPts, Math.round(randRange(0, Math.min(8, Math.floor(twoPts * 0.35)))));
+    const twoMade = Math.floor((twoPts - fts) / 2);
+    const fgm = tpm + twoMade;
+    const fga = Math.max(fgm, fgm + Math.round(randRange(2, 9)));
+
+    return {
+      playerId: p.id,
+      name: p.name,
+      nbaId: p.nbaId ?? null,
+      teamColor: p.teamColor || '#334155',
+      jersey: p.jersey || '0',
+      slotType: item.slot.slotType,
+      isBench: Boolean(item.slot.isBench),
+      pts,
+      reb,
+      ast,
+      stl,
+      blk,
+      fgm,
+      fga,
+      tpm,
+      tpa,
+    };
+  });
+
+  // Adjust top scorer by any rounding remainder so SUM(pts) === targetScore EXACTLY!
+  const diff = targetScore - assigned;
+  if (diff !== 0 && rows.length > 0) {
+    rows.sort((a, b) => b.pts - a.pts);
+    rows[0].pts = Math.max(0, rows[0].pts + diff);
+    if (rows[0].fgm * 2 > rows[0].pts) {
+      rows[0].fgm = Math.max(0, Math.floor(rows[0].pts / 2));
+    }
+    rows[0].fga = Math.max(rows[0].fgm, rows[0].fga);
+  }
+
+  return rows.sort((a, b) => b.pts - a.pts);
+}
+
 function simulateSingleGame(teamA, teamB, gameNum) {
   const ratingA = teamA.metrics.teamOvr;
   const ratingB = teamB.metrics.teamOvr;
@@ -544,18 +675,21 @@ function simulateSingleGame(teamA, teamB, gameNum) {
     : `Solid win for ${winnerName}`;
 
   const plays = buildPlayByPlay(teamA, teamB, scoreA, scoreB, overtime, gameNum);
-  const mvpBase = pickSeriesMvp(winnerTeam.roster);
-  const gameMvp = mvpBase
+  const boxScoreA = generateTeamBoxScore(teamA, scoreA);
+  const boxScoreB = generateTeamBoxScore(teamB, scoreB);
+  const winnerBox = winnerId === teamA.id ? boxScoreA : boxScoreB;
+  const topWinner = winnerBox[0] || null;
+  const gameMvp = topWinner
     ? {
-        name: mvpBase.name,
+        name: topWinner.name,
         teamName: winnerName,
-        pts: Math.round(randRange(24, 41)),
-        reb: Math.round(randRange(5, 13)),
-        ast: Math.round(randRange(4, 11)),
+        pts: topWinner.pts,
+        reb: topWinner.reb,
+        ast: topWinner.ast,
       }
     : null;
 
-  return { game: gameNum, scoreA, scoreB, winnerId, overtime, note, plays, gameMvp };
+  return { game: gameNum, scoreA, scoreB, winnerId, overtime, note, plays, gameMvp, boxScoreA, boxScoreB };
 }
 
 function getSeriesFormatLabel(bestOf) {

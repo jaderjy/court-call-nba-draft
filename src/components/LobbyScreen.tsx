@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Bot,
+  Calendar,
   Check,
   Copy,
   Crown,
@@ -9,13 +10,17 @@ import {
   Gavel,
   HelpCircle,
   Lock,
+  Package,
   Play,
   Plus,
   ShieldAlert,
   Shuffle,
   Trash2,
+  Trophy,
   UserPlus,
   Users,
+  Wallet,
+  Zap,
   BarChart3,
 } from 'lucide-react';
 import {
@@ -42,8 +47,10 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'blind-clue': HelpCircle,
   'open-auction': Gavel,
   'team-auction': Disc3,
+  'draft-class-auction': Calendar,
   'mystery-stats': BarChart3,
   'sealed-bid': Lock,
+  'salary-cap': Wallet,
   'random-team-snake': Shuffle,
 };
 
@@ -67,6 +74,7 @@ export function LobbyScreen({
     s.mode === 'blind-clue' ||
     s.mode === 'open-auction' ||
     s.mode === 'team-auction' ||
+    s.mode === 'draft-class-auction' ||
     s.mode === 'mystery-stats';
   const activeDrafterCount =
     room.playStyle === 'online' && s.hostMode === 'custom-host'
@@ -279,7 +287,7 @@ export function LobbyScreen({
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                      Starting Budget
+                      {s.mode === 'salary-cap' ? 'Salary Cap Limit' : 'Starting Budget'}
                     </span>
                     <span className="font-mono-num text-xl font-extrabold text-emerald-400">
                       ${s.startingBudget}
@@ -287,7 +295,7 @@ export function LobbyScreen({
                   </div>
                   <input
                     type="range"
-                    min={12}
+                    min={10}
                     max={50}
                     disabled={!isHost}
                     value={s.startingBudget}
@@ -295,7 +303,7 @@ export function LobbyScreen({
                     className="w-full accent-emerald-400"
                   />
                   <div className="mt-2 flex gap-1.5">
-                    {[15, 20, 25, 30, 40].map((v) => (
+                    {(s.mode === 'salary-cap' ? [12, 15, 18, 21, 25] : [15, 20, 25, 30, 40]).map((v) => (
                       <button
                         key={v}
                         disabled={!isHost}
@@ -314,7 +322,7 @@ export function LobbyScreen({
               )}
 
               {/* Shot Clock */}
-              {s.mode !== 'random-team-snake' && (
+              {s.mode !== 'random-team-snake' && s.mode !== 'salary-cap' && (
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
@@ -344,7 +352,7 @@ export function LobbyScreen({
               )}
 
               {/* Spend to $0 vs $1 reserve */}
-              {s.mode !== 'random-team-snake' && (
+              {s.mode !== 'random-team-snake' && s.mode !== 'salary-cap' && (
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
                   <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                     Low-Cash Rule
@@ -406,6 +414,66 @@ export function LobbyScreen({
                     }`}
                   >
                     {s.allowForceDump ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              )}
+
+              {/* 1-Per-Game Power-Ups */}
+              {s.mode !== 'salary-cap' && (
+                <button
+                  disabled={!isHost}
+                  onClick={() => onUpdateSettings({ powerUpsEnabled: !s.powerUpsEnabled })}
+                  className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                    s.powerUpsEnabled
+                      ? 'border-sky-500/50 bg-sky-500/12'
+                      : 'border-slate-800 bg-slate-950/65'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
+                      <Zap className={`h-4 w-4 ${s.powerUpsEnabled ? 'text-sky-400' : 'text-slate-500'}`} />
+                      1-Per-Game Power-Ups
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-300">
+                      Each GM gets 1 Re-Spin, Freeze (6s), or Blind Swap!
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                      s.powerUpsEnabled ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {s.powerUpsEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              )}
+
+              {/* Package Deal Lots */}
+              {(s.mode === 'open-auction' || s.mode === 'blind-clue') && (
+                <button
+                  disabled={!isHost}
+                  onClick={() => onUpdateSettings({ packageDealsEnabled: !s.packageDealsEnabled })}
+                  className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                    s.packageDealsEnabled
+                      ? 'border-violet-500/50 bg-violet-500/12'
+                      : 'border-slate-800 bg-slate-950/65'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
+                      <Package className={`h-4 w-4 ${s.packageDealsEnabled ? 'text-violet-400' : 'text-slate-500'}`} />
+                      Package Deal Lots
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-300">
+                      Random 2-player bundles (Star + Trap) filling 2 spots at once!
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                      s.packageDealsEnabled ? 'bg-violet-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {s.packageDealsEnabled ? 'ON' : 'OFF'}
                   </span>
                 </button>
               )}
@@ -665,6 +733,31 @@ export function LobbyScreen({
             ) : (
               <div className="mt-5 rounded-2xl border border-slate-700 bg-slate-950/70 p-4 text-center text-sm font-semibold text-slate-300">
                 Waiting for host to start the draft...
+              </div>
+            )}
+
+            {/* Session Leaderboard (persists across rematches!) */}
+            {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
+              <div className="mt-5 rounded-2xl border border-amber-500/30 bg-slate-950/75 p-3.5">
+                <div className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                  <Trophy className="h-3.5 w-3.5" />
+                  Room Leaderboard
+                </div>
+                <div className="space-y-1.5">
+                  {room.sessionLeaderboard.map((entry, idx) => (
+                    <div
+                      key={entry.name}
+                      className="flex items-center justify-between rounded-lg bg-slate-900/90 px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="font-bold text-white">
+                        {idx === 0 ? '👑 ' : ''}{entry.name}
+                      </span>
+                      <span className="font-mono-num text-[11px] font-bold text-amber-300">
+                        {entry.titles}W • Best {entry.bestTeamOvr}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>

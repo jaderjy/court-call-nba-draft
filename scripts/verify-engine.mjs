@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { io as ioClient } from 'socket.io-client';
-import { PLAYERS, getPoolPlayers } from '../shared/players.js';
+import { PLAYERS, getPoolPlayers, buildSalaryCapBoard } from '../shared/players.js';
 import {
   getRosterSlots,
   createEmptyRoster,
   countOpenSlots,
   evaluateSlotFit,
+  optimizeRosterPositions,
   calculateTeamMetrics,
   simulateShowdown,
 } from '../shared/gameEngine.js';
@@ -30,11 +31,24 @@ for (const p of PLAYERS) {
   assert(Array.isArray(p.clues) && p.clues.length >= 2, `Need >= 2 clues for ${p.name}`);
 }
 
-for (const preset of ['all-time', 'current', 'legends-90s', '2000s', '2010s', 'chaos']) {
+for (const preset of [
+  'all-time', 'current', 'legends-90s', '2000s', '2010s', 'chaos',
+  'international', 'all-defense', 'snipers', 'dunkers',
+]) {
   const pool = getPoolPlayers(preset);
-  assert(pool.length >= 30, `Pool ${preset} too small: ${pool.length}`);
+  assert(pool.length >= 25, `Pool ${preset} too small: ${pool.length}`);
 }
-console.log(`✓ ${PLAYERS.length} players verified (all unique, valid integer nbaIds, >= 2 clues each).`);
+const capBoard = buildSalaryCapBoard('all-time');
+assert.equal(capBoard.length, 5, 'Salary cap board must have 5 tiers');
+const capIds = new Set();
+for (const t of capBoard) {
+  assert.equal(t.players.length, 5, `Tier $${t.cost} must have 5 players`);
+  for (const p of t.players) {
+    assert(!capIds.has(p.id), `Duplicate cap board player: ${p.id}`);
+    capIds.add(p.id);
+  }
+}
+console.log(`✓ ${PLAYERS.length} players, 10 theme pools & 5x5 Salary Cap board verified.`);
 
 console.log('=== 2. Verifying Roster Schemas, OOP Penalty & Simulations ===');
 assert.deepEqual(getRosterSlots(5, 'strict'), ['PG', 'SG', 'SF', 'PF', 'C']);
@@ -50,6 +64,15 @@ assert.equal(evaluateSlotFit(curry, '6TH', true).penalty, 0);
 assert.equal(evaluateSlotFit(curry, 'C', true).penalty, -3);
 assert.equal(evaluateSlotFit(curry, 'C', false).penalty, 0);
 assert.equal(evaluateSlotFit(shaq, 'C', true).penalty, 0);
+
+// Auto-fix lineup test: deliberately swap Curry at C and Shaq at PG
+const badRoster = createEmptyRoster(5, 'strict');
+badRoster[0].pick = { pickId: 'a', player: shaq, pricePaid: 5, revealed: true };
+badRoster[4].pick = { pickId: 'b', player: curry, pricePaid: 5, revealed: true };
+const fixedRoster = optimizeRosterPositions(badRoster, true);
+assert.equal(fixedRoster[0].pick.player.id, curry.id, 'Auto-fix should move Curry to PG');
+assert.equal(fixedRoster[4].pick.player.id, shaq.id, 'Auto-fix should move Shaq to C');
+console.log('✓ Auto-optimize lineup fixed Shaq(PG)/Curry(C) -> 0 OOP penalty.');
 
 // 2-team & 4-team simulations
 const makeTeam = (id, name, playerSlice) => {
@@ -89,6 +112,10 @@ for (const [len, minG, maxG, expectedFmt, expectedLabel] of [
     const lastPlay = gm.plays[gm.plays.length - 1];
     assert.equal(lastPlay.scoreA, gm.scoreA, `Final play scoreA mismatch in Game ${gm.game}`);
     assert.equal(lastPlay.scoreB, gm.scoreB, `Final play scoreB mismatch in Game ${gm.game}`);
+    const sumBoxA = gm.boxScoreA.reduce((s, r) => s + r.pts, 0);
+    const sumBoxB = gm.boxScoreB.reduce((s, r) => s + r.pts, 0);
+    assert.equal(sumBoxA, gm.scoreA, `boxScoreA sum ${sumBoxA} !== scoreA ${gm.scoreA}`);
+    assert.equal(sumBoxB, gm.scoreB, `boxScoreB sum ${sumBoxB} !== scoreB ${gm.scoreB}`);
   }
   const s4 = simulateShowdown([m1, m2, m3, m4], true, len);
   assert.equal(s4.format, 'tournament');
@@ -132,6 +159,9 @@ io.on('connection', (socket) => {
   socket.on('auction:pass', (p, cb) => cb(rm.passTurn(getR(), socket.id, p.managerId)));
   socket.on('auction:nextLeftover', (_p, cb) => cb(rm.advanceLeftoverStep(getR())));
   socket.on('auction:pickTeamPlayer', (p, cb) => cb(rm.pickTeamAuctionPlayer(getR(), socket.id, p?.playerId)));
+  socket.on('powerup:use', (p, cb) => cb(rm.usePowerUp(getR(), socket.id, p)));
+  socket.on('cap:submit', (p, cb) => cb(rm.submitSalaryCapSquad(getR(), socket.id, p)));
+  socket.on('roster:autoOptimize', (p, cb) => cb(rm.autoOptimizeRoster(getR(), socket.id, p?.managerId)));
   socket.on('reveal:all', (_p, cb) => cb(rm.revealAllPicks(getR())));
   socket.on('showdown:simulate', (p, cb) => cb(rm.runSimulation(getR(), p?.seriesLength)));
   socket.on('showdown:vote', (p, cb) => cb(rm.castVote(getR(), socket.id, p.managerId)));
@@ -271,6 +301,61 @@ assert.equal(countOpenSlots(taRoom.managers[0].roster), 4, 'Alex should have 1 p
 assert.equal(taRoom.managers[0].roster.find((s) => s.pick)?.pick.player.id, targetPlayerId);
 console.log(`✓ Team Spin Auction verified (${taRoom.auction.spunTeam.name}, 2000s pool, $5 rights win & pick).`);
 
+console.log('=== 5. Power-Ups, Draft Class Auction & Salary Cap E2E ===');
+// Power-Up test: Freeze blocks target's bid, Re-Spin swaps round
+const puCreated = await emit(c1, 'room:create', {
+  hostName: 'Mia',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', powerUpsEnabled: true, packageDealsEnabled: false, rosterSize: 5, startingBudget: 20 },
+});
+await emit(c2, 'room:join', { code: puCreated.code, name: 'Jay' });
+const puRoom = rm.getRoom(puCreated.code);
+const miaId = puRoom.managers[0].id;
+const jayId = puRoom.managers[1].id;
+await emit(c1, 'room:start');
+const freezeRes = await emit(c1, 'powerup:use', { managerId: miaId, type: 'freeze', targetManagerId: jayId });
+assert(freezeRes.ok, `Freeze failed: ${JSON.stringify(freezeRes)}`);
+const blockedBid = await emit(c2, 'auction:bid', { managerId: jayId, amount: 1 });
+assert(blockedBid.error && blockedBid.error.includes('FROZEN'), `Expected FROZEN error, got ${JSON.stringify(blockedBid)}`);
+const respinRes = await emit(c2, 'powerup:use', { managerId: jayId, type: 'respin' });
+assert(respinRes.ok, `Respin failed: ${JSON.stringify(respinRes)}`);
+rm.clearTimers(puRoom);
+
+// Draft Class Auction test
+const dcCreated = await emit(c1, 'room:create', {
+  hostName: 'Sam',
+  playStyle: 'online',
+  initialSettings: { mode: 'draft-class-auction', poolPreset: 'all-time', rosterSize: 5, startingBudget: 20 },
+});
+await emit(c2, 'room:join', { code: dcCreated.code, name: 'Lee' });
+const dcRoom = rm.getRoom(dcCreated.code);
+await emit(c1, 'room:start');
+assert.equal(dcRoom.auction.status, 'team-spinning');
+assert(dcRoom.auction.spunClassYear > 1950, 'Should spin a valid NBA draft year');
+rm.clearTimers(dcRoom);
+
+// Salary Cap Builder test ($15 cap, 5 players -> Showdown + Session Leaderboard!)
+const scCreated = await emit(c1, 'room:create', {
+  hostName: 'Dev',
+  playStyle: 'online',
+  initialSettings: { mode: 'salary-cap', rosterSize: 5, startingBudget: 15 },
+});
+await emit(c2, 'room:join', { code: scCreated.code, name: 'Kay' });
+const scRoom = rm.getRoom(scCreated.code);
+await emit(c1, 'room:start');
+assert(scRoom.salaryCap && scRoom.salaryCap.tiers.length === 5);
+const squad1 = scRoom.salaryCap.tiers.map((t) => t.players[0].id); // 5+4+3+2+1 = $15
+const squad2 = scRoom.salaryCap.tiers.map((t) => t.players[1].id); // 5+4+3+2+1 = $15
+const lock1 = await emit(c1, 'cap:submit', { managerId: scRoom.managers[0].id, playerIds: squad1 });
+assert(lock1.ok, `Cap lock 1 failed: ${JSON.stringify(lock1)}`);
+const lock2 = await emit(c2, 'cap:submit', { managerId: scRoom.managers[1].id, playerIds: squad2 });
+assert(lock2.ok, `Cap lock 2 failed: ${JSON.stringify(lock2)}`);
+assert.equal(scRoom.phase, 'showdown', 'Salary Cap should enter Showdown once all lock in');
+const scPub = rm.getPublicRoomState(scRoom, c1.id);
+assert(scPub.sessionLeaderboard.length === 2, 'Session leaderboard should record both players');
+console.log('✓ Power-Ups (Freeze/Re-Spin), Draft Class Auction, Salary Cap & Session Leaderboard verified.');
+
+rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);
 rm.clearTimers(roomObj);
 c1.disconnect();

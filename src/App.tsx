@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Flame, ScrollText } from 'lucide-react';
-import { DraftMode, RoomSettings, RoomState } from './types';
+import { DraftMode, ReactionEvent, RoomSettings, RoomState } from './types';
 import { emitAck, getSocket } from './utils/socket';
 import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
 import { TopBar } from './components/TopBar';
@@ -10,6 +10,7 @@ import { AuctionStage } from './components/AuctionStage';
 import { RosterBoard } from './components/RosterBoard';
 import { RevealCeremony } from './components/RevealCeremony';
 import { ShowdownScreen } from './components/ShowdownScreen';
+import { ReactionOverlay } from './components/ReactionOverlay';
 
 export default function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -18,6 +19,7 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; tone: 'gold' | 'red' | 'emerald' } | null>(null);
   const [busy, setBusy] = useState(false);
   const [myVote, setMyVote] = useState<string | null>(null);
+  const [reactions, setReactions] = useState<ReactionEvent[]>([]);
 
   const prevStateRef = useRef<{
     highBid: number;
@@ -105,10 +107,19 @@ export default function App() {
       if (next.phase === 'lobby') setMyVote(null);
     };
 
+    const handleReaction = (rx: ReactionEvent) => {
+      setReactions((prev) => [...prev.slice(-14), rx]);
+      setTimeout(() => {
+        setReactions((prev) => prev.filter((item) => item.id !== rx.id));
+      }, 2500);
+    };
+
     socket.on('room:state', handleState);
+    socket.on('room:reaction', handleReaction);
 
     return () => {
       socket.off('room:state', handleState);
+      socket.off('room:reaction', handleReaction);
     };
   }, []);
 
@@ -253,6 +264,8 @@ export default function App() {
                 onBonusClue={() => callAction('auction:bonusClue')}
                 onNextLeftover={() => callAction('auction:nextLeftover')}
                 onPickTeamPlayer={(playerId) => callAction('auction:pickTeamPlayer', { playerId })}
+                onUsePowerUp={(payload) => callAction('powerup:use', payload)}
+                onSubmitSalaryCap={(managerId, playerIds) => callAction('cap:submit', { managerId, playerIds })}
                 onSealedBid={(managerId, amount) => callAction('auction:sealedBid', { managerId, amount })}
                 onHostPutPlayer={(payload) => callAction('host:putCustomPlayer', payload)}
                 onSpinWheel={(managerId) => callAction('snake:spinWheel', { managerId })}
@@ -296,6 +309,7 @@ export default function App() {
                 onSwapSlots={(managerId, idxA, idxB) =>
                   callAction('roster:swap', { managerId, idxA, idxB })
                 }
+                onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
                 compact
               />
             </div>
@@ -311,6 +325,8 @@ export default function App() {
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }
+          onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+          onUsePowerUp={(payload) => callAction('powerup:use', payload)}
         />
       )}
 
@@ -328,7 +344,18 @@ export default function App() {
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }
+          onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
           onRematch={() => callAction('room:rematch')}
+        />
+      )}
+
+      {room && (
+        <ReactionOverlay
+          reactions={reactions}
+          onSend={(emoji) => {
+            const me = room.managers.find((m) => m.isYou && !m.isBot);
+            getSocket().emit('room:reaction', { emoji, senderName: me?.name || '' });
+          }}
         />
       )}
     </div>

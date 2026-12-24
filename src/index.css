@@ -100,6 +100,16 @@ html, body {
   animation: slideUp 0.28s ease-out forwards;
 }
 
+@keyframes floatReaction {
+  0% { transform: translateY(0) scale(0.75); opacity: 0; }
+  12% { transform: translateY(-28px) scale(1.15); opacity: 1; }
+  80% { transform: translateY(-240px) scale(1); opacity: 0.95; }
+  100% { transform: translateY(-320px) scale(0.85); opacity: 0; }
+}
+.animate-float-reaction {
+  animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

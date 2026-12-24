@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { ArrowLeftRight, Bot, Flame, HelpCircle, AlertTriangle } from 'lucide-react';
+import { ArrowLeftRight, Bot, Flame, HelpCircle, AlertTriangle, Snowflake, Wand2 } from 'lucide-react';
 import { ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
 
 interface RosterBoardProps {
   room: RoomState;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
+  onAutoOptimize?: (managerId: string) => void;
   compact?: boolean;
 }
 
-export function RosterBoard({ room, onSwapSlots, compact = false }: RosterBoardProps) {
+export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false }: RosterBoardProps) {
   const [selected, setSelected] = useState<{ managerId: string; slotIndex: number } | null>(null);
 
   const drafters = room.managers.filter((m) => !m.isHostOnly);
@@ -188,17 +189,38 @@ export function RosterBoard({ room, onSwapSlots, compact = false }: RosterBoardP
                   {m.passedCurrent && room.auction?.status === 'open' && (
                     <span className="text-red-400">• Passed</span>
                   )}
+                  {m.frozenUntil > Date.now() && (
+                    <span className="inline-flex items-center gap-0.5 text-sky-300">
+                      • <Snowflake className="h-3 w-3" /> Frozen
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {room.settings.mode !== 'random-team-snake' && (
-                <div className={`rounded-xl border px-3 py-1.5 text-center ${budgetClass}`}>
-                  <div className="font-mono-num text-xl font-extrabold leading-none">
-                    ${m.budget}
+              <div className="flex items-center gap-2">
+                {onAutoOptimize &&
+                  canSwap &&
+                  m.roster.filter((s) => s.pick && !s.pick.player.isHidden).length >= 2 &&
+                  !m.roster.some((s) => s.pick && s.pick.player.isHidden) && (
+                    <button
+                      type="button"
+                      onClick={() => onAutoOptimize(m.id)}
+                      className="flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 transition hover:bg-emerald-500/20"
+                      title="Auto-arrange players into best natural positions"
+                    >
+                      <Wand2 className="h-3 w-3" /> Auto-Fix
+                    </button>
+                  )}
+
+                {room.settings.mode !== 'random-team-snake' && (
+                  <div className={`rounded-xl border px-3 py-1.5 text-center ${budgetClass}`}>
+                    <div className="font-mono-num text-xl font-extrabold leading-none">
+                      ${m.budget}
+                    </div>
+                    <div className="text-[8px] font-bold uppercase tracking-widest opacity-80">Cash</div>
                   </div>
-                  <div className="text-[8px] font-bold uppercase tracking-widest opacity-80">Cash</div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {/* Slots */}

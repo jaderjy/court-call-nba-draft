@@ -235,6 +235,43 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
+  socket.on('powerup:use', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.usePowerUp(room, socket.id, payload);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('roster:autoOptimize', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.autoOptimizeRoster(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('cap:submit', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.submitSalaryCapSquad(room, socket.id, payload);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('room:reaction', ({ emoji, senderName } = {}) => {
+    const room = getActiveRoom();
+    if (!room || !emoji) return;
+    const allowed = ['🔥', '💀', '😂', '💸', '🧱', '👑'];
+    if (!allowed.includes(emoji)) return;
+    io.to(room.code).emit('room:reaction', {
+      id: `rx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      emoji,
+      senderName: String(senderName || '').slice(0, 18),
+      x: Math.round(10 + Math.random() * 78),
+    });
+  });
+
   socket.on('auction:sealedBid', ({ managerId, amount } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');

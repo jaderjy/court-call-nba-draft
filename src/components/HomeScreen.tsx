@@ -11,6 +11,8 @@ import {
   Shuffle,
   BarChart3,
   Disc3,
+  Calendar,
+  Wallet,
 } from 'lucide-react';
 import { DraftMode, MODE_META } from '../types';
 
@@ -26,8 +28,10 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'blind-clue': HelpCircle,
   'open-auction': Gavel,
   'team-auction': Disc3,
+  'draft-class-auction': Calendar,
   'mystery-stats': BarChart3,
   'sealed-bid': Lock,
+  'salary-cap': Wallet,
   'random-team-snake': Shuffle,
 };
 
@@ -181,18 +185,18 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="font-display text-2xl font-bold uppercase text-white">
-                6 Ways To Draft
+                8 Ways To Draft
               </h2>
               <p className="text-xs text-slate-400">
-                Switch between all 6 modes anytime inside your room lobby.
+                Switch between all 8 modes anytime inside your room lobby.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-              <Trophy className="h-4 w-4" /> Includes 5-Man &amp; 7-Man Bench Mode + 161 NBA Players
+              <Trophy className="h-4 w-4" /> Includes 5-Man &amp; 7-Man Bench Mode + 10 Theme Pools
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(Object.keys(MODE_META) as DraftMode[]).map((modeKey) => {
               const meta = MODE_META[modeKey];
               const Icon = MODE_ICONS[modeKey];

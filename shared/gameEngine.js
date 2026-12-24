@@ -1,6 +1,8 @@
 // Shared NBA Draft Game Engine: Roster Schemas, Slot Fit & OOP Penalties,
 // Team Ratings, Draft Awards, and Matchup/Tournament Simulator.
 
+import { getPlayerInjuryRisk } from './players.js';
+
 const POS_INDEX = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
 
 export function getRosterSlots(rosterSize = 5, positionMode = 'strict') {
@@ -531,7 +533,7 @@ function formatClock(sec) {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
-function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum) {
+function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameInjuries = []) {
   const getPlayers = (team, benchOnly = false) => {
     const slots = team.roster.filter((s) => s.pick?.player && (benchOnly ? s.isBench : !s.isBench));
     const list = slots.map((s) => s.pick.player);
@@ -677,7 +679,185 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum) {
     }
   }
 
+  // Inject mid-game injury alerts cleanly into their matching quarter without disturbing the final score
+  if (Array.isArray(gameInjuries) && gameInjuries.length > 0) {
+    for (const inj of gameInjuries) {
+      const insertIdx = plays.findIndex((p) => p.quarter === inj.quarter && p.type !== 'buzzer');
+      const at = insertIdx >= 0 ? Math.min(plays.length - 1, insertIdx + 1) : Math.max(0, plays.length - 2);
+      const refPlay = plays[Math.max(0, at - 1)] || { scoreA: 0, scoreB: 0 };
+      const injClock = inj.quarter === 'Q1' ? '5:42' : inj.quarter === 'Q2' ? '4:18' : inj.quarter === 'Q3' ? '3:51' : '6:12';
+      plays.splice(at, 0, {
+        id: inj.id,
+        quarter: inj.quarter,
+        clock: injClock,
+        teamId: inj.teamId,
+        teamName: inj.teamName,
+        playerName: inj.playerName,
+        playerNbaId: inj.nbaId ?? null,
+        teamColor: inj.teamColor || '#F43F5E',
+        jersey: inj.jersey || '0',
+        type: 'injury',
+        points: 0,
+        text: `INJURY ALERT: ${inj.playerName} heads to the locker room (${inj.bodyPart}) — ${inj.statusText}.`,
+        scoreA: refPlay.scoreA,
+        scoreB: refPlay.scoreB,
+      });
+    }
+  }
+
   return plays;
+}
+
+const INJURY_RISK_BASE = { 1: 0.004, 2: 0.012, 3: 0.025, 4: 0.055, 5: 0.095 };
+const INJURY_BODY_PARTS = ['Ankle', 'Knee', 'Hamstring', 'Calf', 'Shoulder', 'Back'];
+const INJURY_QUARTER_FRACS = [
+  { quarter: 'Q1', frac: 0.22 },
+  { quarter: 'Q2', frac: 0.46 },
+  { quarter: 'Q3', frac: 0.68 },
+  { quarter: 'Q4', frac: 0.85 },
+];
+
+function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabled, injuriesEnabled) {
+  const defaultMins = getDefaultMinutes(team.roster.length);
+  const slotMeta = team.roster.map((slot) => {
+    const rawMin = slot.minutes ?? defaultMins[slot.slotIndex] ?? (slot.isBench ? 24 : 38);
+    const scheduledMin = Math.max(0, Math.min(48, Math.round(Number(rawMin) || 0)));
+    const p = slot.pick?.player || null;
+    const prev = p && injuryState ? injuryState.get(p.id) : null;
+    if (prev && prev.outGames > 0) {
+      return {
+        slot,
+        p,
+        scheduledMin,
+        effMin: 0,
+        lostMin: scheduledMin,
+        injured: true,
+        injuryNote: `Out (${prev.bodyPart})`,
+      };
+    }
+    return {
+      slot,
+      p,
+      scheduledMin,
+      effMin: scheduledMin,
+      lostMin: 0,
+      injured: false,
+      injuryNote: null,
+    };
+  });
+
+  const newInjuries = [];
+  if (injuriesEnabled) {
+    const activeHealthy = slotMeta.filter((x) => x.p && !x.injured && x.effMin > 0);
+    if (activeHealthy.length > 3) {
+      let triggered = null;
+      for (const item of activeHealthy) {
+        const risk = getPlayerInjuryRisk(item.p);
+        const baseChance = INJURY_RISK_BASE[risk] ?? 0.025;
+        const loadMult =
+          item.scheduledMin >= 46 ? 1.75 :
+          item.scheduledMin >= 43 ? 1.4 :
+          item.scheduledMin <= 28 ? 0.75 : 1.0;
+        const chance = baseChance * loadMult;
+        if (Math.random() < chance) {
+          triggered = { item, risk };
+          break; // Max 1 new injury per team per game
+        }
+      }
+
+      if (triggered) {
+        const { item, risk } = triggered;
+        const qInfo = INJURY_QUARTER_FRACS[Math.floor(Math.random() * INJURY_QUARTER_FRACS.length)];
+        const bodyPart = INJURY_BODY_PARTS[Math.floor(Math.random() * INJURY_BODY_PARTS.length)];
+        const exitMin = Math.max(2, Math.min(item.scheduledMin, Math.round(item.scheduledMin * qInfo.frac)));
+        const r = Math.random();
+        let outGames = 0;
+        if (risk >= 5) {
+          outGames = r < 0.2 ? 0 : r < 0.5 ? 1 : r < 0.8 ? 2 : 99;
+        } else if (risk === 4) {
+          outGames = r < 0.35 ? 0 : r < 0.7 ? 1 : r < 0.9 ? 2 : 99;
+        } else {
+          outGames = r < 0.55 ? 0 : r < 0.88 ? 1 : 2;
+        }
+        const statusText =
+          outGames >= 99
+            ? 'Out for series'
+            : outGames === 0
+            ? 'Day-to-day'
+            : `Out ${outGames} ${outGames === 1 ? 'game' : 'games'}`;
+
+        item.lostMin = Math.max(0, item.scheduledMin - exitMin);
+        item.effMin = exitMin;
+        item.injured = true;
+        item.injuryNote = `Left ${qInfo.quarter} (${bodyPart})`;
+
+        newInjuries.push({
+          id: `g${gameNum}_inj_${item.p.id}_${Math.random().toString(36).slice(2, 6)}`,
+          game: gameNum,
+          teamId: team.id,
+          teamName: team.name,
+          playerId: item.p.id,
+          playerName: item.p.name,
+          nbaId: item.p.nbaId ?? null,
+          teamColor: item.p.teamColor || '#F43F5E',
+          jersey: item.p.jersey || '0',
+          quarter: qInfo.quarter,
+          bodyPart,
+          outGames,
+          statusText,
+          newOutEntry: outGames > 0 ? { outGames, bodyPart, statusText } : null,
+        });
+      }
+    }
+  }
+
+  // Redistribute lost minutes proportionally across healthy teammates (48 min cap)
+  let lostTotal = slotMeta.reduce((s, x) => s + x.lostMin, 0);
+  if (lostTotal > 0) {
+    let guard = 0;
+    while (lostTotal > 0 && guard < 300) {
+      guard += 1;
+      const receivers = slotMeta
+        .filter((x) => x.p && !x.injured && x.effMin < 48)
+        .sort((a, b) => a.effMin - b.effMin);
+      if (receivers.length === 0) break;
+      const rec = receivers[0];
+      rec.effMin += 1;
+      lostTotal -= 1;
+    }
+  }
+
+  // Advance injury state map for subsequent games in the series
+  if (injuryState) {
+    for (const [pid, info] of Array.from(injuryState.entries())) {
+      if (info.outGames >= 99) continue;
+      const nextGames = info.outGames - 1;
+      if (nextGames <= 0) injuryState.delete(pid);
+      else injuryState.set(pid, { ...info, outGames: nextGames });
+    }
+    for (const inj of newInjuries) {
+      if (inj.newOutEntry) {
+        injuryState.set(inj.playerId, inj.newOutEntry);
+      }
+    }
+  }
+
+  const effectiveRoster = slotMeta.map((x) => ({
+    ...x.slot,
+    minutes: x.effMin,
+    injured: x.injured,
+    injuryNote: x.injuryNote,
+  }));
+
+  const publicInjuries = newInjuries.map(({ newOutEntry, ...rest }) => rest);
+  return {
+    effectiveTeam: {
+      ...team,
+      roster: effectiveRoster,
+      metrics: calculateTeamMetrics(effectiveRoster, oopPenaltyEnabled),
+    },
+    injuries: publicInjuries,
+  };
 }
 
 function generateTeamBoxScore(team, targetScore) {
@@ -710,6 +890,8 @@ function generateTeamBoxScore(team, targetScore) {
         jersey: p.jersey || '0',
         slotType: item.slot.slotType,
         isBench: Boolean(item.slot.isBench),
+        injured: Boolean(item.slot.injured),
+        injuryNote: item.slot.injuryNote || null,
         min: 0,
         pts: 0,
         reb: 0,
@@ -750,6 +932,8 @@ function generateTeamBoxScore(team, targetScore) {
       jersey: p.jersey || '0',
       slotType: item.slot.slotType,
       isBench: Boolean(item.slot.isBench),
+      injured: Boolean(item.slot.injured),
+      injuryNote: item.slot.injuryNote || null,
       min: item.min,
       pts,
       reb,
@@ -788,13 +972,19 @@ function generateTeamBoxScore(team, targetScore) {
   return rows.sort((a, b) => b.min - a.min || b.pts - a.pts);
 }
 
-function simulateSingleGame(teamA, teamB, gameNum) {
-  const ratingA = teamA.metrics.teamOvr;
-  const ratingB = teamB.metrics.teamOvr;
+function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null } = {}) {
+  const prepA = prepareGameTeamWithInjuries(teamA, injuryStateA, gameNum, oopPenaltyEnabled, injuriesEnabled);
+  const prepB = prepareGameTeamWithInjuries(teamB, injuryStateB, gameNum, oopPenaltyEnabled, injuriesEnabled);
+  const effA = prepA.effectiveTeam;
+  const effB = prepB.effectiveTeam;
+  const gameInjuries = [...prepA.injuries, ...prepB.injuries];
+
+  const ratingA = effA.metrics.teamOvr;
+  const ratingB = effB.metrics.teamOvr;
   const diff = ratingA - ratingB;
 
-  const baseA = 108 + (teamA.metrics.offense - 84) * 0.55 - (teamB.metrics.defense - 82) * 0.32 + diff * 0.7;
-  const baseB = 108 + (teamB.metrics.offense - 84) * 0.55 - (teamA.metrics.defense - 82) * 0.32 - diff * 0.7;
+  const baseA = 108 + (effA.metrics.offense - 84) * 0.55 - (effB.metrics.defense - 82) * 0.32 + diff * 0.7;
+  const baseB = 108 + (effB.metrics.offense - 84) * 0.55 - (effA.metrics.defense - 82) * 0.32 - diff * 0.7;
 
   // Clutch edge for close games
   let scoreA = Math.round(baseA + randRange(-11, 11));
@@ -803,12 +993,12 @@ function simulateSingleGame(teamA, teamB, gameNum) {
   let overtime = false;
   if (scoreA === scoreB) {
     overtime = true;
-    const clutchEdge = (teamA.metrics.clutch - teamB.metrics.clutch) * 0.25 + randRange(-5, 5);
+    const clutchEdge = (effA.metrics.clutch - effB.metrics.clutch) * 0.25 + randRange(-5, 5);
     if (clutchEdge >= 0) scoreA += Math.round(randRange(2, 7));
     else scoreB += Math.round(randRange(2, 7));
   }
 
-  const winnerTeam = scoreA > scoreB ? teamA : teamB;
+  const winnerTeam = scoreA > scoreB ? effA : effB;
   const winnerId = winnerTeam.id;
   const winnerName = winnerTeam.name;
   const margin = Math.abs(scoreA - scoreB);
@@ -820,10 +1010,10 @@ function simulateSingleGame(teamA, teamB, gameNum) {
     ? `Statement blowout by ${winnerName}`
     : `Solid win for ${winnerName}`;
 
-  const plays = buildPlayByPlay(teamA, teamB, scoreA, scoreB, overtime, gameNum);
-  const boxScoreA = generateTeamBoxScore(teamA, scoreA);
-  const boxScoreB = generateTeamBoxScore(teamB, scoreB);
-  const winnerBox = winnerId === teamA.id ? boxScoreA : boxScoreB;
+  const plays = buildPlayByPlay(effA, effB, scoreA, scoreB, overtime, gameNum, gameInjuries);
+  const boxScoreA = generateTeamBoxScore(effA, scoreA);
+  const boxScoreB = generateTeamBoxScore(effB, scoreB);
+  const winnerBox = winnerId === effA.id ? boxScoreA : boxScoreB;
   const topWinner = winnerBox[0] || null;
   const gameMvp = topWinner
     ? {
@@ -835,7 +1025,7 @@ function simulateSingleGame(teamA, teamB, gameNum) {
       }
     : null;
 
-  return { game: gameNum, scoreA, scoreB, winnerId, overtime, note, plays, gameMvp, boxScoreA, boxScoreB };
+  return { game: gameNum, scoreA, scoreB, winnerId, overtime, note, plays, gameMvp, boxScoreA, boxScoreB, injuries: gameInjuries };
 }
 
 function getSeriesFormatLabel(bestOf) {
@@ -843,16 +1033,25 @@ function getSeriesFormatLabel(bestOf) {
   return `Best of ${bestOf}`;
 }
 
-function simulateBestOfSeries(teamA, teamB, bestOf = 7) {
+function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = true, injuriesEnabled = false } = {}) {
   const validBestOf = [1, 3, 5, 7].includes(Number(bestOf)) ? Number(bestOf) : 7;
   const winsNeeded = Math.ceil(validBestOf / 2);
   let winsA = 0;
   let winsB = 0;
   const games = [];
+  const allInjuries = [];
+  const injuryStateA = new Map();
+  const injuryStateB = new Map();
   let g = 1;
   while (winsA < winsNeeded && winsB < winsNeeded && g <= validBestOf) {
-    const res = simulateSingleGame(teamA, teamB, g);
+    const res = simulateSingleGame(teamA, teamB, g, {
+      oopPenaltyEnabled,
+      injuriesEnabled,
+      injuryStateA,
+      injuryStateB,
+    });
     games.push(res);
+    if (res.injuries?.length) allInjuries.push(...res.injuries);
     if (res.winnerId === teamA.id) winsA += 1;
     else winsB += 1;
     g += 1;
@@ -877,11 +1076,13 @@ function simulateBestOfSeries(teamA, teamB, bestOf = 7) {
     loserName: loser.name,
     seriesScore,
     games,
+    injuries: allInjuries,
     mvp: pickSeriesMvp(winner.roster),
   };
 }
 
-export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLength = 7) {
+export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLength = 7, options = {}) {
+  const injuriesEnabled = Boolean(options?.injuriesEnabled);
   const bestOf = [1, 3, 5, 7].includes(Number(seriesLength)) ? Number(seriesLength) : 7;
   const formatLabel = getSeriesFormatLabel(bestOf);
   const teams = managers.map((m) => ({
@@ -894,11 +1095,13 @@ export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLengt
   const awards = computeDraftAwards(managers, oopPenaltyEnabled);
 
   if (teams.length === 2) {
-    const series = simulateBestOfSeries(teams[0], teams[1], bestOf);
+    const series = simulateBestOfSeries(teams[0], teams[1], bestOf, { oopPenaltyEnabled, injuriesEnabled });
     return {
       format: bestOf === 1 ? 'single-game' : `best-of-${bestOf}`,
       seriesLength: bestOf,
       formatLabel,
+      injuriesEnabled,
+      injuries: series.injuries || [],
       championId: series.winnerId,
       championName: series.winnerName,
       mvp: series.mvp,
@@ -928,7 +1131,7 @@ export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLengt
   let gameCounter = 1;
   for (let i = 0; i < teams.length; i++) {
     for (let j = i + 1; j < teams.length; j++) {
-      const gm = simulateSingleGame(teams[i], teams[j], gameCounter++);
+      const gm = simulateSingleGame(teams[i], teams[j], gameCounter++, { oopPenaltyEnabled, injuriesEnabled });
       matchups.push({
         teamAId: teams[i].id,
         teamAName: teams[i].name,
@@ -958,12 +1161,14 @@ export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLengt
 
   const finalistA = teams.find((t) => t.id === standings[0].id);
   const finalistB = teams.find((t) => t.id === standings[1].id);
-  const finals = simulateBestOfSeries(finalistA, finalistB, bestOf);
+  const finals = simulateBestOfSeries(finalistA, finalistB, bestOf, { oopPenaltyEnabled, injuriesEnabled });
 
   return {
     format: 'tournament',
     seriesLength: bestOf,
     formatLabel,
+    injuriesEnabled,
+    injuries: finals.injuries || [],
     championId: finals.winnerId,
     championName: finals.winnerName,
     mvp: finals.mvp,

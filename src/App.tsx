@@ -9,6 +9,7 @@ import { LobbyScreen } from './components/LobbyScreen';
 import { AuctionStage } from './components/AuctionStage';
 import { RosterBoard } from './components/RosterBoard';
 import { RevealCeremony } from './components/RevealCeremony';
+import { PrepScreen } from './components/PrepScreen';
 import { ShowdownScreen } from './components/ShowdownScreen';
 import { ReactionOverlay } from './components/ReactionOverlay';
 import { DeepCutGame } from './components/DeepCutGame';
@@ -455,6 +456,20 @@ export default function App() {
           }
           onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
           onUsePowerUp={(payload) => callAction('powerup:use', payload)}
+        />
+      )}
+
+      {room?.phase === 'prep' && room.settings.mode !== 'deep-cut-duel' && (
+        <PrepScreen
+          room={room}
+          onSwapSlots={(managerId, idxA, idxB) =>
+            callAction('roster:swap', { managerId, idxA, idxB })
+          }
+          onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+          onSetMinutes={(managerId, minutesBySlot) =>
+            callAction('roster:setMinutes', { managerId, minutesBySlot })
+          }
+          onToggleReady={(managerId) => callAction('prep:ready', { managerId })}
         />
       )}
 

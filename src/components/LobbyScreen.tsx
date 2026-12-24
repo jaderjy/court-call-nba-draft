@@ -8,6 +8,7 @@ import {
   Disc3,
   Flame,
   Gavel,
+  HeartPulse,
   HelpCircle,
   Lock,
   Package,
@@ -578,6 +579,34 @@ export function LobbyScreen({
                   }`}
                 >
                   {s.oopPenaltyEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Injury Simulation (Opt-In) */}
+              <button
+                disabled={!isHost}
+                onClick={() => onUpdateSettings({ injuriesEnabled: !s.injuriesEnabled })}
+                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                  s.injuriesEnabled
+                    ? 'border-rose-500/50 bg-rose-500/12'
+                    : 'border-slate-800 bg-slate-950/65'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
+                    <HeartPulse className={`h-4 w-4 ${s.injuriesEnabled ? 'text-rose-400' : 'text-slate-500'}`} />
+                    Injury Simulation
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Players can suffer mid-game or series injuries based on durability &amp; heavy minutes (&gt;42m).
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                    s.injuriesEnabled ? 'bg-rose-500 text-white' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {s.injuriesEnabled ? 'ON' : 'OFF'}
                 </span>
               </button>
 

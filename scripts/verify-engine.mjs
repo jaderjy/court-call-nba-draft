@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { io as ioClient } from 'socket.io-client';
-import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, buildDailySalaryCapBoard } from '../shared/players.js';
+import { PLAYERS, getPoolPlayers, getPlayerInjuryRisk, buildSalaryCapBoard, buildDailySalaryCapBoard } from '../shared/players.js';
 import {
   ALL_NBA_DIRECTORY,
   searchAllPlayers,
@@ -224,6 +224,7 @@ io.on('connection', (socket) => {
   socket.on('auction:pass', (p, cb) => cb(rm.passTurn(getR(), socket.id, p.managerId)));
   socket.on('auction:accept', (p, cb) => cb(rm.acceptUncontested(getR(), socket.id, p.managerId, p.slotIndex)));
   socket.on('roster:setMinutes', (p, cb) => cb(rm.setRosterMinutes(getR(), socket.id, p.managerId, p.minutesBySlot)));
+  socket.on('prep:ready', (p, cb) => cb(rm.togglePrepReady(getR(), socket.id, p?.managerId)));
   socket.on('auction:nextLeftover', (_p, cb) => cb(rm.advanceLeftoverStep(getR())));
   socket.on('auction:pickTeamPlayer', (p, cb) => cb(rm.pickTeamAuctionPlayer(getR(), socket.id, p?.playerId)));
   socket.on('powerup:use', (p, cb) => cb(rm.usePowerUp(getR(), socket.id, p)));
@@ -323,7 +324,13 @@ assert.equal(countOpenSlots(roomObj.managers[0].roster), 0, 'Dom open slots shou
 assert.equal(countOpenSlots(roomObj.managers[1].roster), 0, 'Kirt open slots should be 0');
 
 await emit(c1, 'reveal:all');
-assert.equal(roomObj.phase, 'showdown', 'Reveal all should enter Showdown');
+assert.equal(roomObj.phase, 'prep', 'Reveal all should enter Pre-Game Rotation Prep before Showdown');
+const r1 = await emit(c1, 'prep:ready', { managerId: domId });
+assert(r1.ok && r1.started === false);
+assert.equal(roomObj.phase, 'prep', 'Should stay in prep while only 1 of 2 human managers is ready');
+const r2 = await emit(c2, 'prep:ready', { managerId: kirtId });
+assert(r2.ok && r2.started === true);
+assert.equal(roomObj.phase, 'showdown', 'Both ready should transition to Showdown');
 assert(roomObj.simulation && roomObj.simulation.championId, 'Simulation should be generated');
 await emit(c1, 'showdown:simulate', { seriesLength: 1 });
 assert.equal(roomObj.simulation.seriesLength, 1);
@@ -423,7 +430,13 @@ const lock1 = await emit(c1, 'cap:submit', { managerId: scRoom.managers[0].id, p
 assert(lock1.ok, `Cap lock 1 failed: ${JSON.stringify(lock1)}`);
 const lock2 = await emit(c2, 'cap:submit', { managerId: scRoom.managers[1].id, playerIds: squad2 });
 assert(lock2.ok, `Cap lock 2 failed: ${JSON.stringify(lock2)}`);
-assert.equal(scRoom.phase, 'showdown', 'Salary Cap should enter Showdown once all lock in');
+assert.equal(scRoom.phase, 'prep', 'Salary Cap should enter Prep once all lock in');
+const scReady1 = await emit(c1, 'prep:ready', { managerId: scRoom.managers[0].id });
+assert(scReady1.ok && scReady1.started === false);
+assert.equal(scRoom.phase, 'prep', 'Should remain in prep until second player readies');
+const scReady2 = await emit(c2, 'prep:ready', { managerId: scRoom.managers[1].id });
+assert(scReady2.ok && scReady2.started === true);
+assert.equal(scRoom.phase, 'showdown', 'Salary Cap should enter Showdown once both ready up');
 const scPub = rm.getPublicRoomState(scRoom, c1.id);
 assert(scPub.sessionLeaderboard.length === 2, 'Session leaderboard should record both players');
 console.log('✓ Power-Ups (Freeze/Re-Spin), Draft Class Auction, Salary Cap & Session Leaderboard verified.');
@@ -945,6 +958,106 @@ assert.equal(benchRow.pts, 0, '0-minute player must score 0 pts');
 assert.equal(gm1.boxScoreA.reduce((s, r) => s + r.pts, 0), gm1.scoreA, 'Active box score pts must sum to team score');
 rm.clearTimers(minRoom);
 console.log(`✓ Minutes allocation verified (Team OVR ${ovrDefault} -> ${ovrCustom} after benching 74 OVR to 0m, box score MIN & 0m=>0pts).`);
+
+console.log('=== 12. Scottie Barnes Fix, Caliber-Blended OVRs, Prep Gate & Injury Sim ===');
+// 12a. Scottie Barnes curated & 2025-26 stats/accolades + caliber-blended OVRs
+const scottieCurated = byName('Scottie Barnes');
+assert.equal(scottieCurated.stats.ppg, 18.1, 'Scottie Barnes PPG must be 18.1');
+assert.equal(scottieCurated.stats.rpg, 7.5, 'Scottie Barnes RPG must be 7.5');
+assert.equal(scottieCurated.stats.apg, 5.9, 'Scottie Barnes APG must be 5.9');
+assert.equal(scottieCurated.stats.allStars, 2, 'Scottie Barnes must have 2 All-Stars');
+assert(scottieCurated.ratings.defense >= 90, `Scottie Barnes defense must be >= 90, got ${scottieCurated.ratings.defense}`);
+
+const scottieNow = curById.get('scottie-barnes');
+assert.equal(scottieNow.stats.ppg, 18.1);
+assert.equal(scottieNow.stats.rpg, 7.5);
+assert.equal(scottieNow.stats.apg, 5.9);
+assert.equal(scottieNow.stats.allStars, 2);
+assert(scottieNow.ovr >= 89, `Scottie Barnes 2025-26 caliber OVR should be >= 89, got ${scottieNow.ovr}`);
+assert(curById.get('jayson-tatum').ovr >= 93, `Tatum caliber OVR should be >= 93, got ${curById.get('jayson-tatum').ovr}`);
+assert(curById.get('joel-embiid').ovr >= 91, `Embiid caliber OVR should be >= 91, got ${curById.get('joel-embiid').ovr}`);
+assert(curById.get('anthony-davis').ovr >= 91, `AD caliber OVR should be >= 91, got ${curById.get('anthony-davis').ovr}`);
+assert(curById.get('lebron-james').ovr <= 90, `LeBron 2025-26 OVR should be <= 90, got ${curById.get('lebron-james').ovr}`);
+assert(curById.get('kyle-lowry').ovr <= 75, `Lowry 2025-26 OVR should be <= 75, got ${curById.get('kyle-lowry').ovr}`);
+console.log(`✓ Scottie Barnes (${scottieNow.stats.ppg}/${scottieNow.stats.rpg}/${scottieNow.stats.apg}, ${scottieNow.stats.allStars}x AS, ${scottieNow.ratings.defense} DEF, ${scottieNow.ovr} OVR) & caliber-blended OVRs verified.`);
+
+// 12b. Prep phase with CPU bot auto-ready + human minutes edit before Ready Up
+const prRoom = rm.createRoom({
+  hostSocketId: 'prA',
+  hostName: 'HumanGM',
+  playStyle: 'online',
+  initialSettings: { mode: 'salary-cap', rosterSize: 7, startingBudget: 21, injuriesEnabled: true },
+});
+rm.addBot(prRoom, 'prA');
+assert.equal(prRoom.settings.injuriesEnabled, true, 'injuriesEnabled should be stored in settings');
+rm.startDraft(prRoom, 'prA');
+const prHuman = prRoom.managers[0];
+const prBot = prRoom.managers[1];
+const prSquad = prRoom.salaryCap.tiers.map((t) => t.players[0].id);
+// Pick 2 extra affordable players for 7-man ($15 used -> $6 left for 2 picks!)
+const extra1 = prRoom.salaryCap.tiers[2].players[1].id; // $3
+const extra2 = prRoom.salaryCap.tiers[3].players[1].id; // $2
+const prSub = rm.submitSalaryCapSquad(prRoom, 'prA', { managerId: prHuman.id, playerIds: [...prSquad, extra1, extra2] });
+assert(prSub.ok, `Prep salary cap submit failed: ${JSON.stringify(prSub)}`);
+const prBotSquad = rm.pickSmartSalaryCapSquad(prRoom.salaryCap.tiers, 7, 21);
+rm.submitSalaryCapSquad(prRoom, null, { managerId: prBot.id, playerIds: prBotSquad });
+assert.equal(prRoom.phase, 'prep', 'Should pause in prep phase even vs CPU bot');
+assert.equal(prBot.prepReady, true, 'CPU bot should auto-ready in prep phase');
+assert.equal(prHuman.prepReady, false, 'Human manager should start unready');
+const prPub = rm.getPublicRoomState(prRoom, 'prA');
+assert(prPub.managers[0].roster[0].pick.player.injuryRisk >= 1, 'Public prep players should include injuryRisk');
+const prMin = rm.setRosterMinutes(prRoom, 'prA', prHuman.id, [42, 40, 38, 36, 34, 30, 20]);
+assert(prMin.ok);
+const prReady = rm.togglePrepReady(prRoom, 'prA', prHuman.id);
+assert(prReady.ok && prReady.started === true);
+assert.equal(prRoom.phase, 'showdown', 'Readying up vs auto-ready bot should start Showdown');
+assert.equal(prRoom.simulation.injuriesEnabled, true);
+rm.clearTimers(prRoom);
+console.log('✓ Pre-game prep phase (human edit + CPU auto-ready + injuryRisk exposure) verified.');
+
+// 12c. Injury Simulation OFF (0 injuries) vs ON (fragile heavy-load vs Ironman)
+const makeInjTeam = (id, name, playerList, mins) => {
+  const roster = createEmptyRoster(5, 'strict');
+  playerList.forEach((p, idx) => {
+    roster[idx].pick = { pickId: `${id}_${idx}`, player: p, pricePaid: 4, revealed: true };
+    roster[idx].minutes = mins[idx];
+  });
+  return { id, name, roster };
+};
+const fragileList = [byName('Joel Embiid'), byName('Kawhi Leonard'), byName('Zion Williamson'), byName('Anthony Davis'), byName('Kristaps Porzingis')];
+const ironList = [byName('Mikal Bridges'), byName('Nikola Jokic'), byName('Jayson Tatum'), byName('Shai Gilgeous-Alexander'), byName('Anthony Edwards')];
+assert(getPlayerInjuryRisk(byName('Joel Embiid')) === 5);
+assert(getPlayerInjuryRisk(byName('Mikal Bridges')) === 1);
+
+const fragileTeam = makeInjTeam('frg', 'Glass Squad', fragileList, [46, 46, 46, 46, 46]);
+const ironTeam = makeInjTeam('irn', 'Iron Squad', ironList, [36, 36, 36, 36, 36]);
+
+for (let i = 0; i < 10; i++) {
+  const simOff = simulateShowdown([fragileTeam, ironTeam], false, 7, { injuriesEnabled: false });
+  assert.equal(simOff.injuriesEnabled, false);
+  assert.equal((simOff.injuries || []).length, 0, 'Injuries MUST be 0 when injuriesEnabled is false');
+}
+
+let fragileInjTotal = 0;
+let ironInjTotal = 0;
+for (let i = 0; i < 30; i++) {
+  const simOn = simulateShowdown([fragileTeam, ironTeam], false, 7, { injuriesEnabled: true });
+  assert.equal(simOn.injuriesEnabled, true);
+  for (const inj of simOn.injuries || []) {
+    if (inj.teamId === 'frg') fragileInjTotal += 1;
+    else ironInjTotal += 1;
+  }
+  for (const gm of simOn.series.games) {
+    assert.equal(gm.boxScoreA.reduce((s, r) => s + r.pts, 0), gm.scoreA, 'Injured game team A pts must equal scoreA');
+    assert.equal(gm.boxScoreB.reduce((s, r) => s + r.pts, 0), gm.scoreB, 'Injured game team B pts must equal scoreB');
+    for (const r of [...gm.boxScoreA, ...gm.boxScoreB]) {
+      if (r.min === 0) assert.equal(r.pts, 0, 'Missed-game injured player (0 min) must have 0 pts');
+    }
+  }
+}
+assert(fragileInjTotal > 0, `Expected fragile 46m roster to suffer injuries over 30 Bo7 series, got ${fragileInjTotal}`);
+assert(fragileInjTotal > ironInjTotal, `Expected fragile roster (${fragileInjTotal}) > Ironman roster (${ironInjTotal}) injuries`);
+console.log(`✓ Injury Simulation verified (OFF: 0; ON over 30 Bo7s — Fragile 46m: ${fragileInjTotal} vs Ironman 36m: ${ironInjTotal}, box-score integrity intact).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

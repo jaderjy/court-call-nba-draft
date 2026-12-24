@@ -281,6 +281,14 @@ io.on('connection', (socket) => {
     replyOk(cb, { minutes: res.minutes });
   });
 
+  socket.on('prep:ready', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.togglePrepReady(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, res);
+  });
+
   socket.on('auction:bonusClue', (_payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');

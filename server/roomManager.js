@@ -7,7 +7,7 @@
 //   - random-team-snake (Random NBA team wheel + snake draft)
 
 import { randomUUID } from 'node:crypto';
-import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, getPlayerById, getTeamInfo, shuffle } from '../shared/players.js';
+import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, getPlayerById, getTeamInfo, getPlayerInjuryRisk, shuffle } from '../shared/players.js';
 import {
   ALL_NBA_DIRECTORY,
   getDeepCutRoundPrompts,
@@ -50,6 +50,7 @@ export const DEFAULT_SETTINGS = {
   budgetRule: 'shorts-zero', // 'shorts-zero' | 'reserve-one'
   shotClockSeconds: 20, // 10 | 15 | 20 | 25 | 30
   oopPenaltyEnabled: true,
+  injuriesEnabled: false,
   allowForceDump: true, // Pay cash to force/dump the player onto an opponent's roster!
   powerUpsEnabled: true, // 1-per-game Re-Spin / Freeze / Blind Swap power-ups
   packageDealsEnabled: true, // Occasional 2-player Star + Trap bundles
@@ -263,6 +264,7 @@ function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, s
     const base = {
       ...player,
       isHidden: false,
+      injuryRisk: getPlayerInjuryRisk(player),
       displayClues: customClue ? [customClue] : player.clues.slice(0, Math.max(1, cluesShown)),
       totalClues: customClue ? 1 : player.clues.length,
     };
@@ -357,7 +359,7 @@ export class RoomManager {
       playStyle: playStyle === 'local' ? 'local' : 'online',
       hostSocketId,
       hostName: (hostName || 'Host').trim().slice(0, 20),
-      phase: 'lobby', // 'lobby' | 'drafting' | 'revealing' | 'showdown'
+      phase: 'lobby', // 'lobby' | 'drafting' | 'revealing' | 'prep' | 'showdown'
       settings,
       managers: [],
       spectators: [],
@@ -422,6 +424,7 @@ export class RoomManager {
       frozenUntil: 0,
       capPicks: [],
       capLocked: false,
+      prepReady: false,
     };
   }
 
@@ -649,6 +652,9 @@ export class RoomManager {
     if (patch.oopPenaltyEnabled !== undefined) {
       room.settings.oopPenaltyEnabled = Boolean(patch.oopPenaltyEnabled);
     }
+    if (patch.injuriesEnabled !== undefined) {
+      room.settings.injuriesEnabled = Boolean(patch.injuriesEnabled);
+    }
     if (patch.allowForceDump !== undefined) {
       room.settings.allowForceDump = Boolean(patch.allowForceDump);
     }
@@ -797,6 +803,7 @@ export class RoomManager {
       m.frozenUntil = 0;
       m.capPicks = [];
       m.capLocked = false;
+      m.prepReady = false;
       m.isHostOnly =
         room.playStyle === 'online' &&
         room.settings.hostMode === 'custom-host' &&
@@ -1223,7 +1230,7 @@ export class RoomManager {
     }
 
     room.salaryCap = null;
-    this.enterShowdownPhase(room);
+    this.enterPrepPhase(room);
   }
 
   // ====================== POWER-UPS & AUTO-OPTIMIZE ======================
@@ -1316,7 +1323,9 @@ export class RoomManager {
     mgr.manualLineup = true;
     if (room.phase === 'showdown') {
       const active = room.managers.filter((m) => !m.isHostOnly);
-      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+        injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+      });
       this.recordSessionResult(room);
     }
     this.addFeed(room, `${mgr.name} auto-optimized their lineup!`, 'emerald');
@@ -1340,7 +1349,9 @@ export class RoomManager {
 
     if (room.phase === 'showdown') {
       const active = room.managers.filter((m) => !m.isHostOnly);
-      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+        injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+      });
       this.recordSessionResult(room);
       this.addFeed(room, `${mgr.name} updated rotation minutes — series re-simulated.`, 'amber');
     } else {
@@ -1667,8 +1678,52 @@ export class RoomManager {
       this.addFeed(room, `DRAFT COMPLETE! Time for the GRAND REVEAL (${room.revealQueue.length} mystery picks)!`, 'gold');
       this.emit(room);
     } else {
-      this.enterShowdownPhase(room);
+      this.enterPrepPhase(room);
     }
+  }
+
+  enterPrepPhase(room) {
+    this.clearTimers(room);
+    room.phase = 'prep';
+    room.auction = null;
+    room.snake = null;
+    room.salaryCap = null;
+    room.currentReveal = null;
+    const active = room.managers.filter((m) => !m.isHostOnly);
+    for (const m of active) {
+      if (m.isBot || !m.manualLineup) {
+        m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
+      }
+      m.prepReady = Boolean(m.isBot);
+    }
+    if (active.length > 0 && active.every((m) => m.prepReady)) {
+      this.enterShowdownPhase(room);
+      return;
+    }
+    this.addFeed(room, 'Draft complete! Set your lineup & minutes, then Ready Up for Tip-Off.', 'gold');
+    this.emit(room);
+  }
+
+  togglePrepReady(room, socketId, managerId) {
+    if (room.phase !== 'prep') return { error: 'Not in pre-game rotation prep.' };
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr || mgr.isHostOnly || mgr.isBot) return { error: 'Invalid manager.' };
+    if (room.playStyle === 'online' && mgr.socketId !== socketId) {
+      return { error: 'You can only ready up your own team.' };
+    }
+    mgr.prepReady = !mgr.prepReady;
+    this.addFeed(
+      room,
+      mgr.prepReady ? `${mgr.name} is READY for tip-off!` : `${mgr.name} paused to adjust rotations.`,
+      mgr.prepReady ? 'emerald' : 'neutral'
+    );
+    const active = room.managers.filter((m) => !m.isHostOnly);
+    if (active.length > 0 && active.every((m) => m.prepReady)) {
+      this.enterShowdownPhase(room);
+      return { ok: true, started: true, prepReady: true };
+    }
+    this.emit(room);
+    return { ok: true, started: false, prepReady: mgr.prepReady };
   }
 
   enterShowdownPhase(room) {
@@ -1682,7 +1737,9 @@ export class RoomManager {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
     }
-    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+      injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+    });
     this.recordSessionResult(room);
     this.addFeed(room, `SHOWDOWN LIVE (${room.simulation.formatLabel})! Cast your votes or re-sim.`, 'gold');
     this.emit(room);
@@ -3147,7 +3204,9 @@ export class RoomManager {
     // Re-run simulation if already in showdown so ratings update live
     if (room.phase === 'showdown') {
       const active = room.managers.filter((m) => !m.isHostOnly);
-      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+        injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+      });
       this.recordSessionResult(room);
     }
 
@@ -3158,7 +3217,7 @@ export class RoomManager {
   revealNextPick(room) {
     if (room.phase !== 'revealing') return { error: 'Not in reveal phase.' };
     if (room.revealQueue.length === 0) {
-      this.enterShowdownPhase(room);
+      this.enterPrepPhase(room);
       return { ok: true, finished: true };
     }
 
@@ -3214,7 +3273,7 @@ export class RoomManager {
         });
       }
     }
-    this.enterShowdownPhase(room);
+    this.enterPrepPhase(room);
     return { ok: true };
   }
 
@@ -3224,7 +3283,9 @@ export class RoomManager {
       room.settings.seriesLength = Number(overrideSeriesLength);
     }
     const active = room.managers.filter((m) => !m.isHostOnly);
-    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+      injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+    });
     this.recordSessionResult(room);
     this.addFeed(
       room,
@@ -3269,6 +3330,7 @@ export class RoomManager {
       m.frozenUntil = 0;
       m.capPicks = [];
       m.capLocked = false;
+      m.prepReady = false;
       m.isHostOnly = false;
     }
     this.addFeed(room, 'Back to the lobby — tweak modes or tip off again!', 'gold');
@@ -3289,7 +3351,7 @@ export class RoomManager {
     const showRatings = room.settings.showRatings !== false;
 
     const managers = room.managers.map((m, idx) => {
-      const canSeeSecrets = isCustomHostViewer || room.phase === 'showdown';
+      const canSeeSecrets = isCustomHostViewer || room.phase === 'prep' || room.phase === 'showdown';
       const roster = m.roster.map((slot) => {
         if (!slot.pick) return { ...slot, pick: null };
         const hidePick = !slot.pick.revealed && !canSeeSecrets;
@@ -3318,7 +3380,7 @@ export class RoomManager {
 
       const showMetrics =
         room.settings.mode !== 'deep-cut-duel' &&
-        (room.phase === 'showdown' || (!isBlindLikeMode(room.settings.mode) && room.phase !== 'lobby'));
+        (room.phase === 'prep' || room.phase === 'showdown' || (!isBlindLikeMode(room.settings.mode) && room.phase !== 'lobby'));
       const metrics = showMetrics ? calculateTeamMetrics(m.roster, room.settings.oopPenaltyEnabled) : null;
 
       return {
@@ -3339,6 +3401,7 @@ export class RoomManager {
         frozenUntil: m.frozenUntil || 0,
         hasSubmittedSealed: room.auction?.sealedBids?.[m.id] !== undefined,
         hasLockedCap: Boolean(m.capLocked),
+        prepReady: Boolean(m.prepReady),
         roster,
         metrics,
       };

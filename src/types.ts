@@ -27,7 +27,7 @@ export type SeriesLength = 1 | 3 | 5 | 7;
 export type BlindRevealTiming = 'end' | 'on-win';
 export type HostMode = 'auto' | 'custom-host';
 export type PlayStyle = 'online' | 'local';
-export type RoomPhase = 'lobby' | 'drafting' | 'revealing' | 'showdown';
+export type RoomPhase = 'lobby' | 'drafting' | 'revealing' | 'prep' | 'showdown';
 
 export interface PlayerStats {
   ppg: number;
@@ -67,6 +67,7 @@ export interface PublicPlayer {
   eras?: string[];
   ovr?: number;
   tier?: 'S' | 'A' | 'B' | 'C';
+  injuryRisk?: number;
   stats?: PlayerStats;
   ratings?: PlayerRatings;
   clues?: string[];
@@ -134,6 +135,7 @@ export interface ManagerState {
   frozenUntil: number;
   hasSubmittedSealed: boolean;
   hasLockedCap: boolean;
+  prepReady?: boolean;
   roster: RosterSlot[];
   metrics: TeamMetrics | null;
 }
@@ -147,6 +149,7 @@ export interface RoomSettings {
   budgetRule: BudgetRule;
   shotClockSeconds: number;
   oopPenaltyEnabled: boolean;
+  injuriesEnabled: boolean;
   allowForceDump: boolean;
   powerUpsEnabled: boolean;
   packageDealsEnabled: boolean;
@@ -402,7 +405,7 @@ export interface PlayEvent {
   playerNbaId: number | null;
   teamColor: string;
   jersey: string;
-  type: 'three' | 'dunk' | 'midrange' | 'bench-spark' | 'clutch' | 'buzzer';
+  type: 'three' | 'dunk' | 'midrange' | 'bench-spark' | 'clutch' | 'injury' | 'buzzer';
   points: number;
   text: string;
   scoreA: number;
@@ -417,6 +420,22 @@ export interface GameMvp {
   ast: number;
 }
 
+export interface InjuryEvent {
+  id: string;
+  game: number;
+  teamId: string;
+  teamName: string;
+  playerId: string;
+  playerName: string;
+  nbaId: number | null;
+  teamColor: string;
+  jersey: string;
+  quarter: string;
+  bodyPart: string;
+  outGames: number;
+  statusText: string;
+}
+
 export interface BoxScoreRow {
   playerId: string;
   name: string;
@@ -425,6 +444,8 @@ export interface BoxScoreRow {
   jersey: string;
   slotType: string;
   isBench: boolean;
+  injured?: boolean;
+  injuryNote?: string | null;
   min?: number;
   pts: number;
   reb: number;
@@ -448,6 +469,7 @@ export interface SimGame {
   gameMvp?: GameMvp | null;
   boxScoreA?: BoxScoreRow[];
   boxScoreB?: BoxScoreRow[];
+  injuries?: InjuryEvent[];
   teamAId?: string;
   teamAName?: string;
   teamBId?: string;
@@ -483,6 +505,8 @@ export interface SimulationResult {
   format: 'single-game' | 'best-of-3' | 'best-of-5' | 'best-of-7' | 'tournament';
   seriesLength: SeriesLength;
   formatLabel: string;
+  injuriesEnabled?: boolean;
+  injuries?: InjuryEvent[];
   championId: string;
   championName: string;
   mvp: SimMvp | null;

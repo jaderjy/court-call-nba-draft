@@ -1283,10 +1283,10 @@ export const PLAYERS = [
     id: 'scottie-barnes', nbaId: 1630567, name: 'Scottie Barnes', nickname: 'Scottie B',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF', 'PG'], team: 'TOR', teamName: 'Raptors',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '4',
-    eras: ['current'], ovr: 86, tier: 'A',
-    stats: { ppg: 17.6, rpg: 7.5, apg: 5.2, rings: 0, allStars: 1, mvps: 0, dpoys: 0, draftYear: 2021, draftPick: 4, height: "6'8\"" },
-    ratings: { offense: 83, defense: 86, playmaking: 84, rebounding: 83, clutch: 80 },
-    clues: ['2022 Rookie of the Year who surprised fans when taken over Jalen Suggs', 'Huge goofy energy and no-look passes for Toronto', 'Swiss-army knife forward who can defend every spot'],
+    eras: ['current'], ovr: 88, tier: 'A',
+    stats: { ppg: 18.1, rpg: 7.5, apg: 5.9, rings: 0, allStars: 2, mvps: 0, dpoys: 0, draftYear: 2021, draftPick: 4, height: "6'8\"" },
+    ratings: { offense: 85, defense: 91, playmaking: 86, rebounding: 84, clutch: 82 },
+    clues: ['2022 Rookie of the Year who surprised fans when taken over Jalen Suggs', 'All-Defensive wing with goofy energy and no-look passes for Toronto', 'Swiss-army knife forward who can defend every spot'],
   },
   {
     id: 'jalen-johnson', nbaId: 1630552, name: 'Jalen Johnson', nickname: 'JJ',
@@ -3371,7 +3371,8 @@ for (const row of ALL_PLAYERS_RAW) {
   });
 }
 
-// Accurate 2025-26 Current Season consensus OVRs (separate from All-Time/Era peak ratings)
+// Caliber-blended 2025-26 Current Season consensus OVRs
+// Balances live 2025-26 production with proven player caliber/pedigree while still dropping declined vets
 export const CURRENT_SEASON_OVR_OVERRIDES = {
   // Tier S (93-98)
   'nikola-jokic': 98,
@@ -3380,50 +3381,50 @@ export const CURRENT_SEASON_OVR_OVERRIDES = {
   'giannis-antetokounmpo': 96,
   'victor-wembanyama': 96,
   'anthony-edwards': 94,
+  'jayson-tatum': 94,
   'jaylen-brown': 93,
+  'stephen-curry': 93,
+  'kawhi-leonard': 93,
   // Tier A (86-92)
   'donovan-mitchell': 92,
   'cade-cunningham': 92,
   'tyrese-maxey': 92,
-  'jayson-tatum': 92,
-  'kawhi-leonard': 92,
-  'stephen-curry': 91,
-  'kevin-durant': 91,
+  'kevin-durant': 92,
+  'joel-embiid': 92,
+  'anthony-davis': 92,
   'jalen-brunson': 91,
   'devin-booker': 91,
   'jalen-johnson': 91,
+  'paolo-banchero': 91,
   'jamal-murray': 90,
-  'paolo-banchero': 90,
   'alperen-sengun': 90,
-  'anthony-davis': 90,
-  'joel-embiid': 90,
   'karl-anthony-towns': 90,
   'pascal-siakam': 90,
   'lauri-markkanen': 90,
-  'lebron-james': 89,
+  'lebron-james': 90,
+  'bam-adebayo': 90,
+  'tyrese-haliburton': 90,
+  'ja-morant': 90,
   'evan-mobley': 89,
   'chet-holmgren': 89,
-  'bam-adebayo': 89,
   'franz-wagner': 89,
   'deni-avdija': 89,
   'james-harden': 89,
   'kyrie-irving': 89,
   'damian-lillard': 89,
-  'scottie-barnes': 88,
+  'scottie-barnes': 89,
+  'jimmy-butler': 89,
+  'trae-young': 89,
+  'jaren-jackson-jr': 89,
   'amen-thompson': 88,
   'austin-reaves': 88,
   'jay-williams-sc': 88, // Jalen Williams
-  'jimmy-butler': 88,
-  'tyrese-haliburton': 88,
+  'domantas-sabonis': 88,
+  'deaaron-fox': 88,
+  'zion-williamson': 88,
   'derrick-white': 87,
-  'jaren-jackson-jr': 87,
-  'domantas-sabonis': 87,
   'darius-garland': 87,
   'lamelo-ball': 87,
-  'ja-morant': 87,
-  'deaaron-fox': 87,
-  'trae-young': 87,
-  'zion-williamson': 87,
   'michael-porter-jr': 87,
   'brandon-ingram': 87,
   'desmond-bane': 87,
@@ -3455,10 +3456,10 @@ export const CURRENT_SEASON_OVR_OVERRIDES = {
   'aaron-gordon': 85,
   'josh-hart': 85,
   'jaden-mcdaniels': 85,
+  'paul-george': 85,
   'alex-caruso': 84,
-  'jrue-holiday': 83,
-  'paul-george': 83,
-  'draymond-green': 81,
+  'jrue-holiday': 84,
+  'draymond-green': 83,
   'russell-westbrook': 80,
   'brook-lopez': 79,
   'klay-thompson': 79,
@@ -3476,6 +3477,62 @@ export const CURRENT_SEASON_OVR_OVERRIDES = {
   'pat-connaughton': 74,
 };
 
+// Injury-proneness scale: 1 = Ironman, 2 = Durable, 3 = Moderate, 4 = Fragile, 5 = High Risk
+export const PLAYER_INJURY_RISK = {
+  // 5 - High Risk
+  'joel-embiid': 5, 'kawhi-leonard': 5, 'zion-williamson': 5, 'kristaps-porzingis': 5,
+  'lamelo-ball': 5, 'lonzo-ball': 5, 'greg-oden': 5, 'bill-walton': 5, 'derrick-rose': 5,
+  'grant-hill': 5, 'yao-ming': 5, 'jonathan-isaac': 5, 'ben-simmons': 5, 'markelle-fultz': 5,
+  'gordon-hayward': 5, 'brandon-roy': 5, 'penny-hardaway': 5, 'robert-williams-iii': 5,
+  // 4 - Fragile
+  'anthony-davis': 4, 'paul-george': 4, 'ja-morant': 4, 'brandon-ingram': 4,
+  'bradley-beal': 4, 'khris-middleton': 4, 'kyrie-irving': 4, 'tracy-mcgrady': 4,
+  'chet-holmgren': 4, 'dereck-lively-ii': 4, 'jimmy-butler': 4, 'damian-lillard': 4,
+  'tyrese-haliburton': 4, 'kevin-durant': 4, 'jalen-suggs': 4, 'darius-garland': 4,
+  'amar-e-stoudemire': 4, 'john-wall': 4, 'blake-griffin': 4, 'andrew-bynum': 4,
+  'danny-granger': 4, 'victor-oladipo': 4, 'jamal-murray': 4, 'malcolm-brogdon': 4,
+  'mitchell-robinson': 4,
+  // 2 - Durable
+  'jaylen-brown': 2, 'stephen-curry': 2, 'luka-doncic': 2, 'giannis-antetokounmpo': 2,
+  'devin-booker': 2, 'donovan-mitchell': 2, 'jalen-brunson': 2, 'scottie-barnes': 2,
+  'alperen-sengun': 2, 'evan-mobley': 2, 'franz-wagner': 2, 'paolo-banchero': 2,
+  'tyrese-maxey': 2, 'cade-cunningham': 2, 'desmond-bane': 2, 'og-anunoby': 2,
+  'naz-reid': 2, 'aaron-gordon': 2, 'alex-caruso': 2, 'pascal-siakam': 2,
+  'karl-anthony-towns': 2, 'demar-derozan': 2, 'james-harden': 2, 'russell-westbrook': 2,
+  'draymond-green': 2, 'victor-wembanyama': 2, 'amen-thompson': 2, 'jalen-johnson': 2,
+  'jay-williams-sc': 2, 'austin-reaves': 2,
+  // 1 - Ironman
+  'mikal-bridges': 1, 'nikola-jokic': 1, 'jayson-tatum': 1, 'shai-gilgeous-alexander': 1,
+  'anthony-edwards': 1, 'john-stockton': 1, 'karl-malone': 1, 'michael-jordan': 1,
+  'tim-duncan': 1, 'dirk-nowitzki': 1, 'kareem-abdul-jabbar': 1, 'ac-green': 1,
+  'andre-miller': 1, 'rudy-gobert': 1, 'bam-adebayo': 1, 'josh-hart': 1,
+  'harrison-barnes': 1, 'buddy-hield': 1, 'gary-payton': 1, 'lebron-james': 1,
+  'kobe-bryant': 1, 'jarrett-allen': 1, 'domantas-sabonis': 1, 'jaden-mcdaniels': 1,
+  'derrick-white': 1,
+};
+
+export function getPlayerInjuryRisk(player) {
+  if (!player) return 2;
+  if (PLAYER_INJURY_RISK[player.id] !== undefined) {
+    return PLAYER_INJURY_RISK[player.id];
+  }
+  const height = String(player.stats?.height || '');
+  const draftYear = Number(player.stats?.draftYear || 2020);
+  if (height.startsWith("7'") || draftYear <= 2012) return 3;
+  return 2;
+}
+
+export function getInjuryRiskMeta(risk) {
+  const r = Math.max(1, Math.min(5, Math.round(Number(risk) || 2)));
+  switch (r) {
+    case 1: return { level: 1, label: 'Ironman', tone: 'emerald' };
+    case 2: return { level: 2, label: 'Durable', tone: 'sky' };
+    case 3: return { level: 3, label: 'Moderate', tone: 'zinc' };
+    case 4: return { level: 4, label: 'Fragile', tone: 'amber' };
+    default: return { level: 5, label: 'High Risk', tone: 'rose' };
+  }
+}
+
 const clampRating = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 export function applyCurrentSeasonProfile(player) {
@@ -3489,7 +3546,14 @@ export function applyCurrentSeasonProfile(player) {
   } else {
     const prod = (live.ppg ?? 0) * 1.0 + (live.rpg ?? 0) * 0.72 + (live.apg ?? 0) * 1.05;
     const defBonus = Math.max(0, ((player.ratings?.defense ?? 78) - 82) * 0.28);
-    ovr = clampRating(Math.round(72.5 + prod * 0.42 + defBonus), 73, 94);
+    const statOvr = clampRating(72.5 + prod * 0.42 + defBonus, 73, 94);
+    const baseCaliber = player.ovr ?? statOvr;
+    const draftYear = Number(player.stats?.draftYear || 2020);
+    if (draftYear <= 2013 && statOvr < baseCaliber - 4) {
+      ovr = clampRating(Math.round(statOvr * 0.82 + baseCaliber * 0.18), 73, 94);
+    } else {
+      ovr = clampRating(Math.round(statOvr * 0.55 + baseCaliber * 0.45), 73, 94);
+    }
   }
 
   const tier = ovr >= 93 ? 'S' : ovr >= 86 ? 'A' : ovr >= 79 ? 'B' : 'C';

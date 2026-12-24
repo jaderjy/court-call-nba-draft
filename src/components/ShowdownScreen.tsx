@@ -3,6 +3,7 @@ import {
   Crown,
   Download,
   FastForward,
+  HeartPulse,
   Pause,
   Play,
   RotateCcw,
@@ -427,14 +428,20 @@ export function ShowdownScreen({
                   <div
                     key={p.id}
                     className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-xs transition ${
-                      idx === 0
+                      p.type === 'injury'
+                        ? 'border-rose-500/50 bg-rose-950/35 text-rose-100 animate-slide-up'
+                        : idx === 0
                         ? p.type === 'buzzer' || p.type === 'clutch'
                           ? 'border-amber-400/60 bg-amber-500/15 text-white animate-slide-up'
                           : 'border-slate-600 bg-slate-900 text-white animate-slide-up'
                         : 'border-slate-800/80 bg-slate-950/60 text-slate-400'
                     }`}
                   >
-                    <div className="w-16 shrink-0 font-mono-num text-[10px] font-bold text-amber-300">
+                    <div
+                      className={`w-16 shrink-0 font-mono-num text-[10px] font-bold ${
+                        p.type === 'injury' ? 'text-rose-300' : 'text-amber-300'
+                      }`}
+                    >
                       {p.quarter} {p.clock}
                     </div>
                     <PlayerAvatar
@@ -448,6 +455,9 @@ export function ShowdownScreen({
                       size="xs"
                     />
                     <div className="min-w-0 flex-1 font-medium leading-snug">
+                      {p.type === 'injury' && (
+                        <HeartPulse className="mr-1 inline h-3.5 w-3.5 text-rose-400" />
+                      )}
                       {p.text}
                     </div>
                     <div className="shrink-0 font-mono-num text-[11px] font-extrabold text-slate-200">
@@ -502,6 +512,17 @@ export function ShowdownScreen({
                               <td className="py-1 pr-2 font-semibold text-white">
                                 <span className="truncate">{r.name}</span>
                                 {r.isBench && <span className="ml-1 text-[9px] text-zinc-500">(BN)</span>}
+                                {r.injured && (
+                                  <span
+                                    className="ml-1.5 inline-flex items-center rounded bg-rose-500/20 px-1 py-0.5 text-[8px] font-extrabold uppercase text-rose-300"
+                                    title={r.injuryNote || 'Injured'}
+                                  >
+                                    INJ
+                                  </span>
+                                )}
+                                {r.injured && r.injuryNote && (
+                                  <div className="text-[9px] font-normal text-rose-300/80">{r.injuryNote}</div>
+                                )}
                               </td>
                               <td className="px-1 text-right font-mono-num text-zinc-400">{r.min ?? '—'}</td>
                               <td className="px-1 text-right font-mono-num font-extrabold text-amber-300">{r.pts}</td>
@@ -521,6 +542,36 @@ export function ShowdownScreen({
               )
             )}
           </div>
+
+          {/* Injury Report Strip (spoiler-free up to revealed game) */}
+          {sim.injuriesEnabled && (() => {
+            const maxVisibleGame = seriesFinished
+              ? games.length
+              : gameEndedPause
+              ? activeGame.game
+              : activeGame.game - 1;
+            const visibleInjuries = (sim.injuries || []).filter((inj) => inj.game <= maxVisibleGame);
+            if (visibleInjuries.length === 0) return null;
+            return (
+              <div className="relative mt-4 rounded-xl border border-rose-500/35 bg-rose-950/20 px-3.5 py-2.5">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-300">
+                  <HeartPulse className="h-3.5 w-3.5" />
+                  Series Injury Report ({visibleInjuries.length})
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {visibleInjuries.map((inj) => (
+                    <span
+                      key={inj.id}
+                      className="rounded-lg border border-rose-500/30 bg-zinc-950/80 px-2.5 py-1 text-[11px] text-rose-100"
+                    >
+                      <strong className="text-white">G{inj.game} {inj.playerName}</strong>{' '}
+                      <span className="text-zinc-400">({inj.teamName})</span> — {inj.bodyPart} ({inj.statusText})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Completed / Live Games Strip (no future spoilers!) */}
           <div

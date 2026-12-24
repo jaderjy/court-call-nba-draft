@@ -188,8 +188,18 @@ export function AuctionStage({
           </div>
         )}
 
-        {/* Tier Rows */}
-        <div className="space-y-3">
+        {/* Tier Rows (Position-Balanced PG / SG / SF / PF / C) */}
+        <div className="space-y-2.5">
+          <div className="hidden grid-cols-5 gap-1.5 px-2.5 sm:grid">
+            {['PG', 'SG', 'SF', 'PF', 'C'].map((pos) => (
+              <div
+                key={pos}
+                className="rounded-lg bg-slate-900/90 py-1 text-center font-display text-xs font-bold uppercase text-amber-300"
+              >
+                {pos}
+              </div>
+            ))}
+          </div>
           {salaryCap.tiers.map((tier) => (
             <div key={tier.cost} className="rounded-2xl border border-slate-800 bg-slate-950/75 p-2.5">
               <div className="mb-2 flex items-center justify-between px-1">

@@ -1,6 +1,14 @@
 export const ALL_NBA_DIRECTORY: any[];
 export const DEEP_CUT_PROMPTS: any[];
 export function searchAllPlayers(query: string, excludeIds?: string[], limit?: number): any[];
+export function resolveTypedPlayer(rawInput: string, excludeIds?: string[]): {
+  status: 'matched' | 'ambiguous' | 'duplicate' | 'not-found';
+  player?: any;
+  autocorrected?: boolean;
+  distance?: number;
+  count?: number;
+  query?: string;
+};
 export function getTodayDateKey(date?: Date): string;
 export function getDailyChallengeNumber(dateKey?: string): number;
 export function parseHeightInches(h?: string): number;
@@ -12,3 +20,6 @@ export function getDeepCutRank(totalPoints: number, hits: number): { label: stri
 export function buildDeepCutShareText(opts: any): string;
 export function buildDailySalaryCapBoard(dateKey?: string): any[];
 export function simulateDailyCapSeason(selectedPlayers: any[], boardTiers: any[], dateKey?: string, cap?: number): any;
+export function buildGauntletBosses(dateKey?: string): any[];
+export function simulateGauntletSeries(userSquadByPos: Record<string, any>, boss: any, roundIdx?: number, seedKey?: string): any;
+export function buildGauntletShareText(opts: any): string;

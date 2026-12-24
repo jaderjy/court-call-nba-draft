@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import {
   ALL_NBA_DIRECTORY,
-  searchAllPlayers,
+  resolveTypedPlayer,
   getTodayDateKey,
   getDailyChallengeNumber,
   getDeepCutRoundPrompts,
@@ -41,6 +41,7 @@ interface DeepCutResult {
   valid: boolean;
   reason: string | null;
   player: any;
+  autocorrected?: boolean;
   points: number;
   multiplier: number;
   pickPct: number;
@@ -94,10 +95,9 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
   const [timeLeft, setTimeLeft] = useState(25);
   const [triesLeft, setTriesLeft] = useState(3);
   const [triedWrongIds, setTriedWrongIds] = useState<string[]>([]);
-  const [incorrectBanner, setIncorrectBanner] = useState<{ playerName: string; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'red' | 'amber'; title: string; message: string } | null>(null);
   const [showScoringHelp, setShowScoringHelp] = useState(false);
   const [query, setQuery] = useState('');
-  const [highlightIdx, setHighlightIdx] = useState(0);
   const [results, setResults] = useState<DeepCutResult[]>([]);
   const [lockedResult, setLockedResult] = useState<DeepCutResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -129,16 +129,6 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
   const hits = results.filter((r) => r.valid).length;
   const rank = getDeepCutRank(totalPoints, hits);
 
-  // Open-recall search across ALL 5,200+ players (never hides wrong guesses!)
-  const suggestions = useMemo(() => {
-    if (!query.trim()) return [];
-    return searchAllPlayers(query, [...usedIds, ...triedWrongIds], 10);
-  }, [query, usedIds, triedWrongIds]);
-
-  useEffect(() => {
-    setHighlightIdx(0);
-  }, [query]);
-
   // 25s shot clock per prompt
   useEffect(() => {
     if (isFinished || lockedResult || !currentPrompt) return;
@@ -156,56 +146,91 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
     }
   }, [roundIdx, lockedResult, isFinished]);
 
-  const lockMiss = (playerId: string | null) => {
+  const lockMiss = (playerId: string | null, autocorrected = false) => {
     if (!currentPrompt || lockedResult) return;
     const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
-    setLockedResult({ prompt: currentPrompt, ...evalRes });
-    setResults((prev) => [...prev, { prompt: currentPrompt, ...evalRes }]);
-    setIncorrectBanner(null);
+    const entry: DeepCutResult = { prompt: currentPrompt, ...evalRes, autocorrected };
+    setLockedResult(entry);
+    setResults((prev) => [...prev, entry]);
+    setFeedback(null);
     setQuery('');
   };
 
-  const handleSubmit = (playerId: string | null) => {
+  const handleGuessSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!currentPrompt || lockedResult) return;
-    if (!playerId) {
-      lockMiss(null);
+    const raw = query.trim();
+    if (!raw) return;
+
+    const resolved = resolveTypedPlayer(raw, [...usedIds, ...triedWrongIds]);
+
+    if (resolved.status === 'not-found') {
+      setFeedback({
+        tone: 'amber',
+        title: 'Not Recognized',
+        message: `Couldn't find "${raw}" in the ${ALL_NBA_DIRECTORY.length.toLocaleString('en-US')}-player database. Check spelling (no try used!).`,
+      });
       return;
     }
-    const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
 
-    if (evalRes.valid) {
-      setLockedResult({ prompt: currentPrompt, ...evalRes });
-      setResults((prev) => [...prev, { prompt: currentPrompt, ...evalRes }]);
-      setIncorrectBanner(null);
+    if (resolved.status === 'ambiguous') {
+      setFeedback({
+        tone: 'amber',
+        title: 'Full Name Needed',
+        message: `There are ${resolved.count} players with that last name — type their full name! (No try used.)`,
+      });
+      return;
+    }
+
+    if (resolved.status === 'duplicate' && resolved.player) {
+      setFeedback({
+        tone: 'amber',
+        title: 'Already Tried',
+        message: `You already used ${resolved.player.name}. Try someone else! (No try used.)`,
+      });
       setQuery('');
       return;
     }
 
-    // Incorrect guess! Show exact mismatch stat message & allow retry if tries remain.
+    const player = resolved.player;
+    if (!player) return;
+
+    const evalRes = evaluateDeepCutAnswer(currentPrompt, player.id, usedIds) as Omit<DeepCutResult, 'prompt'>;
+    if (evalRes.valid) {
+      const entry: DeepCutResult = {
+        prompt: currentPrompt,
+        ...evalRes,
+        autocorrected: Boolean(resolved.autocorrected),
+      };
+      setLockedResult(entry);
+      setResults((prev) => [...prev, entry]);
+      setFeedback(null);
+      setQuery('');
+      return;
+    }
+
+    const autoNote = resolved.autocorrected ? ` (matched "${player.name}")` : '';
     if (triesLeft > 1) {
       const nextTries = triesLeft - 1;
       setTriesLeft(nextTries);
-      setTriedWrongIds((prev) => [...prev, playerId]);
-      setIncorrectBanner({
-        playerName: evalRes.player?.name || 'Player',
-        message: `${evalRes.reason} ${nextTries} ${nextTries === 1 ? 'try' : 'tries'} left!`,
+      setTriedWrongIds((prev) => [...prev, player.id]);
+      setFeedback({
+        tone: 'red',
+        title: 'Incorrect!',
+        message: `${evalRes.reason}${autoNote} ${nextTries} ${nextTries === 1 ? 'try' : 'tries'} left!`,
       });
       setQuery('');
       inputRef.current?.focus();
     } else {
-      // Out of tries — lock as missed
       setTriesLeft(0);
-      setLockedResult({ prompt: currentPrompt, ...evalRes });
-      setResults((prev) => [...prev, { prompt: currentPrompt, ...evalRes }]);
-      setIncorrectBanner(null);
-      setQuery('');
+      lockMiss(player.id, Boolean(resolved.autocorrected));
     }
   };
 
   const handleNext = () => {
     const nextIdx = roundIdx + 1;
     setLockedResult(null);
-    setIncorrectBanner(null);
+    setFeedback(null);
     setTriedWrongIds([]);
     if (nextIdx >= 7) {
       if (mode === 'daily') {
@@ -237,7 +262,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
     setRoundIdx(0);
     setResults([]);
     setLockedResult(null);
-    setIncorrectBanner(null);
+    setFeedback(null);
     setTriedWrongIds([]);
     setTriesLeft(3);
     setQuery('');
@@ -285,7 +310,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
               Deep Cut <span className="text-violet-400">7</span>
             </h1>
             <p className="text-xs text-slate-400">
-              All {ALL_NBA_DIRECTORY.length.toLocaleString('en-US')} players (1946–2026) searchable • 3 tries &amp; 25s per prompt
+              Pure ball knowledge — no autocomplete list! Typos autocorrect across {ALL_NBA_DIRECTORY.length.toLocaleString('en-US')} players.
             </p>
           </div>
 
@@ -339,19 +364,19 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
             <div>
               <div className="font-extrabold uppercase tracking-wider text-emerald-300">1. Points (0–700)</div>
               <p className="mt-1 text-slate-300">
-                Each right answer earns <strong>12–100 pts</strong>. Obvious stars = 12–37 pts • Solid = 38–61 pts • Deep Cuts = 62–85 pts • Mythic obscure pulls = 86–100 pts.
+                Each right answer earns <strong>12–100 pts</strong>. Obvious stars = 12–37 • Solid = 38–61 • Deep Cuts = 62–85 • Mythic obscure pulls = 86–100 pts.
               </p>
             </div>
             <div>
               <div className="font-extrabold uppercase tracking-wider text-amber-300">2. Combo Odds (1 in X)</div>
               <p className="mt-1 text-slate-300">
-                Each hit also carries a rarity multiplier (<strong>1.2x–100x</strong>). All 7 multiply together to show how rare your full combo is!
+                Each hit carries a rarity multiplier (<strong>1.2x–100x</strong>). All 7 multiply together to show how rare your full 7-player combo is!
               </p>
             </div>
             <div>
-              <div className="font-extrabold uppercase tracking-wider text-violet-300">3. Rules &amp; Retries</div>
+              <div className="font-extrabold uppercase tracking-wider text-violet-300">3. Pure Recall + Autocorrect</div>
               <p className="mt-1 text-slate-300">
-                Every historical &amp; active player is searchable. Wrong picks show their real stat and cost <strong>1 of 3 tries</strong>. No repeats!
+                No dropdown hints! Type the player's name (small typos like <em>"dwyne wade"</em> autocorrect). Wrong stats cost 1 of 3 tries; unrecognized names don't.
               </p>
             </div>
           </div>
@@ -426,77 +451,60 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
               <p className="mt-1.5 text-sm text-slate-300">{currentPrompt.subtitle}</p>
             </div>
 
-            {/* Search Input */}
+            {/* Pure Recall Input (ZERO dropdown hints, autocorrect on submit!) */}
             {!lockedResult ? (
-              <div className="relative mt-6">
-                <Search className="absolute left-4 top-4 h-5 w-5 text-slate-500" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown' && suggestions.length > 0) {
-                      e.preventDefault();
-                      setHighlightIdx((i) => (i + 1) % suggestions.length);
-                    } else if (e.key === 'ArrowUp' && suggestions.length > 0) {
-                      e.preventDefault();
-                      setHighlightIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
-                    } else if (e.key === 'Enter' && suggestions[highlightIdx]) {
-                      e.preventDefault();
-                      handleSubmit(suggestions[highlightIdx].id);
-                    }
-                  }}
-                  placeholder={`Search all ${ALL_NBA_DIRECTORY.length.toLocaleString('en-US')} players...`}
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-950/90 py-3.5 pl-12 pr-4 text-base font-semibold text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/20"
-                />
+              <form onSubmit={handleGuessSubmit} className="mt-6 space-y-2.5">
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-4 top-4 h-5 w-5 text-slate-500" />
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Type full player name & hit Enter..."
+                      className="w-full rounded-2xl border border-slate-700 bg-slate-950/90 py-3.5 pl-12 pr-4 text-base font-semibold text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/20"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!query.trim()}
+                    className="rounded-2xl bg-gradient-to-r from-violet-500 to-amber-400 px-6 font-display text-lg font-bold uppercase tracking-wider text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-35"
+                  >
+                    Guess
+                  </button>
+                </div>
 
-                {/* Inline Incorrect Banner (keeps round open with remaining tries!) */}
-                {incorrectBanner && (
-                  <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-rose-500/60 bg-rose-950/60 px-4 py-3 text-xs font-bold text-rose-100 animate-slide-up">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                {feedback && (
+                  <div
+                    className={`flex items-start gap-2 rounded-2xl border px-4 py-3 text-xs font-bold animate-slide-up ${
+                      feedback.tone === 'red'
+                        ? 'border-rose-500/60 bg-rose-950/60 text-rose-100'
+                        : 'border-amber-400/60 bg-amber-950/50 text-amber-100'
+                    }`}
+                  >
+                    <AlertCircle
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        feedback.tone === 'red' ? 'text-rose-400' : 'text-amber-300'
+                      }`}
+                    />
                     <div>
-                      <span className="uppercase tracking-wider text-rose-300">Incorrect!</span>{' '}
-                      {incorrectBanner.message}
+                      <span
+                        className={`uppercase tracking-wider ${
+                          feedback.tone === 'red' ? 'text-rose-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {feedback.title}
+                      </span>{' '}
+                      {feedback.message}
                     </div>
                   </div>
                 )}
 
-                {suggestions.length > 0 && (
-                  <div className="mt-2 max-h-72 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
-                    {suggestions.map((p, idx) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => handleSubmit(p.id)}
-                        className={`flex w-full items-center gap-3 border-b border-slate-900 px-3.5 py-2.5 text-left last:border-0 transition ${
-                          idx === highlightIdx ? 'bg-violet-500/20' : 'hover:bg-slate-900'
-                        }`}
-                      >
-                        <PlayerAvatar player={p} size="xs" />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate font-bold text-white">{p.name}</div>
-                          <div className="text-[11px] text-slate-400">
-                            {p.team} • {p.pos}
-                            {p.fromYear ? ` • ${p.fromYear}–${p.toYear || ''}` : ''}
-                            {p.active ? ' (Active)' : ''}
-                          </div>
-                        </div>
-                        <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-violet-300">
-                          Guess
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {query.trim().length >= 2 && suggestions.length === 0 && (
-                  <div className="mt-2 rounded-xl border border-slate-800 bg-slate-950/75 px-4 py-2.5 text-center text-xs text-slate-400">
-                    No player found matching “{query}”. Try another spelling or nickname.
-                  </div>
-                )}
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
                   <span>
                     <span className="text-amber-300">■</span> Star 12–37 •{' '}
                     <span className="text-sky-300">■</span> Solid 38–61 •{' '}
@@ -511,7 +519,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                     Skip →
                   </button>
                 </div>
-              </div>
+              </form>
             ) : (
               /* Round Result Reveal */
               <div className="mt-6 space-y-4 animate-slide-up">
@@ -520,8 +528,13 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                     <div className="flex items-center gap-3">
                       {lockedResult.player && <PlayerAvatar player={lockedResult.player} size="md" />}
                       <div>
-                        <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] opacity-90">
-                          {lockedResult.rarityTier}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] opacity-90">
+                          <span>{lockedResult.rarityTier}</span>
+                          {lockedResult.autocorrected && lockedResult.player && (
+                            <span className="rounded bg-slate-950/60 px-1.5 py-0.5 text-[9px] text-amber-200">
+                              Autocorrected
+                            </span>
+                          )}
                         </div>
                         <div className="font-display text-2xl font-bold uppercase text-white">
                           {lockedResult.player ? lockedResult.player.name : 'No Answer'}

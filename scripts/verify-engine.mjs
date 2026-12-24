@@ -6,11 +6,15 @@ import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, buildDailySalaryCapBoard 
 import {
   ALL_NBA_DIRECTORY,
   searchAllPlayers,
+  resolveTypedPlayer,
   DEEP_CUT_PROMPTS,
   getDeepCutRoundPrompts,
   computePlayerRarity,
   evaluateDeepCutAnswer,
   simulateDailyCapSeason,
+  buildGauntletBosses,
+  simulateGauntletSeries,
+  buildGauntletShareText,
 } from '../shared/soloEngine.js';
 import {
   getRosterSlots,
@@ -58,6 +62,11 @@ assert.equal(capBoard.length, 5, 'Salary cap board must have 5 tiers');
 const capIds = new Set();
 for (const t of capBoard) {
   assert.equal(t.players.length, 5, `Tier $${t.cost} must have 5 players`);
+  assert.deepEqual(
+    t.players.map((p) => p.boardPos),
+    ['PG', 'SG', 'SF', 'PF', 'C'],
+    `Tier $${t.cost} must be position-balanced PG/SG/SF/PF/C`
+  );
   for (const p of t.players) {
     assert(!capIds.has(p.id), `Duplicate cap board player: ${p.id}`);
     capIds.add(p.id);
@@ -550,6 +559,53 @@ const dcR = computePlayerRarity(obscurePg, apgPool);
 assert(dcR.points > obR.points, `Deep cut ${obscurePg.name} (${dcR.points} pts) must beat obvious ${obviousPg.name} (${obR.points} pts)`);
 assert(dcR.multiplier > obR.multiplier, `Deep cut ${obscurePg.name} (${dcR.multiplier}x) must beat obvious ${obviousPg.name} (${obR.multiplier}x)`);
 console.log(`✓ Solo modes verified (${ALL_NBA_DIRECTORY.length} players, Daniss Jenkins searchable + mismatch feedback, ${obscurePg.name} ${dcR.points}pts/${dcR.multiplier}x vs ${obviousPg.name} ${obR.points}pts/${obR.multiplier}x).`);
+
+// Daily board position balance check
+for (const t of dailyBoard1) {
+  assert.deepEqual(t.players.map((p) => p.boardPos), ['PG', 'SG', 'SF', 'PF', 'C'], `Daily tier $${t.cost} must be PG-C balanced`);
+}
+
+// Fuzzy autocorrect pure-recall resolver checks
+const typoDaniss = resolveTypedPlayer('danis jenkins');
+assert.equal(typoDaniss.status, 'matched');
+assert.equal(typoDaniss.player.name, 'Daniss Jenkins');
+assert.equal(typoDaniss.autocorrected, true);
+
+const typoWade = resolveTypedPlayer('dwyne wade');
+assert.equal(typoWade.status, 'matched');
+assert.equal(typoWade.player.name, 'Dwyane Wade');
+assert.equal(typoWade.autocorrected, true);
+
+const aliasShaq = resolveTypedPlayer('shaq');
+assert.equal(aliasShaq.status, 'matched');
+assert.equal(aliasShaq.player.name, "Shaquille O'Neal");
+
+const ambigJenkins = resolveTypedPlayer('jenkins');
+assert.equal(ambigJenkins.status, 'ambiguous');
+
+const missingPlayer = resolveTypedPlayer('zzzzqqqq');
+assert.equal(missingPlayer.status, 'not-found');
+
+// $15 Playoff Gauntlet checks
+const bosses = buildGauntletBosses('2026-12-24');
+assert.equal(bosses.length, 4, 'Gauntlet must have 4 bosses');
+for (const b of bosses) {
+  assert.equal(b.squad.length, 5, `Boss ${b.name} must have 5 players`);
+}
+assert(bosses[3].metrics.teamOvr >= bosses[0].metrics.teamOvr, 'Finals boss should be stronger than Round 1');
+const userSquadByPos = {
+  PG: dailyBoard1[0].players[0],
+  SG: dailyBoard1[1].players[1],
+  SF: dailyBoard1[2].players[2],
+  PF: dailyBoard1[3].players[3],
+  C: dailyBoard1[4].players[4],
+};
+const gSeries = simulateGauntletSeries(userSquadByPos, bosses[0], 0, '2026-12-24');
+assert(gSeries.userWins === 4 || gSeries.bossWins === 4, 'Gauntlet series must go to 4 wins');
+assert(gSeries.games.length >= 4 && gSeries.games.length <= 7);
+const gShare = buildGauntletShareText({ mode: 'daily', challengeNum: 5, roundResults: [gSeries], wonAll: false });
+assert(gShare.includes('HOOPDUEL $15 GAUNTLET'));
+console.log(`✓ Balanced PG-C boards, fuzzy autocorrect (danis jenkins -> Daniss Jenkins) & 4-round Playoff Gauntlet verified (R1 ${gSeries.won ? 'WIN' : 'LOSS'} ${gSeries.seriesScore}).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

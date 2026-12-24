@@ -147,6 +147,177 @@ export function searchAllPlayers(query, excludeIds = [], limit = 10) {
   return scored.slice(0, limit).map((x) => x.p);
 }
 
+// === PURE BALL-KNOWLEDGE FUZZY AUTOCORRECT RESOLVER ===
+function normalizeName(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripSuffix(norm) {
+  return norm.replace(/\s+(jr|sr|ii|iii|iv|v)$/, '').trim();
+}
+
+function damerauLevenshtein(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 4) return 99;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
+    }
+  }
+  return dp[m][n];
+}
+
+const COMMON_ALIASES = {
+  mj: 'michael jordan',
+  lebron: 'lebron james',
+  bron: 'lebron james',
+  kobe: 'kobe bryant',
+  shaq: 'shaquille o neal',
+  kd: 'kevin durant',
+  steph: 'stephen curry',
+  'steph curry': 'stephen curry',
+  curry: 'stephen curry',
+  ai: 'allen iverson',
+  cp3: 'chris paul',
+  sga: 'shai gilgeous alexander',
+  shai: 'shai gilgeous alexander',
+  wemby: 'victor wembanyama',
+  giannis: 'giannis antetokounmpo',
+  jokic: 'nikola jokic',
+  luka: 'luka doncic',
+  dame: 'damian lillard',
+  kat: 'karl anthony towns',
+  kcp: 'kentavious caldwell pope',
+  mpj: 'michael porter jr',
+  jjj: 'jaren jackson jr',
+  dlo: 'd angelo russell',
+  ad: 'anthony davis',
+  pg13: 'paul george',
+  kg: 'kevin garnett',
+  tmac: 'tracy mcgrady',
+  't mac': 'tracy mcgrady',
+  dirk: 'dirk nowitzki',
+  kawhi: 'kawhi leonard',
+  hakeem: 'hakeem olajuwon',
+  kareem: 'kareem abdul jabbar',
+  magic: 'magic johnson',
+  wilt: 'wilt chamberlain',
+  kyrie: 'kyrie irving',
+  westbrook: 'russell westbrook',
+  melo: 'carmelo anthony',
+  drose: 'derrick rose',
+  'd rose': 'derrick rose',
+};
+
+// Precomputed normalized index for instant fuzzy lookup across all 5,203 players
+const NORM_INDEX = ALL_NBA_DIRECTORY.map((p) => {
+  const norm = normalizeName(p.name);
+  const noSuf = stripSuffix(norm);
+  const tokens = noSuf.split(' ');
+  return {
+    p,
+    norm,
+    noSuf,
+    first: tokens[0] || '',
+    last: tokens[tokens.length - 1] || '',
+    pop: getPopularityWeight(p),
+  };
+});
+
+export function resolveTypedPlayer(rawInput, excludeIds = []) {
+  const cleaned = normalizeName(rawInput);
+  if (cleaned.length < 2) return { status: 'not-found', query: rawInput };
+
+  const excluded = new Set(excludeIds);
+  const aliased = COMMON_ALIASES[cleaned] || null;
+  const target = aliased ? normalizeName(aliased) : cleaned;
+  const targetNoSuf = stripSuffix(target);
+
+  // 1. Exact full-name or alias match
+  const exactMatches = NORM_INDEX.filter(
+    (entry) => entry.norm === target || entry.noSuf === targetNoSuf
+  ).sort((a, b) => b.pop - a.pop);
+
+  if (exactMatches.length > 0) {
+    const picked = exactMatches.find((e) => !excluded.has(e.p.id)) || exactMatches[0];
+    if (excluded.has(picked.p.id)) {
+      return { status: 'duplicate', player: picked.p, autocorrected: false };
+    }
+    return { status: 'matched', player: picked.p, autocorrected: false };
+  }
+
+  // 2. Single-word surname check (unique match wins; multiple -> ambiguous, never costs a try!)
+  const inputTokens = targetNoSuf.split(' ');
+  if (inputTokens.length === 1 && targetNoSuf.length >= 4) {
+    const byLast = NORM_INDEX.filter((e) => e.last === targetNoSuf).sort((a, b) => b.pop - a.pop);
+    if (byLast.length === 1) {
+      const only = byLast[0].p;
+      if (excluded.has(only.id)) return { status: 'duplicate', player: only, autocorrected: true };
+      return { status: 'matched', player: only, autocorrected: true };
+    }
+    if (byLast.length > 1) {
+      return { status: 'ambiguous', count: byLast.length, query: rawInput };
+    }
+  }
+
+  // 3. Damerau-Levenshtein fuzzy autocorrect across all 5,203 players
+  const maxDist = targetNoSuf.length <= 7 ? 1 : targetNoSuf.length <= 13 ? 2 : 3;
+  const inFirst = inputTokens[0] || '';
+  const inLast = inputTokens[inputTokens.length - 1] || '';
+
+  let best = null;
+  for (const entry of NORM_INDEX) {
+    let dist = damerauLevenshtein(targetNoSuf, entry.noSuf);
+    let ok = dist <= maxDist;
+
+    if (!ok && inputTokens.length >= 2 && entry.first && entry.last) {
+      const dF = damerauLevenshtein(inFirst, entry.first);
+      const dL = damerauLevenshtein(inLast, entry.last);
+      const maxF = Math.max(1, entry.first.length <= 5 ? 1 : 2);
+      const maxL = Math.max(1, entry.last.length <= 5 ? 1 : 2);
+      if (dF <= maxF && dL <= maxL && dF + dL <= 3) {
+        dist = dF + dL;
+        ok = true;
+      }
+    }
+
+    if (!ok) continue;
+    const score = dist * 1000 - Math.log10(Math.max(1, entry.pop)) * 20;
+    if (!best || score < best.score) {
+      best = { entry, dist, score };
+    }
+  }
+
+  if (best) {
+    const p = best.entry.p;
+    if (excluded.has(p.id)) {
+      return { status: 'duplicate', player: p, autocorrected: true };
+    }
+    return { status: 'matched', player: p, autocorrected: true, distance: best.dist };
+  }
+
+  return { status: 'not-found', query: rawInput };
+}
+
 const fmtStat = (v, label) => (v !== null && v !== undefined ? `${v} ${label}` : `no recorded ${label}`);
 const fmtDraft = (p) =>
   p.draftYear && p.draftPick
@@ -768,4 +939,158 @@ export function simulateDailyCapSeason(selectedPlayers, boardTiers, dateKey = ge
     mvp,
     emojiGrid,
   };
+}
+
+// ====================== $15 PLAYOFF GAUNTLET (4 ESCALATING BOSS TEAMS) ======================
+
+const GAUNTLET_POS_ORDER = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+export function buildGauntletBosses(dateKey = getTodayDateKey()) {
+  const rng = mulberry32(hashDateSeed(`gauntlet-bosses:${dateKey}`));
+  const usedIds = new Set();
+
+  const specs = [
+    { round: 1, stage: '1st Round', name: 'Play-In Spoilers', badge: 'ROUND 1', lo: 82, hi: 86, accent: 'sky' },
+    { round: 2, stage: 'Conf. Semis', name: 'Gritty Contenders', badge: 'ROUND 2', lo: 86, hi: 89, accent: 'emerald' },
+    { round: 3, stage: 'Conf. Finals', name: 'Title Heavyweights', badge: 'ROUND 3', lo: 89, hi: 93, accent: 'amber' },
+    { round: 4, stage: 'Finals Boss', name: 'All-Time Dynasty', badge: 'FINALS', lo: 93, hi: 99, accent: 'rose' },
+  ];
+
+  return specs.map((spec) => {
+    const squad = [];
+    const roster = createEmptyRoster(5, 'strict');
+    GAUNTLET_POS_ORDER.forEach((pos, idx) => {
+      const exact = seededShuffle(
+        PLAYERS.filter((p) => !usedIds.has(p.id) && p.primaryPos === pos && p.ovr >= spec.lo && p.ovr <= spec.hi),
+        rng
+      );
+      const fallback = PLAYERS
+        .filter((p) => !usedIds.has(p.id) && p.primaryPos === pos)
+        .sort((a, b) => Math.abs(a.ovr - (spec.lo + spec.hi) / 2) - Math.abs(b.ovr - (spec.lo + spec.hi) / 2));
+      const pick = exact[0] || fallback[0] || PLAYERS.find((p) => p.primaryPos === pos);
+      if (pick) {
+        usedIds.add(pick.id);
+        squad.push({ ...pick, slotPos: pos });
+        roster[idx].pick = { pickId: `b_${spec.round}_${idx}`, player: pick, pricePaid: 0, revealed: true };
+      }
+    });
+    const metrics = calculateTeamMetrics(roster, true);
+    return {
+      ...spec,
+      squad,
+      roster,
+      metrics,
+    };
+  });
+}
+
+const CLUTCH_LINES = [
+  (n) => `${n} drills a step-back dagger triple with 2.4s left!`,
+  (n) => `${n} explodes for 38 points to steal control of the series!`,
+  (n) => `Lockdown stop and coast-to-coast slam by ${n} seals it!`,
+  (n) => `${n} goes off in the 4th quarter — 14 straight points!`,
+  (n) => `${n} hits a cold-blooded baseline fadeaway at the buzzer!`,
+];
+
+export function simulateGauntletSeries(userSquadByPos, boss, roundIdx = 0, seedKey = getTodayDateKey()) {
+  const userRoster = createEmptyRoster(5, 'strict');
+  const bossRoster = createEmptyRoster(5, 'strict');
+
+  GAUNTLET_POS_ORDER.forEach((pos, idx) => {
+    const up = userSquadByPos[pos];
+    if (up) {
+      userRoster[idx].pick = { pickId: `u_${pos}`, player: up, pricePaid: up.capCost ?? 0, revealed: true };
+    }
+    const bp = boss.squad[idx];
+    if (bp) {
+      bossRoster[idx].pick = { pickId: `b_${pos}`, player: bp, pricePaid: 0, revealed: true };
+    }
+  });
+
+  const userMetrics = calculateTeamMetrics(userRoster, true);
+  const bossMetrics = calculateTeamMetrics(bossRoster, true);
+  const idSig = GAUNTLET_POS_ORDER.map((pos) => userSquadByPos[pos]?.id || 'x').join(',');
+  const rng = mulberry32(hashDateSeed(`gauntlet-sim:${seedKey}:r${roundIdx}:${idSig}`));
+
+  let userWins = 0;
+  let bossWins = 0;
+  const games = [];
+  const diff = userMetrics.teamOvr - bossMetrics.teamOvr;
+
+  for (let g = 1; g <= 7 && userWins < 4 && bossWins < 4; g++) {
+    const baseU = 108 + (userMetrics.offense - 84) * 0.55 - (bossMetrics.defense - 82) * 0.3 + diff * 0.72;
+    const baseB = 108 + (bossMetrics.offense - 84) * 0.55 - (userMetrics.defense - 82) * 0.3 - diff * 0.72;
+    let userScore = Math.round(baseU + (rng() * 20 - 10));
+    let bossScore = Math.round(baseB + (rng() * 20 - 10));
+    let ot = false;
+    if (userScore === bossScore) {
+      ot = true;
+      if ((userMetrics.clutch - bossMetrics.clutch) * 0.25 + (rng() - 0.5) * 6 >= 0) userScore += 4;
+      else bossScore += 4;
+    }
+    const userWon = userScore > bossScore;
+    if (userWon) userWins += 1;
+    else bossWins += 1;
+
+    const actorPool = (userWon ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
+    const actor = actorPool[Math.floor(rng() * actorPool.length)];
+    const lineFn = CLUTCH_LINES[Math.floor(rng() * CLUTCH_LINES.length)];
+    games.push({
+      game: g,
+      userScore,
+      bossScore,
+      userWon,
+      ot,
+      highlight: actor ? lineFn(actor.name) : `${userWon ? 'You win' : boss.name + ' wins'} Game ${g}!`,
+    });
+  }
+
+  const won = userWins === 4;
+  const seriesScore = `${Math.max(userWins, bossWins)}-${Math.min(userWins, bossWins)}`;
+  const winPlayers = (won ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
+  const topStar = [...winPlayers].sort((a, b) => (b.ovr ?? 80) - (a.ovr ?? 80))[0] || null;
+  const mvp = topStar
+    ? {
+        name: topStar.name,
+        team: topStar.team,
+        nbaId: topStar.nbaId,
+        teamColor: topStar.teamColor,
+        secondaryColor: topStar.secondaryColor,
+        jersey: topStar.jersey,
+        statLine: `${(topStar.stats.ppg * (0.98 + rng() * 0.16)).toFixed(1)} PPG • ${(topStar.stats.rpg * (0.95 + rng() * 0.15)).toFixed(1)} RPG • ${(topStar.stats.apg * (0.95 + rng() * 0.15)).toFixed(1)} APG`,
+      }
+    : null;
+
+  return {
+    round: boss.round,
+    stage: boss.stage,
+    bossName: boss.name,
+    won,
+    userWins,
+    bossWins,
+    seriesScore,
+    games,
+    userOvr: userMetrics.teamOvr,
+    bossOvr: bossMetrics.teamOvr,
+    mvp,
+    rewardCash: won && boss.round < 4 ? 2 : 0,
+  };
+}
+
+export function buildGauntletShareText({ mode, challengeNum, roundResults, wonAll }) {
+  const badges = ['R1', 'R2', 'CF', 'FINALS'].map((lbl, idx) => {
+    const res = roundResults[idx];
+    if (!res) return `${lbl} ⬜`;
+    if (res.won) return `${lbl} ${idx === 3 ? '🏆' : '✅'}(${res.seriesScore})`;
+    return `${lbl} ❌(${res.seriesScore})`;
+  });
+  const header = mode === 'daily'
+    ? `HOOPDUEL $15 GAUNTLET #${challengeNum}`
+    : 'HOOPDUEL $15 GAUNTLET (RANDOM)';
+  return [
+    header,
+    badges.join(' • '),
+    wonAll ? 'UNDISPUTED CHAMPION!' : `Eliminated in Round ${roundResults.length}`,
+    'Play at HoopDuel',
+  ].join('\n');
 }

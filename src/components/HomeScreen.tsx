@@ -74,7 +74,7 @@ export function HomeScreen({
     const roomParam = params.get('room');
     if (roomParam) setJoinCode(roomParam.toUpperCase().slice(0, 6));
     setDeepCutMeta(getSavedStreak('hd_deepcut_v2'));
-    setDailyCapMeta(getSavedStreak('hd_dailycap_v1'));
+    setDailyCapMeta(getSavedStreak('hd_gauntlet_v1'));
   }, []);
 
   const persistName = (val: string) => {
@@ -247,7 +247,7 @@ export function HomeScreen({
                   Deep Cut <span className="text-violet-400">7</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-slate-300">
-                  All 5,200+ players (1946–2026) searchable on 7 open-recall prompts. Deeper cuts earn up to 100 pts each &amp; huge combo odds!
+                  Pure ball knowledge — no autocomplete list! Type any of 5,200+ players (typos autocorrect). Deeper cuts earn up to 100 pts!
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-violet-300">
@@ -274,14 +274,14 @@ export function HomeScreen({
                   )}
                 </div>
                 <div className="font-display text-3xl font-bold uppercase text-white">
-                  Daily <span className="text-lime-400">$15 Cap</span>
+                  $15 Playoff <span className="text-lime-400">Gauntlet</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-slate-300">
-                  Everyone gets the same 5×5 tier board each day. Build your squad under $15, sim an 82-game season &amp; flex your percentile!
+                  Position-balanced PG–C board under $15. Survive 4 escalating Playoff Bosses &amp; earn +$2 upgrade cash after every win!
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-lime-300">
-                {dailyCapMeta.doneToday ? 'Try Random Board' : 'Play Daily $15 Cap'}
+                {dailyCapMeta.doneToday ? 'Play Random Gauntlet' : 'Play Daily Gauntlet'}
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
               </div>
             </button>

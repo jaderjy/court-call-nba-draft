@@ -3408,45 +3408,71 @@ export function getPoolPlayers(poolPreset = 'all-time') {
   return shuffle(base);
 }
 
-// Build a balanced 5-tier ($5/$4/$3/$2/$1) Salary Cap Builder board with 5 unique players per tier.
-export function buildSalaryCapBoard(poolPreset = 'all-time') {
-  const pool = getPoolPlayers(poolPreset);
+const POS_ORDER = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+function buildPositionBalancedCapBoard(sourcePool, shuffleFn) {
   const used = new Set();
-
-  const buckets = {
-    5: shuffle(pool.filter((p) => p.ovr >= 94)),
-    4: shuffle(pool.filter((p) => p.ovr >= 90 && p.ovr <= 93)),
-    3: shuffle(pool.filter((p) => p.ovr >= 86 && p.ovr <= 89)),
-    2: shuffle(pool.filter((p) => p.ovr >= 81 && p.ovr <= 85)),
-    1: shuffle(pool.filter((p) => p.ovr <= 80)),
-  };
-
-  // Global fallback sorted by OVR so every tier always has 5 distinct players
   const sortedAll = [...PLAYERS].sort((a, b) => b.ovr - a.ovr);
-  const globalBuckets = {
-    5: shuffle(sortedAll.filter((p) => p.ovr >= 94)),
-    4: shuffle(sortedAll.filter((p) => p.ovr >= 90 && p.ovr <= 93)),
-    3: shuffle(sortedAll.filter((p) => p.ovr >= 86 && p.ovr <= 89)),
-    2: shuffle(sortedAll.filter((p) => p.ovr >= 81 && p.ovr <= 85)),
-    1: shuffle(sortedAll.filter((p) => p.ovr <= 80)),
+  const ranges = {
+    5: (p) => p.ovr >= 92,
+    4: (p) => p.ovr >= 87 && p.ovr <= 91,
+    3: (p) => p.ovr >= 83 && p.ovr <= 86,
+    2: (p) => p.ovr >= 79 && p.ovr <= 82,
+    1: (p) => p.ovr <= 78,
   };
+  const targetOvr = { 5: 95, 4: 89, 3: 85, 2: 81, 1: 76 };
 
   const tiers = [];
   for (const cost of [5, 4, 3, 2, 1]) {
-    const picks = [];
-    for (const candidate of [...buckets[cost], ...globalBuckets[cost], ...sortedAll]) {
-      if (picks.length >= 5) break;
-      if (used.has(candidate.id)) continue;
-      used.add(candidate.id);
-      picks.push({ ...candidate, capCost: cost });
+    const rowPlayers = [];
+    for (const pos of POS_ORDER) {
+      const inRangePrimary = shuffleFn(
+        sourcePool.filter((p) => !used.has(p.id) && p.primaryPos === pos && ranges[cost](p))
+      );
+      const inRangeGlobal = shuffleFn(
+        sortedAll.filter((p) => !used.has(p.id) && p.primaryPos === pos && ranges[cost](p))
+      );
+      const inRangeElig = shuffleFn(
+        sortedAll.filter(
+          (p) =>
+            !used.has(p.id) &&
+            Array.isArray(p.eligiblePos) &&
+            p.eligiblePos.includes(pos) &&
+            ranges[cost](p)
+        )
+      );
+      const closestPrimary = sortedAll
+        .filter((p) => !used.has(p.id) && p.primaryPos === pos)
+        .sort((a, b) => Math.abs(a.ovr - targetOvr[cost]) - Math.abs(b.ovr - targetOvr[cost]));
+      const closestAny = sortedAll
+        .filter((p) => !used.has(p.id))
+        .sort((a, b) => Math.abs(a.ovr - targetOvr[cost]) - Math.abs(b.ovr - targetOvr[cost]));
+
+      const chosen =
+        inRangePrimary[0] ||
+        inRangeGlobal[0] ||
+        inRangeElig[0] ||
+        closestPrimary[0] ||
+        closestAny[0];
+
+      if (chosen) {
+        used.add(chosen.id);
+        rowPlayers.push({ ...chosen, capCost: cost, boardPos: pos });
+      }
     }
     tiers.push({
       cost,
       label: cost === 5 ? 'Superstars' : cost === 4 ? 'All-NBA' : cost === 3 ? 'All-Stars' : cost === 2 ? 'Role Players' : 'Bargains / Traps',
-      players: picks,
+      players: rowPlayers,
     });
   }
   return tiers;
+}
+
+// Build a position-balanced 5x5 ($5/$4/$3/$2/$1 × PG/SG/SF/PF/C) Salary Cap Builder board.
+export function buildSalaryCapBoard(poolPreset = 'all-time') {
+  const pool = getPoolPlayers(poolPreset);
+  return buildPositionBalancedCapBoard(pool, shuffle);
 }
 
 export function hashDateSeed(str) {
@@ -3478,37 +3504,10 @@ export function seededShuffle(list, rng) {
   return arr;
 }
 
-// Deterministic 5x5 ($5/$4/$3/$2/$1) Daily Salary Cap board seeded by YYYY-MM-DD
+// Deterministic position-balanced 5x5 ($5/$4/$3/$2/$1 × PG/SG/SF/PF/C) Daily board seeded by YYYY-MM-DD
 export function buildDailySalaryCapBoard(dateKey = '2026-12-24') {
-  const rng = mulberry32(hashDateSeed(`hoopduel-cap:${dateKey}`));
-  const used = new Set();
-  const sortedAll = [...PLAYERS].sort((a, b) => b.ovr - a.ovr);
-
-  const ranges = {
-    5: (p) => p.ovr >= 94,
-    4: (p) => p.ovr >= 90 && p.ovr <= 93,
-    3: (p) => p.ovr >= 86 && p.ovr <= 89,
-    2: (p) => p.ovr >= 81 && p.ovr <= 85,
-    1: (p) => p.ovr <= 80,
-  };
-
-  const tiers = [];
-  for (const cost of [5, 4, 3, 2, 1]) {
-    const bucket = seededShuffle(sortedAll.filter(ranges[cost]), rng);
-    const picks = [];
-    for (const cand of [...bucket, ...sortedAll]) {
-      if (picks.length >= 5) break;
-      if (used.has(cand.id)) continue;
-      used.add(cand.id);
-      picks.push({ ...cand, capCost: cost });
-    }
-    tiers.push({
-      cost,
-      label: cost === 5 ? 'Superstars' : cost === 4 ? 'All-NBA' : cost === 3 ? 'All-Stars' : cost === 2 ? 'Role Players' : 'Bargains / Traps',
-      players: picks,
-    });
-  }
-  return tiers;
+  const rng = mulberry32(hashDateSeed(`hoopduel-cap-v2:${dateKey}`));
+  return buildPositionBalancedCapBoard(PLAYERS, (arr) => seededShuffle(arr, rng));
 }
 
 export function getPlayerById(id) {

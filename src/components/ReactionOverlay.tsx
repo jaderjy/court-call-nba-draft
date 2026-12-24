@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Smile, X } from 'lucide-react';
 import { ReactionEvent } from '../types';
 
 const EMOJIS = ['🔥', '💀', '😂', '💸', '🧱', '👑'];
@@ -8,6 +10,8 @@ interface ReactionOverlayProps {
 }
 
 export function ReactionOverlay({ reactions, onSend }: ReactionOverlayProps) {
+  const [open, setOpen] = useState(false);
+
   return (
     <>
       {/* Floating Rising Bubbles */}
@@ -20,7 +24,7 @@ export function ReactionOverlay({ reactions, onSend }: ReactionOverlayProps) {
           >
             <span className="text-4xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]">{r.emoji}</span>
             {r.senderName && (
-              <span className="mt-0.5 rounded-full bg-slate-950/80 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+              <span className="mt-0.5 rounded-full bg-zinc-950/85 px-2 py-0.5 text-[10px] font-bold text-white shadow">
                 {r.senderName}
               </span>
             )}
@@ -28,19 +32,34 @@ export function ReactionOverlay({ reactions, onSend }: ReactionOverlayProps) {
         ))}
       </div>
 
-      {/* Compact Floating Emoji Bar */}
-      <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1 rounded-2xl border border-slate-700/90 bg-slate-950/88 p-1.5 shadow-2xl backdrop-blur-md">
-        {EMOJIS.map((emoji) => (
-          <button
-            key={emoji}
-            type="button"
-            onClick={() => onSend(emoji)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-lg transition hover:-translate-y-1 hover:bg-slate-800 active:scale-90"
-            title={`React ${emoji}`}
-          >
-            {emoji}
-          </button>
-        ))}
+      {/* Collapsible Reaction Button so it never clutters controls */}
+      <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1.5">
+        {open && (
+          <div className="flex items-center gap-1 rounded-full border border-zinc-700 bg-[#121419] p-1 shadow-xl">
+            {EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => {
+                  onSend(emoji);
+                  setOpen(false);
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-base transition hover:bg-zinc-800 active:scale-90"
+                title={`React ${emoji}`}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-700 bg-[#121419] text-zinc-300 shadow-lg transition hover:border-zinc-500 hover:text-white"
+          title={open ? 'Close reactions' : 'Send reaction'}
+        >
+          {open ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}
+        </button>
       </div>
     </>
   );

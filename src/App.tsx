@@ -37,6 +37,7 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; tone: 'gold' | 'red' | 'emerald' } | null>(null);
   const [busy, setBusy] = useState(false);
   const [myVote, setMyVote] = useState<string | null>(null);
+  const [logExpanded, setLogExpanded] = useState(false);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
 
   useEffect(() => {
@@ -397,14 +398,25 @@ export default function App() {
                 onWildcard={() => callAction('snake:wildcard')}
               />
 
-              {/* Compact Broadcast Log */}
-              <div className="rounded-xl border border-zinc-800 bg-[#121419] p-3.5">
-                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  <ScrollText className="h-3.5 w-3.5 text-[#F97316]" />
-                  Draft Log
+              {/* Compact Collapsible Draft Log */}
+              <div className="rounded-xl border border-zinc-800 bg-[#121419] px-3.5 py-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <ScrollText className="h-3.5 w-3.5 text-[#F97316]" />
+                    Draft Log
+                  </div>
+                  {room.feed.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setLogExpanded((v) => !v)}
+                      className="text-[10px] font-semibold text-zinc-400 hover:text-white"
+                    >
+                      {logExpanded ? 'Collapse' : `Show ${Math.min(10, room.feed.length)}`}
+                    </button>
+                  )}
                 </div>
-                <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-xs">
-                  {room.feed.slice(0, 10).map((item) => (
+                <div className={`mt-1.5 space-y-1 overflow-y-auto pr-1 text-xs ${logExpanded ? 'max-h-40' : ''}`}>
+                  {room.feed.slice(0, logExpanded ? 10 : 3).map((item) => (
                     <div
                       key={item.id}
                       className={

@@ -271,96 +271,92 @@ export function PlayerCard({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-slate-700/90 bg-gradient-to-br from-[#141B2D] via-[#0F1422] to-[#0A0D14] shadow-2xl ${
-        variant === 'compact' ? 'p-3' : 'p-5'
+      className={`relative overflow-hidden rounded-xl border border-zinc-800 bg-[#0D0F13] ${
+        variant === 'compact' ? 'p-2.5' : 'p-3.5 sm:p-4'
       }`}
-      style={{
-        boxShadow: `0 18px 40px -18px ${accent}55`,
-      }}
     >
-      {/* Top team color accent stripe */}
+      {/* Thin team-color top accent stripe */}
       <div
-        className="absolute inset-x-0 top-0 h-1.5"
-        style={{ background: `linear-gradient(90deg, ${accent}, ${player.secondaryColor || '#F59E0B'})` }}
+        className="absolute inset-x-0 top-0 h-1"
+        style={{ background: accent }}
       />
 
-      <div className={`flex ${variant === 'compact' ? 'items-center gap-3' : 'flex-col items-center gap-4 sm:flex-row sm:items-start'}`}>
-        <PlayerAvatar player={player} size={variant === 'compact' ? 'sm' : 'lg'} />
+      <div className={`flex ${variant === 'compact' ? 'items-center gap-2.5' : 'items-start gap-3.5'}`}>
+        <PlayerAvatar player={player} size={variant === 'compact' ? 'sm' : 'md'} />
 
-        <div className={`min-w-0 flex-1 ${variant === 'compact' ? 'text-left' : 'text-center sm:text-left'}`}>
-          <div className="mb-1 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+        <div className="min-w-0 flex-1 text-left">
+          <div className="mb-1 flex flex-wrap items-center gap-1">
             <span
-              className="rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white"
+              className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
               style={{ backgroundColor: accent }}
             >
               {player.team} #{player.jersey}
             </span>
-            <span className="rounded-md border border-slate-600 bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-200">
+            <span className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-zinc-200">
               {(player.eligiblePos || [player.primaryPos]).join(' / ')}
             </span>
             {!hideRatings && player.tier && (
-              <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${tierColor}`}>
+              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${tierColor}`}>
                 Tier {player.tier}
               </span>
             )}
             {gradeTag && (
-              <span className={`rounded-md border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${gradeClass}`}>
+              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${gradeClass}`}>
                 {gradeTag}
               </span>
             )}
           </div>
 
-          <div className="flex items-center justify-center gap-2.5 sm:justify-between">
-            <div>
-              <h3 className={`font-display font-bold uppercase leading-tight text-white ${variant === 'compact' ? 'text-lg' : 'text-2xl sm:text-3xl'}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className={`truncate font-display font-bold uppercase leading-tight text-white ${variant === 'compact' ? 'text-lg' : 'text-2xl sm:text-[26px]'}`}>
                 {player.name}
               </h3>
-              {variant !== 'compact' && player.nickname && (
-                <div className="text-xs font-medium text-slate-400">
-                  “{player.nickname}”{!hideStats && player.stats?.height ? ` • ${player.stats.height}` : ''}
+              {variant !== 'compact' && (
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400">
+                  {player.nickname && <span>“{player.nickname}”</span>}
+                  {!hideStats && player.stats?.height && <span>• {player.stats.height}</span>}
+                  {!hideStats && player.statsSeason && (
+                    <span className="rounded border border-sky-500/35 bg-sky-500/10 px-1.5 py-0 text-[10px] font-semibold text-sky-300">
+                      {player.statsSeason}{player.stats?.gp ? ` • ${player.stats.gp} GP` : ''}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
             {!hideRatings && player.ovr !== undefined && (
-              <div className="flex shrink-0 flex-col items-center rounded-xl border border-amber-400/40 bg-slate-950/90 px-2.5 py-1">
-                <span className="font-mono-num text-xl font-extrabold leading-none text-amber-400 sm:text-2xl">
+              <div className="flex shrink-0 flex-col items-center rounded-lg border border-amber-400/40 bg-zinc-950 px-2 py-1">
+                <span className="font-mono-num text-xl font-extrabold leading-none text-amber-400">
                   {player.ovr}
                 </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400">OVR</span>
+                <span className="text-[8px] font-bold uppercase tracking-widest text-zinc-500">OVR</span>
               </div>
             )}
           </div>
 
           {variant !== 'compact' && !hideStats && player.stats && (
             <>
-              {player.statsSeason && (
-                <div className="mt-2.5 flex items-center justify-center sm:justify-start">
-                  <span className="rounded border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
-                    {player.statsSeason} Season{player.stats.gp ? ` • ${player.stats.gp} GP` : ''}
-                  </span>
-                </div>
-              )}
-              <div className={`${player.statsSeason ? 'mt-1.5' : 'mt-3'} grid grid-cols-4 gap-1.5`}>
+              <div className="mt-2.5 grid grid-cols-4 gap-1.5">
                 {[
-                  { label: player.statsSeason ? 'PPG' : 'PPG', val: player.stats.ppg.toFixed(1) },
-                  { label: player.statsSeason ? 'RPG' : 'RPG', val: player.stats.rpg.toFixed(1) },
-                  { label: player.statsSeason ? 'APG' : 'APG', val: player.stats.apg.toFixed(1) },
+                  { label: 'PPG', val: player.stats.ppg.toFixed(1) },
+                  { label: 'RPG', val: player.stats.rpg.toFixed(1) },
+                  { label: 'APG', val: player.stats.apg.toFixed(1) },
                   { label: 'RINGS', val: String(player.stats.rings) },
                 ].map((stat) => (
-                  <div key={stat.label} className="rounded-lg border border-slate-800 bg-slate-950/65 px-2 py-1.5 text-center">
-                    <div className="font-mono-num text-sm font-bold text-white sm:text-base">{stat.val}</div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{stat.label}</div>
+                  <div key={stat.label} className="rounded-md border border-zinc-800 bg-zinc-950/70 px-1.5 py-1 text-center">
+                    <div className="font-mono-num text-sm font-bold text-white">{stat.val}</div>
+                    <div className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">{stat.label}</div>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-400 sm:justify-start">
-                <span>{player.stats.allStars}x All-Star</span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-medium text-zinc-400">
+                <span>{player.stats.allStars}x AS</span>
                 {player.stats.mvps > 0 && <span className="text-amber-300">• {player.stats.mvps}x MVP</span>}
                 {player.stats.dpoys > 0 && <span className="text-sky-300">• {player.stats.dpoys}x DPOY</span>}
                 <span>• Draft {player.stats.draftYear}</span>
                 {pricePaid !== undefined && (
-                  <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono-num text-emerald-300">
+                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono-num text-emerald-300">
                     Paid ${pricePaid}
                   </span>
                 )}
@@ -368,8 +364,8 @@ export function PlayerCard({
             </>
           )}
           {variant !== 'compact' && hideStats && pricePaid !== undefined && (
-            <div className="mt-2.5 flex justify-center sm:justify-start">
-              <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-emerald-300">
+            <div className="mt-2">
+              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono-num text-[11px] font-semibold text-emerald-300">
                 Paid ${pricePaid}
               </span>
             </div>

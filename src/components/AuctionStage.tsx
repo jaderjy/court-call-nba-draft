@@ -52,10 +52,9 @@ export function AuctionStage({
   onPickSnake,
   onWildcard,
 }: AuctionStageProps) {
-  const [customAmount, setCustomAmount] = useState<string>('');
-  const [forceCustomAmount, setForceCustomAmount] = useState<string>('');
-  const [localBidInputs, setLocalBidInputs] = useState<Record<string, string>>({});
-  const [localTargets, setLocalTargets] = useState<Record<string, string>>({});
+  const [bidIntentTab, setBidIntentTab] = useState<'take' | 'force'>('take');
+  const [bidAmount, setBidAmount] = useState<number>(1);
+  const [showAcceptOverride, setShowAcceptOverride] = useState(false);
   const [sealedInputs, setSealedInputs] = useState<Record<string, string>>({});
   const [forceTargetId, setForceTargetId] = useState<string>('');
   const [capSelection, setCapSelection] = useState<Record<string, string[]>>({});
@@ -81,12 +80,19 @@ export function AuctionStage({
   // Reset per-round bid inputs when a new lot starts or room changes
   useEffect(() => {
     setSealedInputs({});
-    setCustomAmount('');
-    setForceCustomAmount('');
-    setLocalBidInputs({});
+    setBidIntentTab('take');
+    setShowAcceptOverride(false);
+    setBidAmount(1);
     setSelectedSlotIdx(null);
     setLocalSlotByMgr({});
   }, [auction?.roundNumber, snake?.pickIndex, room.code]);
+
+  // Keep bidAmount synced to at least highBid + 1 whenever the auction moves
+  useEffect(() => {
+    if (!auction || auction.status !== 'open') return;
+    const min = Math.max(1, auction.highBid + 1);
+    setBidAmount((prev) => (prev < min ? min : prev));
+  }, [auction?.highBid, auction?.status, auction?.activeTurnManagerId]);
 
   // Reset salary cap selections on a new room/board
   const firstCapPlayerId = salaryCap?.tiers?.[0]?.players?.[0]?.id || '';
@@ -129,7 +135,7 @@ export function AuctionStage({
 
   const slotMatchesPlayer = (slotType: string, player?: any | null) => {
     if (!player || player.isHidden) return 'neutral';
-    if (slotType === '6TH' || slotType === 'BN') return 'natural';
+    if (slotType === '6TH' || slotType === 'BN' || /^BN\d+$/.test(slotType)) return 'natural';
     const elig: string[] = Array.isArray(player.eligiblePos) && player.eligiblePos.length > 0
       ? player.eligiblePos
       : [player.primaryPos];
@@ -618,38 +624,38 @@ export function AuctionStage({
       }`}
     >
       {/* Top Status + Shot Clock */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono-num text-[11px] font-bold uppercase text-slate-300">
+          <span className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-mono-num text-[11px] font-bold uppercase text-zinc-300">
             Lot #{auction.roundNumber}
           </span>
           <span
-            className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
+            className={`text-[11px] font-semibold uppercase tracking-wider ${
               auction.status === 'sold' || auction.status === 'sealed-revealed'
-                ? 'bg-emerald-500/20 text-emerald-300 animate-gavel-slam'
+                ? 'text-emerald-400 animate-gavel-slam'
                 : isForceActive
-                ? 'bg-rose-500/25 text-rose-200 border border-rose-500/40'
+                ? 'text-rose-400'
                 : urgent
-                ? 'bg-red-500/25 text-red-200'
-                : 'bg-amber-500/15 text-amber-300'
+                ? 'text-red-400'
+                : 'text-zinc-400'
             }`}
           >
             {auction.phaseLabel}
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {showBonusClue && (
             <button
               onClick={onBonusClue}
-              className="flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-300 transition hover:bg-sky-500/25"
+              className="flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/12 px-2 py-0.5 text-[11px] font-semibold text-sky-300 transition hover:bg-sky-500/20"
             >
-              <Lightbulb className="h-3.5 w-3.5" /> Bonus Clue
+              <Lightbulb className="h-3 w-3" /> Clue
             </button>
           )}
           {isTurnBasedOpen ? (
             <div
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-num text-sm font-extrabold sm:text-base ${
+              className={`flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-mono-num text-xs font-bold sm:text-sm ${
                 isWaitingOnline
                   ? 'border-zinc-700 bg-[#0D0F13] text-zinc-400'
                   : urgent
@@ -657,36 +663,36 @@ export function AuctionStage({
                   : 'border-[#F97316]/60 bg-[#F97316]/15 text-[#F97316]'
               }`}
             >
-              <Timer className="h-4 w-4" />
+              <Timer className="h-3.5 w-3.5" />
               <span>
                 {room.playStyle === 'online' && isMyTurnOnline
                   ? 'YOUR TURN'
                   : `${auction.activeTurnManagerName}’s Turn`}
               </span>
               <span className={isWaitingOnline ? 'text-zinc-300' : urgent ? 'text-red-200' : 'text-white'}>
-                • {auction.timeLeft}s
+                {auction.timeLeft}s
               </span>
             </div>
           ) : (
-            <div className={`flex items-center gap-1.5 font-mono-num text-xl font-extrabold ${urgent ? 'text-red-400' : 'text-white'}`}>
-              <Timer className="h-4 w-4 text-amber-400" />
+            <div className={`flex items-center gap-1.5 font-mono-num text-base font-bold ${urgent ? 'text-red-400' : 'text-white'}`}>
+              <Timer className="h-4 w-4 text-[#F97316]" />
               {auction.timeLeft}s
             </div>
           )}
         </div>
       </div>
 
-      {/* Animated Shot Clock Progress Bar */}
-      <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-slate-950">
+      {/* Slim Shot Clock Progress Bar */}
+      <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-900">
         <div
           className={`h-full transition-all duration-700 ease-linear ${
             isWaitingOnline
               ? 'bg-zinc-600'
               : urgent
-              ? 'bg-gradient-to-r from-red-600 to-rose-400'
+              ? 'bg-red-500'
               : isForceActive
-              ? 'bg-gradient-to-r from-rose-500 to-orange-400'
-              : 'bg-gradient-to-r from-amber-500 to-emerald-400'
+              ? 'bg-rose-500'
+              : 'bg-[#F97316]'
           }`}
           style={{ width: `${pct}%` }}
         />
@@ -854,618 +860,382 @@ export function AuctionStage({
         </div>
       )}
 
-      {/* Current High Bid Banner (Open/Blind/Stats) */}
+      {/* === UNIFIED BID DESK (Open / Blind / Mystery Stats / Team Rights) === */}
       {!isSealed &&
         auction.status !== 'leftover-deal' &&
         auction.status !== 'team-spinning' &&
-        auction.status !== 'team-picking' && (
-        <div
-          className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
-            isForceActive
-              ? 'border-rose-500/50 bg-gradient-to-r from-rose-950/70 to-slate-950/80'
-              : auction.highBidderId
-              ? 'border-emerald-500/40 bg-gradient-to-r from-emerald-950/50 to-slate-950/80'
-              : 'border-slate-800 bg-slate-950/75'
-          }`}
-        >
-          <div>
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              {isForceActive ? (
-                <>
-                  <Flame className="h-3.5 w-3.5 text-rose-400" /> Current Force Bid
-                </>
-              ) : (
-                <>
-                  <Gavel className="h-3.5 w-3.5 text-amber-400" /> Current High Bid
-                </>
-              )}
-            </div>
-            <div className="text-sm font-bold text-white sm:text-base">
-              {auction.highBidderName ? (
-                isForceActive ? (
-                  <>
-                    <span className="text-rose-300">{auction.highBidderName}</span> is paying to{' '}
-                    <span className="font-extrabold uppercase text-amber-300">FORCE</span> on{' '}
-                    <span className="text-white">{auction.forceTargetName}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-emerald-300">{auction.highBidderName}</span> leads (taking player)
-                  </>
-                )
-              ) : (
-                <span className="text-slate-400">No bids yet — open at $1!</span>
-              )}
-            </div>
-          </div>
+        auction.status !== 'team-picking' && (() => {
+          const activeLocalMgr =
+            room.playStyle === 'local'
+              ? room.managers.find((m) => m.id === activeTurnId && !m.isBot && !m.isHostOnly) ||
+                room.managers.find((m) => !m.isBot && !m.isHostOnly && m.openSlots > 0)
+              : undefined;
+          const deskMgr = room.playStyle === 'online' ? myManager : activeLocalMgr;
+          const isPkg = Boolean(auction.isPackageDeal);
+          const opps = deskMgr
+            ? room.managers.filter((m) => m.id !== deskMgr.id && !m.isHostOnly && m.openSlots >= (isPkg ? 2 : 1))
+            : [];
+          const targetOpp = opps.find((o) => o.id === forceTargetId) || opps[0];
+          const maxForce = deskMgr ? calcMaxForce(deskMgr) : 0;
+          const canForceOption = Boolean(
+            room.settings.allowForceDump && deskMgr && opps.length > 0 && maxForce >= nextMinBid
+          );
+          const effectiveTab: 'take' | 'force' =
+            bidIntentTab === 'force' && canForceOption ? 'force' : 'take';
+          const maxAllowed = deskMgr
+            ? effectiveTab === 'force'
+              ? maxForce
+              : deskMgr.maxLegalBid
+            : nextMinBid;
+          const safeAmt = Math.max(nextMinBid, Math.min(Math.max(nextMinBid, maxAllowed), Math.round(bidAmount)));
+          const needsTwoBlocked = Boolean(deskMgr && isPkg && deskMgr.openSlots < 2);
+          const isFrozen = Boolean(deskMgr && deskMgr.frozenUntil > Date.now());
+          const frozenSec = deskMgr && isFrozen ? Math.ceil((deskMgr.frozenUntil - Date.now()) / 1000) : 0;
+          const beingTargeted = Boolean(deskMgr && auction.bidIntent === 'force' && auction.forceTargetId === deskMgr.id);
+          const isAlreadyLeadingTake = Boolean(deskMgr && auction.highBidderId === deskMgr.id && auction.bidIntent === 'take');
+          const isAlreadyForcingSame = Boolean(
+            deskMgr &&
+              targetOpp &&
+              auction.highBidderId === deskMgr.id &&
+              auction.bidIntent === 'force' &&
+              auction.forceTargetId === targetOpp.id
+          );
+          const canSubmitBid = Boolean(
+            deskMgr &&
+              !isWaitingOnline &&
+              !isFrozen &&
+              !needsTwoBlocked &&
+              maxAllowed >= nextMinBid &&
+              (effectiveTab === 'take' ? !isAlreadyLeadingTake : !isAlreadyForcingSame)
+          );
+          const showAcceptBanner = Boolean(
+            deskMgr &&
+              auction.status === 'open' &&
+              !isWaitingOnline &&
+              auction.uncontestedAcceptorId === deskMgr.id &&
+              !showAcceptOverride
+          );
+          const activeSlotVal =
+            deskMgr && room.playStyle === 'local' ? (localSlotByMgr[deskMgr.id] ?? null) : selectedSlotIdx;
+          const setActiveSlot = (idx: number | null) => {
+            if (!deskMgr) return;
+            if (room.playStyle === 'local') {
+              setLocalSlotByMgr((prev) => ({ ...prev, [deskMgr.id]: idx }));
+            } else {
+              setSelectedSlotIdx(idx);
+            }
+          };
 
-          <div className="flex items-baseline gap-1">
-            <span className="text-xs font-bold uppercase text-slate-400">$</span>
-            <span
-              className={`font-mono-num text-4xl font-extrabold leading-none ${
-                isForceActive ? 'text-rose-400' : auction.highBid > 0 ? 'text-emerald-400' : 'text-slate-500'
-              }`}
-            >
-              {auction.highBid}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* === ONLINE CONTROLS (SINGLE MANAGER) === */}
-      {!isSealed && auction.status === 'open' && room.playStyle === 'online' && myManager && myManager.openSlots > 0 && (
-        <div className="mt-4 space-y-3">
-          {(() => {
-            const isPkg = Boolean(auction.isPackageDeal);
-            const needsTwoBlocked = isPkg && myManager.openSlots < 2;
-            const isHighLeaderTaking =
-              auction.highBidderId === myManager.id && auction.bidIntent === 'take';
-            const canAffordNext = myManager.maxLegalBid >= nextMinBid;
-            const opps = room.managers.filter(
-              (m) => m.id !== myManager.id && !m.isHostOnly && m.openSlots >= (isPkg ? 2 : 1)
-            );
-            const maxForce = calcMaxForce(myManager);
-            const canForce = room.settings.allowForceDump && opps.length > 0 && maxForce >= nextMinBid;
-            const targetOpp = opps.find((o) => o.id === forceTargetId) || opps[0];
-            const beingTargeted = auction.bidIntent === 'force' && auction.forceTargetId === myManager.id;
-            const isFrozen = myManager.frozenUntil > Date.now();
-            const frozenSec = isFrozen ? Math.ceil((myManager.frozenUntil - Date.now()) / 1000) : 0;
-            const notMyTurn = isWaitingOnline;
-            const bidBlocked = isHighLeaderTaking || isFrozen || needsTwoBlocked || notMyTurn;
-
-            const sliderMax = Math.max(nextMinBid, myManager.maxLegalBid);
-            const parsedCustom = Math.floor(Number(customAmount));
-            const validCustom =
-              !Number.isNaN(parsedCustom) &&
-              parsedCustom >= nextMinBid &&
-              parsedCustom <= myManager.maxLegalBid;
-            const sliderVal = validCustom
-              ? parsedCustom
-              : Math.min(sliderMax, Math.max(nextMinBid, nextMinBid));
-
-            const parsedForceCustom = Math.floor(Number(forceCustomAmount));
-            const validForceCustom =
-              !Number.isNaN(parsedForceCustom) &&
-              parsedForceCustom >= nextMinBid &&
-              parsedForceCustom <= maxForce;
-
-            return (
-              <>
-                {notMyTurn ? (
-                  <div className="flex items-center justify-between rounded-xl border border-zinc-700 bg-[#0D0F13] px-3.5 py-2.5 text-xs text-zinc-300">
-                    <span>
-                      Waiting on <strong className="text-white">{auction.activeTurnManagerName}</strong> — your clock is paused.
-                    </span>
-                    <span className="rounded bg-zinc-800 px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-zinc-400">
-                      Turn {auction.timeLeft}s
-                    </span>
-                  </div>
-                ) : isTurnBasedOpen ? (
-                  <div className="flex items-center justify-between rounded-xl border border-[#F97316]/50 bg-[#F97316]/12 px-3.5 py-2 text-xs text-orange-100">
-                    <span className="font-bold uppercase tracking-wider text-[#F97316]">Your Turn</span>
-                    <span className="font-mono-num text-[11px] font-semibold text-zinc-200">
-                      Bid, force-dump, or pass ({auction.timeLeft}s)
-                    </span>
-                  </div>
-                ) : null}
-
-                {isFrozen && (
-                  <div className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/70 bg-sky-500/25 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-sky-100 animate-pulse">
-                    <Snowflake className="h-4 w-4" />
-                    You are FROZEN for {frozenSec}s!
-                  </div>
-                )}
-
-                {needsTwoBlocked && (
-                  <div className="rounded-xl border border-violet-400/50 bg-violet-950/40 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-violet-200">
-                    Need 2 open spots for a Package Deal — you have {myManager.openSlots} left.
-                  </div>
-                )}
-
-                {beingTargeted && (
-                  <div className="rounded-xl border border-rose-400/60 bg-rose-500/20 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-rose-200 animate-pulse">
-                    Warning! {auction.highBidderName} is trying to FORCE this player onto your team! Bid to deflect or keep!
-                  </div>
-                )}
-
-                {/* 1-Per-Game Power-Ups Bar */}
-                {room.settings.powerUpsEnabled && !myManager.powerUpUsed && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-950/25 px-3 py-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">
-                      Your 1x Power-Up
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onUsePowerUp({ managerId: myManager.id, type: 'respin' })}
-                        className="flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-[11px] font-extrabold uppercase text-amber-200 hover:bg-amber-500/25"
-                      >
-                        <RefreshCw className="h-3 w-3" /> Re-Spin / Veto
-                      </button>
-                      {targetOpp && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUsePowerUp({
-                              managerId: myManager.id,
-                              type: 'freeze',
-                              targetManagerId: targetOpp.id,
-                            })
-                          }
-                          className="flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2.5 py-1 text-[11px] font-extrabold uppercase text-sky-100 hover:bg-sky-500/30"
-                        >
-                          <Snowflake className="h-3 w-3" /> Freeze {targetOpp.name} (6s)
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Target Position Slot Selector */}
-                {renderSlotPicker(
-                  myManager,
-                  selectedSlotIdx,
-                  setSelectedSlotIdx,
-                  auction.player
-                )}
-
-                {/* Uncontested Free Acceptance Banner when opponents all passed at $0 */}
-                {auction.uncontestedAcceptorId === myManager.id && !notMyTurn && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
-                    <span>Opponent passed. Take this player free for <strong>$0</strong> or pass to skip.</span>
-                    <button
-                      type="button"
-                      onClick={() => onAcceptFree(myManager.id, selectedSlotIdx)}
-                      className="rounded-md bg-emerald-500 px-3.5 py-1.5 font-display text-sm font-bold uppercase text-zinc-950 transition hover:bg-emerald-400"
-                    >
-                      Accept Free ($0)
-                    </button>
-                  </div>
-                )}
-
-                {/* Quick Bid to TAKE row */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {[
-                    { label: `Bid $${nextMinBid}`, amt: nextMinBid },
-                    { label: `+$2 ($${auction.highBid + 2})`, amt: auction.highBid + 2 },
-                    { label: `+$5 ($${auction.highBid + 5})`, amt: auction.highBid + 5 },
-                    ...(myManager.maxLegalBid > nextMinBid
-                      ? [{ label: `All-In ($${myManager.maxLegalBid})`, amt: myManager.maxLegalBid }]
-                      : []),
-                  ].map((btn) => (
-                    <button
-                      key={btn.label}
-                      disabled={bidBlocked || btn.amt > myManager.maxLegalBid}
-                      onClick={() => onBid(myManager.id, btn.amt, selectedSlotIdx)}
-                      className={`flex-1 rounded-xl px-3 py-2.5 font-mono-num text-xs font-extrabold shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm ${
-                        btn.label.startsWith('All-In')
-                          ? 'bg-[#F97316] text-zinc-950 hover:bg-orange-400'
-                          : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
-                      }`}
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
-
-                  <button
-                    disabled={notMyTurn || auction.highBidderId === myManager.id}
-                    onClick={() => onPass(myManager.id)}
-                    className={`flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-35 ${
-                      myManager.passedCurrent
-                        ? 'border-slate-600 bg-slate-800 text-slate-400'
-                        : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-red-400/60 hover:text-red-300'
+          return (
+            <div className="mt-3 overflow-hidden rounded-xl border border-zinc-800 bg-[#0D0F13]">
+              {/* Price & Active Seat Header */}
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 px-4 py-2.5 ${
+                  isForceActive ? 'bg-rose-950/25' : auction.highBidderId ? 'bg-zinc-900/70' : 'bg-[#0D0F13]'
+                }`}
+              >
+                <div className="flex items-baseline gap-2.5">
+                  <span
+                    className={`font-mono-num text-3xl font-extrabold leading-none ${
+                      isForceActive ? 'text-rose-400' : auction.highBid > 0 ? 'text-emerald-400' : 'text-zinc-500'
                     }`}
                   >
-                    <Hand className="h-3.5 w-3.5" />
-                    {myManager.passedCurrent ? 'Passed' : 'Pass'}
-                  </button>
-                </div>
-
-                {/* Flexible Exact Bid Slider + Number Input */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (validCustom && !bidBlocked) {
-                      onBid(myManager.id, parsedCustom, selectedSlotIdx);
-                      setCustomAmount('');
-                    }
-                  }}
-                  className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 px-3 py-2.5"
-                >
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                    Exact Bid
+                    ${auction.highBid}
                   </span>
-                  <input
-                    type="range"
-                    min={nextMinBid}
-                    max={sliderMax}
-                    disabled={bidBlocked || !canAffordNext}
-                    value={sliderVal}
-                    onChange={(e) => setCustomAmount(e.target.value)}
-                    className="min-w-[110px] flex-1 accent-emerald-400 disabled:opacity-35"
-                  />
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono-num text-sm font-bold text-slate-400">$</span>
-                    <input
-                      type="number"
-                      min={nextMinBid}
-                      max={myManager.maxLegalBid}
-                      disabled={bidBlocked || !canAffordNext}
-                      value={customAmount}
-                      onChange={(e) => setCustomAmount(e.target.value)}
-                      placeholder={`${nextMinBid}-${myManager.maxLegalBid}`}
-                      className="w-20 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-center font-mono-num text-sm font-bold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-35"
-                    />
-                    <button
-                      type="submit"
-                      disabled={bidBlocked || !canAffordNext || !validCustom}
-                      className="rounded-xl bg-emerald-400 px-3.5 py-2 font-mono-num text-xs font-extrabold uppercase text-slate-950 hover:bg-emerald-300 disabled:opacity-35"
-                    >
-                      Bid {validCustom ? `$${parsedCustom}` : ''}
-                    </button>
-                  </div>
-                </form>
-
-                {/* Pay to FORCE on Opponent row */}
-                {room.settings.allowForceDump && opps.length > 0 && targetOpp && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-500/35 bg-rose-950/25 p-2.5">
-                    <div className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold uppercase tracking-wider text-rose-300">
-                      <Flame className="h-4 w-4" />
-                      Dump on Opponent
-                    </div>
-
-                    {opps.length > 1 && (
-                      <select
-                        value={targetOpp.id}
-                        onChange={(e) => setForceTargetId(e.target.value)}
-                        className="rounded-lg border border-rose-500/40 bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-white"
-                      >
-                        {opps.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name} ({o.openSlots} open)
-                          </option>
-                        ))}
-                      </select>
+                  <span className="text-xs font-medium text-zinc-300">
+                    {auction.highBidderName ? (
+                      isForceActive ? (
+                        <>
+                          <strong className="text-rose-300">{auction.highBidderName}</strong> forcing on{' '}
+                          <strong className="text-white">{auction.forceTargetName}</strong>
+                        </>
+                      ) : (
+                        <>
+                          <strong className="text-emerald-300">{auction.highBidderName}</strong> leads
+                        </>
+                      )
+                    ) : (
+                      <span className="text-zinc-500">Opens at $1</span>
                     )}
-
-                    <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                      {[nextMinBid, auction.highBid + 2].map((amt, i) => (
-                        <button
-                          key={i}
-                          disabled={
-                            notMyTurn ||
-                            isFrozen ||
-                            !canForce ||
-                            amt > maxForce ||
-                            (auction.highBidderId === myManager.id &&
-                              auction.bidIntent === 'force' &&
-                              auction.forceTargetId === targetOpp.id)
-                          }
-                          onClick={() => onForceBid(myManager.id, targetOpp.id, amt)}
-                          className="rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 px-3 py-2 font-mono-num text-xs font-extrabold text-white shadow transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
-                        >
-                          Force {targetOpp.name} (${amt})
-                        </button>
-                      ))}
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          if (validForceCustom && !isFrozen && canForce) {
-                            onForceBid(myManager.id, targetOpp.id, parsedForceCustom);
-                            setForceCustomAmount('');
-                          }
-                        }}
-                        className="flex items-center gap-1"
-                      >
-                        <input
-                          type="number"
-                          min={nextMinBid}
-                          max={maxForce}
-                          disabled={isFrozen || !canForce}
-                          value={forceCustomAmount}
-                          onChange={(e) => setForceCustomAmount(e.target.value)}
-                          placeholder="$"
-                          className="w-16 rounded-lg border border-rose-500/40 bg-slate-950 px-2 py-1.5 text-center font-mono-num text-xs font-bold text-white focus:border-rose-400 focus:outline-none disabled:opacity-35"
-                        />
-                        <button
-                          type="submit"
-                          disabled={
-                            notMyTurn ||
-                            isFrozen ||
-                            !canForce ||
-                            !validForceCustom ||
-                            (auction.highBidderId === myManager.id &&
-                              auction.bidIntent === 'force' &&
-                              auction.forceTargetId === targetOpp.id)
-                          }
-                          className="rounded-lg border border-rose-400/50 bg-rose-500/20 px-2.5 py-1.5 font-mono-num text-xs font-extrabold text-rose-200 hover:bg-rose-500/30 disabled:opacity-35"
-                        >
-                          Force {validForceCustom ? `$${parsedForceCustom}` : ''}
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
-                  <span>
-                    Your cash: <span className="font-mono-num font-bold text-emerald-400">${myManager.budget}</span>
-                    {' '}• Max legal bid: <span className="font-mono-num text-slate-200">${myManager.maxLegalBid}</span>
                   </span>
-                  <span>{myManager.openSlots} open spot(s)</span>
                 </div>
-              </>
-            );
-          })()}
-        </div>
-      )}
 
-      {/* === LOCAL / SAME-SCREEN MULTI-MANAGER CONSOLE === */}
-      {!isSealed && auction.status === 'open' && room.playStyle === 'local' && (
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          {room.managers
-            .filter((m) => !m.isBot && !m.isHostOnly)
-            .map((m) => {
-              const isPkg = Boolean(auction.isPackageDeal);
-              const full = m.openSlots === 0;
-              const needsTwoBlocked = isPkg && m.openSlots < 2;
-              const isFrozen = m.frozenUntil > Date.now();
-              const frozenSec = isFrozen ? Math.ceil((m.frozenUntil - Date.now()) / 1000) : 0;
-              const isTurnActive = !activeTurnId || activeTurnId === m.id;
-              const isHighTaking = auction.highBidderId === m.id && auction.bidIntent === 'take';
-              const bidBlocked = isHighTaking || isFrozen || needsTwoBlocked || !isTurnActive;
-              const opps = room.managers.filter(
-                (x) => x.id !== m.id && !x.isHostOnly && x.openSlots >= (isPkg ? 2 : 1)
-              );
-              const chosenOpp = opps.find((o) => o.id === localTargets[m.id]) || opps[0];
-              const maxForce = calcMaxForce(m);
-              const rawAmt = localBidInputs[m.id] ?? '';
-              const parsedAmt = Math.floor(Number(rawAmt));
-              const validAmt =
-                !Number.isNaN(parsedAmt) &&
-                parsedAmt >= nextMinBid &&
-                parsedAmt <= m.maxLegalBid;
-              const forceAmt = !rawAmt
-                ? nextMinBid
-                : !Number.isNaN(parsedAmt) && parsedAmt >= nextMinBid
-                ? parsedAmt
-                : nextMinBid;
-              const canForceAmt = isTurnActive && !isFrozen && Boolean(chosenOpp) && forceAmt <= maxForce;
-
-              return (
-                <div
-                  key={m.id}
-                  className={`rounded-2xl border p-3 transition ${
-                    isTurnActive && isTurnBasedOpen
-                      ? 'border-[#F97316] bg-orange-950/20 ring-1 ring-[#F97316]/40'
-                      : auction.highBidderId === m.id
-                      ? isForceActive
-                        ? 'border-rose-500/60 bg-rose-950/30'
-                        : 'border-emerald-500/60 bg-emerald-950/25'
-                      : isFrozen
-                      ? 'border-sky-400/60 bg-sky-950/25'
-                      : !isTurnActive && isTurnBasedOpen
-                      ? 'border-slate-800/80 bg-slate-950/60 opacity-60'
-                      : 'border-slate-800 bg-slate-950/75'
-                  }`}
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-display text-base font-bold uppercase text-white">
-                        {m.name}
-                      </span>
-                      {isTurnBasedOpen && isTurnActive && (
-                        <span className="shrink-0 rounded bg-[#F97316]/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#F97316]">
-                          Your Turn
-                        </span>
-                      )}
-                      {isTurnBasedOpen && !isTurnActive && !full && (
-                        <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-zinc-400">
-                          Waiting
-                        </span>
-                      )}
-                      {isFrozen && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-sky-200">
-                          <Snowflake className="h-2.5 w-2.5" /> {frozenSec}s
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className={`font-mono-num text-sm font-extrabold ${
-                        m.budget === 0 ? 'text-red-400' : m.budget <= 4 ? 'text-amber-400' : 'text-emerald-400'
-                      }`}
-                    >
-                      ${m.budget}
-                    </span>
+                {room.playStyle === 'local' ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {room.managers
+                      .filter((m) => !m.isBot && !m.isHostOnly)
+                      .map((m) => {
+                        const isAct = activeLocalMgr?.id === m.id && auction.status === 'open';
+                        return (
+                          <span
+                            key={m.id}
+                            className={`rounded-md border px-2 py-0.5 font-mono-num text-[11px] font-semibold ${
+                              isAct
+                                ? 'border-[#F97316] bg-[#F97316]/15 text-[#F97316]'
+                                : 'border-zinc-800 bg-zinc-950 text-zinc-500'
+                            }`}
+                          >
+                            {m.name} ${m.budget}
+                          </span>
+                        );
+                      })}
                   </div>
+                ) : (
+                  deskMgr && (
+                    <span className="font-mono-num text-xs text-zinc-400">
+                      <strong className="text-emerald-400">${deskMgr.budget}</strong> cash · {deskMgr.openSlots} open
+                    </span>
+                  )
+                )}
+              </div>
 
-                  {full ? (
-                    <div className="text-center text-xs font-bold uppercase text-slate-500">Roster Full</div>
-                  ) : (
+              {/* Body */}
+              {auction.status === 'open' && deskMgr && (
+                <div className="space-y-3 p-3.5">
+                  {beingTargeted && (
+                    <div className="rounded-lg border border-rose-500/45 bg-rose-950/30 px-3 py-1.5 text-center text-xs font-semibold text-rose-200">
+                      {auction.highBidderName} is trying to force this player onto your team — bid to deflect or pass.
+                    </div>
+                  )}
+
+                  {isFrozen && (
+                    <div className="flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-950/35 px-3 py-1.5 text-xs font-semibold text-sky-200">
+                      <Snowflake className="h-3.5 w-3.5" /> Frozen for {frozenSec}s
+                    </div>
+                  )}
+
+                  {needsTwoBlocked && (
+                    <div className="rounded-lg border border-violet-500/40 bg-violet-950/30 px-3 py-1.5 text-center text-xs text-violet-200">
+                      Need 2 open spots for this Package Deal ({deskMgr.openSlots} left).
+                    </div>
+                  )}
+
+                  {isWaitingOnline ? (
+                    <div className="flex items-center justify-between py-2 text-xs text-zinc-400">
+                      <span>
+                        Waiting on <strong className="text-white">{auction.activeTurnManagerName}</strong> — your timer is paused.
+                      </span>
+                      <span className="font-mono-num text-[11px] text-zinc-500">{auction.timeLeft}s</span>
+                    </div>
+                  ) : showAcceptBanner ? (
                     <div className="space-y-2">
-                      {needsTwoBlocked && (
-                        <div className="rounded-lg border border-violet-400/40 bg-violet-950/40 px-2 py-1 text-center text-[10px] font-bold uppercase text-violet-200">
-                          Need 2 spots for Package Deal
-                        </div>
-                      )}
-
-                      {/* Target Slot Selector */}
-                      {renderSlotPicker(
-                        m,
-                        localSlotByMgr[m.id] ?? null,
-                        (idx) => setLocalSlotByMgr((prev) => ({ ...prev, [m.id]: idx })),
-                        auction.player,
-                        true
-                      )}
-
-                      {/* Uncontested Free Acceptance when opponents passed at $0 */}
-                      {auction.uncontestedAcceptorId === m.id && isTurnActive && (
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => onAcceptFree(m.id, localSlotByMgr[m.id] ?? null)}
-                          className="w-full rounded-lg bg-emerald-500 py-2 font-display text-sm font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-emerald-400"
+                          onClick={() => onAcceptFree(deskMgr.id, activeSlotVal)}
+                          className="flex-1 rounded-lg bg-emerald-500 px-4 py-2.5 font-display text-base font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-emerald-400"
                         >
                           Accept Free ($0)
                         </button>
-                      )}
-
-                      {/* Quick Bids */}
-                      <div className="flex flex-wrap gap-1">
                         <button
-                          disabled={bidBlocked || m.maxLegalBid < nextMinBid}
-                          onClick={() => onBid(m.id, nextMinBid, localSlotByMgr[m.id] ?? null)}
-                          className="flex-1 rounded-lg bg-emerald-500 py-1.5 font-mono-num text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-35"
+                          type="button"
+                          onClick={() => onPass(deskMgr.id)}
+                          className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-bold uppercase text-zinc-200 transition hover:border-rose-500/50 hover:text-rose-300"
                         >
-                          ${nextMinBid}
-                        </button>
-                        <button
-                          disabled={bidBlocked || m.maxLegalBid < auction.highBid + 2}
-                          onClick={() => onBid(m.id, auction.highBid + 2, localSlotByMgr[m.id] ?? null)}
-                          className="rounded-lg bg-emerald-500/20 px-2 py-1.5 font-mono-num text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-35"
-                        >
-                          +$2
-                        </button>
-                        <button
-                          disabled={bidBlocked || m.maxLegalBid < auction.highBid + 5}
-                          onClick={() => onBid(m.id, auction.highBid + 5, localSlotByMgr[m.id] ?? null)}
-                          className="rounded-lg bg-emerald-500/20 px-2 py-1.5 font-mono-num text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-35"
-                        >
-                          +$5
-                        </button>
-                        {m.maxLegalBid > nextMinBid && (
-                          <button
-                            disabled={bidBlocked}
-                            onClick={() => onBid(m.id, m.maxLegalBid, localSlotByMgr[m.id] ?? null)}
-                            className="rounded-lg bg-amber-400/90 px-2 py-1.5 font-mono-num text-[11px] font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-35"
-                          >
-                            All-In
-                          </button>
-                        )}
-                        <button
-                          disabled={!isTurnActive || auction.highBidderId === m.id}
-                          onClick={() => onPass(m.id)}
-                          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-300 hover:border-red-400/50 disabled:opacity-35"
-                        >
-                          Pass
+                          <Hand className="h-3.5 w-3.5" /> Pass
                         </button>
                       </div>
+                      <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                        <span>Opponent passed — take for $0 or skip.</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowAcceptOverride(true)}
+                          className="font-semibold text-zinc-400 underline-offset-2 hover:text-white hover:underline"
+                        >
+                          Open bid / force instead
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Segmented Intent Tabs (only shown when Force-Dump is available) */}
+                      {canForceOption && (
+                        <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-950 p-1">
+                          <button
+                            type="button"
+                            onClick={() => setBidIntentTab('take')}
+                            className={`rounded-md py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                              effectiveTab === 'take'
+                                ? 'bg-zinc-800 text-white'
+                                : 'text-zinc-500 hover:text-zinc-300'
+                            }`}
+                          >
+                            Bid to Take
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBidIntentTab('force')}
+                            className={`flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                              effectiveTab === 'force'
+                                ? 'bg-rose-600/90 text-white'
+                                : 'text-zinc-500 hover:text-rose-300'
+                            }`}
+                          >
+                            <Flame className="h-3 w-3" /> Force on Opponent
+                          </button>
+                        </div>
+                      )}
 
-                      {/* Flexible Exact Amount + Dump Row */}
+                      {/* Target Selector (only on Force tab with 2+ opponents) */}
+                      {effectiveTab === 'force' && opps.length > 1 && targetOpp && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                            Target
+                          </span>
+                          <select
+                            value={targetOpp.id}
+                            onChange={(e) => setForceTargetId(e.target.value)}
+                            className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-semibold text-white focus:border-rose-500 focus:outline-none"
+                          >
+                            {opps.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.name} ({o.openSlots} open)
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {/* Single Clean Amount Stepper + Quick Chips + Action Row */}
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
-                          if (validAmt && !bidBlocked) {
-                            onBid(m.id, parsedAmt, localSlotByMgr[m.id] ?? null);
-                            setLocalBidInputs((prev) => ({ ...prev, [m.id]: '' }));
+                          if (!canSubmitBid) return;
+                          if (effectiveTab === 'force' && targetOpp) {
+                            onForceBid(deskMgr.id, targetOpp.id, safeAmt);
+                          } else {
+                            onBid(deskMgr.id, safeAmt, activeSlotVal);
                           }
                         }}
-                        className="flex flex-wrap items-center gap-1"
+                        className="space-y-2.5"
                       >
-                        <input
-                          type="number"
-                          min={nextMinBid}
-                          max={m.maxLegalBid}
-                          disabled={bidBlocked && !canForceAmt}
-                          value={rawAmt}
-                          onChange={(e) => setLocalBidInputs((prev) => ({ ...prev, [m.id]: e.target.value }))}
-                          placeholder="$ Amt"
-                          className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-center font-mono-num text-xs font-bold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-35"
-                        />
-                        <button
-                          type="submit"
-                          disabled={bidBlocked || !validAmt}
-                          className="rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2 py-1 text-[10px] font-extrabold uppercase text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-35"
-                        >
-                          Bid
-                        </button>
-                        {room.settings.allowForceDump && chosenOpp && (
-                          <>
-                            {opps.length > 1 && (
-                              <select
-                                value={chosenOpp.id}
-                                onChange={(e) => setLocalTargets((prev) => ({ ...prev, [m.id]: e.target.value }))}
-                                className="max-w-[92px] rounded-lg border border-rose-500/40 bg-slate-900 px-1.5 py-1 text-[10px] font-bold text-white"
-                              >
-                                {opps.map((o) => (
-                                  <option key={o.id} value={o.id}>{o.name}</option>
-                                ))}
-                              </select>
-                            )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {/* Stepper */}
+                          <div className="flex items-center rounded-lg border border-zinc-700 bg-zinc-950">
                             <button
                               type="button"
-                              disabled={
-                                !canForceAmt ||
-                                (auction.highBidderId === m.id &&
-                                  auction.bidIntent === 'force' &&
-                                  auction.forceTargetId === chosenOpp.id)
-                              }
-                              onClick={() => {
-                                onForceBid(m.id, chosenOpp.id, forceAmt);
-                                setLocalBidInputs((prev) => ({ ...prev, [m.id]: '' }));
-                              }}
-                              className="ml-auto rounded-lg bg-rose-500/90 px-2 py-1 text-[10px] font-extrabold text-white hover:bg-rose-400 disabled:opacity-35"
-                              title={`Pay $${forceAmt} to force onto ${chosenOpp.name}`}
+                              onClick={() => setBidAmount((prev) => Math.max(nextMinBid, prev - 1))}
+                              disabled={safeAmt <= nextMinBid}
+                              className="px-2.5 py-2 text-sm font-bold text-zinc-300 hover:text-white disabled:opacity-30"
                             >
-                              Dump ${forceAmt}→
+                              −
                             </button>
-                          </>
-                        )}
-                      </form>
+                            <div className="flex items-center border-x border-zinc-800 px-2">
+                              <span className="font-mono-num text-xs font-bold text-zinc-500">$</span>
+                              <input
+                                type="number"
+                                min={nextMinBid}
+                                max={Math.max(nextMinBid, maxAllowed)}
+                                value={safeAmt}
+                                onChange={(e) => setBidAmount(Math.floor(Number(e.target.value) || nextMinBid))}
+                                className="w-12 bg-transparent py-1.5 text-center font-mono-num text-sm font-bold text-white focus:outline-none"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setBidAmount((prev) => Math.min(maxAllowed, prev + 1))}
+                              disabled={safeAmt >= maxAllowed}
+                              className="px-2.5 py-2 text-sm font-bold text-zinc-300 hover:text-white disabled:opacity-30"
+                            >
+                              +
+                            </button>
+                          </div>
 
-                      {/* Local 1x Power-Ups Row */}
-                      {room.settings.powerUpsEnabled && !m.powerUpUsed && (
-                        <div className="flex flex-wrap gap-1 border-t border-slate-800/80 pt-1.5">
+                          {/* Quick Bump Chips */}
+                          <div className="flex items-center gap-1">
+                            {[
+                              { label: '+2', val: auction.highBid + 2 },
+                              { label: '+5', val: auction.highBid + 5 },
+                              { label: 'Max', val: maxAllowed },
+                            ]
+                              .filter((c) => c.val >= nextMinBid && c.val <= maxAllowed)
+                              .map((c) => (
+                                <button
+                                  key={c.label}
+                                  type="button"
+                                  onClick={() => setBidAmount(c.val)}
+                                  className={`rounded-md border px-2 py-1.5 font-mono-num text-[11px] font-semibold transition ${
+                                    safeAmt === c.val
+                                      ? 'border-zinc-500 bg-zinc-800 text-white'
+                                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                                  }`}
+                                >
+                                  {c.label}
+                                </button>
+                              ))}
+                          </div>
+                        </div>
+
+                        {/* Primary CTA + Pass */}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={!canSubmitBid}
+                            className={`flex-1 rounded-lg px-4 py-2.5 font-display text-base font-bold uppercase tracking-wide transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                              effectiveTab === 'force'
+                                ? 'bg-rose-600 text-white hover:bg-rose-500'
+                                : 'bg-[#F97316] text-zinc-950 hover:bg-orange-400'
+                            }`}
+                          >
+                            {effectiveTab === 'force' && targetOpp
+                              ? `Force ${targetOpp.name} ($${safeAmt})`
+                              : `Bid $${safeAmt}`}
+                          </button>
                           <button
                             type="button"
-                            onClick={() => onUsePowerUp({ managerId: m.id, type: 'respin' })}
-                            className="flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-200 hover:bg-amber-500/20"
+                            disabled={auction.highBidderId === deskMgr.id}
+                            onClick={() => onPass(deskMgr.id)}
+                            className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-200 transition hover:border-rose-500/50 hover:text-rose-300 disabled:opacity-35"
                           >
-                            <RefreshCw className="h-2.5 w-2.5" /> 1x Re-Spin
+                            <Hand className="h-3.5 w-3.5" /> Pass
                           </button>
-                          {chosenOpp && (
+                        </div>
+                      </form>
+
+                      {/* Minimal Inline Slot Row (only for Bid to Take) */}
+                      {effectiveTab === 'take' && (
+                        <div className="border-t border-zinc-800/70 pt-2">
+                          {renderSlotPicker(deskMgr, activeSlotVal, setActiveSlot, auction.player, true)}
+                        </div>
+                      )}
+
+                      {/* Compact Power-Ups Footer (only when enabled) */}
+                      {room.settings.powerUpsEnabled && !deskMgr.powerUpUsed && (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800/70 pt-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                            1x Power-Up
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onUsePowerUp({ managerId: deskMgr.id, type: 'respin' })}
+                            className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:border-amber-400"
+                          >
+                            <RefreshCw className="h-2.5 w-2.5" /> Re-Spin
+                          </button>
+                          {targetOpp && (
                             <button
                               type="button"
                               onClick={() =>
                                 onUsePowerUp({
-                                  managerId: m.id,
+                                  managerId: deskMgr.id,
                                   type: 'freeze',
-                                  targetManagerId: chosenOpp.id,
+                                  targetManagerId: targetOpp.id,
                                 })
                               }
-                              className="flex items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase text-sky-200 hover:bg-sky-500/25"
+                              className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-sky-300 hover:border-sky-400"
                             >
-                              <Snowflake className="h-2.5 w-2.5" /> Freeze {chosenOpp.name}
+                              <Snowflake className="h-2.5 w-2.5" /> Freeze {targetOpp.name}
                             </button>
                           )}
                         </div>
                       )}
-                    </div>
+                    </>
                   )}
                 </div>
-              );
-            })}
-        </div>
-      )}
+              )}
+            </div>
+          );
+        })()}
 
       {/* === SEALED-BID PANEL === */}
       {isSealed && (
@@ -1593,27 +1363,6 @@ export function AuctionStage({
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Recent Bid Ticker */}
-      {!isSealed && auction.bidsHistory.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          {auction.bidsHistory.slice(0, 5).map((b, i) => (
-            <span
-              key={b.id}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
-                b.intent === 'force'
-                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
-                  : i === 0
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                  : 'border-slate-800 bg-slate-950/70 text-slate-400'
-              }`}
-            >
-              {b.managerName} ${b.amount}
-              {b.intent === 'force' && b.targetName ? ` → FORCE ${b.targetName}` : ''}
-            </span>
-          ))}
         </div>
       )}
     </div>

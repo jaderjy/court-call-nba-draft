@@ -30,7 +30,7 @@ import {
   calculateTeamMetrics,
   simulateShowdown,
 } from '../shared/gameEngine.js';
-import { RoomManager, DEFAULT_SETTINGS } from '../server/roomManager.js';
+import { RoomManager, DEFAULT_SETTINGS, buildBalancedDraftDeck } from '../server/roomManager.js';
 
 console.log('=== 1. Verifying NBA Player Database ===');
 assert(PLAYERS.length >= 250, `Expected >= 250 players, got ${PLAYERS.length}`);
@@ -219,7 +219,7 @@ io.on('connection', (socket) => {
     cb({ ok: true, state: rm.getPublicRoomState(res.room, socket.id) });
   });
   socket.on('room:start', (_p, cb) => cb(rm.startDraft(getR(), socket.id)));
-  socket.on('auction:bid', (p, cb) => cb(rm.placeBid(getR(), socket.id, p.managerId, p.amount)));
+  socket.on('auction:bid', (p, cb) => cb(rm.placeBid(getR(), socket.id, p.managerId, p.amount, p.slotIndex)));
   socket.on('auction:forceBid', (p, cb) => cb(rm.forceBid(getR(), socket.id, p.managerId, p.targetManagerId, p.amount)));
   socket.on('auction:pass', (p, cb) => cb(rm.passTurn(getR(), socket.id, p.managerId)));
   socket.on('auction:nextLeftover', (_p, cb) => cb(rm.advanceLeftoverStep(getR())));
@@ -786,6 +786,71 @@ assert.equal(finalDuelPub.sessionLeaderboard[0].name, 'RivalA');
 assert.equal(finalDuelPub.sessionLeaderboard[0].titles, 1);
 rm.clearTimers(duelRoom);
 console.log(`✓ Live Deep Cut Duel verified (secret lock-in, SAME PICK flag, 7-round finish, RivalA ${finalDuelPub.deepCut.standings[0].totalPoints} pts & Room Leaderboard win).`);
+
+console.log('=== 10. Current Season 2025-26 OVRs, Balanced Scarcity Deck & Manual Slot Picking ===');
+const curPool = getPoolPlayers('current');
+const curById = new Map(curPool.map((p) => [p.id, p]));
+for (const retiredId of ['chris-paul', 'kemba-walker', 'udonis-haslem', 'ben-simmons']) {
+  assert(!curById.has(retiredId), `Retired/inactive player ${retiredId} MUST NOT appear in Current NBA pool`);
+}
+assert(curById.get('nikola-jokic').ovr >= 96, 'Jokic 2025-26 OVR must be >= 96');
+assert(curById.get('shai-gilgeous-alexander').ovr >= 96, 'Shai 2025-26 OVR must be >= 96');
+assert(curById.get('luka-doncic').ovr >= 96, 'Luka 2025-26 OVR must be >= 96');
+assert.equal(curById.get('luka-doncic').team, 'LAL', 'Luka 2025-26 team must be LAL');
+assert.equal(curById.get('kevin-durant').team, 'HOU', 'KD 2025-26 team must be HOU');
+assert(curById.get('lebron-james').ovr <= 90, `LeBron 2025-26 OVR should be <= 90, got ${curById.get('lebron-james').ovr}`);
+assert(curById.get('kyle-lowry').ovr <= 75, `Kyle Lowry 2025-26 OVR should be <= 75, got ${curById.get('kyle-lowry').ovr}`);
+assert(curById.get('kevin-love').ovr <= 77, `Kevin Love 2025-26 OVR should be <= 77, got ${curById.get('kevin-love').ovr}`);
+assert(curById.get('klay-thompson').ovr <= 80, `Klay Thompson 2025-26 OVR should be <= 80, got ${curById.get('klay-thompson').ovr}`);
+assert(curById.get('cade-cunningham').ovr >= 91, `Cade 2025-26 OVR should be >= 91, got ${curById.get('cade-cunningham').ovr}`);
+assert(curById.get('jalen-johnson').ovr >= 90, `Jalen Johnson 2025-26 OVR should be >= 90, got ${curById.get('jalen-johnson').ovr}`);
+assert(curById.get('deni-avdija').ovr >= 88, `Deni Avdija 2025-26 OVR should be >= 88, got ${curById.get('deni-avdija').ovr}`);
+console.log(`✓ Current NBA 2025-26 pool verified (${curPool.length} active players; Jokic ${curById.get('nikola-jokic').ovr}, Luka ${curById.get('luka-doncic').ovr}/LAL, KD ${curById.get('kevin-durant').ovr}/HOU, LeBron ${curById.get('lebron-james').ovr}, Lowry ${curById.get('kyle-lowry').ovr}).`);
+
+// Balanced-with-scarcity-variance deck test across 20 runs (2 players, 5-man roster -> window 15)
+const centerCounts = new Set();
+for (let run = 0; run < 20; run++) {
+  const deck = buildBalancedDraftDeck(curPool, 2, 5);
+  const first15 = [...deck].reverse().slice(0, 15);
+  const guards = first15.filter((p) => p.primaryPos === 'PG' || p.primaryPos === 'SG').length;
+  const centers = first15.filter((p) => p.primaryPos === 'C').length;
+  centerCounts.add(centers);
+  assert(guards <= 7, `Guard flood in run ${run}: ${guards} guards in first 15 lots`);
+  assert(centers >= 2, `Zero/one center in run ${run}: ${centers} centers in first 15 lots`);
+  for (let i = 2; i < first15.length; i++) {
+    const g0 = first15[i - 2].primaryPos === 'PG' || first15[i - 2].primaryPos === 'SG';
+    const g1 = first15[i - 1].primaryPos === 'PG' || first15[i - 1].primaryPos === 'SG';
+    const g2 = first15[i].primaryPos === 'PG' || first15[i].primaryPos === 'SG';
+    assert(!(g0 && g1 && g2), `Found 3 consecutive guards in run ${run} at index ${i}`);
+  }
+}
+assert(centerCounts.size >= 2, `Expected variance in Center count across 20 runs, got ${[...centerCounts]}`);
+console.log(`✓ Balanced scarcity deck verified across 20 runs (no guard floods, no 3-guard streaks, Center counts seen: ${[...centerCounts].sort().join('/')}).`);
+
+// Manual position slot picking test (slotIndex: 4 persists through subsequent pick & enterShowdownPhase!)
+const slotRoom = rm.createRoom({
+  hostSocketId: 'slotA',
+  hostName: 'SlotMgr',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', poolPreset: 'current', rosterSize: 5, startingBudget: 20 },
+});
+rm.joinRoom({ code: slotRoom.code, socketId: 'slotB', name: 'OppMgr' });
+rm.startDraft(slotRoom, 'slotA');
+const curryNow = curById.get('stephen-curry');
+const jokerNow = curById.get('nikola-jokic');
+slotRoom.auction.player = curryNow;
+const manualBidRes = rm.placeBid(slotRoom, 'slotA', slotRoom.managers[0].id, 4, 4); // Put Curry in slot 4 (C)!
+assert(manualBidRes.ok);
+rm.resolveAuctionRound(slotRoom);
+assert.equal(slotRoom.managers[0].manualLineup, true, 'Choosing a slot must set manualLineup = true');
+assert.equal(slotRoom.managers[0].roster[4].pick?.player.id, curryNow.id, 'Curry should be in manually chosen slot 4 (C)');
+// Second pick (auto slot) must NOT move Curry out of slot 4
+rm.awardPlayerToManager(slotRoom, slotRoom.managers[0], jokerNow, 5, { source: 'auction' });
+assert.equal(slotRoom.managers[0].roster[4].pick?.player.id, curryNow.id, 'Subsequent pick must NOT overwrite manual slot 4');
+rm.enterShowdownPhase(slotRoom);
+assert.equal(slotRoom.managers[0].roster[4].pick?.player.id, curryNow.id, 'enterShowdownPhase must respect manualLineup = true');
+rm.clearTimers(slotRoom);
+console.log('✓ Manual position slot picking verified (Curry held in C slot through 2nd pick & Showdown).');
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

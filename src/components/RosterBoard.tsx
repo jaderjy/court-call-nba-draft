@@ -68,14 +68,16 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
               type="button"
               onClick={() => handleSlotClick(m, slot.slotIndex)}
               disabled={!canSwap}
-              className={`group flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+              className={`group flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition ${
                 isSelected
-                  ? 'border-amber-400 bg-amber-500/20 ring-1 ring-amber-400'
+                  ? 'border-[#F97316] bg-orange-500/15 ring-1 ring-[#F97316]/60'
+                  : selected?.managerId === m.id && canSwap
+                  ? 'border-dashed border-[#F97316]/60 bg-orange-500/5 hover:border-[#F97316]'
                   : isForced
                   ? 'border-rose-500/45 bg-rose-950/25 hover:border-rose-400'
                   : isPicked
-                  ? 'border-slate-700/90 bg-slate-900/90 hover:border-slate-500'
-                  : 'border-dashed border-slate-800 bg-slate-950/50'
+                  ? 'border-zinc-700/90 bg-zinc-900/90 hover:border-zinc-500'
+                  : 'border-dashed border-zinc-800 bg-[#0D0F13]'
               } ${canSwap ? 'cursor-pointer' : 'cursor-default'}`}
             >
               {/* Position Label */}
@@ -90,7 +92,14 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
               </div>
 
               {!isPicked ? (
-                <div className="flex-1 text-xs font-medium text-slate-600">Open Spot</div>
+                <div className="flex flex-1 items-center justify-between text-xs font-medium text-zinc-600">
+                  <span>Open</span>
+                  {selected?.managerId === m.id && canSwap && (
+                    <span className="rounded bg-[#F97316]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#F97316]">
+                      Move here
+                    </span>
+                  )}
+                </div>
               ) : isHidden ? (
                 <>
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300">
@@ -146,6 +155,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
                     )}
                   </div>
                   <div className="shrink-0 text-right">
+                    {selected?.managerId === m.id && !isSelected && canSwap && (
+                      <div className="mb-0.5 rounded bg-[#F97316]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#F97316]">
+                        Swap
+                      </div>
+                    )}
                     {showRatings && slot.pick!.player.ovr !== undefined && (
                       <div className="font-mono-num text-xs font-extrabold text-amber-400">
                         {slot.pick!.player.ovr}
@@ -246,11 +260,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
               )}
 
               {canSwap && m.roster.some((s) => s.pick) && (
-                <div className="flex items-center justify-center gap-1 pt-1 text-[10px] font-medium text-slate-500">
+                <div className="flex items-center justify-center gap-1 pt-1 text-[10px] font-medium text-zinc-500">
                   <ArrowLeftRight className="h-3 w-3" />
                   {selected?.managerId === m.id
-                    ? 'Tap another slot to swap!'
-                    : 'Tap two slots to rearrange positions'}
+                    ? 'Click any open or filled slot to move or swap'
+                    : 'Click a slot to move or swap positions'}
                 </div>
               )}
             </div>

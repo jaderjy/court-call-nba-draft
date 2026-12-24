@@ -365,7 +365,9 @@ export default function App() {
             <div className={`space-y-4 ${room.settings.mode === 'salary-cap' ? 'lg:col-span-12' : 'lg:col-span-6'}`}>
               <AuctionStage
                 room={room}
-                onBid={(managerId, amount) => callAction('auction:bid', { managerId, amount })}
+                onBid={(managerId, amount, slotIndex) =>
+                  callAction('auction:bid', { managerId, amount, slotIndex })
+                }
                 onForceBid={(managerId, targetManagerId, amount) =>
                   callAction('auction:forceBid', { managerId, targetManagerId, amount })
                 }
@@ -375,13 +377,19 @@ export default function App() {
                 }}
                 onBonusClue={() => callAction('auction:bonusClue')}
                 onNextLeftover={() => callAction('auction:nextLeftover')}
-                onPickTeamPlayer={(playerId) => callAction('auction:pickTeamPlayer', { playerId })}
+                onPickTeamPlayer={(playerId, slotIndex) =>
+                  callAction('auction:pickTeamPlayer', { playerId, slotIndex })
+                }
                 onUsePowerUp={(payload) => callAction('powerup:use', payload)}
                 onSubmitSalaryCap={(managerId, playerIds) => callAction('cap:submit', { managerId, playerIds })}
-                onSealedBid={(managerId, amount) => callAction('auction:sealedBid', { managerId, amount })}
+                onSealedBid={(managerId, amount, slotIndex) =>
+                  callAction('auction:sealedBid', { managerId, amount, slotIndex })
+                }
                 onHostPutPlayer={(payload) => callAction('host:putCustomPlayer', payload)}
                 onSpinWheel={(managerId) => callAction('snake:spinWheel', { managerId })}
-                onPickSnake={(playerId) => callAction('snake:pickPlayer', { playerId })}
+                onPickSnake={(playerId, slotIndex) =>
+                  callAction('snake:pickPlayer', { playerId, slotIndex })
+                }
                 onWildcard={() => callAction('snake:wildcard')}
               />
 

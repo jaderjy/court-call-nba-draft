@@ -84,6 +84,129 @@ function supportsCustomHost(mode) {
   return mode === 'blind-clue' || mode === 'open-auction' || mode === 'mystery-stats';
 }
 
+const DECK_POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
+const isGuardPos = (pos) => pos === 'PG' || pos === 'SG';
+
+function antiStreakOrder(players) {
+  const remaining = shuffle([...players]);
+  const ordered = [];
+  while (remaining.length > 0) {
+    const last1 = ordered[ordered.length - 1]?.primaryPos;
+    const last2 = ordered[ordered.length - 2]?.primaryPos;
+    const blockGuards = isGuardPos(last1) && isGuardPos(last2);
+    const blockCenters = last1 === 'C' && last2 === 'C';
+
+    let pickIdx = remaining.findIndex((p) => {
+      if (blockGuards && isGuardPos(p.primaryPos)) return false;
+      if (blockCenters && p.primaryPos === 'C') return false;
+      return true;
+    });
+    if (pickIdx !== -1) {
+      ordered.push(remaining.splice(pickIdx, 1)[0]);
+      continue;
+    }
+
+    // Fallback: insert into the first interior position that preserves no 3-in-a-row streak
+    const item = remaining.shift();
+    let inserted = false;
+    const itemIsG = isGuardPos(item.primaryPos);
+    const itemIsC = item.primaryPos === 'C';
+    for (let i = 0; i <= ordered.length; i++) {
+      const p2 = ordered[i - 2]?.primaryPos;
+      const p1 = ordered[i - 1]?.primaryPos;
+      const n1 = ordered[i]?.primaryPos;
+      const n2 = ordered[i + 1]?.primaryPos;
+      const gStreak =
+        itemIsG &&
+        ((isGuardPos(p2) && isGuardPos(p1)) ||
+          (isGuardPos(p1) && isGuardPos(n1)) ||
+          (isGuardPos(n1) && isGuardPos(n2)));
+      const cStreak =
+        itemIsC &&
+        ((p2 === 'C' && p1 === 'C') || (p1 === 'C' && n1 === 'C') || (n1 === 'C' && n2 === 'C'));
+      if (!gStreak && !cStreak) {
+        ordered.splice(i, 0, item);
+        inserted = true;
+        break;
+      }
+    }
+    if (!inserted) ordered.push(item);
+  }
+  return ordered;
+}
+
+export function buildBalancedDraftDeck(poolPlayers, numDrafters = 2, rosterSize = 5) {
+  const d = Math.max(2, Number(numDrafters) || 2);
+  const r = Math.max(5, Number(rosterSize) || 5);
+  const W = Math.min(poolPlayers.length, Math.max(12, Math.ceil(d * r * 1.45)));
+  const maxGuards = Math.floor(W * 0.44);
+
+  const buckets = { PG: [], SG: [], SF: [], PF: [], C: [] };
+  for (const p of shuffle(poolPlayers)) {
+    const pos = DECK_POSITIONS.includes(p.primaryPos) ? p.primaryPos : 'SF';
+    buckets[pos].push(p);
+  }
+
+  // Stochastic scarcity targets: e.g. in 1v1, 2–4 Centers (real tension if you pass early, never 0!)
+  const targets = {
+    C: d + (Math.random() < 0.35 ? 0 : Math.random() < 0.7 ? 1 : 2),
+    SF: d + (Math.random() < 0.45 ? 0 : 1),
+    PF: d + (Math.random() < 0.45 ? 0 : 1),
+    PG: d + (Math.random() < 0.55 ? 0 : 1),
+    SG: d + (Math.random() < 0.55 ? 0 : 1),
+  };
+
+  // Enforce hard guard cap inside the active window
+  while (targets.PG + targets.SG > maxGuards) {
+    if (targets.PG >= targets.SG && targets.PG > 1) targets.PG -= 1;
+    else if (targets.SG > 1) targets.SG -= 1;
+    else break;
+  }
+
+  const windowIds = new Set();
+  const windowPlayers = [];
+  let guardCount = 0;
+
+  for (const pos of DECK_POSITIONS) {
+    let want = Math.min(targets[pos], buckets[pos].length);
+    while (want > 0 && windowPlayers.length < W) {
+      if (isGuardPos(pos) && guardCount >= maxGuards) break;
+      const p = buckets[pos].pop();
+      if (!p) break;
+      windowPlayers.push(p);
+      windowIds.add(p.id);
+      if (isGuardPos(pos)) guardCount += 1;
+      want -= 1;
+    }
+  }
+
+  // Fill any shortfall up to W round-robin across positions (respecting guard cap if non-guards exist)
+  const rrOrder = shuffle([...DECK_POSITIONS]);
+  let safety = 0;
+  while (windowPlayers.length < W && safety < 200) {
+    safety += 1;
+    const hasNonGuard =
+      buckets.SF.length > 0 || buckets.PF.length > 0 || buckets.C.length > 0;
+    let addedAny = false;
+    for (const pos of rrOrder) {
+      if (windowPlayers.length >= W) break;
+      if (buckets[pos].length === 0) continue;
+      if (isGuardPos(pos) && guardCount >= maxGuards && hasNonGuard) continue;
+      const p = buckets[pos].pop();
+      windowPlayers.push(p);
+      windowIds.add(p.id);
+      if (isGuardPos(pos)) guardCount += 1;
+      addedAny = true;
+    }
+    if (!addedAny) break;
+  }
+
+  const orderedWindow = antiStreakOrder(windowPlayers);
+  const tailPool = antiStreakOrder(poolPlayers.filter((p) => !windowIds.has(p.id)));
+  // drawNextDeckPlayer pops from the END of room.deck, so reverse orderedWindow at the tail
+  return [...tailPool, ...[...orderedWindow].reverse()];
+}
+
 function stripPlayerRatings(player, showRatings = true) {
   if (!player || showRatings) return player;
   const { ovr, tier, ...rest } = player;
@@ -251,6 +374,7 @@ export class RoomManager {
       passedCurrent: false,
       wildcardUsed: false,
       powerUpUsed: false,
+      manualLineup: false,
       frozenUntil: 0,
       capPicks: [],
       capLocked: false,
@@ -599,7 +723,11 @@ export class RoomManager {
     room.leftoverTurnCursor = 0;
     room.draftedIds = new Set();
     room.poolPlayers = getPoolPlayers(room.settings.poolPreset);
-    room.deck = [...room.poolPlayers];
+    room.deck = buildBalancedDraftDeck(
+      room.poolPlayers,
+      activeDrafters.length,
+      room.settings.rosterSize
+    );
     room.auction = null;
     room.snake = null;
     room.salaryCap = null;
@@ -620,6 +748,7 @@ export class RoomManager {
       m.passedCurrent = false;
       m.wildcardUsed = false;
       m.powerUpUsed = false;
+      m.manualLineup = false;
       m.frozenUntil = 0;
       m.capPicks = [];
       m.capLocked = false;
@@ -696,11 +825,25 @@ export class RoomManager {
     manager,
     player,
     pricePaid,
-    { source = 'auction', customClue = null, cluesShown = 1, forcedBy = null, forcedCost = 0 } = {}
+    { source = 'auction', customClue = null, cluesShown = 1, forcedBy = null, forcedCost = 0, preferredSlotIndex = null } = {}
   ) {
     room.draftedIds.add(player.id);
     const blindEnd = isBlindLikeMode(room.settings.mode) && room.settings.blindRevealTiming === 'end';
-    const slotIdx = blindEnd ? findBlindSlotIndex(manager.roster) : findBestSlotIndex(manager.roster, player);
+    let slotIdx = -1;
+    if (
+      preferredSlotIndex !== null &&
+      preferredSlotIndex !== undefined &&
+      !forcedBy
+    ) {
+      const idx = Number(preferredSlotIndex);
+      if (Number.isInteger(idx) && idx >= 0 && idx < manager.roster.length && !manager.roster[idx].pick) {
+        slotIdx = idx;
+        manager.manualLineup = true;
+      }
+    }
+    if (slotIdx === -1) {
+      slotIdx = blindEnd ? findBlindSlotIndex(manager.roster) : findBestSlotIndex(manager.roster, player);
+    }
     if (slotIdx === -1) return null;
 
     if (forcedBy) {
@@ -731,8 +874,8 @@ export class RoomManager {
     };
     slot.pick = createdPick;
 
-    // Immediately optimize non-blind rosters so superstars never sit on the bench behind lower-OVR players
-    if (!blindEnd) {
+    // Only auto-optimize bot rosters; preserve human players' manual slot placements!
+    if (!blindEnd && manager.isBot) {
       manager.roster = optimizeRosterPositions(manager.roster, room.settings.oopPenaltyEnabled);
     }
 
@@ -1125,6 +1268,7 @@ export class RoomManager {
       return { error: 'You can only optimize your own roster.' };
     }
     mgr.roster = optimizeRosterPositions(mgr.roster, room.settings.oopPenaltyEnabled);
+    mgr.manualLineup = true;
     if (room.phase === 'showdown') {
       const active = room.managers.filter((m) => !m.isHostOnly);
       room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
@@ -1303,7 +1447,7 @@ export class RoomManager {
     return true;
   }
 
-  pickTeamAuctionPlayer(room, socketId, playerId) {
+  pickTeamAuctionPlayer(room, socketId, playerId, slotIndex = null) {
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'team-picking') {
       return { error: 'Not currently picking from a team.' };
     }
@@ -1328,6 +1472,7 @@ export class RoomManager {
       source,
       forcedBy,
       forcedCost: forcedBy ? price : 0,
+      preferredSlotIndex: slotIndex,
     });
 
     room.auction.status = 'sold';
@@ -1459,10 +1604,12 @@ export class RoomManager {
     this.clearTimers(room);
     room.phase = 'showdown';
     room.currentReveal = null;
-    // Auto-optimize every manager's lineup so stars never sit on the bench before Showdown!
+    // Auto-optimize bots and untouched human lineups; respect manual slot choices!
     const active = room.managers.filter((m) => !m.isHostOnly);
     for (const m of active) {
-      m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
+      if (m.isBot || !m.manualLineup) {
+        m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
+      }
     }
     room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
     this.recordSessionResult(room);
@@ -1529,6 +1676,7 @@ export class RoomManager {
       highBid: 0,
       highBidderId: null,
       highBidderName: null,
+      highBidderSlotIndex: null,
       bidIntent: 'take', // 'take' | 'force'
       forceTargetId: null,
       forceTargetName: null,
@@ -1541,6 +1689,7 @@ export class RoomManager {
         ? 'SECRET BIDS OPEN'
         : 'OPEN BIDDING',
       sealedBids: {}, // managerId -> amount
+      sealedSlots: {}, // managerId -> preferred slotIndex
       sealedRevealed: false,
       sealedResults: null,
     };
@@ -1648,7 +1797,7 @@ export class RoomManager {
     }, 1000);
   }
 
-  placeBid(room, socketId, managerId, amount) {
+  placeBid(room, socketId, managerId, amount, slotIndex = null) {
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
       return { error: 'Bidding is not currently open.' };
     }
@@ -1681,6 +1830,8 @@ export class RoomManager {
     room.auction.highBid = numericBid;
     room.auction.highBidderId = mgr.id;
     room.auction.highBidderName = mgr.name;
+    room.auction.highBidderSlotIndex =
+      slotIndex !== null && slotIndex !== undefined ? Number(slotIndex) : null;
     room.auction.bidIntent = 'take';
     room.auction.forceTargetId = null;
     room.auction.forceTargetName = null;
@@ -1765,6 +1916,7 @@ export class RoomManager {
     room.auction.highBid = numericBid;
     room.auction.highBidderId = mgr.id;
     room.auction.highBidderName = mgr.name;
+    room.auction.highBidderSlotIndex = null;
     room.auction.bidIntent = 'force';
     room.auction.forceTargetId = target.id;
     room.auction.forceTargetName = target.name;
@@ -1907,7 +2059,7 @@ export class RoomManager {
       return;
     }
 
-    const { player, isPackageDeal, packagePlayers, highBidderId, highBid, bidIntent, forceTargetId, customClue, cluesShown } = room.auction;
+    const { player, isPackageDeal, packagePlayers, highBidderId, highBidderSlotIndex, highBid, bidIntent, forceTargetId, customClue, cluesShown } = room.auction;
     room.auction.status = 'sold';
 
     const awardLot = (recipient, price, forcedBy = null) => {
@@ -1918,6 +2070,7 @@ export class RoomManager {
           cluesShown,
           forcedBy,
           forcedCost: forcedBy ? price : 0,
+          preferredSlotIndex: forcedBy ? null : highBidderSlotIndex,
         });
         if (countOpenSlots(recipient.roster) > 0) {
           this.awardPlayerToManager(room, recipient, packagePlayers[1], 0, {
@@ -1935,6 +2088,7 @@ export class RoomManager {
           cluesShown,
           forcedBy,
           forcedCost: forcedBy ? price : 0,
+          preferredSlotIndex: forcedBy ? null : highBidderSlotIndex,
         });
       }
     };
@@ -2013,7 +2167,7 @@ export class RoomManager {
     }, 2200);
   }
 
-  submitSealedBid(room, socketId, managerId, amount) {
+  submitSealedBid(room, socketId, managerId, amount, slotIndex = null) {
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'sealed-open') {
       return { error: 'Sealed bidding is not open.' };
     }
@@ -2026,6 +2180,9 @@ export class RoomManager {
     const maxLegal = getMaxLegalBid(mgr, room.settings.budgetRule);
     const val = clamp(Math.floor(Number(amount) || 0), 0, maxLegal);
     room.auction.sealedBids[mgr.id] = val;
+    if (!room.auction.sealedSlots) room.auction.sealedSlots = {};
+    room.auction.sealedSlots[mgr.id] =
+      slotIndex !== null && slotIndex !== undefined ? Number(slotIndex) : null;
 
     const rem = this.getRemainingDrafters(room);
     const allSubmitted = rem.every((m) => room.auction.sealedBids[m.id] !== undefined);
@@ -2070,7 +2227,11 @@ export class RoomManager {
     room.auction.phaseLabel = `${winnerEntry.managerName.toUpperCase()} WINS ($${winnerEntry.amount})`;
 
     if (winner) {
-      this.awardPlayerToManager(room, winner, room.auction.player, winnerEntry.amount, { source: 'sealed' });
+      const winnerSlot = room.auction.sealedSlots?.[winner.id] ?? null;
+      this.awardPlayerToManager(room, winner, room.auction.player, winnerEntry.amount, {
+        source: 'sealed',
+        preferredSlotIndex: winnerSlot,
+      });
     }
 
     this.emit(room);
@@ -2148,7 +2309,7 @@ export class RoomManager {
     return { ok: true, team: chosen };
   }
 
-  pickSnakePlayer(room, socketId, playerId) {
+  pickSnakePlayer(room, socketId, playerId, slotIndex = null) {
     if (room.phase !== 'drafting' || !room.snake || room.snake.status !== 'awaiting-pick') {
       return { error: 'Spin the wheel first!' };
     }
@@ -2164,7 +2325,7 @@ export class RoomManager {
       return { error: 'Player not available from that team.' };
     }
 
-    this.awardPlayerToManager(room, mgr, player, 0, { source: 'snake' });
+    this.awardPlayerToManager(room, mgr, player, 0, { source: 'snake', preferredSlotIndex: slotIndex });
     room.snake.pickIndex += 1;
     room.snake.currentTeam = null;
     room.snake.availablePlayers = [];
@@ -2252,9 +2413,16 @@ export class RoomManager {
     if (bot.botPersonality === 'star-chaser' && player.ovr >= 92) multiplier *= 1.25;
     if (bot.botPersonality === 'value-sniper') multiplier *= 0.85;
 
-    // Check position fit urgency
-    const hasNaturalOpen = bot.roster.some((s) => !s.pick && !s.isBench && evaluateSlotFit(player, s.slotType, true).fit === 'natural');
-    if (hasNaturalOpen) multiplier *= 1.12;
+    // Check position fit urgency (value Centers higher when open, penalize duplicate guards!)
+    const needsCenter =
+      player.primaryPos === 'C' &&
+      bot.roster.some((s) => !s.pick && !s.isBench && s.slotType === 'C');
+    const hasNaturalOpen = bot.roster.some(
+      (s) => !s.pick && !s.isBench && evaluateSlotFit(player, s.slotType, true).fit === 'natural'
+    );
+    if (needsCenter) multiplier *= 1.24;
+    else if (hasNaturalOpen) multiplier *= 1.12;
+    else multiplier *= 0.72;
 
     const fair = Math.round(avgBudgetPerSlot * multiplier + (Math.random() * 2 - 1));
     return clamp(Math.max(1, fair), 1, maxLegal);
@@ -2818,6 +2986,7 @@ export class RoomManager {
     const temp = mgr.roster[a].pick;
     mgr.roster[a].pick = mgr.roster[b].pick;
     mgr.roster[b].pick = temp;
+    mgr.manualLineup = true;
 
     // Keep revealQueue synchronized if unrevealed blind picks moved slots
     if (Array.isArray(room.revealQueue) && room.revealQueue.length > 0) {
@@ -2956,6 +3125,7 @@ export class RoomManager {
       m.passedCurrent = false;
       m.wildcardUsed = false;
       m.powerUpUsed = false;
+      m.manualLineup = false;
       m.frozenUntil = 0;
       m.capPicks = [];
       m.capLocked = false;

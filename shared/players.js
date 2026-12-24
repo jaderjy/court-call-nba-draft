@@ -1,5 +1,6 @@
-// Curated 265+ player basketball database spanning Legends, 2000s, 2010s, Current Stars,
+// Curated 360+ player basketball database spanning Legends, 2000s, 2010s, Current Stars,
 // Role Players, and sneaky Trap/Cult Hero picks for Blind & Open Auction Drafts & Solo Challenges.
+import { ALL_PLAYERS_RAW } from './allPlayers.js';
 
 export const PLAYERS = [
   // ======================== TIER S (94–99 OVR) ========================
@@ -3357,11 +3358,176 @@ export const DUNKER_IDS = new Set([
   'amar-e-stoudemire', 'jason-richardson', 'gerald-green', 'derrick-jones-jr',
 ]);
 
+// Live 2025-26 stats & active flags keyed by NBA ID (from stats.nba.com/stats/playerindex)
+const LIVE_2025_26_BY_NBA_ID = new Map();
+for (const row of ALL_PLAYERS_RAW) {
+  const [nbaId, , team, , , , , , , , , ppg, rpg, apg, , , activeFlag] = row;
+  LIVE_2025_26_BY_NBA_ID.set(Number(nbaId), {
+    team: team || '',
+    ppg: ppg ?? null,
+    rpg: rpg ?? null,
+    apg: apg ?? null,
+    active: Boolean(activeFlag),
+  });
+}
+
+// Accurate 2025-26 Current Season consensus OVRs (separate from All-Time/Era peak ratings)
+export const CURRENT_SEASON_OVR_OVERRIDES = {
+  // Tier S (93-98)
+  'nikola-jokic': 98,
+  'shai-gilgeous-alexander': 97,
+  'luka-doncic': 97,
+  'giannis-antetokounmpo': 96,
+  'victor-wembanyama': 96,
+  'anthony-edwards': 94,
+  'jaylen-brown': 93,
+  // Tier A (86-92)
+  'donovan-mitchell': 92,
+  'cade-cunningham': 92,
+  'tyrese-maxey': 92,
+  'jayson-tatum': 92,
+  'kawhi-leonard': 92,
+  'stephen-curry': 91,
+  'kevin-durant': 91,
+  'jalen-brunson': 91,
+  'devin-booker': 91,
+  'jalen-johnson': 91,
+  'jamal-murray': 90,
+  'paolo-banchero': 90,
+  'alperen-sengun': 90,
+  'anthony-davis': 90,
+  'joel-embiid': 90,
+  'karl-anthony-towns': 90,
+  'pascal-siakam': 90,
+  'lauri-markkanen': 90,
+  'lebron-james': 89,
+  'evan-mobley': 89,
+  'chet-holmgren': 89,
+  'bam-adebayo': 89,
+  'franz-wagner': 89,
+  'deni-avdija': 89,
+  'james-harden': 89,
+  'kyrie-irving': 89,
+  'damian-lillard': 89,
+  'scottie-barnes': 88,
+  'amen-thompson': 88,
+  'austin-reaves': 88,
+  'jay-williams-sc': 88, // Jalen Williams
+  'jimmy-butler': 88,
+  'tyrese-haliburton': 88,
+  'derrick-white': 87,
+  'jaren-jackson-jr': 87,
+  'domantas-sabonis': 87,
+  'darius-garland': 87,
+  'lamelo-ball': 87,
+  'ja-morant': 87,
+  'deaaron-fox': 87,
+  'trae-young': 87,
+  'zion-williamson': 87,
+  'michael-porter-jr': 87,
+  'brandon-ingram': 87,
+  'desmond-bane': 87,
+  'josh-giddey': 87,
+  'trey-murphy-iii': 87,
+  'norman-powell': 87,
+  'tyler-herro': 87,
+  'og-anunoby': 86,
+  'jarrett-allen': 86,
+  'rudy-gobert': 86,
+  'ivica-zubac': 86,
+  'walker-kessler': 86,
+  'kristaps-porzingis': 86,
+  'brandon-miller': 86,
+  'shaedon-sharpe': 86,
+  'dyson-daniels': 86,
+  // Accurate 2025-26 role & veteran ratings (74-85)
+  'zach-edey': 85,
+  'dillon-brooks': 85,
+  'payton-pritchard': 85,
+  'andrew-nembhard': 85,
+  'isaiah-hartenstein': 85,
+  'jalen-suggs': 85,
+  'mikal-bridges': 85,
+  'demar-derozan': 85,
+  'zach-lavine': 85,
+  'rj-barrett': 85,
+  'naz-reid': 85,
+  'aaron-gordon': 85,
+  'josh-hart': 85,
+  'jaden-mcdaniels': 85,
+  'alex-caruso': 84,
+  'jrue-holiday': 83,
+  'paul-george': 83,
+  'draymond-green': 81,
+  'russell-westbrook': 80,
+  'brook-lopez': 79,
+  'klay-thompson': 79,
+  'khris-middleton': 79,
+  'al-horford': 79,
+  'bradley-beal': 79,
+  'marcus-smart': 79,
+  'dangelo-russell': 79,
+  'mike-conley': 77,
+  'kevin-love': 76,
+  'clint-capela': 76,
+  'deandre-jordan': 75,
+  'kyle-lowry': 74,
+  'bismack-biyombo': 74,
+  'pat-connaughton': 74,
+};
+
+const clampRating = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+export function applyCurrentSeasonProfile(player) {
+  if (!player) return null;
+  const live = LIVE_2025_26_BY_NBA_ID.get(Number(player.nbaId));
+  if (!live || !live.active) return null;
+
+  let ovr;
+  if (CURRENT_SEASON_OVR_OVERRIDES[player.id] !== undefined) {
+    ovr = CURRENT_SEASON_OVR_OVERRIDES[player.id];
+  } else {
+    const prod = (live.ppg ?? 0) * 1.0 + (live.rpg ?? 0) * 0.72 + (live.apg ?? 0) * 1.05;
+    const defBonus = Math.max(0, ((player.ratings?.defense ?? 78) - 82) * 0.28);
+    ovr = clampRating(Math.round(72.5 + prod * 0.42 + defBonus), 73, 94);
+  }
+
+  const tier = ovr >= 93 ? 'S' : ovr >= 86 ? 'A' : ovr >= 79 ? 'B' : 'C';
+  const teamInfo = live.team ? getTeamInfo(live.team) : null;
+  const delta = ovr - (player.ovr ?? ovr);
+  const scale = (val) => clampRating(Math.round((val ?? 75) + delta), 60, 99);
+
+  return {
+    ...player,
+    ovr,
+    tier,
+    team: teamInfo?.code || player.team,
+    teamName: teamInfo?.name || player.teamName,
+    teamColor: teamInfo?.color || player.teamColor,
+    secondaryColor: teamInfo?.accent || player.secondaryColor,
+    stats: {
+      ...player.stats,
+      ppg: live.ppg ?? player.stats.ppg,
+      rpg: live.rpg ?? player.stats.rpg,
+      apg: live.apg ?? player.stats.apg,
+    },
+    ratings: {
+      offense: scale(player.ratings?.offense),
+      defense: scale(player.ratings?.defense),
+      playmaking: scale(player.ratings?.playmaking),
+      rebounding: scale(player.ratings?.rebounding),
+      clutch: scale(player.ratings?.clutch),
+    },
+  };
+}
+
 export function getPoolPlayers(poolPreset = 'all-time') {
   let base;
   switch (poolPreset) {
     case 'current':
-      base = PLAYERS.filter((p) => p.eras.includes('current'));
+      base = PLAYERS.filter((p) => p.eras.includes('current'))
+        .map(applyCurrentSeasonProfile)
+        .filter(Boolean);
       break;
     case 'legends-90s':
       base = PLAYERS.filter((p) => p.eras.includes('legends'));
@@ -3410,9 +3576,10 @@ export function getPoolPlayers(poolPreset = 'all-time') {
 
 const POS_ORDER = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-function buildPositionBalancedCapBoard(sourcePool, shuffleFn) {
+function buildPositionBalancedCapBoard(sourcePool, shuffleFn, allowGlobalFallback = true) {
   const used = new Set();
-  const sortedAll = [...PLAYERS].sort((a, b) => b.ovr - a.ovr);
+  const sortedSource = [...sourcePool].sort((a, b) => b.ovr - a.ovr);
+  const sortedAll = allowGlobalFallback ? [...PLAYERS].sort((a, b) => b.ovr - a.ovr) : sortedSource;
   const ranges = {
     5: (p) => p.ovr >= 92,
     4: (p) => p.ovr >= 87 && p.ovr <= 91,
@@ -3429,11 +3596,8 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn) {
       const inRangePrimary = shuffleFn(
         sourcePool.filter((p) => !used.has(p.id) && p.primaryPos === pos && ranges[cost](p))
       );
-      const inRangeGlobal = shuffleFn(
-        sortedAll.filter((p) => !used.has(p.id) && p.primaryPos === pos && ranges[cost](p))
-      );
-      const inRangeElig = shuffleFn(
-        sortedAll.filter(
+      const inRangeSourceElig = shuffleFn(
+        sourcePool.filter(
           (p) =>
             !used.has(p.id) &&
             Array.isArray(p.eligiblePos) &&
@@ -3441,6 +3605,23 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn) {
             ranges[cost](p)
         )
       );
+      const closestSourcePrimary = sortedSource
+        .filter((p) => !used.has(p.id) && p.primaryPos === pos)
+        .sort((a, b) => Math.abs(a.ovr - targetOvr[cost]) - Math.abs(b.ovr - targetOvr[cost]));
+      const inRangeGlobal = allowGlobalFallback
+        ? shuffleFn(sortedAll.filter((p) => !used.has(p.id) && p.primaryPos === pos && ranges[cost](p)))
+        : [];
+      const inRangeElig = allowGlobalFallback
+        ? shuffleFn(
+            sortedAll.filter(
+              (p) =>
+                !used.has(p.id) &&
+                Array.isArray(p.eligiblePos) &&
+                p.eligiblePos.includes(pos) &&
+                ranges[cost](p)
+            )
+          )
+        : [];
       const closestPrimary = sortedAll
         .filter((p) => !used.has(p.id) && p.primaryPos === pos)
         .sort((a, b) => Math.abs(a.ovr - targetOvr[cost]) - Math.abs(b.ovr - targetOvr[cost]));
@@ -3450,6 +3631,7 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn) {
 
       const chosen =
         inRangePrimary[0] ||
+        (!allowGlobalFallback ? inRangeSourceElig[0] || closestSourcePrimary[0] : null) ||
         inRangeGlobal[0] ||
         inRangeElig[0] ||
         closestPrimary[0] ||
@@ -3472,7 +3654,7 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn) {
 // Build a position-balanced 5x5 ($5/$4/$3/$2/$1 × PG/SG/SF/PF/C) Salary Cap Builder board.
 export function buildSalaryCapBoard(poolPreset = 'all-time') {
   const pool = getPoolPlayers(poolPreset);
-  return buildPositionBalancedCapBoard(pool, shuffle);
+  return buildPositionBalancedCapBoard(pool, shuffle, poolPreset !== 'current');
 }
 
 export function hashDateSeed(str) {

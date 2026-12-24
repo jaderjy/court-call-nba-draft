@@ -241,10 +241,10 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
-  socket.on('auction:bid', ({ managerId, amount } = {}, cb) => {
+  socket.on('auction:bid', ({ managerId, amount, slotIndex } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.placeBid(room, socket.id, managerId, amount);
+    const res = roomManager.placeBid(room, socket.id, managerId, amount, slotIndex);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });
@@ -281,10 +281,10 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
-  socket.on('auction:pickTeamPlayer', ({ playerId } = {}, cb) => {
+  socket.on('auction:pickTeamPlayer', ({ playerId, slotIndex } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.pickTeamAuctionPlayer(room, socket.id, playerId);
+    const res = roomManager.pickTeamAuctionPlayer(room, socket.id, playerId, slotIndex);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });
@@ -353,10 +353,10 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('auction:sealedBid', ({ managerId, amount } = {}, cb) => {
+  socket.on('auction:sealedBid', ({ managerId, amount, slotIndex } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.submitSealedBid(room, socket.id, managerId, amount);
+    const res = roomManager.submitSealedBid(room, socket.id, managerId, amount, slotIndex);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb, { amount: res.amount });
   });
@@ -377,10 +377,10 @@ io.on('connection', (socket) => {
     replyOk(cb, { team: res.team });
   });
 
-  socket.on('snake:pickPlayer', ({ playerId } = {}, cb) => {
+  socket.on('snake:pickPlayer', ({ playerId, slotIndex } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.pickSnakePlayer(room, socket.id, playerId);
+    const res = roomManager.pickSnakePlayer(room, socket.id, playerId, slotIndex);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });

@@ -19,18 +19,18 @@ import { PlayerAvatar, PlayerCard } from './PlayerCard';
 
 interface AuctionStageProps {
   room: RoomState;
-  onBid: (managerId: string, amount: number) => void;
+  onBid: (managerId: string, amount: number, slotIndex?: number | null) => void;
   onForceBid: (managerId: string, targetManagerId: string, amount: number) => void;
   onPass: (managerId: string) => void;
   onBonusClue: () => void;
   onNextLeftover: () => void;
-  onPickTeamPlayer: (playerId: string) => void;
+  onPickTeamPlayer: (playerId: string, slotIndex?: number | null) => void;
   onUsePowerUp: (payload: { managerId: string; type: 'respin' | 'freeze'; targetManagerId?: string }) => void;
   onSubmitSalaryCap: (managerId: string, playerIds: string[]) => void;
-  onSealedBid: (managerId: string, amount: number) => void;
+  onSealedBid: (managerId: string, amount: number, slotIndex?: number | null) => void;
   onHostPutPlayer: (payload: { playerId?: string; customName?: string; customPos?: string; customClue?: string }) => void;
   onSpinWheel: (managerId?: string) => void;
-  onPickSnake: (playerId: string) => void;
+  onPickSnake: (playerId: string, slotIndex?: number | null) => void;
   onWildcard: () => void;
 }
 
@@ -63,6 +63,8 @@ export function AuctionStage({
   const [hostCustomName, setHostCustomName] = useState('');
   const [hostCustomPos, setHostCustomPos] = useState('SF');
   const [wheelLabel, setWheelLabel] = useState('SPIN');
+  const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
+  const [localSlotByMgr, setLocalSlotByMgr] = useState<Record<string, number | null>>({});
 
   const auction = room.auction;
   const snake = room.snake;
@@ -79,7 +81,9 @@ export function AuctionStage({
     setCustomAmount('');
     setForceCustomAmount('');
     setLocalBidInputs({});
-  }, [auction?.roundNumber, room.code]);
+    setSelectedSlotIdx(null);
+    setLocalSlotByMgr({});
+  }, [auction?.roundNumber, snake?.pickIndex, room.code]);
 
   // Reset salary cap selections on a new room/board
   const firstCapPlayerId = salaryCap?.tiers?.[0]?.players?.[0]?.id || '';
@@ -119,6 +123,79 @@ export function AuctionStage({
     }, 80);
     return () => clearInterval(id);
   }, [snake?.spinning, snake?.spinNonce, snake?.currentTeam, auction?.status, auction?.spinNonce, auction?.spunTeam, room.settings.mode]);
+
+  const slotMatchesPlayer = (slotType: string, player?: any | null) => {
+    if (!player || player.isHidden) return 'neutral';
+    if (slotType === '6TH' || slotType === 'BN') return 'natural';
+    const elig: string[] = Array.isArray(player.eligiblePos) && player.eligiblePos.length > 0
+      ? player.eligiblePos
+      : [player.primaryPos];
+    if (slotType === 'G') return elig.some((p) => p === 'PG' || p === 'SG') ? 'natural' : 'oop';
+    if (slotType === 'F') return elig.some((p) => p === 'SF' || p === 'PF') ? 'natural' : 'oop';
+    return elig.includes(slotType) ? 'natural' : 'oop';
+  };
+
+  const renderSlotPicker = (
+    mgr: ManagerState | undefined,
+    chosenIdx: number | null,
+    onSelect: (idx: number | null) => void,
+    previewPlayer?: any | null,
+    compact = false
+  ) => {
+    if (!mgr) return null;
+    const openSlots = mgr.roster.filter((s) => !s.pick);
+    if (openSlots.length === 0) return null;
+    const effective = chosenIdx !== null && openSlots.some((s) => s.slotIndex === chosenIdx) ? chosenIdx : null;
+
+    return (
+      <div className={`flex flex-wrap items-center gap-1 ${compact ? 'pt-0.5' : 'rounded-lg border border-zinc-800 bg-[#0D0F13] px-2.5 py-2'}`}>
+        <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+          Slot
+        </span>
+        <button
+          type="button"
+          onClick={() => onSelect(null)}
+          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
+            effective === null
+              ? 'border-[#F97316] bg-[#F97316] text-zinc-950'
+              : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'
+          }`}
+        >
+          Auto
+        </button>
+        {openSlots.map((s) => {
+          const fit = slotMatchesPlayer(s.slotType, previewPlayer);
+          const active = effective === s.slotIndex;
+          return (
+            <button
+              key={s.slotIndex}
+              type="button"
+              onClick={() => onSelect(s.slotIndex)}
+              className={`rounded-md border px-2 py-0.5 font-display text-[11px] font-bold uppercase transition ${
+                active
+                  ? 'border-[#F97316] bg-[#F97316] text-zinc-950'
+                  : fit === 'natural'
+                  ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300 hover:border-emerald-400'
+                  : fit === 'oop'
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:border-amber-400'
+                  : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500'
+              }`}
+              title={
+                fit === 'natural'
+                  ? `${s.slotType} (natural fit)`
+                  : fit === 'oop'
+                  ? `${s.slotType} (out of position)`
+                  : `Place in ${s.slotType}`
+              }
+            >
+              {s.slotType}
+              {fit === 'oop' && room.settings.oopPenaltyEnabled && !active ? ' -3' : ''}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
 
   // ===================== SALARY CAP BUILDER MODE =====================
   if (room.settings.mode === 'salary-cap' && salaryCap) {
@@ -348,6 +425,15 @@ export function AuctionStage({
         {/* Team Players Grid */}
         {snake.status === 'awaiting-pick' && !snake.spinning && snake.currentTeam && (
           <div className="mt-5">
+            {canAct && (
+              <div className="mb-2.5">
+                {renderSlotPicker(
+                  room.managers.find((m) => m.id === snake.currentTurn?.managerId),
+                  selectedSlotIdx,
+                  setSelectedSlotIdx
+                )}
+              </div>
+            )}
             <div className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-400">
               Select a {snake.currentTeam.name} player ({snake.availablePlayers.length} available)
             </div>
@@ -356,7 +442,7 @@ export function AuctionStage({
                 <button
                   key={p.id}
                   disabled={!canAct}
-                  onClick={() => onPickSnake(p.id)}
+                  onClick={() => onPickSnake(p.id, selectedSlotIdx)}
                   className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-950/75 p-3 text-left transition hover:border-amber-400 hover:bg-slate-900 disabled:opacity-50"
                 >
                   <PlayerAvatar player={p} size="sm" />
@@ -664,13 +750,23 @@ export function AuctionStage({
                 </div>
               )}
 
+              {canPickNow && (
+                <div className="px-3 pt-3">
+                  {renderSlotPicker(
+                    room.managers.find((m) => m.id === auction.pickerId),
+                    selectedSlotIdx,
+                    setSelectedSlotIdx
+                  )}
+                </div>
+              )}
+
               <div className="grid max-h-64 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
                 {teamPlayers.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     disabled={!canPickNow}
-                    onClick={() => onPickTeamPlayer(p.id)}
+                    onClick={() => onPickTeamPlayer(p.id, selectedSlotIdx)}
                     className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition ${
                       canPickNow
                         ? 'cursor-pointer border-amber-400/50 bg-slate-900 hover:border-amber-300 hover:bg-amber-500/15'
@@ -873,6 +969,14 @@ export function AuctionStage({
                   </div>
                 )}
 
+                {/* Target Position Slot Selector */}
+                {renderSlotPicker(
+                  myManager,
+                  selectedSlotIdx,
+                  setSelectedSlotIdx,
+                  auction.player
+                )}
+
                 {/* Quick Bid to TAKE row */}
                 <div className="flex flex-wrap items-center gap-2">
                   {[
@@ -886,7 +990,7 @@ export function AuctionStage({
                     <button
                       key={btn.label}
                       disabled={bidBlocked || btn.amt > myManager.maxLegalBid}
-                      onClick={() => onBid(myManager.id, btn.amt)}
+                      onClick={() => onBid(myManager.id, btn.amt, selectedSlotIdx)}
                       className={`flex-1 rounded-xl px-3 py-2.5 font-mono-num text-xs font-extrabold shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm ${
                         btn.label.startsWith('All-In')
                           ? 'bg-[#F97316] text-zinc-950 hover:bg-orange-400'
@@ -916,7 +1020,7 @@ export function AuctionStage({
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (validCustom && !bidBlocked) {
-                      onBid(myManager.id, parsedCustom);
+                      onBid(myManager.id, parsedCustom, selectedSlotIdx);
                       setCustomAmount('');
                     }
                   }}
@@ -1122,25 +1226,34 @@ export function AuctionStage({
                         </div>
                       )}
 
+                      {/* Target Slot Selector */}
+                      {renderSlotPicker(
+                        m,
+                        localSlotByMgr[m.id] ?? null,
+                        (idx) => setLocalSlotByMgr((prev) => ({ ...prev, [m.id]: idx })),
+                        auction.player,
+                        true
+                      )}
+
                       {/* Quick Bids */}
                       <div className="flex flex-wrap gap-1">
                         <button
                           disabled={bidBlocked || m.maxLegalBid < nextMinBid}
-                          onClick={() => onBid(m.id, nextMinBid)}
+                          onClick={() => onBid(m.id, nextMinBid, localSlotByMgr[m.id] ?? null)}
                           className="flex-1 rounded-lg bg-emerald-500 py-1.5 font-mono-num text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-35"
                         >
                           ${nextMinBid}
                         </button>
                         <button
                           disabled={bidBlocked || m.maxLegalBid < auction.highBid + 2}
-                          onClick={() => onBid(m.id, auction.highBid + 2)}
+                          onClick={() => onBid(m.id, auction.highBid + 2, localSlotByMgr[m.id] ?? null)}
                           className="rounded-lg bg-emerald-500/20 px-2 py-1.5 font-mono-num text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-35"
                         >
                           +$2
                         </button>
                         <button
                           disabled={bidBlocked || m.maxLegalBid < auction.highBid + 5}
-                          onClick={() => onBid(m.id, auction.highBid + 5)}
+                          onClick={() => onBid(m.id, auction.highBid + 5, localSlotByMgr[m.id] ?? null)}
                           className="rounded-lg bg-emerald-500/20 px-2 py-1.5 font-mono-num text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-35"
                         >
                           +$5
@@ -1148,7 +1261,7 @@ export function AuctionStage({
                         {m.maxLegalBid > nextMinBid && (
                           <button
                             disabled={bidBlocked}
-                            onClick={() => onBid(m.id, m.maxLegalBid)}
+                            onClick={() => onBid(m.id, m.maxLegalBid, localSlotByMgr[m.id] ?? null)}
                             className="rounded-lg bg-amber-400/90 px-2 py-1.5 font-mono-num text-[11px] font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-35"
                           >
                             All-In
@@ -1168,7 +1281,7 @@ export function AuctionStage({
                         onSubmit={(e) => {
                           e.preventDefault();
                           if (validAmt && !bidBlocked) {
-                            onBid(m.id, parsedAmt);
+                            onBid(m.id, parsedAmt, localSlotByMgr[m.id] ?? null);
                             setLocalBidInputs((prev) => ({ ...prev, [m.id]: '' }));
                           }
                         }}
@@ -1300,12 +1413,23 @@ export function AuctionStage({
                     key={m.id}
                     onSubmit={(e) => {
                       e.preventDefault();
-                      onSealedBid(m.id, Number(val || 0));
+                      onSealedBid(m.id, Number(val || 0), localSlotByMgr[m.id] ?? null);
                     }}
                     className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/80 p-3"
                   >
                     <span className="font-bold text-white">{m.name}</span>
                     <span className="font-mono-num text-xs text-emerald-400">(max ${m.maxLegalBid})</span>
+                    {!locked && (
+                      <div className="w-full">
+                        {renderSlotPicker(
+                          m,
+                          localSlotByMgr[m.id] ?? null,
+                          (idx) => setLocalSlotByMgr((prev) => ({ ...prev, [m.id]: idx })),
+                          auction.player,
+                          true
+                        )}
+                      </div>
+                    )}
                     {locked ? (
                       <span className="ml-auto rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold uppercase text-emerald-300">
                         Locked In ✓

@@ -1,19 +1,22 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
   Check,
   Copy,
   Flame,
+  HelpCircle,
   Infinity as InfinityIcon,
   RefreshCw,
   Search,
   Sparkles,
   Timer,
   Trophy,
-  ArrowRight,
-  Calendar,
 } from 'lucide-react';
-import { PLAYERS } from '../../shared/players.js';
 import {
+  ALL_NBA_DIRECTORY,
+  searchAllPlayers,
   getTodayDateKey,
   getDailyChallengeNumber,
   getDeepCutRoundPrompts,
@@ -38,6 +41,7 @@ interface DeepCutResult {
   valid: boolean;
   reason: string | null;
   player: any;
+  points: number;
   multiplier: number;
   pickPct: number;
   rarityTier: string;
@@ -46,7 +50,9 @@ interface DeepCutResult {
     id: string;
     name: string;
     team: string;
-    primaryPos: string;
+    pos: string;
+    years?: string;
+    points: number;
     multiplier: number;
     pickPct: number;
   } | null;
@@ -57,19 +63,19 @@ interface SavedDailyDeepCut {
   dateKey: string;
   streak: number;
   lastPlayedDate: string;
-  bestOdds: number;
-  todayTotal?: number;
+  bestPoints: number;
+  todayPoints?: number;
   todayHits?: number;
 }
 
-const STORAGE_KEY = 'hd_deepcut_v1';
+const STORAGE_KEY = 'hd_deepcut_v2';
 
 function loadStats(): SavedDailyDeepCut {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
-  return { dateKey: '', streak: 0, lastPlayedDate: '', bestOdds: 1 };
+  return { dateKey: '', streak: 0, lastPlayedDate: '', bestPoints: 0 };
 }
 
 function saveStats(stats: SavedDailyDeepCut) {
@@ -86,6 +92,10 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
   const [runSeed, setRunSeed] = useState<number>(() => Math.floor(Math.random() * 1e9));
   const [roundIdx, setRoundIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(25);
+  const [triesLeft, setTriesLeft] = useState(3);
+  const [triedWrongIds, setTriedWrongIds] = useState<string[]>([]);
+  const [incorrectBanner, setIncorrectBanner] = useState<{ playerName: string; message: string } | null>(null);
+  const [showScoringHelp, setShowScoringHelp] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [results, setResults] = useState<DeepCutResult[]>([]);
@@ -106,29 +116,24 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
     [results]
   );
 
+  const totalPoints = useMemo(
+    () => results.reduce((sum, r) => sum + (r.valid ? r.points : 0), 0),
+    [results]
+  );
+
   const totalMultiplier = useMemo(
     () => results.reduce((acc, r) => (r.valid ? acc * Math.max(1, r.multiplier) : acc), 1),
     [results]
   );
 
   const hits = results.filter((r) => r.valid).length;
-  const rank = getDeepCutRank(totalMultiplier, hits);
+  const rank = getDeepCutRank(totalPoints, hits);
 
-  // Filter open-recall search results (intentionally hides OVR/Tier so it's pure ball knowledge!)
+  // Open-recall search across ALL 5,200+ players (never hides wrong guesses!)
   const suggestions = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return (PLAYERS as any[])
-      .filter((p) => {
-        if (usedIds.includes(p.id)) return false;
-        return (
-          p.name.toLowerCase().includes(q) ||
-          (p.nickname && p.nickname.toLowerCase().includes(q)) ||
-          p.team.toLowerCase() === q
-        );
-      })
-      .slice(0, 8);
-  }, [query, usedIds]);
+    if (!query.trim()) return [];
+    return searchAllPlayers(query, [...usedIds, ...triedWrongIds], 10);
+  }, [query, usedIds, triedWrongIds]);
 
   useEffect(() => {
     setHighlightIdx(0);
@@ -138,7 +143,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
   useEffect(() => {
     if (isFinished || lockedResult || !currentPrompt) return;
     if (timeLeft <= 0) {
-      handleSubmit(null);
+      lockMiss(null);
       return;
     }
     const id = setTimeout(() => setTimeLeft((t) => Math.max(0, t - 1)), 1000);
@@ -151,22 +156,60 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
     }
   }, [roundIdx, lockedResult, isFinished]);
 
-  const handleSubmit = (playerId: string | null) => {
+  const lockMiss = (playerId: string | null) => {
     if (!currentPrompt || lockedResult) return;
     const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
-    const full: DeepCutResult = { prompt: currentPrompt, ...evalRes };
-    setLockedResult(full);
-    setResults((prev) => [...prev, full]);
+    setLockedResult({ prompt: currentPrompt, ...evalRes });
+    setResults((prev) => [...prev, { prompt: currentPrompt, ...evalRes }]);
+    setIncorrectBanner(null);
     setQuery('');
+  };
+
+  const handleSubmit = (playerId: string | null) => {
+    if (!currentPrompt || lockedResult) return;
+    if (!playerId) {
+      lockMiss(null);
+      return;
+    }
+    const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
+
+    if (evalRes.valid) {
+      setLockedResult({ prompt: currentPrompt, ...evalRes });
+      setResults((prev) => [...prev, { prompt: currentPrompt, ...evalRes }]);
+      setIncorrectBanner(null);
+      setQuery('');
+      return;
+    }
+
+    // Incorrect guess! Show exact mismatch stat message & allow retry if tries remain.
+    if (triesLeft > 1) {
+      const nextTries = triesLeft - 1;
+      setTriesLeft(nextTries);
+      setTriedWrongIds((prev) => [...prev, playerId]);
+      setIncorrectBanner({
+        playerName: evalRes.player?.name || 'Player',
+        message: `${evalRes.reason} ${nextTries} ${nextTries === 1 ? 'try' : 'tries'} left!`,
+      });
+      setQuery('');
+      inputRef.current?.focus();
+    } else {
+      // Out of tries — lock as missed
+      setTriesLeft(0);
+      setLockedResult({ prompt: currentPrompt, ...evalRes });
+      setResults((prev) => [...prev, { prompt: currentPrompt, ...evalRes }]);
+      setIncorrectBanner(null);
+      setQuery('');
+    }
   };
 
   const handleNext = () => {
     const nextIdx = roundIdx + 1;
     setLockedResult(null);
+    setIncorrectBanner(null);
+    setTriedWrongIds([]);
     if (nextIdx >= 7) {
-      // Finished run — save daily stats
       if (mode === 'daily') {
-        const finalMult = results.reduce((acc, r) => (r.valid ? acc * Math.max(1, r.multiplier) : acc), 1);
+        const finalPoints = results.reduce((sum, r) => sum + (r.valid ? r.points : 0), 0);
         const finalHits = results.filter((r) => r.valid).length;
         const prev = loadStats();
         const alreadyToday = prev.lastPlayedDate === todayKey;
@@ -174,8 +217,8 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
           dateKey: todayKey,
           lastPlayedDate: todayKey,
           streak: alreadyToday ? prev.streak : prev.streak + 1,
-          bestOdds: Math.max(prev.bestOdds || 1, Math.round(finalMult)),
-          todayTotal: Math.round(finalMult),
+          bestPoints: Math.max(prev.bestPoints || 0, finalPoints),
+          todayPoints: finalPoints,
           todayHits: finalHits,
         };
         saveStats(updated);
@@ -185,6 +228,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
     }
     setRoundIdx(nextIdx);
     setTimeLeft(25);
+    setTriesLeft(3);
   };
 
   const startRun = (nextMode: 'daily' | 'endless') => {
@@ -193,6 +237,9 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
     setRoundIdx(0);
     setResults([]);
     setLockedResult(null);
+    setIncorrectBanner(null);
+    setTriedWrongIds([]);
+    setTriesLeft(3);
     setQuery('');
     setTimeLeft(25);
     setCopied(false);
@@ -203,6 +250,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
       mode,
       challengeNum,
       results,
+      totalPoints,
       totalMultiplier,
     });
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -220,11 +268,11 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
 
   return (
     <main className="arena-grid min-h-[calc(100vh-58px)] px-4 pb-16 pt-6 sm:pt-8">
-      <div className="mx-auto max-w-3xl space-y-5">
+      <div className="mx-auto max-w-3xl space-y-4">
         {/* Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-violet-500/35 bg-[#12162A]/95 p-4 shadow-2xl">
           <div>
-            <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-violet-300">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-violet-300">
               <Sparkles className="h-3.5 w-3.5" />
               {mode === 'daily' ? `Daily Deep Cut #${challengeNum}` : 'Endless Deep Cut Run'}
               {stats.streak > 0 && (
@@ -237,36 +285,77 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
               Deep Cut <span className="text-violet-400">7</span>
             </h1>
             <p className="text-xs text-slate-400">
-              7 prompts. Open recall. Rarer players multiply your odds exponentially!
+              All {ALL_NBA_DIRECTORY.length.toLocaleString('en-US')} players (1946–2026) searchable • 3 tries &amp; 25s per prompt
             </p>
           </div>
 
           <div className="flex flex-col items-end gap-2">
-            <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate-950/90 p-1">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => startRun('daily')}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase ${
-                  mode === 'daily' ? 'bg-violet-500 text-white' : 'text-slate-400 hover:text-white'
+                onClick={() => setShowScoringHelp((v) => !v)}
+                className={`flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ${
+                  showScoringHelp
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/50'
                 }`}
               >
-                <Calendar className="h-3 w-3" /> Daily
+                <HelpCircle className="h-3.5 w-3.5" /> Scoring
               </button>
-              <button
-                type="button"
-                onClick={() => startRun('endless')}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase ${
-                  mode === 'endless' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <InfinityIcon className="h-3 w-3" /> Endless
-              </button>
+              <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate-950/90 p-1">
+                <button
+                  type="button"
+                  onClick={() => startRun('daily')}
+                  className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase ${
+                    mode === 'daily' ? 'bg-violet-500 text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Calendar className="h-3 w-3" /> Daily
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startRun('endless')}
+                  className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase ${
+                    mode === 'endless' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <InfinityIcon className="h-3 w-3" /> Endless
+                </button>
+              </div>
             </div>
-            <div className="font-mono-num text-sm font-extrabold text-amber-300">
-              Odds: {formatRarityOdds(totalMultiplier)}
+
+            <div className="flex items-center gap-3 font-mono-num text-xs font-extrabold">
+              <span className="text-emerald-300">Score: {totalPoints} / 700 pts</span>
+              <span className="text-amber-300">
+                Combo: {hits > 0 ? formatRarityOdds(totalMultiplier) : '—'}
+              </span>
             </div>
           </div>
         </div>
+
+        {/* Collapsible Scoring Guide */}
+        {showScoringHelp && (
+          <div className="grid gap-2.5 rounded-2xl border border-amber-400/40 bg-amber-950/20 p-4 text-xs text-slate-200 sm:grid-cols-3">
+            <div>
+              <div className="font-extrabold uppercase tracking-wider text-emerald-300">1. Points (0–700)</div>
+              <p className="mt-1 text-slate-300">
+                Each right answer earns <strong>12–100 pts</strong>. Obvious stars = 12–37 pts • Solid = 38–61 pts • Deep Cuts = 62–85 pts • Mythic obscure pulls = 86–100 pts.
+              </p>
+            </div>
+            <div>
+              <div className="font-extrabold uppercase tracking-wider text-amber-300">2. Combo Odds (1 in X)</div>
+              <p className="mt-1 text-slate-300">
+                Each hit also carries a rarity multiplier (<strong>1.2x–100x</strong>). All 7 multiply together to show how rare your full combo is!
+              </p>
+            </div>
+            <div>
+              <div className="font-extrabold uppercase tracking-wider text-violet-300">3. Rules &amp; Retries</div>
+              <p className="mt-1 text-slate-300">
+                Every historical &amp; active player is searchable. Wrong picks show their real stat and cost <strong>1 of 3 tries</strong>. No repeats!
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* 7-Round Progress Strip */}
         <div className="grid grid-cols-7 gap-1.5">
@@ -286,7 +375,7 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                     : 'border-slate-800 bg-slate-950/60 text-slate-600'
                 }`}
               >
-                {res ? (res.valid ? `${res.multiplier}x` : '✕') : `#${idx + 1}`}
+                {res ? (res.valid ? `+${res.points}` : '✕') : `#${idx + 1}`}
               </div>
             );
           })}
@@ -296,9 +385,16 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
         {!isFinished && currentPrompt && (
           <div className="rounded-3xl border border-slate-800 bg-[#111726]/95 p-5 shadow-2xl sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-200">
-                Prompt {roundIdx + 1} of 7 • {currentPrompt.badge}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-violet-400/40 bg-violet-500/15 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-200">
+                  Prompt {roundIdx + 1} of 7 • {currentPrompt.badge}
+                </span>
+                {!lockedResult && (
+                  <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-300">
+                    {triesLeft} {triesLeft === 1 ? 'Try' : 'Tries'} Left
+                  </span>
+                )}
+              </div>
               {!lockedResult && (
                 <span
                   className={`flex items-center gap-1 font-mono-num text-xl font-extrabold ${
@@ -351,12 +447,23 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                       handleSubmit(suggestions[highlightIdx].id);
                     }
                   }}
-                  placeholder={`Type any player from ${PLAYERS.length} legends & deep cuts...`}
+                  placeholder={`Search all ${ALL_NBA_DIRECTORY.length.toLocaleString('en-US')} players...`}
                   className="w-full rounded-2xl border border-slate-700 bg-slate-950/90 py-3.5 pl-12 pr-4 text-base font-semibold text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/20"
                 />
 
+                {/* Inline Incorrect Banner (keeps round open with remaining tries!) */}
+                {incorrectBanner && (
+                  <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-rose-500/60 bg-rose-950/60 px-4 py-3 text-xs font-bold text-rose-100 animate-slide-up">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <div>
+                      <span className="uppercase tracking-wider text-rose-300">Incorrect!</span>{' '}
+                      {incorrectBanner.message}
+                    </div>
+                  </div>
+                )}
+
                 {suggestions.length > 0 && (
-                  <div className="mt-2 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
+                  <div className="mt-2 max-h-72 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
                     {suggestions.map((p, idx) => (
                       <button
                         key={p.id}
@@ -370,22 +477,35 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-bold text-white">{p.name}</div>
                           <div className="text-[11px] text-slate-400">
-                            {p.team} • {p.primaryPos}
+                            {p.team} • {p.pos}
+                            {p.fromYear ? ` • ${p.fromYear}–${p.toYear || ''}` : ''}
+                            {p.active ? ' (Active)' : ''}
                           </div>
                         </div>
                         <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-violet-300">
-                          Lock In
+                          Guess
                         </span>
                       </button>
                     ))}
                   </div>
                 )}
 
-                <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Obscure role players score way higher than superstars!</span>
+                {query.trim().length >= 2 && suggestions.length === 0 && (
+                  <div className="mt-2 rounded-xl border border-slate-800 bg-slate-950/75 px-4 py-2.5 text-center text-xs text-slate-400">
+                    No player found matching “{query}”. Try another spelling or nickname.
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <span>
+                    <span className="text-amber-300">■</span> Star 12–37 •{' '}
+                    <span className="text-sky-300">■</span> Solid 38–61 •{' '}
+                    <span className="text-emerald-300">■</span> Deep Cut 62–85 •{' '}
+                    <span className="text-violet-300">■</span> Mythic 86–100 pts
+                  </span>
                   <button
                     type="button"
-                    onClick={() => handleSubmit(null)}
+                    onClick={() => lockMiss(null)}
                     className="font-bold text-slate-400 hover:text-rose-300"
                   >
                     Skip →
@@ -408,29 +528,30 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                         </div>
                         <div className="text-xs opacity-90">
                           {lockedResult.valid
-                            ? `Picked by ~${lockedResult.pickPct}% of fans • ${lockedResult.matchCount} valid answers`
+                            ? `~${lockedResult.pickPct}% pick rate • ${lockedResult.multiplier}x rarity • ${lockedResult.matchCount} valid answers`
                             : lockedResult.reason}
                         </div>
                       </div>
                     </div>
                     <div className="text-right">
                       <div className="font-mono-num text-3xl font-extrabold text-white">
-                        {lockedResult.valid ? `${lockedResult.multiplier}x` : '0x'}
+                        {lockedResult.valid ? `+${lockedResult.points}` : '0'}
                       </div>
-                      <div className="text-[10px] font-bold uppercase opacity-80">Multiplier</div>
+                      <div className="text-[10px] font-bold uppercase opacity-80">Points</div>
                     </div>
                   </div>
                 </div>
 
                 {lockedResult.bestDeepCut && (
-                  <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/75 px-4 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/75 px-4 py-2.5 text-xs">
                     <span className="text-slate-400">
-                      Rarest deep cut for this prompt:{' '}
+                      Sample ultra-rare answer:{' '}
                       <strong className="text-emerald-300">{lockedResult.bestDeepCut.name}</strong>{' '}
-                      ({lockedResult.bestDeepCut.team} • {lockedResult.bestDeepCut.primaryPos})
+                      ({lockedResult.bestDeepCut.team} • {lockedResult.bestDeepCut.pos}
+                      {lockedResult.bestDeepCut.years ? ` • ${lockedResult.bestDeepCut.years}` : ''})
                     </span>
                     <span className="font-mono-num font-extrabold text-violet-300">
-                      {lockedResult.bestDeepCut.multiplier}x
+                      {lockedResult.bestDeepCut.points} pts ({lockedResult.bestDeepCut.multiplier}x)
                     </span>
                   </div>
                 )}
@@ -456,10 +577,11 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                 <Trophy className="h-3.5 w-3.5" /> {rank.label}
               </div>
               <div className="font-display text-5xl font-bold uppercase text-white sm:text-6xl">
-                {formatRarityOdds(totalMultiplier)}
+                {totalPoints} <span className="text-2xl text-slate-400">/ 700 pts</span>
               </div>
-              <p className="mt-1 text-sm font-semibold text-slate-300">
-                {hits}/7 Prompts Hit • Best Daily: {formatRarityOdds(stats.bestOdds || totalMultiplier)}
+              <p className="mt-1 text-sm font-semibold text-amber-300">
+                {hits}/7 Hit • Combo Odds: {hits > 0 ? formatRarityOdds(totalMultiplier) : '—'}
+                {stats.bestPoints > 0 ? ` • Daily Best: ${stats.bestPoints} pts` : ''}
               </p>
             </div>
 
@@ -474,11 +596,13 @@ export function DeepCutGame({ onBackHome }: { onBackHome: () => void }) {
                       #{i + 1} • {r.prompt.title}
                     </div>
                     <div className="truncate font-semibold text-white">
-                      {r.valid ? r.player.name : `Missed (${r.bestDeepCut?.name || '—'} was rarest)`}
+                      {r.valid
+                        ? `${r.player.name} (${r.multiplier}x)`
+                        : `Missed — ${r.reason || ''} (${r.bestDeepCut?.name || '—'} was ultra-rare)`}
                     </div>
                   </div>
                   <span className={`shrink-0 rounded-lg border px-2.5 py-1 font-mono-num font-extrabold ${toneClass(r.rarityTone)}`}>
-                    {r.valid ? `${r.multiplier}x` : '0x'}
+                    {r.valid ? `+${r.points}` : '0 pts'}
                   </span>
                 </div>
               ))}

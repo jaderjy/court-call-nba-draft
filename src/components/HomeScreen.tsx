@@ -73,7 +73,7 @@ export function HomeScreen({
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get('room');
     if (roomParam) setJoinCode(roomParam.toUpperCase().slice(0, 6));
-    setDeepCutMeta(getSavedStreak('hd_deepcut_v1'));
+    setDeepCutMeta(getSavedStreak('hd_deepcut_v2'));
     setDailyCapMeta(getSavedStreak('hd_dailycap_v1'));
   }, []);
 
@@ -247,7 +247,7 @@ export function HomeScreen({
                   Deep Cut <span className="text-violet-400">7</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-snug text-slate-300">
-                  7 open-recall hoops prompts on a 25s clock. Obscure role players multiply your rarity odds way higher than superstars!
+                  All 5,200+ players (1946–2026) searchable on 7 open-recall prompts. Deeper cuts earn up to 100 pts each &amp; huge combo odds!
                 </p>
               </div>
               <div className="mt-4 flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-violet-300">

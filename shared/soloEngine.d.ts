@@ -1,4 +1,6 @@
+export const ALL_NBA_DIRECTORY: any[];
 export const DEEP_CUT_PROMPTS: any[];
+export function searchAllPlayers(query: string, excludeIds?: string[], limit?: number): any[];
 export function getTodayDateKey(date?: Date): string;
 export function getDailyChallengeNumber(dateKey?: string): number;
 export function parseHeightInches(h?: string): number;
@@ -6,7 +8,7 @@ export function getDeepCutRoundPrompts(opts?: { mode?: string; dateKey?: string;
 export function computePlayerRarity(player: any, matchingPlayers: any[]): any;
 export function evaluateDeepCutAnswer(prompt: any, playerId: string | null, usedPlayerIds?: string[]): any;
 export function formatRarityOdds(totalMultiplier: number): string;
-export function getDeepCutRank(totalMultiplier: number, hits: number): { label: string; tone: string };
+export function getDeepCutRank(totalPoints: number, hits: number): { label: string; tone: string };
 export function buildDeepCutShareText(opts: any): string;
 export function buildDailySalaryCapBoard(dateKey?: string): any[];
 export function simulateDailyCapSeason(selectedPlayers: any[], boardTiers: any[], dateKey?: string, cap?: number): any;

@@ -4,6 +4,8 @@ import { Server } from 'socket.io';
 import { io as ioClient } from 'socket.io-client';
 import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, buildDailySalaryCapBoard } from '../shared/players.js';
 import {
+  ALL_NBA_DIRECTORY,
+  searchAllPlayers,
   DEEP_CUT_PROMPTS,
   getDeepCutRoundPrompts,
   computePlayerRarity,
@@ -510,10 +512,28 @@ assert.equal(dailySim.wins + dailySim.losses, 82, 'Daily season must sum to 82 g
 assert(dailySim.percentile >= 1 && dailySim.percentile <= 99, 'Percentile out of range');
 assert(dailySim.emojiGrid.includes('HOOPDUEL'), 'Share grid must carry HoopDuel branding');
 
-// Verify every Deep Cut 7 prompt matches >= 8 players
+// Verify full 5,200+ historical & active directory + Daniss Jenkins
+assert(ALL_NBA_DIRECTORY.length >= 5000, `Expected >= 5000 players in ALL_NBA_DIRECTORY, got ${ALL_NBA_DIRECTORY.length}`);
+const danissHits = searchAllPlayers('daniss');
+assert(danissHits.length >= 1 && danissHits[0].name === 'Daniss Jenkins', 'searchAllPlayers("daniss") must find Daniss Jenkins');
+assert.equal(danissHits[0].id, 'nba_1642450');
+
+// Verify Daniss Jenkins on 6+ APG returns Incorrect with exact stat
+const apgPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'apg-6');
+const danissWrong = evaluateDeepCutAnswer(apgPrompt, 'nba_1642450', []);
+assert.equal(danissWrong.valid, false, 'Daniss Jenkins should fail 6+ APG');
+assert(danissWrong.reason && danissWrong.reason.includes('3.9 APG'), `Expected mismatch reason with 3.9 APG, got "${danissWrong.reason}"`);
+
+// Verify Daniss Jenkins on Undrafted Player succeeds with high deep-cut score
+const undraftedPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'undrafted');
+const danissHit = evaluateDeepCutAnswer(undraftedPrompt, 'nba_1642450', []);
+assert.equal(danissHit.valid, true, 'Daniss Jenkins should match Undrafted Player');
+assert(danissHit.points >= 55, `Expected solid/deep-cut points for Daniss Jenkins, got ${danissHit.points}`);
+
+// Verify every Deep Cut 7 prompt matches >= 20 players in the 5,200+ directory
 for (const pr of DEEP_CUT_PROMPTS) {
-  const count = PLAYERS.filter((p) => pr.matches(p)).length;
-  assert(count >= 8, `Deep Cut prompt "${pr.id}" only matched ${count} players (need >= 8)`);
+  const count = ALL_NBA_DIRECTORY.filter((p) => pr.matches(p)).length;
+  assert(count >= 20, `Deep Cut prompt "${pr.id}" only matched ${count} players (need >= 20)`);
 }
 const dcDaily1 = getDeepCutRoundPrompts({ mode: 'daily', dateKey: '2026-12-24' });
 const dcDaily2 = getDeepCutRoundPrompts({ mode: 'daily', dateKey: '2026-12-24' });
@@ -522,17 +542,14 @@ assert.deepEqual(dcDaily1.map((p) => p.id), dcDaily2.map((p) => p.id), 'Daily De
 assert.equal(new Set(dcDaily1.map((p) => p.id)).size, 7, 'All 7 prompts must be distinct');
 
 // Verify rarity favors obscure players over obvious superstars
-const zeroAsPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'ring-zero-mvp');
-const zeroAsPool = PLAYERS.filter((p) => zeroAsPrompt.matches(p));
-const obviousChamp = zeroAsPool.find((p) => p.id === 'dwyane-wade') || zeroAsPool.sort((a, b) => b.ovr - a.ovr)[0];
-const deepCutChamp = zeroAsPool.find((p) => p.id === 'darko-milicic') || zeroAsPool.sort((a, b) => a.ovr - b.ovr)[0];
-const obR = computePlayerRarity(obviousChamp, zeroAsPool);
-const dcR = computePlayerRarity(deepCutChamp, zeroAsPool);
-assert(dcR.multiplier > obR.multiplier, `Deep cut ${deepCutChamp.name} (${dcR.multiplier}x) must beat obvious ${obviousChamp.name} (${obR.multiplier}x)`);
-const evalHit = evaluateDeepCutAnswer(zeroAsPrompt, deepCutChamp.id, []);
-assert.equal(evalHit.valid, true);
-assert(evalHit.bestDeepCut && evalHit.bestDeepCut.multiplier >= 14, 'Expected valid rarest deep cut');
-console.log(`✓ Solo modes verified (Daily $15 Cap: ${dailySim.wins}-${dailySim.losses}, Top ${dailySim.topPct}%; Deep Cut: ${deepCutChamp.name} ${dcR.multiplier}x vs ${obviousChamp.name} ${obR.multiplier}x).`);
+const apgPool = ALL_NBA_DIRECTORY.filter((p) => apgPrompt.matches(p));
+const obviousPg = apgPool.find((p) => p.name === 'Magic Johnson') || apgPool[0];
+const obscurePg = [...apgPool].sort((a, b) => (a.curated ? 1 : 0) - (b.curated ? 1 : 0) || (a.ppg ?? 0) - (b.ppg ?? 0))[0];
+const obR = computePlayerRarity(obviousPg, apgPool);
+const dcR = computePlayerRarity(obscurePg, apgPool);
+assert(dcR.points > obR.points, `Deep cut ${obscurePg.name} (${dcR.points} pts) must beat obvious ${obviousPg.name} (${obR.points} pts)`);
+assert(dcR.multiplier > obR.multiplier, `Deep cut ${obscurePg.name} (${dcR.multiplier}x) must beat obvious ${obviousPg.name} (${obR.multiplier}x)`);
+console.log(`✓ Solo modes verified (${ALL_NBA_DIRECTORY.length} players, Daniss Jenkins searchable + mismatch feedback, ${obscurePg.name} ${dcR.points}pts/${dcR.multiplier}x vs ${obviousPg.name} ${obR.points}pts/${obR.multiplier}x).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

@@ -1,17 +1,16 @@
 // Shared Solo Challenges Engine for HoopDuel:
-//   1. Deep Cut 7 (Krillion-style 7-prompt rarity recall)
+//   1. Deep Cut 7 (5,203-player full NBA history open-recall rarity challenge)
 //   2. Daily $15 Salary Cap Challenge (deterministic 5x5 board + 82-game season sim + percentile)
 
 import {
   PLAYERS,
-  INTERNATIONAL_IDS,
-  SNIPER_IDS,
-  DUNKER_IDS,
   hashDateSeed,
   mulberry32,
   seededShuffle,
   buildDailySalaryCapBoard,
+  getTeamInfo,
 } from './players.js';
+import { ALL_PLAYERS_RAW } from './allPlayers.js';
 import {
   createEmptyRoster,
   optimizeRosterPositions,
@@ -33,234 +32,424 @@ export function getDailyChallengeNumber(dateKey = getTodayDateKey()) {
 }
 
 export function parseHeightInches(h = '') {
-  const m = String(h).match(/(\d+)'\s*(\d+)/);
-  if (!m) return 78;
+  const m = String(h).match(/(\d+)['-]\s*(\d+)/);
+  if (!m) return 0;
   return Number(m[1]) * 12 + Number(m[2]);
 }
 
+function formatHeight(inches) {
+  if (!inches || inches <= 0) return 'Unknown height';
+  return `${Math.floor(inches / 12)}'${inches % 12}"`;
+}
+
+// Build complete 5,203-player directory enriched with curated PLAYERS metadata (nicknames, awards, colors)
+const CURATED_BY_NBA_ID = new Map();
+for (const p of PLAYERS) {
+  if (p.nbaId) CURATED_BY_NBA_ID.set(Number(p.nbaId), p);
+}
+
+export const ALL_NBA_DIRECTORY = ALL_PLAYERS_RAW.map((row) => {
+  const [
+    nbaId, name, team, jersey, pos, heightInches, country, college,
+    draftYear, draftRound, draftPick, ppg, rpg, apg, fromYear, toYear, activeFlag,
+  ] = row;
+  const curated = CURATED_BY_NBA_ID.get(Number(nbaId)) || null;
+  const teamInfo = getTeamInfo(team);
+  const displayPos = pos || curated?.primaryPos || '—';
+  const hi = heightInches || (curated?.stats?.height ? parseHeightInches(curated.stats.height) : null);
+
+  return {
+    id: `nba_${nbaId}`,
+    nbaId,
+    name,
+    nickname: curated?.nickname || '',
+    searchKey: `${name} ${curated?.nickname || ''}`.toLowerCase(),
+    team: team || curated?.team || 'NBA',
+    teamColor: curated?.teamColor || teamInfo.color || '#334155',
+    secondaryColor: curated?.secondaryColor || teamInfo.accent || '#F59E0B',
+    jersey: jersey || curated?.jersey || '',
+    pos: displayPos,
+    primaryPos: curated?.primaryPos || displayPos.split('-')[0] || 'G',
+    heightInches: hi,
+    heightDisplay: formatHeight(hi),
+    country: country || 'USA',
+    college: college || '',
+    draftYear: draftYear ?? null,
+    draftRound: draftRound ?? null,
+    draftPick: draftPick ?? null,
+    ppg: ppg ?? curated?.stats?.ppg ?? null,
+    rpg: rpg ?? curated?.stats?.rpg ?? null,
+    apg: apg ?? curated?.stats?.apg ?? null,
+    fromYear: fromYear ?? null,
+    toYear: toYear ?? null,
+    active: Boolean(activeFlag),
+    curated: Boolean(curated),
+    ovr: curated?.ovr ?? null,
+    tier: curated?.tier ?? null,
+    rings: curated?.stats?.rings ?? 0,
+    allStars: curated?.stats?.allStars ?? 0,
+    mvps: curated?.stats?.mvps ?? 0,
+    dpoys: curated?.stats?.dpoys ?? 0,
+  };
+});
+
+const DIRECTORY_BY_ID = new Map(ALL_NBA_DIRECTORY.map((p) => [p.id, p]));
+
+function getPopularityWeight(p) {
+  let w = 2;
+  if (p.curated) {
+    w += 40;
+    w += (p.mvps || 0) * 180;
+    w += (p.allStars || 0) * 26;
+    w += (p.rings || 0) * 24;
+    w += (p.dpoys || 0) * 28;
+    if (p.tier === 'S') w += 260;
+    else if (p.tier === 'A') w += 85;
+    else if (p.tier === 'B') w += 24;
+  }
+  const ppg = p.ppg ?? 0;
+  const rpg = p.rpg ?? 0;
+  const apg = p.apg ?? 0;
+  w += Math.pow(Math.max(0, ppg), 1.45) * 1.1;
+  w += rpg * 2.2 + apg * 3.0;
+
+  if (p.draftPick === 1) w += 65;
+  else if (p.draftPick && p.draftPick <= 5) w += 28;
+  else if (p.draftPick && p.draftPick <= 14) w += 10;
+
+  const years = p.fromYear && p.toYear ? Math.max(1, p.toYear - p.fromYear + 1) : 1;
+  w += years * 2.5;
+  if (p.active) w += 12;
+  if (p.toYear && p.toYear >= 2015) w += 6;
+  return w;
+}
+
+// Fast open-recall search across ALL 5,203 historical & active NBA players (never filters out wrong answers!)
+export function searchAllPlayers(query, excludeIds = [], limit = 10) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const excluded = new Set(excludeIds);
+  const scored = [];
+  for (const p of ALL_NBA_DIRECTORY) {
+    if (excluded.has(p.id)) continue;
+    const nameLower = p.name.toLowerCase();
+    const parts = nameLower.split(/\s+/);
+    let rank = -1;
+    if (nameLower === q) rank = 0;
+    else if (nameLower.startsWith(q)) rank = 1;
+    else if (parts.some((part) => part.startsWith(q))) rank = 2;
+    else if (nameLower.includes(q)) rank = 3;
+    else if (p.nickname && p.nickname.toLowerCase().includes(q)) rank = 4;
+    if (rank === -1) continue;
+    scored.push({ p, rank, pop: getPopularityWeight(p) });
+  }
+  scored.sort((a, b) => a.rank - b.rank || b.pop - a.pop);
+  return scored.slice(0, limit).map((x) => x.p);
+}
+
+const fmtStat = (v, label) => (v !== null && v !== undefined ? `${v} ${label}` : `no recorded ${label}`);
+const fmtDraft = (p) =>
+  p.draftYear && p.draftPick
+    ? `drafted #${p.draftPick} overall (Rd ${p.draftRound || '?'}) in ${p.draftYear}`
+    : 'undrafted';
+
 export const DEEP_CUT_PROMPTS = [
   {
-    id: 'zero-all-star',
-    category: 'accolades',
-    title: '0x All-Star',
-    subtitle: 'Name a player who never made an All-Star Game',
-    badge: 'No All-Stars',
-    matches: (p) => (p.stats?.allStars ?? 0) === 0,
+    id: 'apg-6',
+    category: 'stats',
+    title: '6+ APG',
+    subtitle: 'Averaged at least 6.0 assists per game (career, or current season for active players)',
+    badge: 'Playmaker',
+    matches: (p) => p.apg !== null && p.apg >= 6.0,
+    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.apg, 'APG')} (need 6.0+ APG).`,
   },
   {
-    id: 'ring-zero-mvp',
-    category: 'chips',
-    title: 'Champion, 0x MVP',
-    subtitle: 'Won at least 1 ring, never won league MVP',
-    badge: 'Title Winner',
-    matches: (p) => (p.stats?.rings ?? 0) >= 1 && (p.stats?.mvps ?? 0) === 0,
+    id: 'ppg-20',
+    category: 'stats',
+    title: '20+ PPG Scorer',
+    subtitle: 'Averaged at least 20.0 points per game',
+    badge: 'Bucket Getter',
+    matches: (p) => p.ppg !== null && p.ppg >= 20.0,
+    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.ppg, 'PPG')} (need 20.0+ PPG).`,
   },
   {
-    id: 'multi-ring',
-    category: 'chips',
-    title: '2+ Championship Rings',
-    subtitle: 'Name a multiple-time champion',
-    badge: '2+ Rings',
-    matches: (p) => (p.stats?.rings ?? 0) >= 2,
+    id: 'ppg-15-19',
+    category: 'stats',
+    title: '15.0 – 19.9 PPG',
+    subtitle: 'Solid scorer right between 15.0 and 19.9 PPG',
+    badge: 'Scoring Range',
+    matches: (p) => p.ppg !== null && p.ppg >= 15.0 && p.ppg < 20.0,
+    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.ppg, 'PPG')} (need 15.0–19.9 PPG).`,
   },
   {
-    id: 'zero-rings-star',
-    category: 'chips',
-    title: 'Ringless Legend (20+ PPG)',
-    subtitle: 'Career 20+ PPG scorer with 0 rings',
-    badge: 'No Ring • 20+ PPG',
-    matches: (p) => (p.stats?.rings ?? 0) === 0 && (p.stats?.ppg ?? 0) >= 20,
+    id: 'rpg-9',
+    category: 'stats',
+    title: '9+ RPG Rebounder',
+    subtitle: 'Averaged at least 9.0 rebounds per game',
+    badge: 'Glass Cleaner',
+    matches: (p) => p.rpg !== null && p.rpg >= 9.0,
+    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.rpg, 'RPG')} (need 9.0+ RPG).`,
   },
   {
-    id: 'draft-second-round',
+    id: 'ppg-under-5',
+    category: 'stats',
+    title: 'Under 5.0 PPG Role Player',
+    subtitle: 'Averaged fewer than 5.0 points per game (above 0.0)',
+    badge: 'Deep Bench',
+    matches: (p) => p.ppg !== null && p.ppg > 0 && p.ppg < 5.0,
+    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.ppg, 'PPG')} (need 0.1–4.9 PPG).`,
+  },
+  {
+    id: 'undrafted',
     category: 'draft',
-    title: 'Late / Non-Lottery Pick (#15+)',
-    subtitle: 'Drafted 15th overall or later (or undrafted)',
-    badge: 'Steal',
-    matches: (p) => (p.stats?.draftPick ?? 0) === 0 || p.stats.draftPick >= 15,
+    title: 'Undrafted Player',
+    subtitle: 'Name any player who went undrafted',
+    badge: 'Undrafted',
+    matches: (p) => !p.draftYear || !p.draftPick,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need an undrafted player).`,
   },
   {
-    id: 'lottery-miss-allstar',
+    id: 'second-round',
     category: 'draft',
-    title: 'Top 5 Overall Pick',
-    subtitle: 'Drafted inside the top 5 of their class',
+    title: '2nd Round Draft Pick',
+    subtitle: 'Selected in Round 2 of the Draft',
+    badge: '2nd Rounder',
+    matches: (p) => p.draftRound === 2,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need a Round 2 pick).`,
+  },
+  {
+    id: 'pick-1',
+    category: 'draft',
+    title: '#1 Overall Pick',
+    subtitle: 'Selected 1st overall in any NBA Draft',
+    badge: 'Top Pick',
+    matches: (p) => p.draftPick === 1,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need a #1 overall pick).`,
+  },
+  {
+    id: 'top-5-pick',
+    category: 'draft',
+    title: 'Top 5 Draft Pick',
+    subtitle: 'Selected between #1 and #5 overall',
     badge: 'Top 5 Pick',
-    matches: (p) => (p.stats?.draftPick ?? 99) >= 1 && p.stats.draftPick <= 5,
+    matches: (p) => p.draftPick !== null && p.draftPick >= 1 && p.draftPick <= 5,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need picks #1–#5).`,
+  },
+  {
+    id: 'late-first',
+    category: 'draft',
+    title: 'Late 1st Round (#20–#30)',
+    subtitle: 'Drafted in Round 1 at pick #20 or later',
+    badge: 'Late 1st',
+    matches: (p) => p.draftRound === 1 && p.draftPick !== null && p.draftPick >= 20,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need Rd 1, pick #20+).`,
+  },
+  {
+    id: 'draft-1990s',
+    category: 'draft',
+    title: 'Drafted in the 1990s',
+    subtitle: 'Drafted between 1990 and 1999',
+    badge: '90s Draft',
+    matches: (p) => p.draftYear !== null && p.draftYear >= 1990 && p.draftYear <= 1999,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 1990–1999).`,
   },
   {
     id: 'draft-2000s',
     category: 'draft',
-    title: 'Drafted 2000–2009',
-    subtitle: 'Entered the league in the 2000s decade',
-    badge: '2000s Class',
-    matches: (p) => (p.stats?.draftYear ?? 0) >= 2000 && p.stats.draftYear <= 2009,
+    title: 'Drafted in the 2000s',
+    subtitle: 'Drafted between 2000 and 2009',
+    badge: '2000s Draft',
+    matches: (p) => p.draftYear !== null && p.draftYear >= 2000 && p.draftYear <= 2009,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 2000–2009).`,
   },
   {
     id: 'draft-2010s',
     category: 'draft',
-    title: 'Drafted 2010–2019',
-    subtitle: 'Entered the league in the 2010s decade',
-    badge: '2010s Class',
-    matches: (p) => (p.stats?.draftYear ?? 0) >= 2010 && p.stats.draftYear <= 2019,
+    title: 'Drafted in the 2010s',
+    subtitle: 'Drafted between 2010 and 2019',
+    badge: '2010s Draft',
+    matches: (p) => p.draftYear !== null && p.draftYear >= 2010 && p.draftYear <= 2019,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 2010–2019).`,
   },
   {
-    id: 'draft-90s',
+    id: 'draft-2020s',
     category: 'draft',
-    title: 'Drafted in the 1990s',
-    subtitle: 'Entered the league between 1990 and 1999',
-    badge: '90s Class',
-    matches: (p) => (p.stats?.draftYear ?? 0) >= 1990 && p.stats.draftYear <= 1999,
+    title: 'Drafted in the 2020s',
+    subtitle: 'Drafted in 2020 or later',
+    badge: '2020s Draft',
+    matches: (p) => p.draftYear !== null && p.draftYear >= 2020,
+    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 2020+).`,
   },
   {
-    id: 'height-short',
+    id: 'seven-footer',
     category: 'size',
-    title: "6'3\" or Shorter",
-    subtitle: 'Undersized guard who made it in the league',
+    title: "7-Footer (7'0\"+)",
+    subtitle: "Listed at 7'0\" or taller",
+    badge: '7-Footer',
+    matches: (p) => p.heightInches !== null && p.heightInches >= 84,
+    explainMismatch: (p) => `${p.name} is listed at ${p.heightDisplay} (need 7'0" or taller).`,
+  },
+  {
+    id: 'short-guard',
+    category: 'size',
+    title: "6'1\" or Shorter",
+    subtitle: "Listed at 6'1\" or under",
     badge: 'Small Guard',
-    matches: (p) => parseHeightInches(p.stats?.height) <= 75,
+    matches: (p) => p.heightInches !== null && p.heightInches > 0 && p.heightInches <= 73,
+    explainMismatch: (p) => `${p.name} is listed at ${p.heightDisplay} (need 6'1" or shorter).`,
   },
   {
-    id: 'height-seven-footer',
-    category: 'size',
-    title: "6'11\" or Taller",
-    subtitle: 'True big man or unicorn seven-footer',
+    id: 'pos-center',
+    category: 'pos',
+    title: 'Center (C)',
+    subtitle: 'Listed with Center eligibility (C)',
     badge: 'Big Man',
-    matches: (p) => parseHeightInches(p.stats?.height) >= 83,
+    matches: (p) => String(p.pos || '').includes('C'),
+    explainMismatch: (p) => `${p.name} is listed as ${p.pos || 'unknown'} (need C).`,
+  },
+  {
+    id: 'pos-forward',
+    category: 'pos',
+    title: 'Forward (F)',
+    subtitle: 'Listed with Forward eligibility (F)',
+    badge: 'Forward',
+    matches: (p) => String(p.pos || '').includes('F'),
+    explainMismatch: (p) => `${p.name} is listed as ${p.pos || 'unknown'} (need F).`,
+  },
+  {
+    id: 'pos-guard',
+    category: 'pos',
+    title: 'Guard (G)',
+    subtitle: 'Listed with Guard eligibility (G)',
+    badge: 'Guard',
+    matches: (p) => String(p.pos || '').includes('G'),
+    explainMismatch: (p) => `${p.name} is listed as ${p.pos || 'unknown'} (need G).`,
   },
   {
     id: 'international',
     category: 'origin',
-    title: 'International Star',
-    subtitle: 'Born or raised outside the mainland US',
+    title: 'International (Non-USA)',
+    subtitle: 'Country listed as outside the United States',
     badge: 'Global Hoops',
-    matches: (p) => INTERNATIONAL_IDS.has(p.id),
+    matches: (p) => Boolean(p.country && p.country !== 'USA'),
+    explainMismatch: (p) => `${p.name}'s listed country is ${p.country || 'USA'} (need non-USA).`,
   },
   {
-    id: 'sniper-club',
-    category: 'style',
-    title: 'Elite Shooter / Spacer',
-    subtitle: 'Known as a lethal floor-spacer or 3-point sniper',
-    badge: 'Splash',
-    matches: (p) => SNIPER_IDS.has(p.id),
+    id: 'canada',
+    category: 'origin',
+    title: 'Canadian Hooper',
+    subtitle: 'Listed country: Canada',
+    badge: 'Canada',
+    matches: (p) => p.country === 'Canada',
+    explainMismatch: (p) => `${p.name}'s listed country is ${p.country || 'unknown'} (need Canada).`,
   },
   {
-    id: 'high-flyer',
-    category: 'style',
-    title: 'High-Flyer / Dunk Artist',
-    subtitle: 'Above-the-rim finisher or Dunk Contest icon',
-    badge: 'Rim Rocker',
-    matches: (p) => DUNKER_IDS.has(p.id),
+    id: 'france',
+    category: 'origin',
+    title: 'French Hooper',
+    subtitle: 'Listed country: France',
+    badge: 'France',
+    matches: (p) => p.country === 'France',
+    explainMismatch: (p) => `${p.name}'s listed country is ${p.country || 'unknown'} (need France).`,
   },
   {
-    id: 'lockdown-def',
-    category: 'style',
-    title: 'Lockdown Defender (88+ DEF)',
-    subtitle: 'Elite perimeter stopper or rim protector',
-    badge: 'All-Defense',
-    matches: (p) => (p.ratings?.defense ?? 0) >= 88,
+    id: 'college-duke',
+    category: 'college',
+    title: 'Duke Blue Devil',
+    subtitle: 'Attended Duke University',
+    badge: 'College',
+    matches: (p) => p.college === 'Duke',
+    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need Duke).`,
   },
   {
-    id: 'floor-general',
-    category: 'stats',
-    title: '6+ Career APG',
-    subtitle: 'Playmaker averaging at least 6.0 assists per game',
-    badge: 'Playmaker',
-    matches: (p) => (p.stats?.apg ?? 0) >= 6.0,
+    id: 'college-kentucky',
+    category: 'college',
+    title: 'Kentucky Wildcat',
+    subtitle: 'Attended the University of Kentucky',
+    badge: 'College',
+    matches: (p) => p.college === 'Kentucky',
+    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need Kentucky).`,
   },
   {
-    id: 'glass-cleaner',
-    category: 'stats',
-    title: '9+ Career RPG',
-    subtitle: 'Dominant rebounder averaging 9.0+ boards',
-    badge: 'Rebounder',
-    matches: (p) => (p.stats?.rpg ?? 0) >= 9.0,
+    id: 'college-unc',
+    category: 'college',
+    title: 'North Carolina Tar Heel',
+    subtitle: 'Attended UNC Chapel Hill',
+    badge: 'College',
+    matches: (p) => p.college === 'North Carolina',
+    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need North Carolina).`,
   },
   {
-    id: 'bucket-getter',
-    category: 'stats',
-    title: '22+ Career PPG',
-    subtitle: 'High-volume bucket getter (22.0+ PPG career)',
-    badge: 'Scorer',
-    matches: (p) => (p.stats?.ppg ?? 0) >= 22.0,
+    id: 'college-ucla',
+    category: 'college',
+    title: 'UCLA Bruin',
+    subtitle: 'Attended UCLA',
+    badge: 'College',
+    matches: (p) => p.college === 'UCLA',
+    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need UCLA).`,
   },
   {
-    id: 'west-guard',
-    category: 'pos',
-    title: 'Point Guard (PG)',
-    subtitle: 'Name any natural point guard in the pool',
-    badge: 'PG Spot',
-    matches: (p) => p.primaryPos === 'PG',
+    id: 'college-kansas',
+    category: 'college',
+    title: 'Kansas Jayhawk',
+    subtitle: 'Attended the University of Kansas',
+    badge: 'College',
+    matches: (p) => p.college === 'Kansas',
+    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need Kansas).`,
   },
   {
-    id: 'wing-scorer',
-    category: 'pos',
-    title: 'Small Forward (SF)',
-    subtitle: 'Name any primary small forward in the pool',
-    badge: 'SF Spot',
-    matches: (p) => p.primaryPos === 'SF',
-  },
-  {
-    id: 'power-forward',
-    category: 'pos',
-    title: 'Power Forward (PF)',
-    subtitle: 'Name any primary power forward in the pool',
-    badge: 'PF Spot',
-    matches: (p) => p.primaryPos === 'PF',
-  },
-  {
-    id: 'five-allstar-no-ring',
-    category: 'accolades',
-    title: '3+ All-Stars, 0 Rings',
-    subtitle: 'Multi-time All-Star still hunting a championship',
-    badge: 'Ringless Star',
-    matches: (p) => (p.stats?.allStars ?? 0) >= 3 && (p.stats?.rings ?? 0) === 0,
-  },
-  {
-    id: 'dpoy-or-mvp',
-    category: 'accolades',
-    title: 'MVP or DPOY Winner',
-    subtitle: 'Won at least one league MVP or DPOY trophy',
-    badge: 'Hardware',
-    matches: (p) => (p.stats?.mvps ?? 0) >= 1 || (p.stats?.dpoys ?? 0) >= 1,
-  },
-  {
-    id: 'one-to-two-allstar',
-    category: 'accolades',
-    title: '1–3x All-Star',
-    subtitle: 'Made between 1 and 3 All-Star Games total',
-    badge: 'Cult Star',
-    matches: (p) => (p.stats?.allStars ?? 0) >= 1 && p.stats.allStars <= 3,
-  },
-  {
-    id: 'legends-era',
+    id: 'active-2026',
     category: 'era',
-    title: '80s / 90s Icon',
-    subtitle: 'Played in the classic 1980s or 1990s era',
-    badge: 'Classic Era',
-    matches: (p) => p.eras.includes('legends'),
+    title: 'Active Player (2025–26)',
+    subtitle: 'Currently on an active roster this season',
+    badge: 'Active Now',
+    matches: (p) => Boolean(p.active),
+    explainMismatch: (p) => `${p.name} is not active in 2025–26 (played ${p.fromYear || '?'}–${p.toYear || '?'}).`,
   },
   {
-    id: 'current-era',
+    id: 'vet-15-seasons',
     category: 'era',
-    title: 'Modern / Current Era',
-    subtitle: 'Active star or recent modern-era hooper',
-    badge: 'Modern Era',
-    matches: (p) => p.eras.includes('current'),
+    title: '15+ Season Veteran',
+    subtitle: 'Played across at least 15 seasons',
+    badge: 'Ironman',
+    matches: (p) => p.fromYear !== null && p.toYear !== null && p.toYear - p.fromYear >= 14,
+    explainMismatch: (p) =>
+      `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'} (${
+        p.fromYear && p.toYear ? p.toYear - p.fromYear + 1 : '?'
+      } yrs, need 15+).`,
+  },
+  {
+    id: 'played-1990s',
+    category: 'era',
+    title: 'Played in the 1990s',
+    subtitle: 'Active during at least one season between 1990 and 1999',
+    badge: '90s Era',
+    matches: (p) => p.fromYear !== null && p.toYear !== null && p.fromYear <= 1999 && p.toYear >= 1990,
+    explainMismatch: (p) => `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'} (need overlap with 1990–99).`,
+  },
+  {
+    id: 'played-2000s',
+    category: 'era',
+    title: 'Played in the 2000s',
+    subtitle: 'Active during at least one season between 2000 and 2009',
+    badge: '2000s Era',
+    matches: (p) => p.fromYear !== null && p.toYear !== null && p.fromYear <= 2009 && p.toYear >= 2000,
+    explainMismatch: (p) => `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'} (need overlap with 2000–09).`,
   },
 ];
 
 export function getDeepCutRoundPrompts({ mode = 'daily', dateKey = getTodayDateKey(), seed = null } = {}) {
   const rng =
     mode === 'daily'
-      ? mulberry32(hashDateSeed(`deepcut:${dateKey}`))
+      ? mulberry32(hashDateSeed(`deepcut-v2:${dateKey}`))
       : mulberry32(seed ?? Math.floor(Math.random() * 1e9));
 
   const validPrompts = DEEP_CUT_PROMPTS.filter(
-    (pr) => PLAYERS.filter((p) => pr.matches(p)).length >= 8
+    (pr) => ALL_NBA_DIRECTORY.filter((p) => pr.matches(p)).length >= 20
   );
   const shuffled = seededShuffle(validPrompts, rng);
 
-  // Pick 7 distinct prompts, preferring diverse categories first
+  // Pick 7 distinct prompts, preferring 7 different categories
   const chosen = [];
   const usedCategories = new Set();
   for (const pr of shuffled) {
@@ -277,65 +466,58 @@ export function getDeepCutRoundPrompts({ mode = 'daily', dateKey = getTodayDateK
   return chosen;
 }
 
-function getPopularityWeight(player) {
-  const ovrFactor = Math.pow(Math.max(1, (player.ovr ?? 80) - 68), 1.65);
-  const accolades =
-    (player.stats?.mvps ?? 0) * 140 +
-    (player.stats?.rings ?? 0) * 28 +
-    (player.stats?.allStars ?? 0) * 18 +
-    (player.stats?.dpoys ?? 0) * 24;
-  const tierBonus =
-    player.tier === 'S' ? 220 :
-    player.tier === 'A' ? 65 :
-    player.tier === 'B' ? 18 : 6;
-  return ovrFactor + accolades + tierBonus;
-}
-
 export function computePlayerRarity(player, matchingPlayers) {
   const list = Array.isArray(matchingPlayers) && matchingPlayers.length > 0
     ? matchingPlayers
     : [player];
   const weights = list.map((p) => getPopularityWeight(p));
-  const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
   const myWeight = getPopularityWeight(player);
-  const rawPct = (myWeight / totalWeight) * 100;
+  const maxW = Math.max(...weights, 10);
+  const minW = Math.min(...weights, 1);
 
-  // Compute rank from rarest (0) to most obvious (1)
-  const rarerCount = weights.filter((w) => w < myWeight).length;
-  const rankFrac = list.length > 1 ? rarerCount / (list.length - 1) : 0; // 0 = rarest, 1 = most obvious
+  // Log-scaled fame score (0 = true deep cut / obscure player, 1 = household superstar)
+  // Keeps active role players like Daniss Jenkins in the rewarding "DEEP CUT" zone instead of punishing them against 1,000 1940s players!
+  const logMin = Math.log10(Math.max(1, minW));
+  const logMax = Math.log10(Math.max(logMin + 0.5, maxW));
+  const logMy = Math.log10(Math.max(1, myWeight));
+  const fameFrac = Math.max(0, Math.min(1, (logMy - logMin) / (logMax - logMin)));
 
-  // Exponential curve so true deep cuts feel HUGE (1.2x up to 22.0x)
-  const multiplier = Number((1.2 + Math.pow(1 - rankFrac, 1.55) * 20.8).toFixed(1));
-  const pickPct = Number(Math.max(0.2, Math.min(48, rawPct * 2.1)).toFixed(1));
+  // Intuitive 12–100 integer points (max 700 across 7 prompts)
+  const points = Math.round(12 + Math.pow(1 - fameFrac, 0.72) * 88);
+  // Exponential combo rarity multiplier (1.2x – 100.0x)
+  const multiplier = Number((1.2 + Math.pow(1 - fameFrac, 2.15) * 98.8).toFixed(1));
+  const pickPct = Number(Math.max(0.1, Math.min(45, (100 / multiplier) * 0.65)).toFixed(1));
 
   let rarityTier = 'OBVIOUS PICK';
   let rarityTone = 'amber';
-  if (multiplier >= 14.0) {
+  if (points >= 86) {
     rarityTier = 'MYTHIC DEEP CUT';
     rarityTone = 'violet';
-  } else if (multiplier >= 8.5) {
+  } else if (points >= 62) {
     rarityTier = 'DEEP CUT';
     rarityTone = 'emerald';
-  } else if (multiplier >= 4.5) {
+  } else if (points >= 38) {
     rarityTier = 'SOLID PULL';
     rarityTone = 'sky';
   }
 
-  return { multiplier, pickPct, rarityTier, rarityTone };
+  return { points, multiplier, pickPct, rarityTier, rarityTone };
 }
 
 export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
-  const matchingPlayers = PLAYERS.filter((p) => prompt.matches(p));
+  const matchingPlayers = ALL_NBA_DIRECTORY.filter((p) => prompt.matches(p));
   const sortedByRarity = [...matchingPlayers].sort(
     (a, b) => getPopularityWeight(a) - getPopularityWeight(b)
   );
+  // Pick a recognizable-enough deep cut or rarest example
   const bestCandidate = sortedByRarity[0] || null;
   const bestDeepCut = bestCandidate
     ? {
         id: bestCandidate.id,
         name: bestCandidate.name,
         team: bestCandidate.team,
-        primaryPos: bestCandidate.primaryPos,
+        pos: bestCandidate.pos,
+        years: bestCandidate.fromYear ? `${bestCandidate.fromYear}–${bestCandidate.toYear || ''}` : '',
         ...computePlayerRarity(bestCandidate, matchingPlayers),
       }
     : null;
@@ -345,6 +527,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
       valid: false,
       reason: 'Time expired — no answer locked in!',
       player: null,
+      points: 0,
       multiplier: 0,
       pickPct: 0,
       rarityTier: 'MISSED',
@@ -354,12 +537,13 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
     };
   }
 
-  const player = PLAYERS.find((p) => p.id === playerId);
+  const player = DIRECTORY_BY_ID.get(playerId) || null;
   if (!player) {
     return {
       valid: false,
-      reason: 'Player not found in database.',
+      reason: 'Player not found in directory.',
       player: null,
+      points: 0,
       multiplier: 0,
       pickPct: 0,
       rarityTier: 'INVALID',
@@ -374,6 +558,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
       valid: false,
       reason: `You already used ${player.name} in an earlier round!`,
       player,
+      points: 0,
       multiplier: 0,
       pickPct: 0,
       rarityTier: 'DUPLICATE',
@@ -384,13 +569,17 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
   }
 
   if (!prompt.matches(player)) {
+    const mismatchMsg = typeof prompt.explainMismatch === 'function'
+      ? prompt.explainMismatch(player)
+      : `${player.name} does not match "${prompt.title}".`;
     return {
       valid: false,
-      reason: `${player.name} does not match "${prompt.title}".`,
+      reason: mismatchMsg,
       player,
+      points: 0,
       multiplier: 0,
       pickPct: 0,
-      rarityTier: 'MISS',
+      rarityTier: 'INCORRECT',
       rarityTone: 'red',
       bestDeepCut,
       matchCount: matchingPlayers.length,
@@ -410,26 +599,27 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
 
 export function formatRarityOdds(totalMultiplier) {
   const n = Math.max(1, Math.round(totalMultiplier));
+  if (n >= 1_000_000_000) return `1 in ${(n / 1_000_000_000).toFixed(2)}B`;
   if (n >= 1_000_000) return `1 in ${(n / 1_000_000).toFixed(2)}M`;
   return `1 in ${n.toLocaleString('en-US')}`;
 }
 
-export function getDeepCutRank(totalMultiplier, hits) {
+export function getDeepCutRank(totalPoints, hits) {
   if (hits === 0) return { label: 'Airball', tone: 'red' };
-  if (totalMultiplier >= 1_000_000) return { label: '1-in-a-Million Legend', tone: 'violet' };
-  if (totalMultiplier >= 150_000) return { label: 'Deep Cut Demon', tone: 'emerald' };
-  if (totalMultiplier >= 15_000) return { label: 'Ball Knower', tone: 'sky' };
-  if (totalMultiplier >= 1_200) return { label: 'League Pass Watcher', tone: 'amber' };
+  if (totalPoints >= 600) return { label: '1-in-a-Million Historian', tone: 'violet' };
+  if (totalPoints >= 480) return { label: 'Deep Cut Demon', tone: 'emerald' };
+  if (totalPoints >= 340) return { label: 'Ball Knower', tone: 'sky' };
+  if (totalPoints >= 180) return { label: 'League Pass Watcher', tone: 'amber' };
   return { label: 'Casual Fan', tone: 'slate' };
 }
 
-export function buildDeepCutShareText({ mode, challengeNum, results, totalMultiplier }) {
+export function buildDeepCutShareText({ mode, challengeNum, results, totalPoints, totalMultiplier }) {
   const squares = results
     .map((r) => {
       if (!r.valid) return '🟥';
-      if (r.multiplier >= 14) return '🟪';
-      if (r.multiplier >= 8.5) return '🟩';
-      if (r.multiplier >= 4.5) return '🟦';
+      if (r.points >= 90) return '🟪';
+      if (r.points >= 70) return '🟩';
+      if (r.points >= 40) return '🟦';
       return '🟨';
     })
     .join('');
@@ -440,7 +630,7 @@ export function buildDeepCutShareText({ mode, challengeNum, results, totalMultip
   return [
     header,
     `${squares} (${hits}/7)`,
-    `Rarity: ${formatRarityOdds(totalMultiplier)}`,
+    `Score: ${totalPoints}/700 pts • Combo: ${hits > 0 ? formatRarityOdds(totalMultiplier) : '—'}`,
     'Play at HoopDuel',
   ].join('\n');
 }
@@ -463,7 +653,6 @@ export function simulateDailyCapSeason(selectedPlayers, boardTiers, dateKey = ge
   const keyIds = selectedPlayers.map((p) => p.id).sort().join(',');
   const rng = mulberry32(hashDateSeed(`dailycap:${dateKey}:${keyIds}`));
 
-  // Realistic 82-game win projection centered around teamOvr (~87 = ~49W, ~93 = ~66W, ~96 = ~74W)
   const expectedWins = 49 + (metrics.teamOvr - 87) * 2.55 + (metrics.chemistry - 84) * 0.25 - metrics.oopCount * 2.8;
   const noise = (rng() - 0.5) * 8;
   const wins = Math.max(22, Math.min(77, Math.round(expectedWins + noise)));
@@ -498,7 +687,6 @@ export function simulateDailyCapSeason(selectedPlayers, boardTiers, dateKey = ge
     else playoffResult = '1st Round';
   }
 
-  // Compute percentile against 120 legal <= $15 benchmark lineups on THIS exact daily board
   const flatByCost = (boardTiers || []).map((t) => ({ cost: t.cost, players: t.players }));
   let worseOrEqual = 0;
   const sampleCount = 120;
@@ -531,7 +719,6 @@ export function simulateDailyCapSeason(selectedPlayers, boardTiers, dateKey = ge
   const percentile = Math.max(1, Math.min(99, Math.round((worseOrEqual / sampleCount) * 100)));
   const topPct = Math.max(1, 100 - percentile);
 
-  // Pick season MVP
   const sortedStars = [...selectedPlayers].sort(
     (a, b) => ((b.ovr ?? 80) + (b.ratings?.clutch ?? 80) * 0.2) - ((a.ovr ?? 80) + (a.ratings?.clutch ?? 80) * 0.2)
   );

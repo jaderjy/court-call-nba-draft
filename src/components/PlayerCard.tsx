@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { HelpCircle, Sparkles, Trophy, Award, ShieldQuestion } from 'lucide-react';
 import { PublicPlayer } from '../types';
+import { useAvatarMode } from '../utils/avatarPrefs';
 
 function getInitials(name = 'NBA') {
   return name
@@ -20,6 +21,7 @@ export function PlayerAvatar({
   size?: 'xs' | 'sm' | 'md' | 'lg';
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [avatarMode] = useAvatarMode();
 
   useEffect(() => {
     setImgFailed(false);
@@ -40,7 +42,7 @@ export function PlayerAvatar({
     ? `https://cdn.nba.com/headshots/nba/latest/1040x760/${player.nbaId}.png`
     : null;
 
-  if (headshotUrl && !imgFailed) {
+  if (avatarMode === 'headshots' && headshotUrl && !imgFailed) {
     return (
       <div
         className={`relative shrink-0 overflow-hidden rounded-xl border border-white/15 bg-gradient-to-b from-slate-800/90 to-slate-950 ${sizeClass}`}
@@ -48,7 +50,7 @@ export function PlayerAvatar({
       >
         <img
           src={headshotUrl}
-          alt={player.name || 'NBA Player'}
+          alt={player.name || 'Basketball Player'}
           className="h-full w-full object-cover object-top"
           onError={() => setImgFailed(true)}
           loading="lazy"
@@ -57,26 +59,65 @@ export function PlayerAvatar({
     );
   }
 
-  // Stylized fallback jersey/avatar (zero broken icons ever)
+  // Crisp custom SVG basketball jersey (ad-network safe & zero broken images)
+  const jerseyNum = player.jersey || getInitials(player.name).slice(0, 2);
+  const teamCode = (player.team || 'HD').slice(0, 3);
+  const isTiny = size === 'xs' || size === 'sm';
   return (
     <div
-      className={`relative flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-white/20 font-display font-bold text-white shadow-inner ${sizeClass}`}
-      style={{
-        background: `linear-gradient(145deg, ${bg}, #0B1120 88%)`,
-      }}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-gradient-to-b from-slate-900 to-slate-950 shadow-inner ${sizeClass}`}
+      style={{ boxShadow: `inset 0 -12px 24px ${bg}44` }}
+      title={player.name || 'Player'}
     >
-      <div
-        className="absolute inset-x-0 top-0 h-1"
-        style={{ backgroundColor: accent }}
-      />
-      <span className="font-mono-num leading-none opacity-95">
-        {player.jersey ? `#${player.jersey}` : getInitials(player.name)}
-      </span>
-      {size !== 'xs' && size !== 'sm' && (
-        <span className="mt-0.5 text-[10px] tracking-widest text-white/75">
-          {player.team || 'NBA'}
-        </span>
-      )}
+      <svg viewBox="0 0 100 100" className="h-full w-full p-0.5" aria-hidden="true">
+        {/* Jersey silhouette */}
+        <path
+          d="M22,12 L34,12 C36,24 42,29 50,29 C58,29 64,24 66,12 L78,12 L84,32 C76,34 74,40 74,48 L74,90 L26,90 L26,48 C26,40 24,34 16,32 Z"
+          fill={bg}
+          stroke={accent}
+          strokeWidth="3.5"
+          strokeLinejoin="round"
+        />
+        {/* Side accent stripes */}
+        <rect x="27" y="45" width="4.5" height="43" fill={accent} opacity="0.85" />
+        <rect x="68.5" y="45" width="4.5" height="43" fill={accent} opacity="0.85" />
+        {/* V-neck trim */}
+        <path
+          d="M34,12 C36,24 42,29 50,29 C58,29 64,24 66,12"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2"
+          opacity="0.7"
+        />
+        {/* Team abbr */}
+        {!isTiny && (
+          <text
+            x="50"
+            y="45"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fillOpacity="0.88"
+            fontSize="12"
+            fontWeight="800"
+            fontFamily="Oswald, sans-serif"
+            letterSpacing="1"
+          >
+            {teamCode}
+          </text>
+        )}
+        {/* Jersey number */}
+        <text
+          x="50"
+          y={isTiny ? '66' : '74'}
+          textAnchor="middle"
+          fill="#FFFFFF"
+          fontSize={isTiny ? '34' : '30'}
+          fontWeight="800"
+          fontFamily="JetBrains Mono, monospace"
+        >
+          {jerseyNum}
+        </text>
+      </svg>
     </div>
   );
 }

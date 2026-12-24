@@ -11,9 +11,25 @@ import { RosterBoard } from './components/RosterBoard';
 import { RevealCeremony } from './components/RevealCeremony';
 import { ShowdownScreen } from './components/ShowdownScreen';
 import { ReactionOverlay } from './components/ReactionOverlay';
+import { DeepCutGame } from './components/DeepCutGame';
+import { DailyCapGame } from './components/DailyCapGame';
+import { LegalFooter, LegalPage } from './components/LegalFooter';
+
+type SoloView = 'home' | 'deep-cut' | 'daily-cap' | 'privacy' | 'terms';
+
+function getInitialSoloView(): SoloView {
+  if (typeof window === 'undefined') return 'home';
+  const p = window.location.pathname;
+  if (p === '/privacy') return 'privacy';
+  if (p === '/terms') return 'terms';
+  if (p === '/deep-cut') return 'deep-cut';
+  if (p === '/daily') return 'daily-cap';
+  return 'home';
+}
 
 export default function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
+  const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'gold' | 'red' | 'emerald' } | null>(null);
@@ -187,14 +203,27 @@ export default function App() {
     setRoom(res.state);
   };
 
+  const navigateSolo = (view: SoloView) => {
+    setSoloView(view);
+    const pathMap: Record<SoloView, string> = {
+      home: '/',
+      'deep-cut': '/deep-cut',
+      'daily-cap': '/daily',
+      privacy: '/privacy',
+      terms: '/terms',
+    };
+    window.history.replaceState({}, '', pathMap[view]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleLeave = async () => {
-    await emitAck('room:leave');
-    setRoom(null);
-    setError(null);
-    setMyVote(null);
-    if (window.location.search.includes('room=')) {
-      window.history.replaceState({}, '', window.location.pathname);
+    if (room) {
+      await emitAck('room:leave');
+      setRoom(null);
+      setError(null);
+      setMyVote(null);
     }
+    navigateSolo('home');
   };
 
   const callAction = async (event: string, payload: Record<string, unknown> = {}) => {
@@ -208,7 +237,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen text-slate-100">
-      <TopBar room={room} muted={muted} onToggleMute={toggleMute} onLeave={handleLeave} />
+      <TopBar
+        room={room}
+        muted={muted}
+        onToggleMute={toggleMute}
+        onLeave={handleLeave}
+        inSoloView={!room && soloView !== 'home'}
+      />
 
       {/* Live Toast */}
       {toast && (
@@ -229,14 +264,46 @@ export default function App() {
       )}
 
       {/* Phase Router */}
-      {!room && (
-        <HomeScreen
-          onCreateOnline={handleCreateOnline}
-          onCreateLocal={handleCreateLocal}
-          onJoinRoom={handleJoinRoom}
-          error={error}
-          busy={busy}
-        />
+      {!room && soloView === 'home' && (
+        <>
+          <HomeScreen
+            onCreateOnline={handleCreateOnline}
+            onCreateLocal={handleCreateLocal}
+            onJoinRoom={handleJoinRoom}
+            onOpenDeepCut={() => navigateSolo('deep-cut')}
+            onOpenDailyCap={() => navigateSolo('daily-cap')}
+            error={error}
+            busy={busy}
+          />
+          <LegalFooter
+            onOpenPrivacy={() => navigateSolo('privacy')}
+            onOpenTerms={() => navigateSolo('terms')}
+          />
+        </>
+      )}
+
+      {!room && soloView === 'deep-cut' && (
+        <>
+          <DeepCutGame onBackHome={() => navigateSolo('home')} />
+          <LegalFooter
+            onOpenPrivacy={() => navigateSolo('privacy')}
+            onOpenTerms={() => navigateSolo('terms')}
+          />
+        </>
+      )}
+
+      {!room && soloView === 'daily-cap' && (
+        <>
+          <DailyCapGame onBackHome={() => navigateSolo('home')} />
+          <LegalFooter
+            onOpenPrivacy={() => navigateSolo('privacy')}
+            onOpenTerms={() => navigateSolo('terms')}
+          />
+        </>
+      )}
+
+      {!room && (soloView === 'privacy' || soloView === 'terms') && (
+        <LegalPage kind={soloView} onBack={() => navigateSolo('home')} />
       )}
 
       {room?.phase === 'lobby' && (

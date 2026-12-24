@@ -13,13 +13,18 @@ import {
   Disc3,
   Calendar,
   Wallet,
+  Flame,
+  Zap,
 } from 'lucide-react';
 import { DraftMode, MODE_META } from '../types';
+import { getTodayDateKey } from '../../shared/soloEngine.js';
 
 interface HomeScreenProps {
   onCreateOnline: (name: string, defaultMode?: DraftMode) => Promise<void>;
   onCreateLocal: (name: string, defaultMode?: DraftMode) => Promise<void>;
   onJoinRoom: (code: string, name: string) => Promise<void>;
+  onOpenDeepCut: () => void;
+  onOpenDailyCap: () => void;
   error: string | null;
   busy: boolean;
 }
@@ -35,14 +40,41 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'random-team-snake': Shuffle,
 };
 
-export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, busy }: HomeScreenProps) {
+function getSavedStreak(key: string) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return { streak: 0, doneToday: false };
+    const parsed = JSON.parse(raw);
+    const today = getTodayDateKey();
+    return {
+      streak: parsed.streak || 0,
+      doneToday: parsed.lastPlayedDate === today,
+    };
+  } catch {
+    return { streak: 0, doneToday: false };
+  }
+}
+
+export function HomeScreen({
+  onCreateOnline,
+  onCreateLocal,
+  onJoinRoom,
+  onOpenDeepCut,
+  onOpenDailyCap,
+  error,
+  busy,
+}: HomeScreenProps) {
   const [name, setName] = useState(() => localStorage.getItem('cc_name') || '');
   const [joinCode, setJoinCode] = useState('');
+  const [deepCutMeta, setDeepCutMeta] = useState({ streak: 0, doneToday: false });
+  const [dailyCapMeta, setDailyCapMeta] = useState({ streak: 0, doneToday: false });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get('room');
     if (roomParam) setJoinCode(roomParam.toUpperCase().slice(0, 6));
+    setDeepCutMeta(getSavedStreak('hd_deepcut_v1'));
+    setDailyCapMeta(getSavedStreak('hd_dailycap_v1'));
   }, []);
 
   const persistName = (val: string) => {
@@ -54,29 +86,29 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
   const hasInviteCode = typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('room'));
 
   return (
-    <div className="arena-grid min-h-[calc(100vh-58px)] px-4 pb-16 pt-8 sm:pt-12">
+    <div className="arena-grid min-h-[calc(100vh-58px)] px-4 pb-14 pt-8 sm:pt-12">
       <div className="mx-auto max-w-6xl">
         {/* Hero */}
         <div className="mx-auto max-w-3xl text-center">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
             <Sparkles className="h-3.5 w-3.5" />
-            Live Auction Draft Night • 5-Man &amp; 7-Man Bench
+            1v1 Auction Drafts • Daily Trivia • 360+ Hoopers
           </div>
 
           <h1 className="font-display text-5xl font-bold uppercase leading-[0.95] tracking-tight text-white sm:text-7xl">
             Draft Blind. <span className="text-amber-400">Bid Bold.</span>
             <br />
-            Run The Court.
+            Win The Duel.
           </h1>
 
           <p className="mx-auto mt-4 max-w-2xl text-base text-slate-300 sm:text-lg">
-            Draft NBA legends, current stars, and sneaky trap picks in live head-to-head auctions with friends.
-            Manage your <span className="font-mono-num font-bold text-emerald-400">$20</span> budget,
-            survive sneaky trap picks, reveal the squads, and simulate a Best-of-7 Finals.
+            Go head-to-head in live basketball auctions with friends, survive sneaky trap picks, or jump straight into today’s solo{' '}
+            <span className="font-bold text-violet-300">Deep Cut 7</span> &amp;{' '}
+            <span className="font-bold text-lime-300">$15 Salary Cap</span> challenges.
           </p>
         </div>
 
-        {/* Name + Entry Actions */}
+        {/* Name + Multiplayer Room Actions */}
         <div className="mx-auto mt-8 max-w-4xl rounded-3xl border border-slate-800/90 bg-[#111726]/90 p-5 shadow-2xl backdrop-blur-sm sm:p-6">
           {hasInviteCode && joinCode && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-4 py-3 text-sm font-bold text-amber-200">
@@ -180,12 +212,88 @@ export function HomeScreen({ onCreateOnline, onCreateLocal, onJoinRoom, error, b
           )}
         </div>
 
+        {/* Instant Solo Challenges (No Lobby Needed!) */}
+        <div className="mx-auto mt-10 max-w-4xl">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-2xl font-bold uppercase text-white">
+                <Zap className="h-5 w-5 text-amber-400" /> Instant Solo Challenges
+              </h2>
+              <p className="text-xs text-slate-400">
+                No room code needed — daily seeded boards, streaks &amp; shareable scorecards.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {/* Deep Cut 7 */}
+            <button
+              type="button"
+              onClick={onOpenDeepCut}
+              className="group flex flex-col justify-between rounded-3xl border border-violet-500/45 bg-gradient-to-br from-violet-600/20 via-[#15152A] to-slate-950 p-5 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:shadow-xl hover:shadow-violet-500/15"
+            >
+              <div>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/25 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-violet-200">
+                    Daily + Endless
+                  </span>
+                  {deepCutMeta.streak > 0 && (
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-amber-300">
+                      <Flame className="h-3.5 w-3.5" /> {deepCutMeta.streak}d {deepCutMeta.doneToday ? '✓' : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="font-display text-3xl font-bold uppercase text-white">
+                  Deep Cut <span className="text-violet-400">7</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-snug text-slate-300">
+                  7 open-recall hoops prompts on a 25s clock. Obscure role players multiply your rarity odds way higher than superstars!
+                </p>
+              </div>
+              <div className="mt-4 flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-violet-300">
+                {deepCutMeta.doneToday ? 'Play Endless Run' : 'Play Daily Deep Cut'}
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+              </div>
+            </button>
+
+            {/* Daily $15 Salary Cap */}
+            <button
+              type="button"
+              onClick={onOpenDailyCap}
+              className="group flex flex-col justify-between rounded-3xl border border-lime-500/45 bg-gradient-to-br from-lime-500/20 via-[#121D1A] to-slate-950 p-5 text-left transition hover:-translate-y-0.5 hover:border-lime-400 hover:shadow-xl hover:shadow-lime-500/15"
+            >
+              <div>
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-lime-500/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-lime-200">
+                    Daily + Random
+                  </span>
+                  {dailyCapMeta.streak > 0 && (
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-amber-300">
+                      <Flame className="h-3.5 w-3.5" /> {dailyCapMeta.streak}d {dailyCapMeta.doneToday ? '✓' : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="font-display text-3xl font-bold uppercase text-white">
+                  Daily <span className="text-lime-400">$15 Cap</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-snug text-slate-300">
+                  Everyone gets the same 5×5 tier board each day. Build your squad under $15, sim an 82-game season &amp; flex your percentile!
+                </p>
+              </div>
+              <div className="mt-4 flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-lime-300">
+                {dailyCapMeta.doneToday ? 'Try Random Board' : 'Play Daily $15 Cap'}
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+              </div>
+            </button>
+          </div>
+        </div>
+
         {/* Mode Preview Strip */}
-        <div className="mt-10">
+        <div className="mt-12">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="font-display text-2xl font-bold uppercase text-white">
-                8 Ways To Draft
+                8 Multiplayer Draft Modes
               </h2>
               <p className="text-xs text-slate-400">
                 Switch between all 8 modes anytime inside your room lobby.

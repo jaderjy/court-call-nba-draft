@@ -31,6 +31,7 @@ import {
   RoomSettings,
   RoomState,
 } from '../types';
+import { useStreamerMode } from '../utils/avatarPrefs';
 
 interface LobbyScreenProps {
   room: RoomState;
@@ -66,6 +67,7 @@ export function LobbyScreen({
 }: LobbyScreenProps) {
   const [newFriend, setNewFriend] = useState('');
   const [copied, setCopied] = useState(false);
+  const [streamerMode] = useStreamerMode();
 
   const s = room.settings;
   const isHost = room.isHost;
@@ -123,7 +125,7 @@ export function LobbyScreen({
                 Room Code
               </div>
               <div className="font-mono-num text-2xl font-extrabold tracking-[0.25em] text-amber-400">
-                {room.code}
+                {streamerMode ? '••••' : room.code}
               </div>
             </div>
             <button
@@ -138,7 +140,8 @@ export function LobbyScreen({
             <div className="flex max-w-full items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
               <span className="truncate">
-                {room.playStyle === 'local' ? 'Spectator / Vote Link Ready' : 'Internet Link Ready'}: {inviteUrl}
+                {room.playStyle === 'local' ? 'Spectator / Vote Link Ready' : 'Internet Link Ready'}:{' '}
+                {streamerMode ? `${shareBaseUrl}/?room=••••` : inviteUrl}
               </span>
             </div>
           ) : (

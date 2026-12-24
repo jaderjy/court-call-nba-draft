@@ -34,7 +34,7 @@ export function downloadMatchupCard(room: RoomState) {
   ctx.fillStyle = '#F59E0B';
   ctx.font = 'bold 22px Oswald, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`COURT CALL  •  ${sim.formatLabel.toUpperCase()}  •  ROOM ${room.code}`, 600, 64);
+  ctx.fillText(`HOOPDUEL  •  ${sim.formatLabel.toUpperCase()}  •  ROOM ${room.code}`, 600, 64);
 
   // Champion headline
   ctx.fillStyle = '#FFFFFF';
@@ -147,14 +147,13 @@ export function downloadMatchupCard(room: RoomState) {
   ctx.font = '600 14px Inter, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(
-    `court-call-nba-draft.onrender.com  •  ${room.settings.rosterSize}-Player Roster  •  ${room.settings.poolPreset.toUpperCase()} POOL`,
+    `HOOPDUEL  •  ${room.settings.rosterSize}-Player Roster  •  ${room.settings.poolPreset.toUpperCase()} POOL`,
     600,
     636
   );
-
   // Trigger download
   const link = document.createElement('a');
-  link.download = `court-call-${room.code.toLowerCase()}-matchup.png`;
+  link.download = `hoopduel-${room.code.toLowerCase()}-matchup.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }

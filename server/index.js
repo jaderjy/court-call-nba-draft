@@ -78,7 +78,7 @@ if (fs.existsSync(DIST)) {
   });
 } else {
   app.get('/', (_req, res) => {
-    res.send('NBA Draft Arena backend is running. Build frontend with npm.cmd run build.');
+    res.send('HoopDuel backend is running. Build frontend with npm.cmd run build.');
   });
 }
 
@@ -438,7 +438,7 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 httpServer.listen(PORT, () => {
-  console.log(`Court Call NBA Draft server running on http://localhost:${PORT} (${PLAYERS.length} players loaded)`);
+  console.log(`HoopDuel server running on http://localhost:${PORT} (${PLAYERS.length} players loaded)`);
   if (SHARE_MODE) {
     startPublicTunnel(PORT);
   }

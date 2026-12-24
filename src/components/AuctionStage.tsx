@@ -424,7 +424,7 @@ export function AuctionStage({
                   type="text"
                   value={hostSearch}
                   onChange={(e) => setHostSearch(e.target.value)}
-                  placeholder="Search 161 NBA players..."
+                  placeholder="Search 360+ players..."
                   className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2 pl-9 pr-3 text-sm text-white focus:border-amber-400 focus:outline-none"
                 />
               </div>

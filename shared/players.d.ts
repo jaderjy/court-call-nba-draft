@@ -1,0 +1,14 @@
+export const PLAYERS: any[];
+export const NBA_TEAMS: any[];
+export const INTERNATIONAL_IDS: Set<string>;
+export const SNIPER_IDS: Set<string>;
+export const DUNKER_IDS: Set<string>;
+export function shuffle<T>(list: T[]): T[];
+export function hashDateSeed(str: string): number;
+export function mulberry32(seed: number): () => number;
+export function seededShuffle<T>(list: T[], rng: () => number): T[];
+export function buildSalaryCapBoard(poolPreset?: string): any[];
+export function buildDailySalaryCapBoard(dateKey?: string): any[];
+export function getPoolPlayers(poolPreset?: string): any[];
+export function getPlayerById(id: string): any | null;
+export function getTeamInfo(code: string): any;

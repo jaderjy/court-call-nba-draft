@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { io as ioClient } from 'socket.io-client';
-import { PLAYERS, getPoolPlayers, buildSalaryCapBoard } from '../shared/players.js';
+import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, buildDailySalaryCapBoard } from '../shared/players.js';
+import {
+  DEEP_CUT_PROMPTS,
+  getDeepCutRoundPrompts,
+  computePlayerRarity,
+  evaluateDeepCutAnswer,
+  simulateDailyCapSeason,
+} from '../shared/soloEngine.js';
 import {
   getRosterSlots,
   createEmptyRoster,
@@ -15,7 +22,7 @@ import {
 import { RoomManager, DEFAULT_SETTINGS } from '../server/roomManager.js';
 
 console.log('=== 1. Verifying NBA Player Database ===');
-assert(PLAYERS.length >= 90, `Expected >= 90 players, got ${PLAYERS.length}`);
+assert(PLAYERS.length >= 250, `Expected >= 250 players, got ${PLAYERS.length}`);
 const ids = new Set();
 const validPos = new Set(['PG', 'SG', 'SF', 'PF', 'C']);
 const validEras = new Set(['legends', '2000s', '2010s', 'current']);
@@ -484,6 +491,48 @@ const rev1 = rm.revealNextPick(rqRoom);
 assert.equal(rev1.entry.player.id, pA.id, 'revealNextPick should reveal pickA after swap');
 rm.clearTimers(rqRoom);
 console.log('✓ All regression checks passed (leaveRoom, showRatings, custom-host, flexible bids, package deal, revealQueue sync).');
+
+console.log('=== 7. HoopDuel Solo Modes (Daily $15 Cap + Deep Cut 7 Rarity Engine) ===');
+const dailyBoard1 = buildDailySalaryCapBoard('2026-12-24');
+const dailyBoard2 = buildDailySalaryCapBoard('2026-12-24');
+assert.equal(dailyBoard1.length, 5, 'Daily cap board must have 5 tiers');
+assert.deepEqual(
+  dailyBoard1.flatMap((t) => t.players.map((p) => p.id)),
+  dailyBoard2.flatMap((t) => t.players.map((p) => p.id)),
+  'Daily cap board MUST be deterministic for the same dateKey'
+);
+const dailyCapIds = new Set(dailyBoard1.flatMap((t) => t.players.map((p) => p.id)));
+assert.equal(dailyCapIds.size, 25, 'Daily cap board must contain 25 unique players');
+
+const sampleFive = dailyBoard1.map((t) => ({ ...t.players[0], capCost: t.cost })); // 5+4+3+2+1 = 15
+const dailySim = simulateDailyCapSeason(sampleFive, dailyBoard1, '2026-12-24', 15);
+assert.equal(dailySim.wins + dailySim.losses, 82, 'Daily season must sum to 82 games');
+assert(dailySim.percentile >= 1 && dailySim.percentile <= 99, 'Percentile out of range');
+assert(dailySim.emojiGrid.includes('HOOPDUEL'), 'Share grid must carry HoopDuel branding');
+
+// Verify every Deep Cut 7 prompt matches >= 8 players
+for (const pr of DEEP_CUT_PROMPTS) {
+  const count = PLAYERS.filter((p) => pr.matches(p)).length;
+  assert(count >= 8, `Deep Cut prompt "${pr.id}" only matched ${count} players (need >= 8)`);
+}
+const dcDaily1 = getDeepCutRoundPrompts({ mode: 'daily', dateKey: '2026-12-24' });
+const dcDaily2 = getDeepCutRoundPrompts({ mode: 'daily', dateKey: '2026-12-24' });
+assert.equal(dcDaily1.length, 7, 'Deep Cut round must have 7 prompts');
+assert.deepEqual(dcDaily1.map((p) => p.id), dcDaily2.map((p) => p.id), 'Daily Deep Cut prompts must be deterministic');
+assert.equal(new Set(dcDaily1.map((p) => p.id)).size, 7, 'All 7 prompts must be distinct');
+
+// Verify rarity favors obscure players over obvious superstars
+const zeroAsPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'ring-zero-mvp');
+const zeroAsPool = PLAYERS.filter((p) => zeroAsPrompt.matches(p));
+const obviousChamp = zeroAsPool.find((p) => p.id === 'dwyane-wade') || zeroAsPool.sort((a, b) => b.ovr - a.ovr)[0];
+const deepCutChamp = zeroAsPool.find((p) => p.id === 'darko-milicic') || zeroAsPool.sort((a, b) => a.ovr - b.ovr)[0];
+const obR = computePlayerRarity(obviousChamp, zeroAsPool);
+const dcR = computePlayerRarity(deepCutChamp, zeroAsPool);
+assert(dcR.multiplier > obR.multiplier, `Deep cut ${deepCutChamp.name} (${dcR.multiplier}x) must beat obvious ${obviousChamp.name} (${obR.multiplier}x)`);
+const evalHit = evaluateDeepCutAnswer(zeroAsPrompt, deepCutChamp.id, []);
+assert.equal(evalHit.valid, true);
+assert(evalHit.bestDeepCut && evalHit.bestDeepCut.multiplier >= 14, 'Expected valid rarest deep cut');
+console.log(`✓ Solo modes verified (Daily $15 Cap: ${dailySim.wins}-${dailySim.losses}, Top ${dailySim.topPct}%; Deep Cut: ${deepCutChamp.name} ${dcR.multiplier}x vs ${obviousChamp.name} ${obR.multiplier}x).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

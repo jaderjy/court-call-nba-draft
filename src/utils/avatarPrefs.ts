@@ -1,0 +1,57 @@
+import { useState, useEffect } from 'react';
+
+export type AvatarMode = 'headshots' | 'jerseys';
+
+const AVATAR_KEY = 'hd_avatar_mode';
+const STREAMER_KEY = 'hd_streamer_mode';
+const PREFS_EVENT = 'hoopduel:prefs';
+
+export function getAvatarMode(): AvatarMode {
+  if (typeof window === 'undefined') return 'headshots';
+  return localStorage.getItem(AVATAR_KEY) === 'jerseys' ? 'jerseys' : 'headshots';
+}
+
+export function setAvatarMode(mode: AvatarMode) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(AVATAR_KEY, mode);
+  window.dispatchEvent(new Event(PREFS_EVENT));
+}
+
+export function getStreamerMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem(STREAMER_KEY) === '1';
+}
+
+export function setStreamerMode(enabled: boolean) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STREAMER_KEY, enabled ? '1' : '0');
+  window.dispatchEvent(new Event(PREFS_EVENT));
+}
+
+export function useAvatarMode(): [AvatarMode, (m: AvatarMode) => void] {
+  const [mode, setMode] = useState<AvatarMode>(() => getAvatarMode());
+  useEffect(() => {
+    const sync = () => setMode(getAvatarMode());
+    window.addEventListener(PREFS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(PREFS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  return [mode, setAvatarMode];
+}
+
+export function useStreamerMode(): [boolean, (v: boolean) => void] {
+  const [enabled, setEnabled] = useState<boolean>(() => getStreamerMode());
+  useEffect(() => {
+    const sync = () => setEnabled(getStreamerMode());
+    window.addEventListener(PREFS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(PREFS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  return [enabled, setStreamerMode];
+}

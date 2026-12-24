@@ -17,6 +17,8 @@ import {
 } from '../shared/soloEngine.js';
 import {
   createEmptyRoster,
+  getDefaultMinutes,
+  normalizeMinutesArray,
   findBestSlotIndex,
   findBlindSlotIndex,
   countOpenSlots,
@@ -135,16 +137,32 @@ function antiStreakOrder(players) {
   return ordered;
 }
 
-export function buildBalancedDraftDeck(poolPlayers, numDrafters = 2, rosterSize = 5) {
+export function buildBalancedDraftDeck(poolPlayers, numDrafters = 2, rosterSize = 5, poolPreset = 'all-time') {
   const d = Math.max(2, Number(numDrafters) || 2);
   const r = Math.max(5, Number(rosterSize) || 5);
   const W = Math.min(poolPlayers.length, Math.max(12, Math.ceil(d * r * 1.45)));
   const maxGuards = Math.floor(W * 0.44);
+  const isChaos = poolPreset === 'chaos';
+
+  // For non-chaos modes, weight draft window heavily toward stars & quality starters
+  // (~85% OVR 84+, ~10-15% solid 80-83, max 1 low-OVR <=79 in active window!)
+  const sortQualityBucket = (list) => {
+    if (isChaos) return shuffle(list);
+    const stars = shuffle(list.filter((p) => p.ovr >= 91));
+    const starters = shuffle(list.filter((p) => p.ovr >= 84 && p.ovr <= 90));
+    const rotation = shuffle(list.filter((p) => p.ovr >= 80 && p.ovr <= 83));
+    const lows = shuffle(list.filter((p) => p.ovr <= 79));
+    // Array is popped from the END, so place highest priority items at the end!
+    return [...lows, ...rotation, ...starters, ...stars];
+  };
 
   const buckets = { PG: [], SG: [], SF: [], PF: [], C: [] };
   for (const p of shuffle(poolPlayers)) {
     const pos = DECK_POSITIONS.includes(p.primaryPos) ? p.primaryPos : 'SF';
     buckets[pos].push(p);
+  }
+  for (const pos of DECK_POSITIONS) {
+    buckets[pos] = sortQualityBucket(buckets[pos]);
   }
 
   // Stochastic scarcity targets: e.g. in 1v1, 2–4 Centers (real tension if you pass early, never 0!)
@@ -166,36 +184,62 @@ export function buildBalancedDraftDeck(poolPlayers, numDrafters = 2, rosterSize 
   const windowIds = new Set();
   const windowPlayers = [];
   let guardCount = 0;
+  let lowOvrCount = 0;
+  const maxLowOvr = isChaos ? W : 1;
+
+  const popPreferredFromBucket = (pos) => {
+    const arr = buckets[pos];
+    if (!arr.length) return null;
+    if (isChaos) return arr.pop();
+    // Respect cap on <=79 OVR players in active window
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const cand = arr[i];
+      if (cand.ovr <= 79 && lowOvrCount >= maxLowOvr) continue;
+      // Blend stars (91+) and starters (84-90) naturally without exhausting all S-tier instantly
+      if (i === arr.length - 1 || (cand.ovr >= 84 && Math.random() < 0.35)) {
+        return arr.splice(i, 1)[0];
+      }
+    }
+    // Fallback to top non-low item if available
+    const hiIdx = arr.findIndex((c) => c.ovr > 79);
+    if (hiIdx !== -1) return arr.splice(hiIdx, 1)[0];
+    return lowOvrCount < maxLowOvr ? arr.pop() : null;
+  };
 
   for (const pos of DECK_POSITIONS) {
     let want = Math.min(targets[pos], buckets[pos].length);
     while (want > 0 && windowPlayers.length < W) {
       if (isGuardPos(pos) && guardCount >= maxGuards) break;
-      const p = buckets[pos].pop();
+      const p = popPreferredFromBucket(pos);
       if (!p) break;
       windowPlayers.push(p);
       windowIds.add(p.id);
       if (isGuardPos(pos)) guardCount += 1;
+      if (p.ovr <= 79) lowOvrCount += 1;
       want -= 1;
     }
   }
 
-  // Fill any shortfall up to W round-robin across positions (respecting guard cap if non-guards exist)
+  // Fill any shortfall up to W round-robin across positions (respecting guard & low-OVR caps)
   const rrOrder = shuffle([...DECK_POSITIONS]);
   let safety = 0;
   while (windowPlayers.length < W && safety < 200) {
     safety += 1;
     const hasNonGuard =
-      buckets.SF.length > 0 || buckets.PF.length > 0 || buckets.C.length > 0;
+      buckets.SF.some((p) => p.ovr > 79 || lowOvrCount < maxLowOvr) ||
+      buckets.PF.some((p) => p.ovr > 79 || lowOvrCount < maxLowOvr) ||
+      buckets.C.some((p) => p.ovr > 79 || lowOvrCount < maxLowOvr);
     let addedAny = false;
     for (const pos of rrOrder) {
       if (windowPlayers.length >= W) break;
       if (buckets[pos].length === 0) continue;
       if (isGuardPos(pos) && guardCount >= maxGuards && hasNonGuard) continue;
-      const p = buckets[pos].pop();
+      const p = popPreferredFromBucket(pos);
+      if (!p) continue;
       windowPlayers.push(p);
       windowIds.add(p.id);
       if (isGuardPos(pos)) guardCount += 1;
+      if (p.ovr <= 79) lowOvrCount += 1;
       addedAny = true;
     }
     if (!addedAny) break;
@@ -726,7 +770,8 @@ export class RoomManager {
     room.deck = buildBalancedDraftDeck(
       room.poolPlayers,
       activeDrafters.length,
-      room.settings.rosterSize
+      room.settings.rosterSize,
+      room.settings.poolPreset
     );
     room.auction = null;
     room.snake = null;
@@ -1277,6 +1322,32 @@ export class RoomManager {
     this.addFeed(room, `${mgr.name} auto-optimized their lineup!`, 'emerald');
     this.emit(room);
     return { ok: true };
+  }
+
+  setRosterMinutes(room, socketId, managerId, minutesBySlot) {
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr) return { error: 'Manager not found.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only set minutes for your own team.' };
+    }
+    if (!Array.isArray(mgr.roster) || mgr.roster.length === 0) {
+      return { error: 'Roster is empty.' };
+    }
+    const normalized = normalizeMinutesArray(minutesBySlot, mgr.roster.length);
+    mgr.roster.forEach((slot, idx) => {
+      slot.minutes = normalized[idx];
+    });
+
+    if (room.phase === 'showdown') {
+      const active = room.managers.filter((m) => !m.isHostOnly);
+      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength);
+      this.recordSessionResult(room);
+      this.addFeed(room, `${mgr.name} updated rotation minutes — series re-simulated.`, 'amber');
+    } else {
+      this.addFeed(room, `${mgr.name} updated rotation minutes.`, 'blue');
+    }
+    this.emit(room);
+    return { ok: true, minutes: normalized };
   }
 
   recordSessionResult(room) {
@@ -1846,8 +1917,8 @@ export class RoomManager {
     });
     if (room.auction.bidsHistory.length > 10) room.auction.bidsHistory.length = 10;
 
-    // Give a comfortable 8s reaction window on late bids (capped by room maxTime)
-    room.auction.timeLeft = Math.max(8, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 8)));
+    // Full per-player per-turn shot clock reset on every bid!
+    room.auction.timeLeft = room.auction.maxTime;
     room.auction.phaseLabel = room.auction.isPackageDeal
       ? 'PACKAGE DEAL (2 SPOTS!)'
       : room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction'
@@ -1931,7 +2002,8 @@ export class RoomManager {
     });
     if (room.auction.bidsHistory.length > 10) room.auction.bidsHistory.length = 10;
 
-    room.auction.timeLeft = Math.max(8, Math.min(room.auction.maxTime, Math.max(room.auction.timeLeft, 8)));
+    // Full per-player per-turn shot clock reset on every force bid!
+    room.auction.timeLeft = room.auction.maxTime;
     room.auction.phaseLabel = `FORCING ON ${target.name.toUpperCase()}!`;
     this.addFeed(room, `${mgr.name} bid $${numericBid} to FORCE this player onto ${target.name}!`, 'red');
 
@@ -1941,6 +2013,16 @@ export class RoomManager {
       this.emit(room);
     }
     return { ok: true };
+  }
+
+  getUnpassedEligibleDrafters(room) {
+    if (!room.auction || room.auction.status !== 'open') return [];
+    const remaining = this.getRemainingDrafters(room);
+    return remaining.filter((m) => {
+      if (m.passedCurrent) return false;
+      if (room.auction.isPackageDeal && countOpenSlots(m.roster) < 2) return false;
+      return true;
+    });
   }
 
   passTurn(room, socketId, managerId) {
@@ -1957,14 +2039,77 @@ export class RoomManager {
     mgr.passedCurrent = true;
     this.addFeed(room, `${mgr.name} passed.`);
     if (!this.checkAllOthersPassed(room)) {
+      // Per-player per-turn shot clock resets cleanly for the remaining player(s)!
+      if (room.auction?.status === 'open') {
+        room.auction.timeLeft = room.auction.maxTime;
+        this.scheduleBotResponses(room);
+      }
       this.emit(room);
     }
+    return { ok: true };
+  }
+
+  acceptUncontested(room, socketId, managerId, slotIndex = null) {
+    if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
+      return { error: 'Nothing to accept right now.' };
+    }
+    if (room.auction.highBid > 0 || room.auction.highBidderId) {
+      return { error: 'A bid is already active — raise or pass instead.' };
+    }
+    const mgr = room.managers.find((m) => m.id === managerId);
+    if (!mgr || mgr.isHostOnly || isRosterFull(mgr.roster)) {
+      return { error: 'Invalid manager.' };
+    }
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only accept for your own team.' };
+    }
+    const unpassed = this.getUnpassedEligibleDrafters(room);
+    if (unpassed.length !== 1 || unpassed[0].id !== mgr.id) {
+      return { error: 'Opponents have not all passed yet.' };
+    }
+
+    mgr.passedCurrent = false;
+    room.auction.highBidderId = mgr.id;
+    room.auction.highBidderName = mgr.name;
+    room.auction.highBid = 0;
+    room.auction.highBidderSlotIndex =
+      slotIndex !== null && slotIndex !== undefined ? Number(slotIndex) : null;
+    room.auction.bidIntent = 'take';
+    room.auction.forceTargetId = null;
+    room.auction.forceTargetName = null;
+    this.addFeed(room, `${mgr.name} accepted the player uncontested for $0!`, 'emerald');
+    this.resolveAuctionRound(room);
     return { ok: true };
   }
 
   checkAllOthersPassed(room) {
     if (!room.auction || room.auction.status !== 'open') return false;
     const remaining = this.getRemainingDrafters(room);
+
+    // When NO bid is on the table yet:
+    // - If ALL eligible players passed -> skip cleanly right now!
+    // - If ONLY 1 eligible player remains -> let them choose "Accept Free ($0)" or "Pass"!
+    if (!room.auction.highBidderId) {
+      const unpassed = this.getUnpassedEligibleDrafters(room);
+      if (unpassed.length === 0) {
+        this.resolveAuctionRound(room);
+        return true;
+      }
+      if (unpassed.length === 1 && unpassed[0].isBot) {
+        const bot = unpassed[0];
+        this.clearBotTimers(room);
+        this.scheduleBot(room, () => {
+          if (room.phase !== 'drafting' || room.auction?.status !== 'open' || room.auction.highBidderId) return;
+          const p = room.auction.player;
+          if ((p && p.ovr >= 82) || countOpenSlots(bot.roster) <= 1) {
+            this.acceptUncontested(room, null, bot.id);
+          } else {
+            this.passTurn(room, null, bot.id);
+          }
+        }, 1200);
+      }
+      return false;
+    }
 
     const activeCompetitors = remaining.filter((m) => {
       if (m.id === room.auction.highBidderId) return false;
@@ -2113,23 +2258,18 @@ export class RoomManager {
         awardLot(winner, highBid, null);
       }
     } else {
-      // Nobody bid! Either auto-give at $0 if forced or skip cleanly
+      // Nobody bid (everyone passed) — skip cleanly! Only assign at $0 if deck is completely exhausted.
       const rem = this.getRemainingDrafters(room);
       if (isPackageDeal) {
         room.auction.phaseLabel = 'NO BIDS — PACKAGE PASSED!';
         this.addFeed(room, 'Nobody bid on the Package Deal — passed!', 'amber');
-      } else if (room.settings.budgetRule === 'reserve-one' && rem.length > 0) {
-        const target = [...rem].sort((a, b) => countOpenSlots(b.roster) - countOpenSlots(a.roster))[0];
-        const price = Math.min(1, target.budget);
-        room.auction.phaseLabel = `NO BIDS — ASSIGNED TO ${target.name.toUpperCase()} ($${price})`;
-        this.awardPlayerToManager(room, target, player, price, { source: 'leftover', customClue, cluesShown });
-      } else if (room.deck.length <= 2 && rem.length > 0) {
+      } else if (room.deck.length <= 1 && rem.length > 0) {
         const target = [...rem].sort((a, b) => countOpenSlots(b.roster) - countOpenSlots(a.roster))[0];
         room.auction.phaseLabel = `ASSIGNED TO ${target.name.toUpperCase()} ($0)`;
         this.awardPlayerToManager(room, target, player, 0, { source: 'leftover', customClue, cluesShown });
       } else {
         room.auction.phaseLabel = 'NO BIDS — PASSED!';
-        this.addFeed(room, `Nobody bid — player returned to the shadows.`, 'amber');
+        this.addFeed(room, 'Everyone passed — moving to next player.', 'amber');
       }
     }
 
@@ -3271,6 +3411,13 @@ export class RoomManager {
         pickerName: room.auction.pickerName || null,
         pickPrice: room.auction.pickPrice ?? 0,
         pickForcedByName: room.auction.pickForcedByName || null,
+        uncontestedAcceptorId: (() => {
+          if (room.auction.status !== 'open' || room.auction.highBid > 0 || room.auction.highBidderId) {
+            return null;
+          }
+          const unpassed = this.getUnpassedEligibleDrafters(room);
+          return unpassed.length === 1 ? unpassed[0].id : null;
+        })(),
         mySealedBid:
           isSealed && myManager && room.auction.sealedBids?.[myManager.id] !== undefined
             ? room.auction.sealedBids[myManager.id]

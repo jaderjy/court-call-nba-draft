@@ -265,6 +265,22 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
+  socket.on('auction:accept', ({ managerId, slotIndex } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.acceptUncontested(room, socket.id, managerId, slotIndex);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('roster:setMinutes', ({ managerId, minutesBySlot } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.setRosterMinutes(room, socket.id, managerId, minutesBySlot);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, { minutes: res.minutes });
+  });
+
   socket.on('auction:bonusClue', (_payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');

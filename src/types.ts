@@ -95,6 +95,7 @@ export interface RosterSlot {
   slotIndex: number;
   slotType: string;
   isBench: boolean;
+  minutes?: number;
   fit?: SlotFit | null;
   pick: RosterPick | null;
 }
@@ -209,6 +210,7 @@ export interface AuctionState {
   pickerName?: string | null;
   pickPrice?: number;
   pickForcedByName?: string | null;
+  uncontestedAcceptorId?: string | null;
   mySealedBid: number | null;
   remainingPlayersCount: number;
 }
@@ -423,6 +425,7 @@ export interface BoxScoreRow {
   jersey: string;
   slotType: string;
   isBench: boolean;
+  min?: number;
   pts: number;
   reb: number;
   ast: number;

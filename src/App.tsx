@@ -375,6 +375,9 @@ export default function App() {
                   sfx.pass();
                   callAction('auction:pass', { managerId });
                 }}
+                onAcceptFree={(managerId, slotIndex) =>
+                  callAction('auction:accept', { managerId, slotIndex })
+                }
                 onBonusClue={() => callAction('auction:bonusClue')}
                 onNextLeftover={() => callAction('auction:nextLeftover')}
                 onPickTeamPlayer={(playerId, slotIndex) =>
@@ -431,6 +434,9 @@ export default function App() {
                     callAction('roster:swap', { managerId, idxA, idxB })
                   }
                   onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+                  onSetMinutes={(managerId, minutesBySlot) =>
+                    callAction('roster:setMinutes', { managerId, minutesBySlot })
+                  }
                   compact
                 />
               </div>
@@ -467,6 +473,9 @@ export default function App() {
             callAction('roster:swap', { managerId, idxA, idxB })
           }
           onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+          onSetMinutes={(managerId, minutesBySlot) =>
+            callAction('roster:setMinutes', { managerId, minutesBySlot })
+          }
           onRematch={() => callAction('room:rematch')}
         />
       )}

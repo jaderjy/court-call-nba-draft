@@ -222,6 +222,8 @@ io.on('connection', (socket) => {
   socket.on('auction:bid', (p, cb) => cb(rm.placeBid(getR(), socket.id, p.managerId, p.amount, p.slotIndex)));
   socket.on('auction:forceBid', (p, cb) => cb(rm.forceBid(getR(), socket.id, p.managerId, p.targetManagerId, p.amount)));
   socket.on('auction:pass', (p, cb) => cb(rm.passTurn(getR(), socket.id, p.managerId)));
+  socket.on('auction:accept', (p, cb) => cb(rm.acceptUncontested(getR(), socket.id, p.managerId, p.slotIndex)));
+  socket.on('roster:setMinutes', (p, cb) => cb(rm.setRosterMinutes(getR(), socket.id, p.managerId, p.minutesBySlot)));
   socket.on('auction:nextLeftover', (_p, cb) => cb(rm.advanceLeftoverStep(getR())));
   socket.on('auction:pickTeamPlayer', (p, cb) => cb(rm.pickTeamAuctionPlayer(getR(), socket.id, p?.playerId)));
   socket.on('powerup:use', (p, cb) => cb(rm.usePowerUp(getR(), socket.id, p)));
@@ -851,6 +853,98 @@ rm.enterShowdownPhase(slotRoom);
 assert.equal(slotRoom.managers[0].roster[4].pick?.player.id, curryNow.id, 'enterShowdownPhase must respect manualLineup = true');
 rm.clearTimers(slotRoom);
 console.log('✓ Manual position slot picking verified (Curry held in C slot through 2nd pick & Showdown).');
+
+console.log('=== 11. Per-Turn Timer, Double-Pass Skip, Accept Free ($0), Quality Deck & Minutes ===');
+// 11a. Quality-weighted deck (non-chaos): <= 1 low OVR (<=79) & >= 10 quality (84+) in 15-lot window!
+for (let run = 0; run < 20; run++) {
+  const qDeck = buildBalancedDraftDeck(curPool, 2, 5, 'current');
+  const win15 = [...qDeck].reverse().slice(0, 15);
+  const lows = win15.filter((p) => p.ovr <= 79).length;
+  const good = win15.filter((p) => p.ovr >= 84).length;
+  assert(lows <= 1, `Too many low-OVR players in run ${run}: ${lows} players <= 79`);
+  assert(good >= 10, `Expected >= 10 stars/starters (84+) in run ${run}, got ${good}`);
+}
+console.log('✓ Quality-weighted Current NBA deck verified across 20 runs (<=1 low OVR, >=10 players 84+).');
+
+// 11b. Per-turn shot clock reset + Uncontested Accept Free ($0) + Double-Pass clean skip
+const ptRoom = rm.createRoom({
+  hostSocketId: 'ptA',
+  hostName: 'TurnA',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', poolPreset: 'current', rosterSize: 5, startingBudget: 20, shotClockSeconds: 20, budgetRule: 'reserve-one' },
+});
+rm.joinRoom({ code: ptRoom.code, socketId: 'ptB', name: 'TurnB' });
+rm.startDraft(ptRoom, 'ptA');
+const ptMgrA = ptRoom.managers[0];
+const ptMgrB = ptRoom.managers[1];
+
+// Tick clock down to 4s -> placing a bid resets clock to full 20s!
+ptRoom.auction.timeLeft = 4;
+const ptBid = rm.placeBid(ptRoom, 'ptA', ptMgrA.id, 2);
+assert(ptBid.ok);
+assert.equal(ptRoom.auction.timeLeft, 20, 'Per-turn timer must reset to full maxTime (20s) on every bid');
+
+// Fresh round: simulate down to 3s -> Player B passes at $0 -> clock resets to 20s & Player A can Accept Free ($0)!
+rm.startNextAuctionRound(ptRoom);
+const freePlayer = ptRoom.auction.player;
+ptRoom.auction.timeLeft = 3;
+const ptPassB = rm.passTurn(ptRoom, 'ptB', ptMgrB.id);
+assert(ptPassB.ok);
+assert.equal(ptRoom.auction.status, 'open', 'Auction must stay open for remaining player to Accept Free or Pass');
+assert.equal(ptRoom.auction.timeLeft, 20, 'Per-turn timer must reset to 20s after opponent passes');
+const ptPubA = rm.getPublicRoomState(ptRoom, 'ptA');
+assert.equal(ptPubA.auction.uncontestedAcceptorId, ptMgrA.id, 'Player A should be offered Accept Free ($0)');
+
+const acceptRes = rm.acceptUncontested(ptRoom, 'ptA', ptMgrA.id, 2);
+assert(acceptRes.ok, `acceptUncontested failed: ${JSON.stringify(acceptRes)}`);
+assert.equal(ptMgrA.budget, 20, 'Accept Free ($0) must keep budget at $20');
+assert.equal(ptMgrA.roster[2].pick?.player.id, freePlayer.id, 'Accepted free player must land in chosen slot 2');
+
+// Fresh round: BOTH players pass on reserve-one -> clean skip (NO forced assignment!)
+rm.startNextAuctionRound(ptRoom);
+const slotsABefore = countOpenSlots(ptMgrA.roster);
+const slotsBBefore = countOpenSlots(ptMgrB.roster);
+rm.passTurn(ptRoom, 'ptA', ptMgrA.id);
+rm.passTurn(ptRoom, 'ptB', ptMgrB.id);
+assert.equal(ptRoom.auction.phaseLabel, 'NO BIDS — PASSED!', 'Double-pass must skip cleanly even under reserve-one');
+assert.equal(countOpenSlots(ptMgrA.roster), slotsABefore, 'Player A must not be forced a skipped player');
+assert.equal(countOpenSlots(ptMgrB.roster), slotsBBefore, 'Player B must not be forced a skipped player');
+rm.clearTimers(ptRoom);
+console.log('✓ Per-turn clock reset, Accept Free ($0) with slot pick, and double-pass clean skip verified.');
+
+// 11c. Playoff / Game Minutes Allocation (7-man 240-min rotation, fatigue >42m, box score MIN & 0m=>0pts)
+const minRoom = rm.createRoom({
+  hostSocketId: 'mnA',
+  hostName: 'CoachA',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 7, startingBudget: 30 },
+});
+rm.joinRoom({ code: minRoom.code, socketId: 'mnB', name: 'CoachB' });
+rm.startDraft(minRoom, 'mnA');
+const mA = minRoom.managers[0];
+const mB = minRoom.managers[1];
+[byName('Stephen Curry'), byName('Klay Thompson'), byName('LeBron James'), byName('Tim Duncan'), byName("Shaquille O'Neal"), byName('Alex Caruso'), byName('Brian Scalabrine')].forEach((pl, i) => {
+  mA.roster[i].pick = { pickId: `ma_${i}`, player: pl, pricePaid: 3, revealed: true };
+  mB.roster[i].pick = { pickId: `mb_${i}`, player: PLAYERS[i + 15], pricePaid: 3, revealed: true };
+});
+minRoom.phase = 'showdown';
+const ovrDefault = calculateTeamMetrics(mA.roster, true).teamOvr;
+// Give Scalabrine (BN, slot 6) 0 minutes & push stars to 40-46 minutes
+const minRes = rm.setRosterMinutes(minRoom, 'mnA', mA.id, [40, 40, 46, 40, 40, 34, 0]);
+assert(minRes.ok);
+assert.equal(mA.roster.reduce((s, sl) => s + sl.minutes, 0), 240, '7-man minutes must sum to 240');
+assert.equal(mA.roster[6].minutes, 0, 'Scalabrine should stay at 0 minutes');
+const ovrCustom = calculateTeamMetrics(mA.roster, true).teamOvr;
+assert(ovrCustom > ovrDefault, `Benching Scalabrine (0m) should raise Team OVR (${ovrDefault} -> ${ovrCustom})`);
+// Confirm box score includes MIN & 0-min player gets 0 pts
+const gm1 = minRoom.simulation.series.games[0];
+const benchRow = gm1.boxScoreA.find((r) => r.name === 'Brian Scalabrine');
+assert(benchRow, 'Scalabrine should appear in box score');
+assert.equal(benchRow.min, 0);
+assert.equal(benchRow.pts, 0, '0-minute player must score 0 pts');
+assert.equal(gm1.boxScoreA.reduce((s, r) => s + r.pts, 0), gm1.scoreA, 'Active box score pts must sum to team score');
+rm.clearTimers(minRoom);
+console.log(`✓ Minutes allocation verified (Team OVR ${ovrDefault} -> ${ovrCustom} after benching 74 OVR to 0m, box score MIN & 0m=>0pts).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

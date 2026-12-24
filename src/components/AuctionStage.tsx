@@ -22,6 +22,7 @@ interface AuctionStageProps {
   onBid: (managerId: string, amount: number, slotIndex?: number | null) => void;
   onForceBid: (managerId: string, targetManagerId: string, amount: number) => void;
   onPass: (managerId: string) => void;
+  onAcceptFree: (managerId: string, slotIndex?: number | null) => void;
   onBonusClue: () => void;
   onNextLeftover: () => void;
   onPickTeamPlayer: (playerId: string, slotIndex?: number | null) => void;
@@ -39,6 +40,7 @@ export function AuctionStage({
   onBid,
   onForceBid,
   onPass,
+  onAcceptFree,
   onBonusClue,
   onNextLeftover,
   onPickTeamPlayer,
@@ -641,6 +643,7 @@ export function AuctionStage({
           <div className={`flex items-center gap-1.5 font-mono-num text-xl font-extrabold ${urgent ? 'text-red-400' : 'text-white'}`}>
             <Timer className="h-4 w-4 text-amber-400" />
             {auction.timeLeft}s
+            <span className="text-[10px] font-semibold uppercase text-zinc-500">/ turn</span>
           </div>
         </div>
       </div>
@@ -977,6 +980,20 @@ export function AuctionStage({
                   auction.player
                 )}
 
+                {/* Uncontested Free Acceptance Banner when opponents all passed at $0 */}
+                {auction.uncontestedAcceptorId === myManager.id && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">
+                    <span>Opponent passed. Take this player free for <strong>$0</strong> or pass to skip.</span>
+                    <button
+                      type="button"
+                      onClick={() => onAcceptFree(myManager.id, selectedSlotIdx)}
+                      className="rounded-md bg-emerald-500 px-3.5 py-1.5 font-display text-sm font-bold uppercase text-zinc-950 transition hover:bg-emerald-400"
+                    >
+                      Accept Free ($0)
+                    </button>
+                  </div>
+                )}
+
                 {/* Quick Bid to TAKE row */}
                 <div className="flex flex-wrap items-center gap-2">
                   {[
@@ -1233,6 +1250,17 @@ export function AuctionStage({
                         (idx) => setLocalSlotByMgr((prev) => ({ ...prev, [m.id]: idx })),
                         auction.player,
                         true
+                      )}
+
+                      {/* Uncontested Free Acceptance when opponents passed at $0 */}
+                      {auction.uncontestedAcceptorId === m.id && (
+                        <button
+                          type="button"
+                          onClick={() => onAcceptFree(m.id, localSlotByMgr[m.id] ?? null)}
+                          className="w-full rounded-lg bg-emerald-500 py-2 font-display text-sm font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-emerald-400"
+                        >
+                          Accept Free ($0)
+                        </button>
                       )}
 
                       {/* Quick Bids */}

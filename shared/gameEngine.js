@@ -15,11 +15,50 @@ export function getRosterSlots(rosterSize = 5, positionMode = 'strict') {
   return starters;
 }
 
+export function getDefaultMinutes(rosterSize = 5) {
+  return Number(rosterSize) === 7 ? [38, 38, 38, 36, 36, 32, 22] : [42, 42, 42, 42, 42];
+}
+
+export function normalizeMinutesArray(rawMinutes, rosterSize = 5) {
+  const count = Number(rosterSize) === 7 ? 7 : 5;
+  const defaults = getDefaultMinutes(count);
+  const clamped = defaults.map((def, i) => {
+    const val = rawMinutes?.[i];
+    if (val === undefined || val === null || Number.isNaN(Number(val))) return def;
+    const lo = count === 7 ? 0 : 24;
+    return Math.max(lo, Math.min(48, Math.round(Number(val))));
+  });
+  if (count === 7) {
+    let total = clamped.reduce((s, v) => s + v, 0);
+    // Normalize softly to 240 total minutes across 7-man rotation
+    if (total === 0) return [...defaults];
+    let guard = 0;
+    while (total !== 240 && guard < 300) {
+      guard += 1;
+      const diff = 240 - total;
+      const step = diff > 0 ? 1 : -1;
+      let changed = false;
+      for (let i = 0; i < count && total !== 240; i++) {
+        const next = clamped[i] + step;
+        if (next >= 0 && next <= 48) {
+          clamped[i] = next;
+          total += step;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+  }
+  return clamped;
+}
+
 export function createEmptyRoster(rosterSize = 5, positionMode = 'strict') {
+  const defaults = getDefaultMinutes(rosterSize);
   return getRosterSlots(rosterSize, positionMode).map((slotType, index) => ({
     slotIndex: index,
     slotType,
     isBench: slotType === '6TH' || slotType === 'BN',
+    minutes: defaults[index] ?? 36,
     pick: null, // { pickId, player, pricePaid, revealed, clueShown, source, oopPenalty }
   }));
 }
@@ -234,44 +273,90 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
     };
   }
 
+  const defaultMins = getDefaultMinutes(roster.length);
+  const slotMinutes = (s) => {
+    const raw = s.minutes;
+    const def = defaultMins[s.slotIndex] ?? (s.isBench ? 26 : 38);
+    if (raw === undefined || raw === null || Number.isNaN(Number(raw))) return def;
+    return Math.max(0, Math.min(48, Number(raw)));
+  };
+  const fatiguePenalty = (mins) => (mins > 42 ? Number(((mins - 42) * 0.4).toFixed(2)) : 0);
+
   let totalPenalty = 0;
   let oopCount = 0;
-  const starterOvrs = filledStarters.map((s) => {
+  const starterDetails = filledStarters.map((s) => {
+    const mins = slotMinutes(s);
     const fit = evaluateSlotFit(s.pick.player, s.slotType, oopPenaltyEnabled);
     totalPenalty += fit.penalty;
     if (fit.penalty < 0) oopCount += 1;
-    return Math.max(55, s.pick.player.ovr + fit.penalty);
+    const effOvr = Math.max(55, s.pick.player.ovr + fit.penalty - fatiguePenalty(mins));
+    return { s, mins, effOvr };
   });
 
-  const starterOvr = starterOvrs.length
-    ? starterOvrs.reduce((a, b) => a + b, 0) / starterOvrs.length
+  const starterMinSum = starterDetails.reduce((a, x) => a + x.mins, 0);
+  const starterOvr = starterDetails.length
+    ? starterMinSum > 0
+      ? starterDetails.reduce((a, x) => a + x.effOvr * x.mins, 0) / starterMinSum
+      : starterDetails.reduce((a, x) => a + x.effOvr, 0) / starterDetails.length
     : 0;
 
-  const benchOvr = filledBench.length
-    ? filledBench.reduce((a, s) => a + s.pick.player.ovr, 0) / filledBench.length
+  const benchDetails = filledBench.map((s) => {
+    const mins = slotMinutes(s);
+    const effOvr = Math.max(55, s.pick.player.ovr - fatiguePenalty(mins));
+    return { s, mins, effOvr };
+  });
+
+  const benchMinSum = benchDetails.reduce((a, x) => a + x.mins, 0);
+  const benchOvr = benchDetails.length
+    ? benchMinSum > 0
+      ? benchDetails.reduce((a, x) => a + x.effOvr * x.mins, 0) / benchMinSum
+      : benchDetails.reduce((a, x) => a + x.effOvr, 0) / benchDetails.length
     : 0;
 
-  // In 7-player Bench Mode, a strong bench adds a meaningful depth boost (roughly -1.2 to +2.8 OVR)
-  const benchBonus = benchSlots.length > 0 && filledBench.length > 0
-    ? Number((((benchOvr - 80) * 0.16)).toFixed(2))
-    : 0;
+  const allDetails = [...starterDetails, ...benchDetails];
+  const allMinSum = allDetails.reduce((a, x) => a + x.mins, 0);
 
-  const avgStat = (key, arr) =>
-    arr.length ? Math.round(arr.reduce((sum, s) => sum + (s.pick.player.ratings?.[key] ?? 75), 0) / arr.length) : 0;
+  const avgStatWeighted = (key, details) => {
+    if (!details.length) return 0;
+    const sumM = details.reduce((a, x) => a + x.mins, 0);
+    if (sumM <= 0) {
+      return Math.round(details.reduce((sum, x) => sum + (x.s.pick.player.ratings?.[key] ?? 75), 0) / details.length);
+    }
+    return Math.round(
+      details.reduce(
+        (sum, x) => sum + Math.max(50, (x.s.pick.player.ratings?.[key] ?? 75) - fatiguePenalty(x.mins)) * x.mins,
+        0
+      ) / sumM
+    );
+  };
 
-  const baseForStats = filledStarters.length ? filledStarters : allFilled;
-  const offense = avgStat('offense', baseForStats);
-  const defense = avgStat('defense', baseForStats);
-  const playmaking = avgStat('playmaking', baseForStats);
-  const rebounding = avgStat('rebounding', baseForStats);
-  const clutch = avgStat('clutch', baseForStats);
+  const baseDetails = benchSlots.length > 0 ? allDetails : starterDetails;
+  const offense = avgStatWeighted('offense', baseDetails);
+  const defense = avgStatWeighted('defense', baseDetails);
+  const playmaking = avgStatWeighted('playmaking', baseDetails);
+  const rebounding = avgStatWeighted('rebounding', baseDetails);
+  const clutch = avgStatWeighted('clutch', baseDetails);
 
   // Small chemistry bump for balanced playmaking + defense
   const chemistry = Math.min(99, Math.max(60, Math.round(
     (playmaking * 0.35 + defense * 0.35 + (oopCount === 0 ? 100 : Math.max(65, 92 - oopCount * 8)) * 0.30)
   )));
 
-  const rawTeamOvr = starterOvr + benchBonus + (chemistry - 82) * 0.05;
+  let rawTeamOvr;
+  let benchBonus = 0;
+  if (benchSlots.length > 0 && allMinSum > 0) {
+    // Minute-weighted rotation OVR directly reflects playoff minutes allocation!
+    rawTeamOvr = allDetails.reduce((a, x) => a + x.effOvr * x.mins, 0) / allMinSum;
+    benchBonus = filledBench.length > 0 ? Number(((benchOvr - 80) * (benchMinSum / Math.max(1, allMinSum)) * 0.5).toFixed(2)) : 0;
+  } else {
+    // 5-man rotation: if starters are rested below 200 total min, blend mild replacement impact (76 OVR)
+    rawTeamOvr = starterOvr;
+    if (filledStarters.length === 5 && starterMinSum < 200) {
+      const repWeight = (200 - starterMinSum) / 240;
+      rawTeamOvr = starterOvr * (1 - repWeight) + 76 * repWeight;
+    }
+  }
+  rawTeamOvr += (chemistry - 82) * 0.05;
   const teamOvr = Number(Math.min(99.9, Math.max(60, rawTeamOvr)).toFixed(1));
 
   return {
@@ -599,19 +684,47 @@ function generateTeamBoxScore(team, targetScore) {
   const filled = team.roster.filter((s) => s.pick?.player);
   if (filled.length === 0) return [];
 
+  const defaultMins = getDefaultMinutes(team.roster.length);
   const weighted = filled.map((slot) => {
     const p = slot.pick.player;
-    const roleMult = slot.isBench ? 0.55 : 1.0;
-    const scoreWeight = Math.max(8, ((p.ratings?.offense ?? 80) * 0.45 + (p.stats?.ppg ?? 12) * 2.1) * roleMult);
-    return { slot, p, roleMult, weight: scoreWeight * randRange(0.8, 1.25) };
+    const rawMin = slot.minutes ?? defaultMins[slot.slotIndex] ?? (slot.isBench ? 24 : 38);
+    const min = Math.max(0, Math.min(48, Math.round(Number(rawMin) || 0)));
+    const roleMult = min / 36;
+    const scoreWeight =
+      min === 0
+        ? 0
+        : Math.max(1, ((p.ratings?.offense ?? 80) * 0.45 + (p.stats?.ppg ?? 12) * 2.1) * roleMult);
+    return { slot, p, min, roleMult, weight: scoreWeight * randRange(0.82, 1.22) };
   });
 
   const totalW = weighted.reduce((sum, x) => sum + x.weight, 0);
   let assigned = 0;
   const rows = weighted.map((item) => {
-    const pts = Math.max(2, Math.round((item.weight / totalW) * targetScore));
-    assigned += pts;
     const p = item.p;
+    if (item.min === 0 || totalW <= 0) {
+      return {
+        playerId: p.id,
+        name: p.name,
+        nbaId: p.nbaId ?? null,
+        teamColor: p.teamColor || '#334155',
+        jersey: p.jersey || '0',
+        slotType: item.slot.slotType,
+        isBench: Boolean(item.slot.isBench),
+        min: 0,
+        pts: 0,
+        reb: 0,
+        ast: 0,
+        stl: 0,
+        blk: 0,
+        fgm: 0,
+        fga: 0,
+        tpm: 0,
+        tpa: 0,
+      };
+    }
+
+    const pts = Math.max(0, Math.round((item.weight / totalW) * targetScore));
+    assigned += pts;
     const reb = Math.max(0, Math.round((p.stats?.rpg ?? 4) * item.roleMult * randRange(0.65, 1.35)));
     const ast = Math.max(0, Math.round((p.stats?.apg ?? 2.5) * item.roleMult * randRange(0.6, 1.4)));
     const stl = Math.max(0, Math.round(((p.ratings?.defense ?? 75) / 85) * item.roleMult * randRange(0, 2.4)));
@@ -621,7 +734,7 @@ function generateTeamBoxScore(team, targetScore) {
     );
     const tpm = p.primaryPos === 'C' && p.id !== 'nikola-jokic' && p.id !== 'karl-anthony-towns' && p.id !== 'brook-lopez'
       ? Math.min(Math.floor(pts / 3), Math.round(randRange(0, 1)))
-      : Math.max(0, Math.min(Math.floor(pts / 3), Math.round(((p.ratings?.offense ?? 80) / 30) * randRange(0.2, 2.1))));
+      : Math.max(0, Math.min(Math.floor(pts / 3), Math.round(((p.ratings?.offense ?? 80) / 30) * item.roleMult * randRange(0.2, 2.1))));
     const tpa = Math.max(tpm, tpm + Math.round(randRange(0, 4)));
     const twoPts = Math.max(0, pts - tpm * 3);
     const fts = Math.min(twoPts, Math.round(randRange(0, Math.min(8, Math.floor(twoPts * 0.35)))));
@@ -637,6 +750,7 @@ function generateTeamBoxScore(team, targetScore) {
       jersey: p.jersey || '0',
       slotType: item.slot.slotType,
       isBench: Boolean(item.slot.isBench),
+      min: item.min,
       pts,
       reb,
       ast,
@@ -649,27 +763,29 @@ function generateTeamBoxScore(team, targetScore) {
     };
   });
 
-  // Adjust top scorer by any rounding remainder so SUM(pts) === targetScore EXACTLY!
+  // Adjust top active scorer by any rounding remainder so SUM(pts) === targetScore EXACTLY!
   const diff = targetScore - assigned;
-  if (diff !== 0 && rows.length > 0) {
-    rows.sort((a, b) => b.pts - a.pts);
-    const top = rows[0];
-    top.pts = Math.max(0, top.pts + diff);
-    if (top.tpm * 3 > top.pts) {
-      top.tpm = Math.floor(top.pts / 3);
+  if (diff !== 0) {
+    const activeRows = rows.filter((r) => r.min > 0).sort((a, b) => b.pts - a.pts);
+    const top = activeRows[0];
+    if (top) {
+      top.pts = Math.max(0, top.pts + diff);
+      if (top.tpm * 3 > top.pts) {
+        top.tpm = Math.floor(top.pts / 3);
+      }
+      if (top.fgm < top.tpm) {
+        top.fgm = top.tpm;
+      }
+      if (top.fgm * 2 + top.tpm > top.pts) {
+        const maxTwoMade = Math.max(0, Math.floor((top.pts - top.tpm * 3) / 2));
+        top.fgm = top.tpm + maxTwoMade;
+      }
+      top.tpa = Math.max(top.tpm, top.tpa);
+      top.fga = Math.max(top.fgm + (top.tpa - top.tpm), top.fga);
     }
-    if (top.fgm < top.tpm) {
-      top.fgm = top.tpm;
-    }
-    if (top.fgm * 2 + top.tpm > top.pts) {
-      const maxTwoMade = Math.max(0, Math.floor((top.pts - top.tpm * 3) / 2));
-      top.fgm = top.tpm + maxTwoMade;
-    }
-    top.tpa = Math.max(top.tpm, top.tpa);
-    top.fga = Math.max(top.fgm + (top.tpa - top.tpm), top.fga);
   }
 
-  return rows.sort((a, b) => b.pts - a.pts);
+  return rows.sort((a, b) => b.min - a.min || b.pts - a.pts);
 }
 
 function simulateSingleGame(teamA, teamB, gameNum) {

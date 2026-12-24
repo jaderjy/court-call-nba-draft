@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeftRight, Bot, Flame, HelpCircle, AlertTriangle, Snowflake, Wand2 } from 'lucide-react';
+import { ArrowLeftRight, Bot, Clock, Flame, HelpCircle, AlertTriangle, Snowflake, Wand2 } from 'lucide-react';
 import { ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
 
@@ -7,16 +7,76 @@ interface RosterBoardProps {
   room: RoomState;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
   onAutoOptimize?: (managerId: string) => void;
+  onSetMinutes?: (managerId: string, minutesBySlot: number[]) => void;
   compact?: boolean;
 }
 
-export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false }: RosterBoardProps) {
+export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, compact = false }: RosterBoardProps) {
   const [selected, setSelected] = useState<{ managerId: string; slotIndex: number } | null>(null);
+  const [minutesOpenFor, setMinutesOpenFor] = useState<string | null>(null);
+  const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
   const showRatings = room.settings.showRatings !== false;
 
   useEffect(() => {
     setSelected(null);
+    setMinutesOpenFor(null);
   }, [room.phase, room.code]);
+
+  const defaultForRoster = (size: number) =>
+    size === 7 ? [38, 38, 38, 36, 36, 32, 22] : [42, 42, 42, 42, 42];
+
+  const getActiveMinutes = (m: ManagerState) => {
+    if (draftMinutes[m.id] && draftMinutes[m.id].length === m.roster.length) {
+      return draftMinutes[m.id];
+    }
+    const defs = defaultForRoster(m.roster.length);
+    return m.roster.map((s, idx) => s.minutes ?? defs[idx] ?? 36);
+  };
+
+  const updateLocalMinute = (m: ManagerState, idx: number, val: number) => {
+    const isSeven = m.roster.length === 7;
+    const minLo = isSeven ? 0 : 24;
+    const clamped = Math.max(minLo, Math.min(48, Math.round(val)));
+    const next = [...getActiveMinutes(m)];
+    next[idx] = clamped;
+    setDraftMinutes((prev) => ({ ...prev, [m.id]: next }));
+  };
+
+  const applyPresetMinutes = (m: ManagerState, preset: 'tight' | 'balanced' | 'star-heavy') => {
+    const isSeven = m.roster.length === 7;
+    let next: number[];
+    if (isSeven) {
+      if (preset === 'balanced') {
+        next = [36, 36, 36, 34, 34, 34, 30];
+      } else if (preset === 'tight') {
+        next = [42, 42, 40, 40, 38, 28, 10];
+      } else {
+        // Put highest-OVR player at 44, lowest at 12 (sum 240)
+        const ranked = m.roster
+          .map((s, idx) => ({ idx, ovr: s.pick?.player?.ovr ?? 80 }))
+          .sort((a, b) => b.ovr - a.ovr);
+        const alloc = [44, 42, 38, 36, 36, 28, 16];
+        next = new Array(7).fill(34);
+        ranked.forEach((r, i) => {
+          next[r.idx] = alloc[i] ?? 24;
+        });
+      }
+    } else {
+      if (preset === 'balanced') next = [42, 42, 42, 42, 42];
+      else if (preset === 'tight') next = [44, 44, 42, 40, 40];
+      else {
+        const ranked = m.roster
+          .map((s, idx) => ({ idx, ovr: s.pick?.player?.ovr ?? 80 }))
+          .sort((a, b) => b.ovr - a.ovr);
+        const alloc = [46, 44, 42, 38, 36];
+        next = new Array(5).fill(42);
+        ranked.forEach((r, i) => {
+          next[r.idx] = alloc[i] ?? 40;
+        });
+      }
+    }
+    setDraftMinutes((prev) => ({ ...prev, [m.id]: next }));
+  };
 
   const drafters = room.managers.filter((m) => !m.isHostOnly);
   const gridCols =
@@ -218,7 +278,34 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                {onSetMinutes &&
+                  canSwap &&
+                  m.roster.some((s) => s.pick && !s.pick.player.isHidden) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const openNext = minutesOpenFor === m.id ? null : m.id;
+                        setMinutesOpenFor(openNext);
+                        if (openNext) {
+                          const defs = defaultForRoster(m.roster.length);
+                          setDraftMinutes((prev) => ({
+                            ...prev,
+                            [m.id]: m.roster.map((s, idx) => s.minutes ?? defs[idx] ?? 36),
+                          }));
+                        }
+                      }}
+                      className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
+                        minutesOpenFor === m.id
+                          ? 'border-[#F97316] bg-[#F97316] text-zinc-950'
+                          : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500'
+                      }`}
+                      title="Allocate playoff & game minutes"
+                    >
+                      <Clock className="h-3 w-3" /> Min
+                    </button>
+                  )}
+
                 {onAutoOptimize &&
                   canSwap &&
                   m.roster.filter((s) => s.pick && !s.pick.player.isHidden).length >= 2 &&
@@ -267,6 +354,81 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
                     : 'Click a slot to move or swap positions'}
                 </div>
               )}
+
+              {/* Playoff / Game Minutes Allocation Panel */}
+              {minutesOpenFor === m.id && onSetMinutes && canSwap && (() => {
+                const mins = getActiveMinutes(m);
+                const total = mins.reduce((s, v) => s + v, 0);
+                const isSeven = m.roster.length === 7;
+                return (
+                  <div className="mt-2 space-y-2 rounded-lg border border-zinc-700 bg-[#0D0F13] p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+                        Rotation Minutes {isSeven ? `(${total}/240)` : `(${total} total)`}
+                      </span>
+                      <div className="flex gap-1">
+                        {(['tight', 'balanced', 'star-heavy'] as const).map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => applyPresetMinutes(m, preset)}
+                            className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-zinc-300 hover:border-[#F97316] hover:text-white"
+                          >
+                            {preset === 'star-heavy' ? 'Stars' : preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {m.roster.map((slot, idx) => {
+                        const val = mins[idx] ?? 36;
+                        const fatigued = val > 42;
+                        const label = slot.pick?.player?.isHidden
+                          ? 'Mystery'
+                          : slot.pick?.player?.name?.split(' ').slice(-1)[0] || slot.slotType;
+                        return (
+                          <div key={slot.slotIndex} className="flex items-center gap-2 text-[11px]">
+                            <span className="w-8 shrink-0 font-display text-[10px] font-bold uppercase text-zinc-500">
+                              {slot.slotType}
+                            </span>
+                            <span className="w-20 shrink-0 truncate font-medium text-zinc-200">
+                              {label}
+                            </span>
+                            <input
+                              type="range"
+                              min={isSeven ? 0 : 24}
+                              max={48}
+                              value={val}
+                              onChange={(e) => updateLocalMinute(m, idx, Number(e.target.value))}
+                              className="min-w-0 flex-1 accent-[#F97316]"
+                            />
+                            <span className={`w-12 shrink-0 text-right font-mono-num font-bold ${fatigued ? 'text-amber-400' : 'text-zinc-200'}`}>
+                              {val}m{fatigued ? '!' : ''}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[10px] text-zinc-500">
+                        {isSeven ? 'Auto-balances to 240m. ' : ''}Over 42m adds fatigue (-0.4/m).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSetMinutes(m.id, mins);
+                          setMinutesOpenFor(null);
+                        }}
+                        className="shrink-0 rounded-md bg-[#F97316] px-3 py-1 text-[10px] font-bold uppercase text-zinc-950 hover:bg-orange-400"
+                      >
+                        {room.phase === 'showdown' ? 'Apply & Re-Sim' : 'Save Minutes'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         );

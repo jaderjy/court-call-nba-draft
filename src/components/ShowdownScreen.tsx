@@ -23,6 +23,7 @@ interface ShowdownScreenProps {
   onVote: (managerId: string) => void;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
   onAutoOptimize: (managerId: string) => void;
+  onSetMinutes: (managerId: string, minutesBySlot: number[]) => void;
   onRematch: () => void;
 }
 
@@ -33,6 +34,7 @@ export function ShowdownScreen({
   onVote,
   onSwapSlots,
   onAutoOptimize,
+  onSetMinutes,
   onRematch,
 }: ShowdownScreenProps) {
   const sim = room.simulation;
@@ -484,6 +486,7 @@ export function ShowdownScreen({
                         <thead>
                           <tr className="border-b border-slate-800 text-[9px] uppercase text-slate-400">
                             <th className="py-1 pr-2">Player</th>
+                            <th className="px-1 text-right">MIN</th>
                             <th className="px-1 text-right">PTS</th>
                             <th className="px-1 text-right">REB</th>
                             <th className="px-1 text-right">AST</th>
@@ -498,8 +501,9 @@ export function ShowdownScreen({
                             <tr key={r.playerId} className="border-b border-slate-900/80 last:border-0">
                               <td className="py-1 pr-2 font-semibold text-white">
                                 <span className="truncate">{r.name}</span>
-                                {r.isBench && <span className="ml-1 text-[9px] text-indigo-300">(BN)</span>}
+                                {r.isBench && <span className="ml-1 text-[9px] text-zinc-500">(BN)</span>}
                               </td>
+                              <td className="px-1 text-right font-mono-num text-zinc-400">{r.min ?? '—'}</td>
                               <td className="px-1 text-right font-mono-num font-extrabold text-amber-300">{r.pts}</td>
                               <td className="px-1 text-right font-mono-num text-slate-300">{r.reb}</td>
                               <td className="px-1 text-right font-mono-num text-slate-300">{r.ast}</td>
@@ -844,9 +848,14 @@ export function ShowdownScreen({
       {/* Final Squads */}
       <div>
         <h2 className="mb-3 font-display text-2xl font-bold uppercase text-white">
-          Final Squads (Click Two Slots To Rearrange Or Hit Auto-Fix)
+          Final Squads (Swap Slots, Allocate Minutes, Or Auto-Fix)
         </h2>
-        <RosterBoard room={room} onSwapSlots={onSwapSlots} onAutoOptimize={onAutoOptimize} />
+        <RosterBoard
+          room={room}
+          onSwapSlots={onSwapSlots}
+          onAutoOptimize={onAutoOptimize}
+          onSetMinutes={onSetMinutes}
+        />
       </div>
     </div>
   );

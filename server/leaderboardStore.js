@@ -14,18 +14,18 @@ const DATA_FILE = path.join(DATA_DIR, 'leaderboards.json');
 export const VALID_LEADERBOARD_MODES = new Set(['deep-cut', 'dynasty']);
 
 const SEED_HANDLES = [
-  'RimProtector',
-  'BoardMan',
-  'SplashZone',
-  'CornerThree',
-  'SixthMan',
-  'PaintBeast',
-  'FadeawayKing',
-  'HoopsJunkie',
-  'BenchMob',
-  'IsoBucket',
-  'MidrangeGod',
-  'AlleyOop',
+  'jayden',
+  'mikey23',
+  'tyler_b',
+  'sam.k',
+  'darius',
+  'k_chen',
+  'marcus9',
+  'devon',
+  'nina_h',
+  'chris_p',
+  'trey0',
+  'lucas',
 ];
 
 export function sanitizeDateKey(dateKey) {

@@ -164,7 +164,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
         return (
           <div
             key={m.id}
-            className={`flex flex-col overflow-hidden rounded-3xl border bg-[#111726]/92 shadow-xl transition ${
+            className={`flex flex-col overflow-hidden rounded-xl border bg-[#121419] transition ${
               room.auction?.highBidderId === m.id && room.auction.status === 'open'
                 ? room.auction.bidIntent === 'force'
                   ? 'border-rose-500/60 ring-1 ring-rose-500/30'

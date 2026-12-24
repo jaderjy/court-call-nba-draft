@@ -10,7 +10,6 @@ import {
   Search,
   Shuffle,
   Snowflake,
-  Sparkles,
   Timer,
   Trophy,
   Wallet,
@@ -148,7 +147,7 @@ export function AuctionStage({
     };
 
     return (
-      <div className="rounded-3xl border border-lime-500/40 bg-[#111726]/95 p-4 shadow-2xl sm:p-5">
+      <div className="rounded-xl border border-zinc-800 bg-[#121419] p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-lime-300">
@@ -290,7 +289,7 @@ export function AuctionStage({
     const canAct = activeMgr && (room.playStyle === 'local' || activeMgr.isYou) && !activeMgr.isBot;
 
     return (
-      <div className="rounded-3xl border border-rose-500/35 bg-[#111726]/95 p-5 shadow-2xl">
+      <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-rose-300">
@@ -391,7 +390,7 @@ export function AuctionStage({
         c.team.toLowerCase().includes(hostSearch.toLowerCase())
     );
     return (
-      <div className="rounded-3xl border border-violet-500/40 bg-[#111726]/95 p-5 shadow-2xl">
+      <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-violet-300">
@@ -515,7 +514,7 @@ export function AuctionStage({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl border bg-[#111726]/95 p-4 shadow-2xl transition-all sm:p-5 ${
+      className={`relative overflow-hidden rounded-xl border bg-[#121419] p-4 transition-all sm:p-5 ${
         urgent
           ? 'border-red-500/70 animate-urgent'
           : isForceActive
@@ -890,8 +889,8 @@ export function AuctionStage({
                       onClick={() => onBid(myManager.id, btn.amt)}
                       className={`flex-1 rounded-xl px-3 py-2.5 font-mono-num text-xs font-extrabold shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm ${
                         btn.label.startsWith('All-In')
-                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow-amber-500/15'
-                          : 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 shadow-emerald-500/15'
+                          ? 'bg-[#F97316] text-zinc-950 hover:bg-orange-400'
+                          : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
                       }`}
                     >
                       {btn.label}
@@ -1354,7 +1353,7 @@ export function AuctionStage({
           ) : (
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                <Sparkles className="h-4 w-4" /> Sealed Bids Revealed!
+                <Lock className="h-4 w-4 text-[#F97316]" /> Sealed bids revealed
               </div>
               {(auction.sealedResults || []).map((r, idx) => (
                 <div

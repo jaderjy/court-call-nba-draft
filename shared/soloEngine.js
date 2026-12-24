@@ -985,11 +985,22 @@ export function buildGauntletBosses(dateKey = getTodayDateKey()) {
 }
 
 const CLUTCH_LINES = [
-  (n) => `${n} drills a step-back dagger triple with 2.4s left!`,
-  (n) => `${n} explodes for 38 points to steal control of the series!`,
-  (n) => `Lockdown stop and coast-to-coast slam by ${n} seals it!`,
-  (n) => `${n} goes off in the 4th quarter — 14 straight points!`,
-  (n) => `${n} hits a cold-blooded baseline fadeaway at the buzzer!`,
+  (n, r) => `${n} hits a pull-up three from the wing with ${Math.floor(1 + r() * 5)}.${Math.floor(r() * 10)}s left.`,
+  (n, r) => `${n} finishes with ${28 + Math.floor(r() * 15)} points to swing the series.`,
+  (n, _r) => `Late stop and transition layup by ${n} puts it out of reach.`,
+  (n, r) => `${n} scores ${9 + Math.floor(r() * 7)} in the fourth to close out the game.`,
+  (n, _r) => `${n} knocks down a baseline turnaround off one leg.`,
+  (n, r) => `${n} goes ${4 + Math.floor(r() * 3)}-for-${6 + Math.floor(r() * 3)} from deep to break it open.`,
+  (n, r) => `${n} racks up ${10 + Math.floor(r() * 5)} assists and controls the tempo late.`,
+  (n, r) => `${n} grabs ${12 + Math.floor(r() * 6)} boards and scores twice on second-chance tips.`,
+  (n, _r) => `${n} blocks the game-tying attempt at the rim with seconds left.`,
+  (n, r) => `${n} gets to the line for ${8 + Math.floor(r() * 6)} free throws down the stretch.`,
+  (n, _r) => `${n} strips the ball at halfcourt and finishes the break.`,
+  (n, _r) => `${n} buries a catch-and-shoot corner three off the kickout.`,
+  (n, r) => `${n} scores the final ${5 + Math.floor(r() * 4)} points of the night to ice it.`,
+  (n, _r) => `${n} draws the double and finds the weak-side cutter for the winner.`,
+  (n, _r) => `${n} gets inside for an and-one finish through contact.`,
+  (n, r) => `${n} stays calm late, dropping ${24 + Math.floor(r() * 10)} on efficient shooting.`,
 ];
 
 export function simulateGauntletSeries(userSquadByPos, boss, roundIdx = 0, seedKey = getTodayDateKey()) {
@@ -1016,6 +1027,7 @@ export function simulateGauntletSeries(userSquadByPos, boss, roundIdx = 0, seedK
   let bossWins = 0;
   const games = [];
   const diff = userMetrics.teamOvr - bossMetrics.teamOvr;
+  const lineDeck = seededShuffle(CLUTCH_LINES, rng);
 
   for (let g = 1; g <= 7 && userWins < 4 && bossWins < 4; g++) {
     const baseU = 108 + (userMetrics.offense - 84) * 0.55 - (bossMetrics.defense - 82) * 0.3 + diff * 0.72;
@@ -1034,14 +1046,14 @@ export function simulateGauntletSeries(userSquadByPos, boss, roundIdx = 0, seedK
 
     const actorPool = (userWon ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
     const actor = actorPool[Math.floor(rng() * actorPool.length)];
-    const lineFn = CLUTCH_LINES[Math.floor(rng() * CLUTCH_LINES.length)];
+    const lineFn = lineDeck[(g - 1) % lineDeck.length];
     games.push({
       game: g,
       userScore,
       bossScore,
       userWon,
       ot,
-      highlight: actor ? lineFn(actor.name) : `${userWon ? 'You win' : boss.name + ' wins'} Game ${g}!`,
+      highlight: actor ? lineFn(actor.name, rng) : `${userWon ? 'You take' : boss.name + ' takes'} Game ${g}.`,
     });
   }
 
@@ -1219,6 +1231,7 @@ export function simulateDynastySeries(
   let bossWins = 0;
   const games = [];
   const diff = effUserOvr - effBossOvr;
+  const lineDeck = seededShuffle(CLUTCH_LINES, rng);
 
   for (let g = 1; g <= 7 && userWins < 4 && bossWins < 4; g++) {
     const baseU = 108 + (effUserOff - 84) * 0.55 - (effBossDef - 82) * 0.3 + diff * 0.72;
@@ -1237,14 +1250,14 @@ export function simulateDynastySeries(
 
     const actorPool = (userWon ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
     const actor = actorPool[Math.floor(rng() * actorPool.length)];
-    const lineFn = CLUTCH_LINES[Math.floor(rng() * CLUTCH_LINES.length)];
+    const lineFn = lineDeck[(g - 1) % lineDeck.length];
     games.push({
       game: g,
       userScore,
       bossScore,
       userWon,
       ot,
-      highlight: actor ? lineFn(actor.name) : `${userWon ? 'You win' : boss.name + ' wins'} Game ${g}!`,
+      highlight: actor ? lineFn(actor.name, rng) : `${userWon ? 'You take' : boss.name + ' takes'} Game ${g}.`,
     });
   }
 

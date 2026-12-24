@@ -15,7 +15,7 @@ import {
   Plus,
   ShieldAlert,
   Shuffle,
-  Sparkles,
+  Swords,
   Trash2,
   Trophy,
   UserPlus,
@@ -54,7 +54,7 @@ const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
   'sealed-bid': Lock,
   'salary-cap': Wallet,
   'random-team-snake': Shuffle,
-  'deep-cut-duel': Sparkles,
+  'deep-cut-duel': Swords,
 };
 
 export function LobbyScreen({
@@ -104,19 +104,19 @@ export function LobbyScreen({
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 pb-20">
       {/* Top Invite Banner */}
-      <div className="mb-6 flex flex-col justify-between gap-4 rounded-3xl border border-amber-500/35 bg-gradient-to-r from-[#191522] via-[#111726] to-[#0D1A24] p-5 shadow-xl lg:flex-row lg:items-center">
+      <div className="mb-6 flex flex-col justify-between gap-4 rounded-xl border border-zinc-800 bg-[#121419] p-5 lg:flex-row lg:items-center">
         <div>
-          <div className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
-            <Users className="h-3.5 w-3.5" />
-            {room.playStyle === 'online' ? 'Online Draft Lobby' : 'Same-Screen Party Lobby'}
+          <div className="mb-1 flex items-center gap-2 text-xs font-medium text-zinc-400">
+            <Users className="h-3.5 w-3.5 text-[#F97316]" />
+            {room.playStyle === 'online' ? 'Online Lobby' : 'Local / Vs Bots Lobby'}
           </div>
           <h1 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">
-            Set Up Your Draft Night
+            Draft Lobby
           </h1>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-1 text-sm text-zinc-400">
             {isHost
-              ? 'Choose your mode, roster size, and rules. Invite friends with the link or add CPU bots!'
-              : `Waiting for ${room.hostName} to tip off the draft...`}
+              ? 'Pick a mode, configure rules, and share the link.'
+              : `Waiting for ${room.hostName} to start.`}
           </p>
         </div>
 
@@ -138,17 +138,13 @@ export function LobbyScreen({
               {copied ? 'Copied!' : 'Copy Invite'}
             </button>
           </div>
-          {hasPublicInternetUrl ? (
-            <div className="flex max-w-full items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
+          {hasPublicInternetUrl && (
+            <div className="flex max-w-full items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
               <span className="truncate">
-                {room.playStyle === 'local' ? 'Spectator / Vote Link Ready' : 'Internet Link Ready'}:{' '}
+                {room.playStyle === 'local' ? 'Spectator link' : 'Invite link'}:{' '}
                 {streamerMode ? `${shareBaseUrl}/?room=••••` : inviteUrl}
               </span>
-            </div>
-          ) : (
-            <div className="text-[11px] text-slate-400">
-              Localhost only — run <code className="rounded bg-slate-800 px-1.5 py-0.5 text-amber-300">npm.cmd run share</code> for a public internet link.
             </div>
           )}
         </div>
@@ -158,7 +154,7 @@ export function LobbyScreen({
         {/* Left: Mode & Rules Configurator */}
         <div className="space-y-6 lg:col-span-8">
           {/* 1. Draft Mode */}
-          <section className="rounded-3xl border border-slate-800 bg-[#111726]/90 p-5">
+          <section className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-xl font-bold uppercase text-white">
                 1. Draft Mode
@@ -203,9 +199,9 @@ export function LobbyScreen({
 
           {/* 2. Roster Format & Player Pool (hidden in Deep Cut Duel) */}
           {s.mode === 'deep-cut-duel' ? (
-            <section className="rounded-3xl border border-violet-500/40 bg-gradient-to-br from-violet-950/35 via-[#111726] to-slate-950 p-5">
-              <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-violet-300">
-                <Sparkles className="h-4 w-4" /> Live 1v1 / Party Trivia Duel
+            <section className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
+              <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-zinc-400">
+                <Swords className="h-3.5 w-3.5 text-[#F97316]" /> Live Trivia Duel
               </div>
               <h2 className="font-display text-2xl font-bold uppercase text-white">
                 Deep Cut Duel Rules
@@ -244,7 +240,7 @@ export function LobbyScreen({
           <>
           <section className="grid gap-4 sm:grid-cols-2">
             {/* Roster Size */}
-            <div className="rounded-3xl border border-slate-800 bg-[#111726]/90 p-5">
+            <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
               <h2 className="mb-3 font-display text-xl font-bold uppercase text-white">
                 2. Roster Size
               </h2>
@@ -298,7 +294,7 @@ export function LobbyScreen({
             </div>
 
             {/* Player Pool */}
-            <div className="rounded-3xl border border-slate-800 bg-[#111726]/90 p-5">
+            <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
               <h2 className="mb-3 font-display text-xl font-bold uppercase text-white">
                 3. Player Pool
               </h2>
@@ -327,7 +323,7 @@ export function LobbyScreen({
           </section>
 
           {/* 3. Budget, Force-Dump & Auction Rules */}
-          <section className="rounded-3xl border border-slate-800 bg-[#111726]/90 p-5">
+          <section className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
             <h2 className="mb-4 font-display text-xl font-bold uppercase text-white">
               4. Budget &amp; House Rules
             </h2>
@@ -686,7 +682,7 @@ export function LobbyScreen({
 
         {/* Right: Managers Panel & Tip Off */}
         <div className="lg:col-span-4">
-          <div className="sticky top-20 rounded-3xl border border-slate-800 bg-[#111726]/95 p-5 shadow-2xl">
+          <div className="sticky top-20 rounded-xl border border-zinc-800 bg-[#121419] p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-display text-2xl font-bold uppercase text-white">
                 Managers ({room.managers.length}/6)
@@ -808,7 +804,7 @@ export function LobbyScreen({
               <button
                 disabled={!canStart}
                 onClick={onStart}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 py-4 font-display text-2xl font-bold uppercase tracking-wider text-slate-950 shadow-lg shadow-amber-500/25 transition hover:scale-[1.01] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#F97316] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="h-6 w-6 fill-slate-950" />
                 {s.mode === 'deep-cut-duel' ? 'Tip Off Duel' : 'Tip Off Draft'}
@@ -832,8 +828,9 @@ export function LobbyScreen({
                       key={`${entry.name}-${idx}`}
                       className="flex items-center justify-between rounded-lg bg-slate-900/90 px-2.5 py-1.5 text-xs"
                     >
-                      <span className="font-bold text-white">
-                        {idx === 0 ? '👑 ' : ''}{entry.name}
+                      <span className="flex items-center gap-1.5 font-semibold text-white">
+                        {idx === 0 && <Crown className="h-3 w-3 text-amber-400" />}
+                        {entry.name}
                       </span>
                       <span className="font-mono-num text-[11px] font-bold text-amber-300">
                         {entry.titles}W{s.showRatings !== false ? ` • Best ${entry.bestTeamOvr}` : ''}

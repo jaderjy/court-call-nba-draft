@@ -7,7 +7,6 @@ import {
   Play,
   RotateCcw,
   SkipForward,
-  Sparkles,
   ThumbsUp,
   Trophy,
   RefreshCw,
@@ -164,8 +163,7 @@ export function ShowdownScreen({
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-20">
       {sim && activeGame && (
-        <div className="relative overflow-hidden rounded-3xl border border-amber-400/50 bg-gradient-to-br from-[#231B0B] via-[#121827] to-[#0A0D14] p-5 shadow-2xl shadow-amber-500/10 sm:p-6">
-          <div className="gold-shimmer pointer-events-none absolute inset-0 opacity-40" />
+        <div className="relative overflow-hidden rounded-xl border border-zinc-800 bg-[#121419] p-5 sm:p-6">
 
           {/* Header Bar */}
           <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -586,7 +584,7 @@ export function ShowdownScreen({
 
       {/* Round-Robin Tournament Standings & Results (3–6 Players) */}
       {sim && sim.format === 'tournament' && sim.standings.length > 2 && (
-        <div className="rounded-3xl border border-slate-800 bg-[#111726]/92 p-5">
+        <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl font-bold uppercase text-white">
               Round-Robin Standings
@@ -675,7 +673,7 @@ export function ShowdownScreen({
             return (
               <div key={a.id} className={`rounded-2xl border p-4 ${tone}`}>
                 <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest opacity-90">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Trophy className="h-3.5 w-3.5" />
                   {a.title}
                 </div>
                 <div className="mt-1 font-display text-xl font-bold uppercase text-white">
@@ -691,7 +689,7 @@ export function ShowdownScreen({
       )}
 
       {/* Team Ratings Comparison Bars */}
-      <div className="rounded-3xl border border-slate-800 bg-[#111726]/92 p-5">
+      <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
         <h2 className="mb-4 font-display text-2xl font-bold uppercase text-white">
           Team Breakdown
         </h2>
@@ -753,7 +751,7 @@ export function ShowdownScreen({
       </div>
 
       {/* Friend Voting */}
-      <div className="rounded-3xl border border-slate-800 bg-[#111726]/92 p-5">
+      <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-2xl font-bold uppercase text-white">
@@ -811,7 +809,7 @@ export function ShowdownScreen({
 
       {/* Session Leaderboard */}
       {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
-        <div className="rounded-3xl border border-amber-500/35 bg-[#111726]/92 p-5">
+        <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
           <div className="mb-3 flex items-center gap-2">
             <Trophy className="h-5 w-5 text-amber-400" />
             <h2 className="font-display text-2xl font-bold uppercase text-white">
@@ -825,8 +823,9 @@ export function ShowdownScreen({
                 className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3"
               >
                 <div>
-                  <div className="font-display text-lg font-bold uppercase text-white">
-                    {idx === 0 ? '👑 ' : `#${idx + 1} `}{entry.name}
+                  <div className="flex items-center gap-1.5 font-display text-lg font-bold uppercase text-white">
+                    {idx === 0 ? <Crown className="h-4 w-4 text-amber-400" /> : <span className="font-mono-num text-sm text-zinc-500">#{idx + 1}</span>}
+                    {entry.name}
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'}

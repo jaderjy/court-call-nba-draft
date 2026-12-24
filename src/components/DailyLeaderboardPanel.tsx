@@ -45,7 +45,6 @@ export function DailyLeaderboardPanel({
   mode,
   dateKey,
   mySubmission = null,
-  accent = 'violet',
   compact = false,
 }: DailyLeaderboardPanelProps) {
   const [scope, setScope] = useState<'global' | 'group'>('global');
@@ -74,7 +73,6 @@ export function DailyLeaderboardPanel({
   const lastSubmittedKeyRef = useRef<string>('');
 
   const activeGroup = scope === 'group' ? groupCode : '';
-  const isViolet = accent === 'violet';
 
   const fetchBoard = useCallback(async (targetGroup: string) => {
     setLoading(true);
@@ -118,13 +116,13 @@ export function DailyLeaderboardPanel({
             clientId: clientIdRef.current,
           }),
         });
-        if (!res.ok) throw new Error('Could not submit score.');
+        if (!res.ok) throw new Error('Could not save score.');
         const json = await res.json();
         if (json.ok) {
           setData(json);
           if (force) {
-            setStatusMsg(json.improved ? 'Leaderboard updated!' : 'Name & group synced!');
-            setTimeout(() => setStatusMsg(null), 2200);
+            setStatusMsg(json.improved ? 'Updated.' : 'Saved.');
+            setTimeout(() => setStatusMsg(null), 2000);
           }
         }
       } catch (err: any) {
@@ -136,7 +134,6 @@ export function DailyLeaderboardPanel({
     [mode, dateKey]
   );
 
-  // Fetch when tab/mode/date/group changes
   useEffect(() => {
     if (scope === 'group' && !groupCode) {
       setData(null);
@@ -161,10 +158,9 @@ export function DailyLeaderboardPanel({
       localStorage.setItem(GROUP_STORAGE_KEY, cleanGroup);
     } catch {}
 
-    const targetGroup = cleanGroup;
     if (mySubmission) {
-      await submitScore(mySubmission, cleanName, targetGroup, true);
-      if (scope === 'global' && targetGroup) {
+      await submitScore(mySubmission, cleanName, cleanGroup, true);
+      if (scope === 'global' && cleanGroup) {
         await fetchBoard('');
       }
     } else if (scope === 'group' && cleanGroup) {
@@ -174,47 +170,38 @@ export function DailyLeaderboardPanel({
     }
   };
 
-  const medalForRank = (rank: number) => {
-    if (rank === 1) return '🥇';
-    if (rank === 2) return '🥈';
-    if (rank === 3) return '🥉';
-    return `#${rank}`;
+  const rankColor = (rank: number) => {
+    if (rank === 1) return 'text-amber-400';
+    if (rank === 2) return 'text-zinc-200';
+    if (rank === 3) return 'text-orange-400';
+    return 'text-zinc-500';
   };
 
-  const accentBorder = isViolet ? 'border-violet-500/35' : 'border-lime-500/35';
-  const activeTabClass = isViolet
-    ? 'bg-violet-500 text-white'
-    : 'bg-lime-400 text-slate-950';
-  const accentText = isViolet ? 'text-violet-300' : 'text-lime-300';
-  const youRowClass = isViolet
-    ? 'border-violet-400/60 bg-violet-500/15'
-    : 'border-lime-400/60 bg-lime-500/15';
-
   return (
-    <div className={`rounded-2xl border ${accentBorder} bg-slate-950/80 ${compact ? 'p-3.5' : 'p-4'} text-left`}>
+    <div className={`rounded-xl border border-zinc-800 bg-[#0D0F13] ${compact ? 'p-3.5' : 'p-4'} text-left`}>
       {/* Header + Scope Tabs */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className={`flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] ${accentText}`}>
-            <Trophy className="h-3.5 w-3.5" />
-            {scope === 'global' ? "Today's Global Leaderboard" : `Friends Group${groupCode ? `: ${groupCode}` : ''}`}
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <Trophy className="h-3.5 w-3.5 text-[#F97316]" />
+            {scope === 'global' ? 'Daily Leaderboard' : `Group: ${groupCode || '—'}`}
           </div>
           {data?.myRank && (
-            <div className="mt-0.5 text-xs font-bold text-amber-300">
-              You ranked <span className="font-mono-num">#{data.myRank}</span> of{' '}
-              <span className="font-mono-num">{data.totalEntries}</span> today
-              {data.percentile ? ` • Top ${data.percentile}%` : ''}
+            <div className="mt-0.5 text-xs font-medium text-zinc-300">
+              Rank <span className="font-mono-num font-bold text-[#F97316]">#{data.myRank}</span> of{' '}
+              <span className="font-mono-num">{data.totalEntries}</span>
+              {data.percentile ? ` (Top ${data.percentile}%)` : ''}
             </div>
           )}
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate-900 p-0.5">
+          <div className="flex gap-0.5 rounded-lg border border-zinc-800 bg-[#121419] p-0.5">
             <button
               type="button"
               onClick={() => setScope('global')}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-extrabold uppercase transition ${
-                scope === 'global' ? activeTabClass : 'text-slate-400 hover:text-white'
+              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                scope === 'global' ? 'bg-[#F97316] text-zinc-950' : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Globe className="h-3 w-3" /> Global
@@ -222,8 +209,8 @@ export function DailyLeaderboardPanel({
             <button
               type="button"
               onClick={() => setScope('group')}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-extrabold uppercase transition ${
-                scope === 'group' ? activeTabClass : 'text-slate-400 hover:text-white'
+              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                scope === 'group' ? 'bg-[#F97316] text-zinc-950' : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Users className="h-3 w-3" /> Friends
@@ -233,87 +220,85 @@ export function DailyLeaderboardPanel({
           <button
             type="button"
             onClick={() => (scope === 'group' && !groupCode ? null : fetchBoard(activeGroup))}
-            title="Refresh leaderboard"
-            className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-400 hover:border-amber-400/50 hover:text-white"
+            title="Refresh"
+            className="rounded-lg border border-zinc-800 bg-[#121419] p-1.5 text-zinc-400 hover:border-zinc-600 hover:text-white"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      {/* GM Name & Group Code Bar */}
+      {/* Name & Group Code */}
       <form onSubmit={handleSaveProfile} className="mb-3 flex flex-wrap items-center gap-2">
         <input
           type="text"
           maxLength={20}
           value={gmName}
           onChange={(e) => setGmName(e.target.value)}
-          placeholder="Your GM Name"
-          className="min-w-[120px] flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+          placeholder="Display name"
+          className="min-w-[120px] flex-1 rounded-lg border border-zinc-800 bg-[#121419] px-3 py-1.5 text-xs font-medium text-white placeholder:text-zinc-600 focus:border-[#F97316] focus:outline-none"
         />
         <input
           type="text"
           maxLength={10}
           value={draftGroup}
           onChange={(e) => setDraftGroup(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-          placeholder="Group Code (optional)"
-          className="w-36 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono-num text-xs font-bold uppercase tracking-wider text-amber-300 placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+          placeholder="Group code"
+          className="w-32 rounded-lg border border-zinc-800 bg-[#121419] px-3 py-1.5 font-mono-num text-xs font-semibold uppercase tracking-wider text-zinc-200 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-zinc-600 focus:border-[#F97316] focus:outline-none"
         />
         <button
           type="submit"
           disabled={saving}
-          className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
+          className="rounded-lg bg-zinc-100 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-white disabled:opacity-50"
         >
-          {saving ? 'Saving...' : 'Save'}
+          {saving ? 'Saving' : 'Save'}
         </button>
       </form>
 
       {statusMsg && (
-        <div className="mb-2 text-[11px] font-bold text-emerald-300">{statusMsg}</div>
+        <div className="mb-2 text-[11px] font-medium text-emerald-400">{statusMsg}</div>
       )}
       {error && (
-        <div className="mb-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-[11px] font-semibold text-rose-200">
+        <div className="mb-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-[11px] font-medium text-rose-300">
           {error}
         </div>
       )}
 
-      {/* Friends Group Empty State */}
       {scope === 'group' && !groupCode ? (
-        <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/50 p-4 text-center text-xs text-slate-400">
-          Enter any <strong className="text-amber-300">Group Code</strong> above (e.g. <code>BOYS</code> or <code>HOOPS</code>) and click <strong>Save</strong> to create a private daily leaderboard with just your friends — zero bots!
+        <div className="rounded-lg border border-dashed border-zinc-800 bg-[#121419] p-4 text-center text-xs text-zinc-400">
+          Enter a group code (e.g. <span className="font-mono-num text-zinc-200">BOYS</span>) and hit Save to share a private daily board.
         </div>
       ) : loading && !data ? (
-        <div className="py-6 text-center text-xs font-semibold text-slate-500">Loading leaderboard...</div>
+        <div className="py-6 text-center text-xs text-zinc-500">Loading...</div>
       ) : data && data.top.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/50 p-4 text-center text-xs text-slate-400">
-          No entries yet in group <strong className="text-amber-300">{groupCode}</strong> today.
-          {mySubmission ? ' Click Save above to claim #1!' : ' Finish a run to claim #1!'}
+        <div className="rounded-lg border border-dashed border-zinc-800 bg-[#121419] p-4 text-center text-xs text-zinc-400">
+          No scores in <span className="font-mono-num text-zinc-200">{groupCode}</span> yet today.
         </div>
       ) : (
-        <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+        <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
           {(data?.top || []).map((row) => (
             <div
               key={`${row.rank}-${row.name}-${row.updatedAt || ''}`}
-              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
                 row.isYou
-                  ? youRowClass
-                  : 'border-slate-800/90 bg-slate-900/75 text-slate-200'
+                  ? 'border-[#F97316]/50 bg-orange-500/10'
+                  : 'border-zinc-800/80 bg-[#121419] text-zinc-200'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="w-7 shrink-0 text-center font-mono-num text-xs font-extrabold text-amber-300">
-                  {medalForRank(row.rank)}
+                <span className={`w-6 shrink-0 text-center font-mono-num text-xs font-bold ${rankColor(row.rank)}`}>
+                  {row.rank}
                 </span>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 truncate font-bold text-white">
+                  <div className="flex items-center gap-1.5 truncate font-semibold text-white">
                     <span className="truncate">{row.name}</span>
                     {row.isYou && (
-                      <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-slate-950">
-                        YOU
+                      <span className="rounded bg-[#F97316] px-1 py-0.2 text-[9px] font-bold uppercase text-zinc-950">
+                        You
                       </span>
                     )}
                   </div>
-                  <div className="text-[10px] font-medium text-slate-400">
+                  <div className="text-[11px] text-zinc-500">
                     {mode === 'deep-cut'
                       ? `${row.meta?.hits ?? '?'}/7 • ${row.meta?.comboOddsText || '—'}`
                       : `${row.meta?.gamesRecord || '0-0'} • ${row.meta?.finalOvr ?? '—'} OVR`}
@@ -321,14 +306,14 @@ export function DailyLeaderboardPanel({
                 </div>
               </div>
 
-              <div className="shrink-0 text-right font-mono-num text-sm font-extrabold text-white">
+              <div className="shrink-0 text-right font-mono-num text-sm font-bold text-white">
                 {mode === 'deep-cut' ? (
                   <>
-                    {row.score} <span className="text-[10px] font-bold text-slate-400">pts</span>
+                    {row.score} <span className="text-[10px] font-normal text-zinc-500">pts</span>
                   </>
                 ) : (
                   <>
-                    {row.score} <span className="text-xs">🏆</span>
+                    {row.score} <span className="text-[10px] font-normal text-zinc-500">{row.score === 1 ? 'ring' : 'rings'}</span>
                   </>
                 )}
               </div>

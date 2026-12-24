@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { HelpCircle, Sparkles, Trophy, Award, ShieldQuestion } from 'lucide-react';
+import { HelpCircle, Star, Trophy, Award, ShieldQuestion } from 'lucide-react';
 import { PublicPlayer } from '../types';
 import { useAvatarMode } from '../utils/avatarPrefs';
 
@@ -146,8 +146,7 @@ export function PlayerCard({
       ? player.displayClues
       : ['Mystery NBA superstar or sneaky trap pick!'];
     return (
-      <div className={`relative overflow-hidden rounded-2xl border border-amber-500/45 bg-gradient-to-br from-[#1A1525] via-[#111524] to-[#0D101B] shadow-2xl shadow-amber-500/10 ${isCompact ? 'p-3' : 'p-5'}`}>
-        <div className="gold-shimmer pointer-events-none absolute inset-0 opacity-60" />
+      <div className={`relative overflow-hidden rounded-xl border border-zinc-700 bg-[#121419] ${isCompact ? 'p-3' : 'p-5'}`}>
         <div className="relative flex flex-col items-center text-center">
           <div className={`flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 font-bold uppercase tracking-[0.2em] text-amber-300 ${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'mb-3 px-3 py-1 text-[11px]'}`}>
             <HelpCircle className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
@@ -231,7 +230,7 @@ export function PlayerCard({
               <Trophy className="h-3.5 w-3.5" /> {s?.rings} Rings
             </span>
             <span className="flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" /> {s?.allStars}x All-Star
+              <Star className="h-3.5 w-3.5" /> {s?.allStars}x All-Star
             </span>
             <span className="flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-bold text-violet-300">
               <Award className="h-3.5 w-3.5" /> {s?.mvps} MVP • {s?.dpoys} DPOY

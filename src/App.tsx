@@ -246,18 +246,20 @@ export default function App() {
         onToggleMute={toggleMute}
         onLeave={handleLeave}
         inSoloView={!room && soloView !== 'home'}
+        soloView={soloView}
+        onNavigateSolo={navigateSolo}
       />
 
       {/* Live Toast */}
       {toast && (
         <div className="pointer-events-none fixed left-1/2 top-16 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up">
           <div
-            className={`flex items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wide shadow-2xl backdrop-blur-md ${
+            className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-center text-xs font-semibold shadow-xl ${
               toast.tone === 'red'
-                ? 'border-rose-400/60 bg-rose-950/90 text-rose-100'
+                ? 'border-rose-500/50 bg-[#1A0E12] text-rose-200'
                 : toast.tone === 'emerald'
-                ? 'border-emerald-400/60 bg-emerald-950/90 text-emerald-100'
-                : 'border-amber-400/60 bg-amber-950/90 text-amber-100'
+                ? 'border-emerald-500/50 bg-[#0D1A15] text-emerald-200'
+                : 'border-zinc-700 bg-[#121419] text-zinc-100'
             }`}
           >
             {toast.tone === 'red' && <Flame className="h-4 w-4 shrink-0 text-rose-400" />}
@@ -384,10 +386,10 @@ export default function App() {
               />
 
               {/* Compact Broadcast Log */}
-              <div className="rounded-2xl border border-slate-800 bg-[#111726]/85 p-3.5">
-                <div className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-slate-400">
-                  <ScrollText className="h-3.5 w-3.5 text-amber-400" />
-                  Live Draft Wire
+              <div className="rounded-xl border border-zinc-800 bg-[#121419] p-3.5">
+                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  <ScrollText className="h-3.5 w-3.5 text-[#F97316]" />
+                  Draft Log
                 </div>
                 <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-xs">
                   {room.feed.slice(0, 10).map((item) => (
@@ -395,14 +397,14 @@ export default function App() {
                       key={item.id}
                       className={
                         item.tone === 'gold'
-                          ? 'font-semibold text-amber-300'
+                          ? 'font-medium text-amber-300'
                           : item.tone === 'red'
-                          ? 'font-semibold text-rose-300'
+                          ? 'font-medium text-rose-300'
                           : item.tone === 'emerald'
-                          ? 'font-semibold text-emerald-300'
+                          ? 'font-medium text-emerald-300'
                           : item.tone === 'blue'
-                          ? 'text-sky-300'
-                          : 'text-slate-400'
+                          ? 'text-zinc-300'
+                          : 'text-zinc-400'
                       }
                     >
                       {item.text}

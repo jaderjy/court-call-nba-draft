@@ -8,10 +8,11 @@
 
 :root {
   color-scheme: dark;
-  --arena-bg: #0A0D14;
-  --arena-panel: #111726;
-  --arena-border: #1E293B;
-  --arena-gold: #F59E0B;
+  --arena-bg: #0A0B0D;
+  --arena-panel: #121419;
+  --arena-inset: #0D0F13;
+  --arena-border: #27272A;
+  --arena-accent: #F97316;
   --arena-emerald: #10B981;
   --arena-danger: #EF4444;
 }
@@ -19,11 +20,7 @@
 html, body {
   min-height: 100%;
   background-color: var(--arena-bg);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
-    radial-gradient(ellipse 60% 40% at 90% 10%, rgba(59, 130, 246, 0.08), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 10% 90%, rgba(16, 185, 129, 0.06), transparent 55%);
-  background-attachment: fixed;
+  color: #F4F4F5;
   font-family: var(--font-sans);
 }
 
@@ -37,12 +34,9 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle broadcast hardwood/arena grid pattern */
+/* Kept as clean neutral container hook */
 .arena-grid {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 36px 36px;
+  background-image: none;
 }
 
 /* 3D card flip helpers for Grand Reveal */
@@ -60,44 +54,28 @@ html, body {
 }
 
 @keyframes gavelSlam {
-  0% { transform: scale(1.6) rotate(-14deg); opacity: 0; }
-  45% { transform: scale(0.95) rotate(2deg); opacity: 1; }
-  70% { transform: scale(1.04) rotate(-1deg); opacity: 1; }
+  0% { transform: scale(1.4) rotate(-8deg); opacity: 0; }
+  50% { transform: scale(0.97) rotate(1deg); opacity: 1; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 .animate-gavel-slam {
-  animation: gavelSlam 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gavelSlam 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes pulseUrgent {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
-  50% { box-shadow: 0 0 28px 6px rgba(239, 68, 68, 0.28); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+  50% { box-shadow: 0 0 18px 2px rgba(239, 68, 68, 0.2); }
 }
 .animate-urgent {
   animation: pulseUrgent 0.85s ease-in-out infinite;
 }
 
-@keyframes goldShimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-.gold-shimmer {
-  background: linear-gradient(
-    110deg,
-    rgba(245, 158, 11, 0.08) 25%,
-    rgba(251, 191, 36, 0.22) 45%,
-    rgba(245, 158, 11, 0.08) 65%
-  );
-  background-size: 200% 100%;
-  animation: goldShimmer 4.2s linear infinite;
-}
-
 @keyframes slideUp {
-  from { transform: translateY(10px); opacity: 0; }
+  from { transform: translateY(8px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
 .animate-slide-up {
-  animation: slideUp 0.28s ease-out forwards;
+  animation: slideUp 0.24s ease-out forwards;
 }
 
 @keyframes floatReaction {
@@ -110,18 +88,18 @@ html, body {
   animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Custom thin scrollbars */
+/* Clean minimal scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.5);
+  background: #0A0B0D;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
+  background: #27272A;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 158, 11, 0.6);
+  background: #F97316;
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FastForward, Flame, Play, Shuffle, Sparkles, Trophy } from 'lucide-react';
+import { Eye, FastForward, Flame, Play, Shuffle, Trophy } from 'lucide-react';
 import { RoomState } from '../types';
 import { PlayerCard } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
@@ -75,10 +75,10 @@ export function RevealCeremony({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 pb-20">
-      <div className="mb-6 rounded-3xl border border-amber-500/45 bg-gradient-to-br from-[#1C1628] via-[#111726] to-[#0E1320] p-6 text-center shadow-2xl">
-        <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-[0.2em] text-amber-300">
-          <Sparkles className="h-3.5 w-3.5" />
-          The Grand Reveal • {room.revealRemaining} Mystery Pick{room.revealRemaining === 1 ? '' : 's'} Left
+      <div className="mb-6 rounded-xl border border-zinc-800 bg-[#121419] p-6 text-center">
+        <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-zinc-700 bg-[#0D0F13] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-zinc-300">
+          <Eye className="h-3.5 w-3.5 text-[#F97316]" />
+          Grand Reveal • {room.revealRemaining} left
         </div>
 
         <h1 className="font-display text-4xl font-bold uppercase text-white sm:text-5xl">
@@ -129,10 +129,10 @@ export function RevealCeremony({
             <>
               <button
                 onClick={onRevealNext}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 py-3 font-display text-xl font-bold uppercase tracking-wider text-slate-950 shadow-lg transition hover:scale-105"
+                className="flex items-center gap-2 rounded-lg bg-[#F97316] px-6 py-3 font-display text-lg font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-orange-400"
               >
-                <Sparkles className="h-5 w-5" />
-                Reveal Next Pick ({room.revealRemaining})
+                <Eye className="h-4 w-4" />
+                Reveal Next ({room.revealRemaining})
               </button>
 
               <button
@@ -157,7 +157,7 @@ export function RevealCeremony({
           ) : (
             <button
               onClick={onRevealNext}
-              className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 px-8 py-3.5 font-display text-2xl font-bold uppercase tracking-wider text-slate-950 shadow-lg transition hover:scale-105"
+              className="flex items-center gap-2 rounded-lg bg-emerald-500 px-7 py-3 font-display text-xl font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-emerald-400"
             >
               <Trophy className="h-6 w-6" /> Go To Finals Showdown
             </button>

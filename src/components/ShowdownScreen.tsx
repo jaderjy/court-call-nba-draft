@@ -28,6 +28,22 @@ interface ShowdownScreenProps {
   onRematch: () => void;
 }
 
+const PLAY_DELAY_MS: Record<1 | 2 | 4 | 8, number> = {
+  1: 1050,
+  2: 520,
+  4: 240,
+  8: 115,
+};
+
+const INTERMISSION_MS: Record<1 | 2 | 4 | 8, number> = {
+  1: 2400,
+  2: 1200,
+  4: 650,
+  8: 350,
+};
+
+const SPEED_OPTIONS = [1, 2, 4, 8] as const;
+
 export function ShowdownScreen({
   room,
   myVote,
@@ -48,7 +64,7 @@ export function ShowdownScreen({
   const [gameIdx, setGameIdx] = useState(0);
   const [playIdx, setPlayIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [speed, setSpeed] = useState<1 | 2>(1);
+  const [speed, setSpeed] = useState<1 | 2 | 4 | 8>(1);
   const [gameEndedPause, setGameEndedPause] = useState(false);
   const [seriesFinished, setSeriesFinished] = useState(false);
   const [feedTab, setFeedTab] = useState<'pbp' | 'box'>('pbp');
@@ -116,7 +132,7 @@ export function ShowdownScreen({
             setGameIdx(0);
             setPlayIdx(0);
             setGameEndedPause(false);
-          }, speed === 2 ? 1200 : 2400);
+          }, INTERMISSION_MS[speed]);
           return () => clearTimeout(nextTimer);
         }
         setSeriesFinished(true);
@@ -127,11 +143,11 @@ export function ShowdownScreen({
         setGameIdx((g) => g + 1);
         setPlayIdx(0);
         setGameEndedPause(false);
-      }, speed === 2 ? 1200 : 2400);
+      }, INTERMISSION_MS[speed]);
       return () => clearTimeout(nextTimer);
     }
 
-    const delayMs = speed === 2 ? 450 : 1050;
+    const delayMs = PLAY_DELAY_MS[speed];
     const id = setTimeout(() => {
       if (playIdx < plays.length - 1) {
         setPlayIdx((p) => p + 1);
@@ -470,12 +486,26 @@ export function ShowdownScreen({
                       {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       {isPlaying ? 'Pause' : 'Play'}
                     </button>
-                    <button
-                      onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
-                      className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 font-mono-num text-xs font-bold text-slate-200 hover:border-amber-400"
+                    <div
+                      className="inline-flex items-center overflow-hidden rounded-xl border border-slate-700 bg-slate-900 p-0.5"
+                      role="group"
+                      aria-label="Simulation speed"
                     >
-                      {speed}x Speed
-                    </button>
+                      {SPEED_OPTIONS.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setSpeed(opt)}
+                          className={`rounded-lg px-2.5 py-1.5 font-mono-num text-xs font-bold transition ${
+                            speed === opt
+                              ? 'bg-[#F97316] text-zinc-950'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {opt}x
+                        </button>
+                      ))}
+                    </div>
                     <button
                       onClick={handleJumpGame}
                       className="flex items-center gap-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-sky-200 hover:bg-sky-500/25"
@@ -938,6 +968,52 @@ export function ShowdownScreen({
                     </div>
                   ))}
                 </div>
+                {met.synergy && met.synergy.label !== 'Incomplete' && (
+                  <div className="mt-3.5 border-t border-slate-800/90 pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Archetype Synergy • <span className="text-zinc-200">{met.synergy.label}</span>
+                      </span>
+                      <span
+                        className={`rounded-md border px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold ${
+                          met.synergy.bonus > 0
+                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                            : met.synergy.bonus < 0
+                            ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                            : 'border-zinc-700 bg-zinc-800/70 text-zinc-300'
+                        }`}
+                      >
+                        {met.synergy.bonus > 0 ? `+${met.synergy.bonus.toFixed(1)}` : met.synergy.bonus.toFixed(1)}
+                      </span>
+                    </div>
+                    {met.synergy.badges.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {met.synergy.badges.map((bg) => (
+                          <span
+                            key={bg.label}
+                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                              bg.tone === 'emerald'
+                                ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300'
+                                : 'border-rose-500/35 bg-rose-500/12 text-rose-300'
+                            }`}
+                          >
+                            {bg.label}{' '}
+                            <span className="font-mono-num">
+                              {bg.delta > 0 ? `+${bg.delta.toFixed(1)}` : bg.delta.toFixed(1)}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {met.synergy.archetypes.length > 0 && (
+                      <div className="mt-2 text-[10px] leading-relaxed text-zinc-400">
+                        {met.synergy.archetypes
+                          .map((a) => `${a.slotType} ${a.archetype}`)
+                          .join(' • ')}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

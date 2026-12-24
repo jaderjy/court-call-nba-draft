@@ -1,9 +1,237 @@
 // Shared NBA Draft Game Engine: Roster Schemas, Slot Fit & OOP Penalties,
 // Team Ratings, Draft Awards, and Matchup/Tournament Simulator.
 
-import { getPlayerInjuryRisk } from './players.js';
+import { getPlayerInjuryRisk, SNIPER_IDS, DUNKER_IDS } from './players.js';
 
 const POS_INDEX = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
+
+const STRETCH_BIG_IDS = new Set([
+  'nikola-jokic',
+  'karl-anthony-towns',
+  'kristaps-porzingis',
+  'brook-lopez',
+  'victor-wembanyama',
+  'chet-holmgren',
+  'dirk-nowitzki',
+  'jaren-jackson-jr',
+  'myles-turner',
+  'lauri-markkanen',
+  'al-horford',
+  'kevin-love',
+  'naz-reid',
+  'rasheed-wallace',
+  'chris-bosh',
+  'kelly-olynyk',
+  'jabari-smith-jr',
+  'keegan-murray',
+]);
+
+const NON_SHOOTER_IDS = new Set([
+  'shaquille-oneal',
+  'rudy-gobert',
+  'ben-wallace',
+  'dennis-rodman',
+  'deandre-jordan',
+  'dwight-howard',
+  'jarrett-allen',
+  'clint-capela',
+  'ben-simmons',
+  'giannis-antetokounmpo',
+  'zion-williamson',
+  'draymond-green',
+  'wilt-chamberlain',
+  'bill-russell',
+  'kareem-abdul-jabbar',
+  'hakeem-olajuwon',
+  'tim-duncan',
+  'david-robinson',
+  'patrick-ewing',
+  'dikembe-mutombo',
+  'moses-malone',
+  'charles-barkley',
+  'karl-malone',
+  'kevin-garnett',
+  'bam-adebayo',
+  'ivica-zubac',
+  'mitchell-robinson',
+  'walker-kessler',
+  'dereck-lively-ii',
+  'nic-claxton',
+  'isaiah-hartenstein',
+  'andre-drummond',
+  'steven-adams',
+  'robert-williams-iii',
+  'daniel-gafford',
+  'mark-williams',
+  'jalen-duren',
+  'amen-thompson',
+  'ausar-thompson',
+  'russell-westbrook',
+  'rajon-rondo',
+]);
+
+export function getPlayerArchetype(player) {
+  const id = player?.id || '';
+  const pos = player?.primaryPos || 'SF';
+  const off = player?.ratings?.offense ?? 75;
+  const def = player?.ratings?.defense ?? 75;
+  const ply = player?.ratings?.playmaking ?? 70;
+  const reb = player?.ratings?.rebounding ?? 70;
+  const ppg = player?.stats?.ppg ?? 12;
+  const apg = player?.stats?.apg ?? 2.5;
+
+  const isStretchBig = (pos === 'C' || pos === 'PF') && (STRETCH_BIG_IDS.has(id) || SNIPER_IDS.has(id));
+  const isRimProtector = (pos === 'C' || pos === 'PF') && (def >= 84 || reb >= 86);
+  const isNonShooter = NON_SHOOTER_IDS.has(id) || (pos === 'C' && !isStretchBig);
+  const isSpacer =
+    !isNonShooter &&
+    (SNIPER_IDS.has(id) ||
+      isStretchBig ||
+      (pos !== 'C' && pos !== 'PF' && off >= 82) ||
+      ((pos === 'SG' || pos === 'SF') && off >= 78 && def >= 80) ||
+      (pos === 'PF' && off >= 86 && reb < 86));
+  const isPlaymaker = ply >= 84 || apg >= 6.5;
+  const isPrimaryCreator = ply >= 88 || apg >= 7.5 || (off >= 92 && ply >= 80);
+  const isWingStopper = (pos === 'SG' || pos === 'SF' || pos === 'PF') && def >= 84;
+  const isSlasher = DUNKER_IDS.has(id) || (off >= 86 && isNonShooter && pos !== 'C');
+  const isBallDominant = (ppg >= 24 && apg >= 5.5) || (off >= 93 && ply >= 86);
+
+  let archetype = 'Glue / Energy';
+  if (isStretchBig && isPlaymaker) archetype = 'Playmaking Big';
+  else if (isStretchBig && isRimProtector) archetype = '3&D Rim Anchor';
+  else if (isStretchBig) archetype = 'Stretch Big';
+  else if ((pos === 'C' || pos === 'PF') && off >= 90 && def >= 86 && !isStretchBig) archetype = 'Two-Way Big';
+  else if (pos === 'C') archetype = isRimProtector ? 'Rim Protector' : 'Interior Big';
+  else if ((isPrimaryCreator && isSpacer) || (isPlaymaker && (pos === 'PG' || apg >= 7))) archetype = 'Floor General';
+  else if (isWingStopper && isSpacer) archetype = '3&D Wing';
+  else if (isWingStopper && !isSpacer) archetype = 'Lockdown Defender';
+  else if (isSlasher && off >= 86) archetype = 'Athletic Slasher';
+  else if (off >= 88) archetype = 'Shot Creator';
+  else if (isSpacer) archetype = 'Sharpshooter';
+
+  return {
+    archetype,
+    tags: {
+      isStretchBig,
+      isRimProtector,
+      isNonShooter,
+      isSpacer,
+      isPlaymaker,
+      isPrimaryCreator,
+      isWingStopper,
+      isSlasher,
+      isBallDominant,
+    },
+  };
+}
+
+export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
+  const starters = roster.filter((s) => !s.isBench && s.pick?.player && s.pick.revealed !== false);
+  const analyzed = starters.map((s) => {
+    const info = getPlayerArchetype(s.pick.player);
+    return {
+      slotType: s.slotType,
+      playerId: s.pick.player.id,
+      name: s.pick.player.name,
+      archetype: info.archetype,
+      tags: info.tags,
+    };
+  });
+
+  const archetypes = analyzed.map(({ playerId, name, slotType, archetype }) => ({
+    playerId,
+    name,
+    slotType,
+    archetype,
+  }));
+
+  const n = analyzed.length;
+  if (n < 3) {
+    return { bonus: 0, label: 'Incomplete', badges: [], archetypes };
+  }
+
+  let spacers = 0;
+  let nonShooters = 0;
+  let playmakers = 0;
+  let primaryCreators = 0;
+  let rimProtectors = 0;
+  let wingStoppers = 0;
+  let slashers = 0;
+  let ballDominant = 0;
+  let stretchBigs = 0;
+
+  for (const a of analyzed) {
+    if (a.tags.isSpacer) spacers += 1;
+    if (a.tags.isNonShooter) nonShooters += 1;
+    if (a.tags.isPlaymaker) playmakers += 1;
+    if (a.tags.isPrimaryCreator) primaryCreators += 1;
+    if (a.tags.isRimProtector) rimProtectors += 1;
+    if (a.tags.isWingStopper) wingStoppers += 1;
+    if (a.tags.isSlasher) slashers += 1;
+    if (a.tags.isBallDominant) ballDominant += 1;
+    if (a.tags.isStretchBig) stretchBigs += 1;
+  }
+
+  const badges = [];
+
+  // Positive synergies
+  if (n === 5 && (spacers >= 5 || (spacers >= 4 && stretchBigs >= 1 && nonShooters === 0))) {
+    badges.push({ label: '5-Out Offense', tone: 'emerald', delta: 1.4 });
+  } else if (spacers >= 4 || (spacers >= 3 && stretchBigs >= 1)) {
+    badges.push({ label: 'Elite Spacing', tone: 'emerald', delta: 0.9 });
+  }
+  if ((rimProtectors >= 1 && wingStoppers >= 2) || wingStoppers >= 3) {
+    badges.push({ label: 'Lockdown Core', tone: 'emerald', delta: 1.2 });
+  }
+  if (slashers >= 1 && spacers >= 3) {
+    badges.push({ label: 'Drive & Kick', tone: 'emerald', delta: 0.9 });
+  }
+  if (playmakers >= 1 && rimProtectors >= 1 && (slashers >= 1 || nonShooters >= 1)) {
+    badges.push({ label: 'Lob & Rim Anchor', tone: 'emerald', delta: 0.8 });
+  }
+  if (primaryCreators >= 1 && ballDominant <= 2) {
+    badges.push({ label: 'Balanced Playmaking', tone: 'emerald', delta: 0.7 });
+  }
+
+  // Negative clashes (when lineup is mostly set)
+  if (n >= 4) {
+    if (nonShooters >= 3) {
+      badges.push({ label: 'Cramped Paint', tone: 'rose', delta: -1.8 });
+    } else if (nonShooters === 2 && spacers <= 2) {
+      badges.push({ label: 'Cramped Paint', tone: 'rose', delta: -0.9 });
+    }
+
+    if (ballDominant >= 4) {
+      badges.push({ label: 'Ball-Dominant Clash', tone: 'rose', delta: -1.4 });
+    } else if (ballDominant === 3 && spacers <= 2) {
+      badges.push({ label: 'Ball-Dominant Clash', tone: 'rose', delta: -0.8 });
+    }
+
+    if (n === 5 && playmakers === 0) {
+      badges.push({ label: 'No Primary Playmaker', tone: 'rose', delta: -1.2 });
+    }
+    if (n === 5 && rimProtectors === 0) {
+      badges.push({ label: 'Weak Rim Protection', tone: 'rose', delta: -1.1 });
+    }
+  }
+
+  const rawBonus = badges.reduce((sum, b) => sum + b.delta, 0);
+  const bonus = Number(Math.max(-3.5, Math.min(3.5, rawBonus)).toFixed(1));
+  badges.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+  const label =
+    bonus >= 2.2
+      ? 'Elite Fit'
+      : bonus >= 0.9
+      ? 'Strong Fit'
+      : bonus > -0.8
+      ? 'Balanced'
+      : bonus > -2.0
+      ? 'Clunky Fit'
+      : 'Poor Fit';
+
+  return { bonus, label, badges, archetypes };
+}
 
 export function clampRosterSize(size = 5) {
   const n = Math.round(Number(size) || 5);
@@ -362,6 +590,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
       clutch: 0,
       chemistry: 0,
       hasBench: benchSlots.length > 0,
+      synergy: { bonus: 0, label: 'Incomplete', badges: [], archetypes: [] },
     };
   }
 
@@ -429,10 +658,13 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
   const rebounding = avgStatWeighted('rebounding', baseDetails);
   const clutch = avgStatWeighted('clutch', baseDetails);
 
-  // Small chemistry bump for balanced playmaking + defense
-  const chemistry = Math.min(99, Math.max(60, Math.round(
-    (playmaking * 0.35 + defense * 0.35 + (oopCount === 0 ? 100 : Math.max(65, 92 - oopCount * 8)) * 0.30)
-  )));
+  // Archetype-based team synergy folded into chemistry & team OVR
+  const synergy = evaluateTeamSynergy(roster, oopPenaltyEnabled);
+  const baseChem =
+    playmaking * 0.35 +
+    defense * 0.35 +
+    (oopCount === 0 ? 100 : Math.max(65, 92 - oopCount * 8)) * 0.30;
+  const chemistry = Math.min(99, Math.max(50, Math.round(baseChem + synergy.bonus * 3.5)));
 
   let rawTeamOvr;
   let benchBonus = 0;
@@ -448,7 +680,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
       rawTeamOvr = starterOvr * (1 - repWeight) + 76 * repWeight;
     }
   }
-  rawTeamOvr += (chemistry - 82) * 0.05;
+  rawTeamOvr += (chemistry - 82) * 0.05 + synergy.bonus * 0.75;
   const teamOvr = Number(Math.min(99.9, Math.max(60, rawTeamOvr)).toFixed(1));
 
   return {
@@ -465,6 +697,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
     clutch,
     chemistry,
     hasBench: benchSlots.length > 0,
+    synergy,
   };
 }
 

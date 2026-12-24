@@ -306,9 +306,38 @@ export function PrepScreen({
                       <span>
                         Chem <strong className="text-emerald-400">{m.metrics.chemistry}</strong>
                       </span>
+                      {m.metrics.synergy && m.metrics.synergy.label !== 'Incomplete' && (
+                        <span
+                          className={`rounded border px-1.5 py-px font-bold ${
+                            m.metrics.synergy.bonus > 0
+                              ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300'
+                              : m.metrics.synergy.bonus < 0
+                              ? 'border-rose-500/35 bg-rose-500/12 text-rose-300'
+                              : 'border-zinc-700 bg-zinc-800/70 text-zinc-300'
+                          }`}
+                        >
+                          Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
+                        </span>
+                      )}
                       {m.metrics.totalPenalty < 0 && (
                         <span className="text-amber-400">OOP {m.metrics.totalPenalty}</span>
                       )}
+                    </div>
+                  )}
+                  {m.metrics?.synergy && m.metrics.synergy.label !== 'Incomplete' && m.metrics.synergy.badges.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {m.metrics.synergy.badges.slice(0, 3).map((bg) => (
+                        <span
+                          key={bg.label}
+                          className={`rounded border px-1.5 py-px text-[10px] font-medium ${
+                            bg.tone === 'emerald'
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                              : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                          }`}
+                        >
+                          {bg.label} {bg.delta > 0 ? `+${bg.delta.toFixed(1)}` : bg.delta.toFixed(1)}
+                        </span>
+                      ))}
                     </div>
                   )}
                 </div>

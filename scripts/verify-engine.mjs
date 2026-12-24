@@ -30,6 +30,8 @@ import {
   evaluateSlotFit,
   optimizeRosterPositions,
   calculateTeamMetrics,
+  getPlayerArchetype,
+  evaluateTeamSynergy,
   simulateShowdown,
 } from '../shared/gameEngine.js';
 import { RoomManager, DEFAULT_SETTINGS, buildBalancedDraftDeck } from '../server/roomManager.js';
@@ -1207,6 +1209,65 @@ assert.equal(DEFAULT_SETTINGS.packageDealsEnabled, false);
 assert.equal(DEFAULT_SETTINGS.minutesAllocationEnabled, false);
 assert.equal(DEFAULT_SETTINGS.injuriesEnabled, false);
 console.log(`✓ 5–10 rosters, recommended budgets, default toggles, 10-man exact optimizer (${elapsedMs}ms) & 3-team 8-man tournament verified.`);
+
+console.log('=== 14. Archetype Classification & Team Synergy ===');
+const byId = new Map(PLAYERS.map((p) => [p.id, p]));
+const assertArch = (id, expected) => {
+  const pl = byId.get(id);
+  assert(pl, `Missing player ${id} in PLAYERS`);
+  const res = getPlayerArchetype(pl);
+  assert.equal(res.archetype, expected, `Expected ${pl.name} (${id}) to be '${expected}', got '${res.archetype}' (tags: ${JSON.stringify(res.tags)}, ratings: ${JSON.stringify(pl.ratings)}, stats: ${JSON.stringify(pl.stats)})`);
+};
+assertArch('stephen-curry', 'Floor General');
+assertArch('nikola-jokic', 'Playmaking Big');
+assertArch('rudy-gobert', 'Rim Protector');
+assertArch('og-anunoby', '3&D Wing');
+assertArch('brook-lopez', '3&D Rim Anchor');
+
+const modernSynergyRoster = createEmptyRoster(5, 'strict');
+['stephen-curry', 'klay-thompson', 'og-anunoby', 'giannis-antetokounmpo', 'brook-lopez'].forEach((id, i) => {
+  const pl = byId.get(id);
+  assert(pl, `Missing ${id}`);
+  modernSynergyRoster[i].pick = { pickId: `syn_mod_${i}`, player: pl, pricePaid: 4, revealed: true };
+});
+const modernMetrics = calculateTeamMetrics(modernSynergyRoster, true);
+assert(modernMetrics.synergy.bonus > 0, `Expected positive synergy bonus for modern lineup, got ${JSON.stringify(modernMetrics.synergy)}`);
+assert(
+  modernMetrics.synergy.label === 'Elite Fit' || modernMetrics.synergy.label === 'Strong Fit',
+  `Expected Elite Fit or Strong Fit, got ${modernMetrics.synergy.label}`
+);
+assert(
+  modernMetrics.synergy.badges.some((b) => b.tone === 'emerald'),
+  `Expected positive emerald badges, got ${JSON.stringify(modernMetrics.synergy.badges)}`
+);
+
+const crampedRoster = createEmptyRoster(5, 'strict');
+['rudy-gobert', 'shaquille-oneal', 'ben-wallace', 'dennis-rodman', 'deandre-jordan'].forEach((id, i) => {
+  const pl = byId.get(id);
+  assert(pl, `Missing ${id}`);
+  crampedRoster[i].pick = { pickId: `syn_cr_${i}`, player: pl, pricePaid: 4, revealed: true };
+});
+const crampedMetrics = calculateTeamMetrics(crampedRoster, false);
+assert(crampedMetrics.synergy.bonus < 0, `Expected negative synergy bonus for cramped lineup, got ${JSON.stringify(crampedMetrics.synergy)}`);
+assert(
+  crampedMetrics.synergy.badges.some((b) => b.label === 'Cramped Paint'),
+  `Expected Cramped Paint badge, got ${JSON.stringify(crampedMetrics.synergy.badges)}`
+);
+assert(
+  crampedMetrics.synergy.badges.some((b) => b.label === 'No Primary Playmaker'),
+  `Expected No Primary Playmaker badge, got ${JSON.stringify(crampedMetrics.synergy.badges)}`
+);
+assert(
+  modernMetrics.synergy.bonus > crampedMetrics.synergy.bonus,
+  `Modern lineup synergy (${modernMetrics.synergy.bonus}) must exceed cramped (${crampedMetrics.synergy.bonus})`
+);
+assert(
+  modernMetrics.chemistry > crampedMetrics.chemistry,
+  `Modern lineup chemistry (${modernMetrics.chemistry}) must exceed cramped (${crampedMetrics.chemistry})`
+);
+console.log(
+  `✓ Archetype Synergy verified (Modern '${modernMetrics.synergy.label}' ${modernMetrics.synergy.bonus > 0 ? '+' : ''}${modernMetrics.synergy.bonus} [${modernMetrics.synergy.badges.map((b) => b.label).join(', ')}] vs Cramped '${crampedMetrics.synergy.label}' ${crampedMetrics.synergy.bonus} [${crampedMetrics.synergy.badges.map((b) => b.label).join(', ')}]).`
+);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

@@ -299,6 +299,26 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   {showRatings && m.metrics && m.metrics.teamOvr > 0 && (
                     <span className="text-amber-300">• {m.metrics.teamOvr} Team OVR</span>
                   )}
+                  {m.metrics?.synergy && m.metrics.synergy.label !== 'Incomplete' && (
+                    <span
+                      title={`${m.metrics.synergy.label}${
+                        m.metrics.synergy.badges.length > 0
+                          ? `: ${m.metrics.synergy.badges
+                              .map((b) => `${b.label} (${b.delta > 0 ? `+${b.delta.toFixed(1)}` : b.delta.toFixed(1)})`)
+                              .join(', ')}`
+                          : ''
+                      }`}
+                      className={
+                        m.metrics.synergy.bonus > 0
+                          ? 'text-emerald-400'
+                          : m.metrics.synergy.bonus < 0
+                          ? 'text-rose-400'
+                          : 'text-zinc-400'
+                      }
+                    >
+                      • Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
+                    </span>
+                  )}
                   {m.passedCurrent && room.auction?.status === 'open' && (
                     <span className="text-red-400">• Passed</span>
                   )}

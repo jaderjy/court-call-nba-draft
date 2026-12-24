@@ -103,6 +103,26 @@ export interface RosterSlot {
   pick: RosterPick | null;
 }
 
+export interface SynergyBadge {
+  label: string;
+  tone: 'emerald' | 'rose';
+  delta: number;
+}
+
+export interface StarterArchetype {
+  playerId: string;
+  name: string;
+  slotType: string;
+  archetype: string;
+}
+
+export interface TeamSynergy {
+  bonus: number;
+  label: string;
+  badges: SynergyBadge[];
+  archetypes: StarterArchetype[];
+}
+
 export interface TeamMetrics {
   teamOvr: number;
   starterOvr: number;
@@ -117,6 +137,7 @@ export interface TeamMetrics {
   clutch: number;
   chemistry: number;
   hasBench: boolean;
+  synergy?: TeamSynergy;
 }
 
 export interface ManagerState {

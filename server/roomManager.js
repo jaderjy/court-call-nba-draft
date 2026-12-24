@@ -52,11 +52,11 @@ export const DEFAULT_SETTINGS = {
   budgetRule: 'shorts-zero', // 'shorts-zero' | 'reserve-one'
   shotClockSeconds: 20, // 10 | 15 | 20 | 25 | 30
   oopPenaltyEnabled: true,
-  minutesAllocationEnabled: true,
+  minutesAllocationEnabled: false,
   injuriesEnabled: false,
   allowForceDump: true, // Pay cash to force/dump the player onto an opponent's roster!
-  powerUpsEnabled: true, // 1-per-game Re-Spin / Freeze / Blind Swap power-ups
-  packageDealsEnabled: true, // Occasional 2-player Star + Trap bundles
+  powerUpsEnabled: false, // 1-per-game Re-Spin / Freeze / Blind Swap power-ups
+  packageDealsEnabled: false, // Occasional 2-player Star + Trap bundles
   showRatings: true, // Toggle Tier badges & OVR ratings visibility
   showStats: true, // Toggle player PPG/RPG/APG/accolades visibility
   seriesLength: 7, // 1 | 3 | 5 | 7

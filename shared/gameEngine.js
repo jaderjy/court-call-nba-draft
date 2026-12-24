@@ -12,7 +12,7 @@ export function clampRosterSize(size = 5) {
 
 export function getRecommendedBudget(rosterSize = 5, mode = 'open-auction') {
   const r = clampRosterSize(rosterSize);
-  return mode === 'salary-cap' ? r * 3 : r * 4;
+  return mode === 'salary-cap' ? r * 3 : 20 + (r - 5) * 2;
 }
 
 export function computeFatiguePenalty(mins) {

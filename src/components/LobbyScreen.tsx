@@ -335,13 +335,13 @@ export function LobbyScreen({
             <div className="grid gap-4 sm:grid-cols-2">
               {/* Starting Budget */}
               {s.mode !== 'random-team-snake' && (() => {
-                const recBudget = s.mode === 'salary-cap' ? s.rosterSize * 3 : s.rosterSize * 4;
+                const recBudget = s.mode === 'salary-cap' ? s.rosterSize * 3 : 20 + (s.rosterSize - 5) * 2;
                 const presets = Array.from(
                   new Set([
-                    Math.max(10, recBudget - (s.mode === 'salary-cap' ? 3 : 6)),
+                    Math.max(10, recBudget - (s.mode === 'salary-cap' ? 3 : 4)),
                     recBudget,
-                    recBudget + (s.mode === 'salary-cap' ? 3 : 6),
-                    recBudget + (s.mode === 'salary-cap' ? 6 : 12),
+                    recBudget + (s.mode === 'salary-cap' ? 3 : 4),
+                    recBudget + (s.mode === 'salary-cap' ? 6 : 8),
                   ])
                 ).sort((a, b) => a - b);
                 return (

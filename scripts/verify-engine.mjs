@@ -967,7 +967,7 @@ const minRoom = rm.createRoom({
   hostSocketId: 'mnA',
   hostName: 'CoachA',
   playStyle: 'online',
-  initialSettings: { mode: 'open-auction', rosterSize: 7, startingBudget: 30 },
+  initialSettings: { mode: 'open-auction', rosterSize: 7, startingBudget: 24, minutesAllocationEnabled: true },
 });
 rm.joinRoom({ code: minRoom.code, socketId: 'mnB', name: 'CoachB' });
 rm.startDraft(minRoom, 'mnA');
@@ -1071,7 +1071,7 @@ const prRoom = rm.createRoom({
   hostSocketId: 'prA',
   hostName: 'HumanGM',
   playStyle: 'online',
-  initialSettings: { mode: 'salary-cap', rosterSize: 7, startingBudget: 21, injuriesEnabled: true },
+  initialSettings: { mode: 'salary-cap', rosterSize: 7, startingBudget: 21, injuriesEnabled: true, minutesAllocationEnabled: true },
 });
 rm.addBot(prRoom, 'prA');
 assert.equal(prRoom.settings.injuriesEnabled, true, 'injuriesEnabled should be stored in settings');
@@ -1148,7 +1148,7 @@ console.log('=== 13. 5–10 Player Rosters, Recommended Budgets & 3-Team 8-Man T
 for (const r of [5, 6, 7, 8, 9, 10]) {
   const slots = getRosterSlots(r, 'strict');
   assert.equal(slots.length, r, `Expected ${r} slots, got ${slots.length}`);
-  assert.equal(getRecommendedBudget(r, 'open-auction'), r * 4);
+  assert.equal(getRecommendedBudget(r, 'open-auction'), 20 + (r - 5) * 2);
   assert.equal(getRecommendedBudget(r, 'salary-cap'), r * 3);
 }
 // Fast exact optimizer on a scrambled 10-man roster
@@ -1182,7 +1182,7 @@ for (let i = 1; i < benchOvrs.length; i++) {
 const trRoom = rm.createRoom({ hostSocketId: 'tr1', hostName: 'T1', playStyle: 'online', initialSettings: { mode: 'open-auction' } });
 rm.updateSettings(trRoom, 'tr1', { rosterSize: 8 });
 assert.equal(trRoom.settings.rosterSize, 8);
-assert.equal(trRoom.settings.startingBudget, 32, 'Switching to 8 players must auto-set recommended $32 budget');
+assert.equal(trRoom.settings.startingBudget, 26, 'Switching to 8 players must auto-set recommended $26 budget');
 rm.joinRoom({ code: trRoom.code, socketId: 'tr2', name: 'T2' });
 rm.joinRoom({ code: trRoom.code, socketId: 'tr3', name: 'T3' });
 rm.startDraft(trRoom, 'tr1');
@@ -1197,7 +1197,16 @@ assert.equal(trRoom.simulation.format, 'tournament');
 assert.equal(trRoom.simulation.matchups.length, 3, '3-team tournament must have 3 regular-season matchups');
 assert(trRoom.simulation.series.games.length >= 4, 'Finals must be a full Bo7 series');
 rm.clearTimers(trRoom);
-console.log(`✓ 5–10 rosters, recommended budgets, 10-man exact optimizer (${elapsedMs}ms) & 3-team 8-man tournament verified.`);
+// Assert exact House Rules defaults requested by user
+assert.equal(DEFAULT_SETTINGS.allowForceDump, true);
+assert.equal(DEFAULT_SETTINGS.showStats, true);
+assert.equal(DEFAULT_SETTINGS.showRatings, true);
+assert.equal(DEFAULT_SETTINGS.oopPenaltyEnabled, true);
+assert.equal(DEFAULT_SETTINGS.powerUpsEnabled, false);
+assert.equal(DEFAULT_SETTINGS.packageDealsEnabled, false);
+assert.equal(DEFAULT_SETTINGS.minutesAllocationEnabled, false);
+assert.equal(DEFAULT_SETTINGS.injuriesEnabled, false);
+console.log(`✓ 5–10 rosters, recommended budgets, default toggles, 10-man exact optimizer (${elapsedMs}ms) & 3-team 8-man tournament verified.`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

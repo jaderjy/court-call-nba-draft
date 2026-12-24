@@ -21,6 +21,12 @@ export default function App() {
   const [myVote, setMyVote] = useState<string | null>(null);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
 
+  useEffect(() => {
+    if (!room || room.phase !== 'showdown') {
+      setMyVote(null);
+    }
+  }, [room?.phase, room?.code]);
+
   const prevStateRef = useRef<{
     highBid: number;
     timeLeft: number;
@@ -250,7 +256,7 @@ export default function App() {
         <main className="mx-auto max-w-7xl px-4 py-5 pb-16">
           <div className="grid gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
-            <div className="space-y-4 lg:col-span-6">
+            <div className={`space-y-4 ${room.settings.mode === 'salary-cap' ? 'lg:col-span-12' : 'lg:col-span-6'}`}>
               <AuctionStage
                 room={room}
                 onBid={(managerId, amount) => callAction('auction:bid', { managerId, amount })}
@@ -303,16 +309,18 @@ export default function App() {
             </div>
 
             {/* Live Side-by-Side Rosters */}
-            <div className="lg:col-span-6">
-              <RosterBoard
-                room={room}
-                onSwapSlots={(managerId, idxA, idxB) =>
-                  callAction('roster:swap', { managerId, idxA, idxB })
-                }
-                onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
-                compact
-              />
-            </div>
+            {room.settings.mode !== 'salary-cap' && (
+              <div className="lg:col-span-6">
+                <RosterBoard
+                  room={room}
+                  onSwapSlots={(managerId, idxA, idxB) =>
+                    callAction('roster:swap', { managerId, idxA, idxB })
+                  }
+                  onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+                  compact
+                />
+              </div>
+            )}
           </div>
         </main>
       )}

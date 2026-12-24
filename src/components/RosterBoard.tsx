@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ArrowLeftRight, Bot, Flame, HelpCircle, AlertTriangle, Snowflake, Wand2 } from 'lucide-react';
 import { ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
@@ -12,6 +12,11 @@ interface RosterBoardProps {
 
 export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false }: RosterBoardProps) {
   const [selected, setSelected] = useState<{ managerId: string; slotIndex: number } | null>(null);
+  const showRatings = room.settings.showRatings !== false;
+
+  useEffect(() => {
+    setSelected(null);
+  }, [room.phase, room.code]);
 
   const drafters = room.managers.filter((m) => !m.isHostOnly);
   const gridCols =
@@ -141,9 +146,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
                     )}
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="font-mono-num text-xs font-extrabold text-amber-400">
-                      {slot.pick!.player.ovr}
-                    </div>
+                    {showRatings && slot.pick!.player.ovr !== undefined && (
+                      <div className="font-mono-num text-xs font-extrabold text-amber-400">
+                        {slot.pick!.player.ovr}
+                      </div>
+                    )}
                     <div className="font-mono-num text-[10px] font-semibold text-emerald-400">
                       {isForced ? 'FORCED' : room.settings.mode === 'random-team-snake' ? 'PICK' : `$${slot.pick!.pricePaid}`}
                     </div>
@@ -183,7 +190,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, compact = false
                 </div>
                 <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   <span>{m.roster.length - m.openSlots}/{m.roster.length} Filled</span>
-                  {m.metrics && m.metrics.teamOvr > 0 && (
+                  {showRatings && m.metrics && m.metrics.teamOvr > 0 && (
                     <span className="text-amber-300">• {m.metrics.teamOvr} Team OVR</span>
                   )}
                   {m.passedCurrent && room.auction?.status === 'open' && (

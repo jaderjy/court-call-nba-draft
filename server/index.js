@@ -90,7 +90,11 @@ io.on('connection', (socket) => {
 
   socket.on('room:create', ({ hostName, playStyle, initialSettings } = {}, cb) => {
     const prev = socketRoomMap.get(socket.id);
-    if (prev) socket.leave(prev);
+    if (prev) {
+      roomManager.leaveRoom(prev, socket.id);
+      socket.leave(prev);
+      socketRoomMap.delete(socket.id);
+    }
 
     const room = roomManager.createRoom({
       hostSocketId: socket.id,
@@ -115,7 +119,10 @@ io.on('connection', (socket) => {
     if (result.error) return replyErr(cb, result.error);
 
     const prev = socketRoomMap.get(socket.id);
-    if (prev && prev !== result.room.code) socket.leave(prev);
+    if (prev && prev !== result.room.code) {
+      roomManager.leaveRoom(prev, socket.id);
+      socket.leave(prev);
+    }
 
     socket.join(result.room.code);
     socketRoomMap.set(socket.id, result.room.code);
@@ -133,6 +140,7 @@ io.on('connection', (socket) => {
   socket.on('room:leave', (_payload, cb) => {
     const prev = socketRoomMap.get(socket.id);
     if (prev) {
+      roomManager.leaveRoom(prev, socket.id);
       socket.leave(prev);
       socketRoomMap.delete(socket.id);
     }

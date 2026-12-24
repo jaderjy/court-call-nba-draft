@@ -70,6 +70,10 @@ export function LobbyScreen({
   const s = room.settings;
   const isHost = room.isHost;
   const isBlindFamily = s.mode === 'blind-clue' || s.mode === 'mystery-stats';
+  const supportsCustomHost =
+    s.mode === 'blind-clue' ||
+    s.mode === 'open-auction' ||
+    s.mode === 'mystery-stats';
   const isAuctionStyle =
     s.mode === 'blind-clue' ||
     s.mode === 'open-auction' ||
@@ -77,7 +81,7 @@ export function LobbyScreen({
     s.mode === 'draft-class-auction' ||
     s.mode === 'mystery-stats';
   const activeDrafterCount =
-    room.playStyle === 'online' && s.hostMode === 'custom-host'
+    room.playStyle === 'online' && s.hostMode === 'custom-host' && supportsCustomHost
       ? room.managers.filter((m) => !m.isHostSeat || m.isBot).length
       : room.managers.length;
 
@@ -133,7 +137,9 @@ export function LobbyScreen({
           {hasPublicInternetUrl ? (
             <div className="flex max-w-full items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="truncate">Internet Link Ready: {inviteUrl}</span>
+              <span className="truncate">
+                {room.playStyle === 'local' ? 'Spectator / Vote Link Ready' : 'Internet Link Ready'}: {inviteUrl}
+              </span>
             </div>
           ) : (
             <div className="text-[11px] text-slate-400">
@@ -419,7 +425,7 @@ export function LobbyScreen({
               )}
 
               {/* 1-Per-Game Power-Ups */}
-              {s.mode !== 'salary-cap' && (
+              {s.mode !== 'salary-cap' && s.mode !== 'random-team-snake' && (
                 <button
                   disabled={!isHost}
                   onClick={() => onUpdateSettings({ powerUpsEnabled: !s.powerUpsEnabled })}
@@ -477,6 +483,34 @@ export function LobbyScreen({
                   </span>
                 </button>
               )}
+
+              {/* Show Tiers & OVR */}
+              <button
+                disabled={!isHost}
+                onClick={() => onUpdateSettings({ showRatings: s.showRatings === false })}
+                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                  s.showRatings !== false
+                    ? 'border-emerald-500/45 bg-emerald-500/10'
+                    : 'border-slate-800 bg-slate-950/65'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
+                    <BarChart3 className={`h-4 w-4 ${s.showRatings !== false ? 'text-emerald-400' : 'text-slate-500'}`} />
+                    Show Tiers &amp; OVR
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Turn OFF to hide Tier badges &amp; OVR ratings — judge purely off ball knowledge!
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                    s.showRatings !== false ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {s.showRatings !== false ? 'ON' : 'OFF'}
+                </span>
+              </button>
 
               {/* OOP Penalty */}
               <button
@@ -568,7 +602,7 @@ export function LobbyScreen({
               )}
 
               {/* Auctioneer Mode (Online) */}
-              {room.playStyle === 'online' && isAuctionStyle && (
+              {room.playStyle === 'online' && supportsCustomHost && (
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
                   <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                     Auctioneer
@@ -653,10 +687,12 @@ export function LobbyScreen({
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                         {m.isBot
                           ? `CPU • ${m.botPersonality}`
-                          : m.isHostSeat && s.hostMode === 'custom-host' && room.playStyle === 'online'
+                          : m.isHostSeat && s.hostMode === 'custom-host' && room.playStyle === 'online' && supportsCustomHost
                           ? 'Auctioneer / Host'
                           : m.isHostSeat
                           ? 'Room Host'
+                          : room.playStyle === 'local'
+                          ? 'Local GM'
                           : m.connected
                           ? 'Ready'
                           : 'Reconnecting...'}
@@ -746,14 +782,14 @@ export function LobbyScreen({
                 <div className="space-y-1.5">
                   {room.sessionLeaderboard.map((entry, idx) => (
                     <div
-                      key={entry.name}
+                      key={`${entry.name}-${idx}`}
                       className="flex items-center justify-between rounded-lg bg-slate-900/90 px-2.5 py-1.5 text-xs"
                     >
                       <span className="font-bold text-white">
                         {idx === 0 ? '👑 ' : ''}{entry.name}
                       </span>
                       <span className="font-mono-num text-[11px] font-bold text-amber-300">
-                        {entry.titles}W • Best {entry.bestTeamOvr}
+                        {entry.titles}W{s.showRatings !== false ? ` • Best ${entry.bestTeamOvr}` : ''}
                       </span>
                     </div>
                   ))}

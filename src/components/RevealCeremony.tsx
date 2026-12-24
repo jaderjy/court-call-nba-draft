@@ -22,12 +22,25 @@ export function RevealCeremony({
   onUsePowerUp,
 }: RevealCeremonyProps) {
   const [autoPlaying, setAutoPlaying] = useState(false);
+  const [swapActorId, setSwapActorId] = useState('');
   const [swapTargetId, setSwapTargetId] = useState('');
+  const showRatings = room.settings.showRatings !== false;
+
+  const eligibleLocalActors =
+    room.playStyle === 'local'
+      ? room.managers.filter(
+          (m) =>
+            !m.isBot &&
+            !m.isHostOnly &&
+            !m.powerUpUsed &&
+            m.roster.some((s) => s.pick && !s.pick.revealed)
+        )
+      : [];
 
   const myManager =
     room.playStyle === 'online'
       ? room.managers.find((m) => m.isYou && !m.isBot && !m.isHostOnly)
-      : room.managers.find((m) => !m.isBot && !m.isHostOnly && !m.powerUpUsed);
+      : eligibleLocalActors.find((m) => m.id === swapActorId) || eligibleLocalActors[0];
 
   const swapOpps = myManager
     ? room.managers.filter(
@@ -95,6 +108,7 @@ export function RevealCeremony({
                 pricePaid={current.pricePaid}
                 gradeTag={current.grade.tag}
                 gradeTone={current.grade.tone}
+                hideRatings={!showRatings}
               />
             </div>
           ) : (
@@ -155,8 +169,19 @@ export function RevealCeremony({
           <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-2xl border border-violet-500/45 bg-violet-950/35 px-4 py-2.5">
             <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-violet-200">
               <Shuffle className="h-4 w-4 text-violet-400" />
-              1x Blind Swap Power-Up
+              {myManager.name}’s 1x Blind Swap
             </span>
+            {room.playStyle === 'local' && eligibleLocalActors.length > 1 && (
+              <select
+                value={myManager.id}
+                onChange={(e) => setSwapActorId(e.target.value)}
+                className="rounded-lg border border-violet-400/40 bg-slate-950 px-2.5 py-1 text-xs font-bold text-white"
+              >
+                {eligibleLocalActors.map((a) => (
+                  <option key={a.id} value={a.id}>From: {a.name}</option>
+                ))}
+              </select>
+            )}
             {swapOpps.length > 1 && (
               <select
                 value={chosenSwapTarget.id}

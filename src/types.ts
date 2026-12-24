@@ -148,6 +148,7 @@ export interface RoomSettings {
   allowForceDump: boolean;
   powerUpsEnabled: boolean;
   packageDealsEnabled: boolean;
+  showRatings: boolean;
   seriesLength: SeriesLength;
   blindRevealTiming: BlindRevealTiming;
   hostMode: HostMode;
@@ -420,8 +421,8 @@ export interface CatalogItem {
   name: string;
   primaryPos: string;
   team: string;
-  ovr: number;
-  tier: string;
+  ovr?: number;
+  tier?: string;
   clue: string;
 }
 

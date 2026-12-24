@@ -124,35 +124,56 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
 
   const slotCount = roster.length;
   const pickCount = filledPicks.length;
-  // Represent candidates as picks + nulls to fill empty slots
   const items = [...filledPicks];
   while (items.length < slotCount) items.push(null);
 
   let bestScore = -Infinity;
   let bestPerm = items.slice();
 
-  function scoreSlot(item, slot) {
-    if (!item) return 0;
-    const fit = evaluateSlotFit(item.player, slot.slotType, oopPenaltyEnabled);
-    // Prioritize putting highest OVR players in starter slots, bench spots accept anyone with 0 penalty
-    if (slot.isBench) {
-      return item.player.ovr * 0.16;
+  const starterIndices = [];
+  const benchIndices = [];
+  let sixthIdx = -1;
+  for (let i = 0; i < slotCount; i++) {
+    if (roster[i].isBench) {
+      benchIndices.push(i);
+      if (roster[i].slotType === '6TH') sixthIdx = i;
+    } else {
+      starterIndices.push(i);
     }
-    return item.player.ovr + fit.penalty * 4;
   }
 
   const used = new Array(slotCount).fill(false);
   const current = new Array(slotCount);
+  const candidateSlots = roster.map((s) => ({ ...s, pick: null }));
 
-  function dfs(pos, acc) {
+  function evaluateCurrent() {
+    let emptyStarters = 0;
+    let filledBench = 0;
+    for (let i = 0; i < starterIndices.length; i++) {
+      if (!current[starterIndices[i]]) emptyStarters += 1;
+    }
+    for (let i = 0; i < benchIndices.length; i++) {
+      if (current[benchIndices[i]]) filledBench += 1;
+    }
+    if (emptyStarters > 0 && filledBench > 0) return;
+
+    for (let i = 0; i < slotCount; i++) {
+      candidateSlots[i].pick = current[i];
+    }
+    const m = calculateTeamMetrics(candidateSlots, oopPenaltyEnabled);
+    const sixthManOvr = sixthIdx !== -1 && current[sixthIdx]?.player ? current[sixthIdx].player.ovr : 0;
+    const score = m.teamOvr * 100 - m.oopCount * 5 + m.starterOvr * 0.5 + sixthManOvr * 0.02;
+    if (score > bestScore) {
+      bestScore = score;
+      bestPerm = current.slice();
+    }
+  }
+
+  function dfs(pos) {
     if (pos === slotCount) {
-      if (acc > bestScore) {
-        bestScore = acc;
-        bestPerm = current.slice();
-      }
+      evaluateCurrent();
       return;
     }
-    const slot = roster[pos];
     let triedNull = false;
     for (let i = 0; i < slotCount; i++) {
       if (used[i]) continue;
@@ -162,13 +183,13 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
       }
       used[i] = true;
       current[pos] = items[i];
-      dfs(pos + 1, acc + scoreSlot(items[i], slot));
+      dfs(pos + 1);
       used[i] = false;
     }
   }
 
   if (pickCount <= 7 && slotCount <= 7) {
-    dfs(0, 0);
+    dfs(0);
   }
 
   return roster.map((slot, idx) => ({
@@ -299,7 +320,7 @@ export function gradePickValue(player, pricePaid) {
   return { tag: 'FAIR VALUE', tone: 'blue', score: diff };
 }
 
-export function computeDraftAwards(managers, oopPenaltyEnabled = true) {
+export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatings = true) {
   const awards = [];
   let bestSteal = null;
   let worstOverpay = null;
@@ -343,7 +364,7 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true) {
       managerId: bestSteal.managerId,
       managerName: bestSteal.managerName,
       playerName: bestSteal.player.name,
-      detail: `$${bestSteal.pricePaid} for ${bestSteal.player.ovr} OVR`,
+      detail: showRatings ? `$${bestSteal.pricePaid} for ${bestSteal.player.ovr} OVR` : `Landed for $${bestSteal.pricePaid}`,
       tone: 'emerald',
     });
   }
@@ -354,7 +375,7 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true) {
       managerId: worstOverpay.managerId,
       managerName: worstOverpay.managerName,
       playerName: worstOverpay.player.name,
-      detail: `Paid $${worstOverpay.pricePaid} (${worstOverpay.player.ovr} OVR)`,
+      detail: showRatings ? `Paid $${worstOverpay.pricePaid} (${worstOverpay.player.ovr} OVR)` : `Paid $${worstOverpay.pricePaid}`,
       tone: 'red',
     });
   }
@@ -364,7 +385,7 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true) {
       title: 'Best Bench Mob',
       managerId: bestBench.managerId,
       managerName: bestBench.managerName,
-      playerName: `${bestBench.value.toFixed(1)} Bench OVR`,
+      playerName: showRatings ? `${bestBench.value.toFixed(1)} Bench OVR` : bestBench.managerName,
       detail: '6th Man & Bench Depth Edge',
       tone: 'amber',
     });
@@ -376,7 +397,7 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true) {
       managerId: topStar.managerId,
       managerName: topStar.managerName,
       playerName: topStar.player.name,
-      detail: `${topStar.player.ovr} OVR • $${topStar.pricePaid}`,
+      detail: showRatings ? `${topStar.player.ovr} OVR • $${topStar.pricePaid}` : `Franchise Cornerstone • $${topStar.pricePaid}`,
       tone: 'blue',
     });
   }
@@ -599,14 +620,14 @@ function generateTeamBoxScore(team, targetScore) {
       Math.round((p.primaryPos === 'C' || p.primaryPos === 'PF' ? 1.4 : 0.45) * ((p.ratings?.defense ?? 75) / 80) * item.roleMult * randRange(0, 2.1))
     );
     const tpm = p.primaryPos === 'C' && p.id !== 'nikola-jokic' && p.id !== 'karl-anthony-towns' && p.id !== 'brook-lopez'
-      ? Math.round(randRange(0, 1))
+      ? Math.min(Math.floor(pts / 3), Math.round(randRange(0, 1)))
       : Math.max(0, Math.min(Math.floor(pts / 3), Math.round(((p.ratings?.offense ?? 80) / 30) * randRange(0.2, 2.1))));
     const tpa = Math.max(tpm, tpm + Math.round(randRange(0, 4)));
     const twoPts = Math.max(0, pts - tpm * 3);
     const fts = Math.min(twoPts, Math.round(randRange(0, Math.min(8, Math.floor(twoPts * 0.35)))));
     const twoMade = Math.floor((twoPts - fts) / 2);
     const fgm = tpm + twoMade;
-    const fga = Math.max(fgm, fgm + Math.round(randRange(2, 9)));
+    const fga = Math.max(fgm + (tpa - tpm), fgm + Math.round(randRange(2, 9)));
 
     return {
       playerId: p.id,
@@ -632,11 +653,20 @@ function generateTeamBoxScore(team, targetScore) {
   const diff = targetScore - assigned;
   if (diff !== 0 && rows.length > 0) {
     rows.sort((a, b) => b.pts - a.pts);
-    rows[0].pts = Math.max(0, rows[0].pts + diff);
-    if (rows[0].fgm * 2 > rows[0].pts) {
-      rows[0].fgm = Math.max(0, Math.floor(rows[0].pts / 2));
+    const top = rows[0];
+    top.pts = Math.max(0, top.pts + diff);
+    if (top.tpm * 3 > top.pts) {
+      top.tpm = Math.floor(top.pts / 3);
     }
-    rows[0].fga = Math.max(rows[0].fgm, rows[0].fga);
+    if (top.fgm < top.tpm) {
+      top.fgm = top.tpm;
+    }
+    if (top.fgm * 2 + top.tpm > top.pts) {
+      const maxTwoMade = Math.max(0, Math.floor((top.pts - top.tpm * 3) / 2));
+      top.fgm = top.tpm + maxTwoMade;
+    }
+    top.tpa = Math.max(top.tpm, top.tpa);
+    top.fga = Math.max(top.fgm + (top.tpa - top.tpm), top.fga);
   }
 
   return rows.sort((a, b) => b.pts - a.pts);

@@ -51,6 +51,8 @@ export function downloadMatchupCard(room: RoomState) {
   const teamA = room.managers.find((m) => m.id === sim.series.teamA.id);
   const teamB = room.managers.find((m) => m.id === sim.series.teamB.id);
 
+  const showRatings = room.settings.showRatings !== false;
+
   const drawTeamCard = (mgr: typeof teamA, x: number, isChamp: boolean, ovr: number) => {
     if (!mgr) return;
     const w = 500;
@@ -70,16 +72,23 @@ export function downloadMatchupCard(room: RoomState) {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 30px Oswald, sans-serif';
-    ctx.fillText(`${isChamp ? 'CHAMP • ' : ''}${mgr.name.toUpperCase()}`, x + 20, y + 42);
+    ctx.fillText(
+      `${isChamp ? 'CHAMP • ' : ''}${mgr.name.toUpperCase()}`,
+      x + 20,
+      y + 42,
+      showRatings ? w - 155 : w - 40
+    );
 
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#F59E0B';
-    ctx.font = 'bold 28px monospace';
-    ctx.fillText(`${ovr} OVR`, x + w - 20, y + 42);
+    if (showRatings) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#F59E0B';
+      ctx.font = 'bold 28px monospace';
+      ctx.fillText(`${ovr} OVR`, x + w - 20, y + 42);
+    }
 
     // Players list
-    const rowStart = y + 84;
-    const rowH = mgr.roster.length > 5 ? 45 : 62;
+    const rowStart = mgr.roster.length > 5 ? y + 76 : y + 84;
+    const rowH = mgr.roster.length > 5 ? 46 : 62;
     mgr.roster.forEach((slot, i) => {
       const ry = rowStart + i * rowH;
       ctx.fillStyle = slot.isBench ? 'rgba(99, 102, 241, 0.15)' : 'rgba(30, 41, 59, 0.48)';
@@ -93,16 +102,29 @@ export function downloadMatchupCard(room: RoomState) {
       if (slot.pick?.player) {
         ctx.fillStyle = '#F8FAFC';
         ctx.font = 'bold 18px Inter, sans-serif';
-        ctx.fillText(slot.pick.player.name || 'Player', x + 84, ry + (rowH - 8) / 2 + 6);
+        ctx.fillText(
+          slot.pick.player.name || 'Player',
+          x + 84,
+          ry + (rowH - 8) / 2 + 6,
+          showRatings ? w - 220 : w - 175
+        );
 
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#FBBF24';
-        ctx.font = 'bold 17px monospace';
-        ctx.fillText(`${slot.pick.player.ovr ?? ''}`, x + w - 82, ry + (rowH - 8) / 2 + 6);
+        if (showRatings && slot.pick.player.ovr !== undefined) {
+          ctx.fillStyle = '#FBBF24';
+          ctx.font = 'bold 17px monospace';
+          ctx.fillText(`${slot.pick.player.ovr}`, x + w - 82, ry + (rowH - 8) / 2 + 6);
+        }
 
         ctx.fillStyle = '#34D399';
         ctx.font = 'bold 15px monospace';
-        ctx.fillText(slot.pick.source === 'forced' ? 'FORCE' : `$${slot.pick.pricePaid}`, x + w - 26, ry + (rowH - 8) / 2 + 6);
+        const priceLabel =
+          slot.pick.source === 'forced'
+            ? 'FORCE'
+            : slot.pick.source === 'snake'
+            ? 'PICK'
+            : `$${slot.pick.pricePaid}`;
+        ctx.fillText(priceLabel, x + w - 26, ry + (rowH - 8) / 2 + 6);
       }
     });
   };

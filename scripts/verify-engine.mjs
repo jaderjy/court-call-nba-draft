@@ -29,6 +29,12 @@ for (const p of PLAYERS) {
   assert(Array.isArray(p.eras) && p.eras.every((e) => validEras.has(e)), `Invalid era for ${p.name}`);
   assert(p.ovr >= 74 && p.ovr <= 99, `OVR out of range for ${p.name}: ${p.ovr}`);
   assert(Array.isArray(p.clues) && p.clues.length >= 2, `Need >= 2 clues for ${p.name}`);
+  for (const clue of p.clues) {
+    assert(
+      !clue.toLowerCase().includes(p.name.toLowerCase()),
+      `Blind clue leaks full name for ${p.name}: "${clue}"`
+    );
+  }
 }
 
 for (const preset of [
@@ -72,7 +78,35 @@ badRoster[4].pick = { pickId: 'b', player: curry, pricePaid: 5, revealed: true }
 const fixedRoster = optimizeRosterPositions(badRoster, true);
 assert.equal(fixedRoster[0].pick.player.id, curry.id, 'Auto-fix should move Curry to PG');
 assert.equal(fixedRoster[4].pick.player.id, shaq.id, 'Auto-fix should move Shaq to C');
-console.log('✓ Auto-optimize lineup fixed Shaq(PG)/Curry(C) -> 0 OOP penalty.');
+
+// Exact user screenshot scenario: Ben Simmons (77 PG), Franz Wagner (87 SF), Jrue Holiday (86 PG/SG),
+// Sabonis (87 C/PF), Brook Lopez (84 C), Kyle Kuzma (79 PF/SF), Shai (94 PG/SG) stuck on BN!
+const byName = (n) => {
+  const found = PLAYERS.find((p) => p.name === n);
+  assert(found, `Missing player for test: ${n}`);
+  return found;
+};
+const shaiScenario = createEmptyRoster(7, 'strict');
+[
+  byName('Ben Simmons'),
+  byName('Franz Wagner'),
+  byName('Jrue Holiday'),
+  byName('Domantas Sabonis'),
+  byName('Brook Lopez'),
+  byName('Kyle Kuzma'),
+  byName('Shai Gilgeous-Alexander'),
+].forEach((pl, i) => {
+  shaiScenario[i].pick = { pickId: `sh_${i}`, player: pl, pricePaid: 1, revealed: true };
+});
+const shaiOptimized = optimizeRosterPositions(shaiScenario, true);
+const shaiSlot = shaiOptimized.find((s) => s.pick?.player?.name === 'Shai Gilgeous-Alexander');
+const simmonsSlot = shaiOptimized.find((s) => s.pick?.player?.name === 'Ben Simmons');
+const kuzmaSlot = shaiOptimized.find((s) => s.pick?.player?.name === 'Kyle Kuzma');
+assert(shaiSlot && !shaiSlot.isBench, `Expected Shai (94) to START, got ${shaiSlot?.slotType}`);
+assert(simmonsSlot && simmonsSlot.isBench, `Expected Ben Simmons (77) on BENCH, got ${simmonsSlot?.slotType}`);
+assert(kuzmaSlot && kuzmaSlot.isBench, `Expected Kyle Kuzma (79) on BENCH, got ${kuzmaSlot?.slotType}`);
+assert.equal(calculateTeamMetrics(shaiOptimized, true).oopCount, 0, 'Optimized Shai lineup should have 0 OOP penalties');
+console.log('✓ Auto-optimize lineup fixed Shaq(PG)/Curry(C) & promoted Shai (94) off bench with 0 OOP.');
 
 // 2-team & 4-team simulations
 const makeTeam = (id, name, playerSlice) => {
@@ -116,6 +150,14 @@ for (const [len, minG, maxG, expectedFmt, expectedLabel] of [
     const sumBoxB = gm.boxScoreB.reduce((s, r) => s + r.pts, 0);
     assert.equal(sumBoxA, gm.scoreA, `boxScoreA sum ${sumBoxA} !== scoreA ${gm.scoreA}`);
     assert.equal(sumBoxB, gm.scoreB, `boxScoreB sum ${sumBoxB} !== scoreB ${gm.scoreB}`);
+    for (const row of [...gm.boxScoreA, ...gm.boxScoreB]) {
+      assert(row.pts >= 0, `Negative pts for ${row.name}`);
+      assert(row.tpm >= 0 && row.tpm <= row.tpa, `Invalid 3PT ${row.tpm}/${row.tpa} for ${row.name}`);
+      assert(row.tpm <= row.fgm && row.fgm <= row.fga, `Invalid FG ${row.fgm}/${row.fga} for ${row.name}`);
+      assert(row.fga - row.fgm >= row.tpa - row.tpm, `Missed 3s exceed missed FGs for ${row.name}`);
+      assert(row.tpm * 3 <= row.pts, `3PT pts exceed total pts for ${row.name}`);
+      assert(row.fgm * 2 + row.tpm <= row.pts, `FG+3PT pts exceed total pts for ${row.name}`);
+    }
   }
   const s4 = simulateShowdown([m1, m2, m3, m4], true, len);
   assert.equal(s4.format, 'tournament');
@@ -354,6 +396,94 @@ assert.equal(scRoom.phase, 'showdown', 'Salary Cap should enter Showdown once al
 const scPub = rm.getPublicRoomState(scRoom, c1.id);
 assert(scPub.sessionLeaderboard.length === 2, 'Session leaderboard should record both players');
 console.log('✓ Power-Ups (Freeze/Re-Spin), Draft Class Auction, Salary Cap & Session Leaderboard verified.');
+
+console.log('=== 6. Regression Checks (leaveRoom, showRatings, custom-host, flexible bids, revealQueue sync) ===');
+// 6a. Online lobby leaveRoom removes manager cleanly & transfers host
+const lvRoom = rm.createRoom({ hostSocketId: 'sockA', hostName: 'HostA', playStyle: 'online' });
+const lvJoin = rm.joinRoom({ code: lvRoom.code, socketId: 'sockB', name: 'HostA' }); // duplicate name!
+assert.equal(lvJoin.manager.name, 'HostA 2', `Expected deduplicated name "HostA 2", got "${lvJoin.manager.name}"`);
+rm.leaveRoom(lvRoom.code, 'sockA');
+assert.equal(lvRoom.managers.length, 1, 'Leaving lobby should remove manager instead of leaving ghost');
+assert.equal(lvRoom.hostSocketId, 'sockB', 'Host should transfer to remaining manager');
+rm.leaveRoom(lvRoom.code, 'sockB');
+assert.equal(rm.getRoom(lvRoom.code), null, 'Empty lobby should be deleted cleanly');
+
+// 6b. Local mode marks only seat 0 as isHostSeat
+const localRoom = rm.createRoom({ hostSocketId: 'locSock', hostName: 'P1', playStyle: 'local' });
+const localPub = rm.getPublicRoomState(localRoom, 'locSock');
+assert.equal(localPub.managers[0].isHostSeat, true);
+assert.equal(localPub.managers[1].isHostSeat, false);
+rm.clearTimers(localRoom);
+
+// 6c. custom-host auto-resets when switching to unsupported mode
+const chRoom = rm.createRoom({ hostSocketId: 'chA', hostName: 'Commish', playStyle: 'online', initialSettings: { mode: 'blind-clue', hostMode: 'custom-host' } });
+rm.updateSettings(chRoom, 'chA', { mode: 'team-auction' });
+assert.equal(chRoom.settings.hostMode, 'auto', 'Switching to team-auction must reset custom-host to auto');
+const deniedCh = rm.updateSettings(chRoom, 'chA', { hostMode: 'custom-host' });
+assert.equal(chRoom.settings.hostMode, 'auto', 'custom-host must not stick on team-auction');
+rm.clearTimers(chRoom);
+
+// 6d. showRatings: false strips ovr & tier from public players, team auction, salary cap, and awards
+const nrRoom = rm.createRoom({ hostSocketId: 'nrA', hostName: 'NoRat', playStyle: 'online', initialSettings: { mode: 'open-auction', showRatings: false, rosterSize: 5, startingBudget: 20 } });
+rm.joinRoom({ code: nrRoom.code, socketId: 'nrB', name: 'Opp' });
+rm.startDraft(nrRoom, 'nrA');
+const nrPub = rm.getPublicRoomState(nrRoom, 'nrA');
+assert.equal(nrPub.auction.player.ovr, undefined, 'showRatings:false must strip ovr');
+assert.equal(nrPub.auction.player.tier, undefined, 'showRatings:false must strip tier');
+
+// 6e. Flexible custom bids (arbitrary jump for both take bid & force bid)
+const jumpBid = rm.placeBid(nrRoom, 'nrA', nrRoom.managers[0].id, 9);
+assert(jumpBid.ok, `Expected flexible $9 jump bid to succeed: ${JSON.stringify(jumpBid)}`);
+assert.equal(nrRoom.auction.highBid, 9);
+const jumpForce = rm.forceBid(nrRoom, 'nrB', nrRoom.managers[1].id, nrRoom.managers[0].id, 14);
+assert(jumpForce.ok, `Expected flexible $14 force bid to succeed: ${JSON.stringify(jumpForce)}`);
+assert.equal(nrRoom.auction.highBid, 14);
+rm.clearTimers(nrRoom);
+
+// 6f. Package Deal rejects manager with <2 open slots, preserves label while open, & skips cleanly on 0 bids
+const pkgRoom = rm.createRoom({ hostSocketId: 'pgA', hostName: 'PkgA', playStyle: 'online', initialSettings: { mode: 'open-auction', rosterSize: 5, startingBudget: 20, packageDealsEnabled: true } });
+rm.joinRoom({ code: pkgRoom.code, socketId: 'pgB', name: 'PkgB' });
+rm.joinRoom({ code: pkgRoom.code, socketId: 'pgC', name: 'PkgC' });
+rm.startDraft(pkgRoom, 'pgA');
+for (let i = 0; i < 4; i++) {
+  rm.awardPlayerToManager(pkgRoom, pkgRoom.managers[0], rm.drawNextDeckPlayer(pkgRoom), 0, { source: 'leftover' });
+}
+const stars = PLAYERS.filter((p) => p.tier === 'S').slice(0, 1);
+const traps = PLAYERS.filter((p) => p.tier === 'C').slice(0, 1);
+pkgRoom.auction = {
+  status: 'open', roundNumber: 5, player: stars[0], isPackageDeal: true, packagePlayers: [stars[0], traps[0]],
+  customClue: null, cluesShown: 1, highBid: 0, highBidderId: null, highBidderName: null,
+  bidIntent: 'take', forceTargetId: null, forceTargetName: null, bidsHistory: [],
+  timeLeft: 20, maxTime: 20, phaseLabel: 'PACKAGE DEAL (2 SPOTS!)', sealedBids: {}, sealedRevealed: false, sealedResults: null,
+};
+const blockedPkgBid = rm.placeBid(pkgRoom, 'pgA', pkgRoom.managers[0].id, 1);
+assert(blockedPkgBid.error && blockedPkgBid.error.includes('2 open'), `Expected 2-slot error, got ${JSON.stringify(blockedPkgBid)}`);
+const okPkgBid = rm.placeBid(pkgRoom, 'pgB', pkgRoom.managers[1].id, 3);
+assert(okPkgBid.ok);
+assert.equal(pkgRoom.auction.phaseLabel, 'PACKAGE DEAL (2 SPOTS!)', 'placeBid must preserve PACKAGE DEAL label');
+pkgRoom.auction.highBidderId = null; pkgRoom.auction.highBid = 0;
+rm.resolveAuctionRound(pkgRoom);
+assert.equal(pkgRoom.auction.phaseLabel, 'NO BIDS — PACKAGE PASSED!');
+rm.clearTimers(pkgRoom);
+
+// 6g. Blind mode swapRosterSlots keeps revealQueue synced & awards auto-optimize
+const rqRoom = rm.createRoom({ hostSocketId: 'rqA', hostName: 'RqA', playStyle: 'online', initialSettings: { mode: 'blind-clue', rosterSize: 5, startingBudget: 20 } });
+rm.joinRoom({ code: rqRoom.code, socketId: 'rqB', name: 'RqB' });
+rm.startDraft(rqRoom, 'rqA');
+const pA = rm.drawNextDeckPlayer(rqRoom);
+const pB = rm.drawNextDeckPlayer(rqRoom);
+const pkA = rm.awardPlayerToManager(rqRoom, rqRoom.managers[0], pA, 2);
+const pkB = rm.awardPlayerToManager(rqRoom, rqRoom.managers[0], pB, 3);
+rm.swapRosterSlots(rqRoom, 'rqA', rqRoom.managers[0].id, 0, 1);
+const qEntryA = rqRoom.revealQueue.find((q) => q.pickId === pkA.pickId);
+const qEntryB = rqRoom.revealQueue.find((q) => q.pickId === pkB.pickId);
+assert.equal(qEntryA.slotIndex, 1, 'revealQueue should track swapped pickA at slot 1');
+assert.equal(qEntryB.slotIndex, 0, 'revealQueue should track swapped pickB at slot 0');
+rqRoom.phase = 'revealing';
+const rev1 = rm.revealNextPick(rqRoom);
+assert.equal(rev1.entry.player.id, pA.id, 'revealNextPick should reveal pickA after swap');
+rm.clearTimers(rqRoom);
+console.log('✓ All regression checks passed (leaveRoom, showRatings, custom-host, flexible bids, package deal, revealQueue sync).');
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

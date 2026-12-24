@@ -1357,7 +1357,7 @@ export const PLAYERS = [
     eras: ['2000s', '2010s'], ovr: 81, tier: 'B',
     stats: { ppg: 17.8, rpg: 3.5, apg: 4.6, rings: 0, allStars: 0, mvps: 0, dpoys: 0, draftYear: 2005, draftPick: 40, height: "6'3\"" },
     ratings: { offense: 84, defense: 68, playmaking: 77, rebounding: 58, clutch: 79 },
-    clues: ['Famously declared "Monta Ellis have it all!"', 'Golden State chose Steph Curry over him in the Andrew Bogut trade', '40th overall pick straight from high school who averaged 25.5 PPG'],
+    clues: ['Famously declared that he "have it all!"', 'Golden State chose Steph Curry over him in the Andrew Bogut trade', '40th overall pick straight from high school who averaged 25.5 PPG'],
   },
   {
     id: 'andre-iguodala', nbaId: 2738, name: 'Andre Iguodala', nickname: 'Iggy',

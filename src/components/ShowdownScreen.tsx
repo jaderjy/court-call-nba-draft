@@ -38,6 +38,7 @@ export function ShowdownScreen({
 }: ShowdownScreenProps) {
   const sim = room.simulation;
   const drafters = room.managers.filter((m) => !m.isHostOnly);
+  const showRatings = room.settings.showRatings !== false;
 
   // Live Play-by-Play playback state (defaults to slow live play-by-play!)
   const [gameIdx, setGameIdx] = useState(0);
@@ -299,7 +300,8 @@ export function ShowdownScreen({
                     {sim.series.teamA.name}
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {sim.series.teamA.ovr} Team OVR {sim.seriesLength > 1 ? `• ${liveWinsA}W` : ''}
+                    {showRatings ? `${sim.series.teamA.ovr} Team OVR` : 'Finalist'}
+                    {sim.seriesLength > 1 ? ` • ${liveWinsA}W` : ''}
                   </div>
                 </div>
                 <div
@@ -339,7 +341,8 @@ export function ShowdownScreen({
                     {sim.series.teamB.name}
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {sim.series.teamB.ovr} Team OVR {sim.seriesLength > 1 ? `• ${liveWinsB}W` : ''}
+                    {showRatings ? `${sim.series.teamB.ovr} Team OVR` : 'Finalist'}
+                    {sim.seriesLength > 1 ? ` • ${liveWinsB}W` : ''}
                   </div>
                 </div>
               </div>
@@ -457,49 +460,63 @@ export function ShowdownScreen({
 
             {/* Full Player Box Scores */}
             {feedTab === 'box' && activeGame && (
-              <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                {([
-                  { name: sim.series.teamA.name, rows: activeGame.boxScoreA || [] },
-                  { name: sim.series.teamB.name, rows: activeGame.boxScoreB || [] },
-                ] as { name: string; rows: BoxScoreRow[] }[]).map((tbl) => (
-                  <div key={tbl.name} className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90 p-2.5">
-                    <div className="mb-1.5 font-display text-sm font-bold uppercase text-amber-300">
-                      {tbl.name} — Game {activeGame.game} Box Score
-                    </div>
-                    <table className="w-full text-left text-[11px]">
-                      <thead>
-                        <tr className="border-b border-slate-800 text-[9px] uppercase text-slate-400">
-                          <th className="py-1 pr-2">Player</th>
-                          <th className="px-1 text-right">PTS</th>
-                          <th className="px-1 text-right">REB</th>
-                          <th className="px-1 text-right">AST</th>
-                          <th className="px-1 text-right">STL</th>
-                          <th className="px-1 text-right">BLK</th>
-                          <th className="pl-1 text-right">FG</th>
-                          <th className="pl-1 text-right">3PT</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tbl.rows.map((r) => (
-                          <tr key={r.playerId} className="border-b border-slate-900/80 last:border-0">
-                            <td className="py-1 pr-2 font-semibold text-white">
-                              <span className="truncate">{r.name}</span>
-                              {r.isBench && <span className="ml-1 text-[9px] text-indigo-300">(BN)</span>}
-                            </td>
-                            <td className="px-1 text-right font-mono-num font-extrabold text-amber-300">{r.pts}</td>
-                            <td className="px-1 text-right font-mono-num text-slate-300">{r.reb}</td>
-                            <td className="px-1 text-right font-mono-num text-slate-300">{r.ast}</td>
-                            <td className="px-1 text-right font-mono-num text-slate-400">{r.stl}</td>
-                            <td className="px-1 text-right font-mono-num text-slate-400">{r.blk}</td>
-                            <td className="pl-1 text-right font-mono-num text-slate-400">{r.fgm}/{r.fga}</td>
-                            <td className="pl-1 text-right font-mono-num text-slate-400">{r.tpm}/{r.tpa}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+              !seriesFinished && !gameEndedPause ? (
+                <div className="mt-3 flex flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-slate-700 bg-slate-950/80 px-4 py-6 text-center">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                    Box score unlocks when Game {activeGame.game} finishes
                   </div>
-                ))}
-              </div>
+                  <button
+                    onClick={handleJumpGame}
+                    className="flex items-center gap-1.5 rounded-xl border border-sky-400/50 bg-sky-500/15 px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-sky-200 hover:bg-sky-500/25"
+                  >
+                    <SkipForward className="h-3.5 w-3.5" /> Jump Through Game
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                  {([
+                    { id: sim.series.teamA.id, name: sim.series.teamA.name, rows: activeGame.boxScoreA || [] },
+                    { id: sim.series.teamB.id, name: sim.series.teamB.name, rows: activeGame.boxScoreB || [] },
+                  ] as { id: string; name: string; rows: BoxScoreRow[] }[]).map((tbl) => (
+                    <div key={tbl.id} className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90 p-2.5">
+                      <div className="mb-1.5 font-display text-sm font-bold uppercase text-amber-300">
+                        {tbl.name} — Game {activeGame.game} Box Score
+                      </div>
+                      <table className="w-full text-left text-[11px]">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-[9px] uppercase text-slate-400">
+                            <th className="py-1 pr-2">Player</th>
+                            <th className="px-1 text-right">PTS</th>
+                            <th className="px-1 text-right">REB</th>
+                            <th className="px-1 text-right">AST</th>
+                            <th className="px-1 text-right">STL</th>
+                            <th className="px-1 text-right">BLK</th>
+                            <th className="pl-1 text-right">FG</th>
+                            <th className="pl-1 text-right">3PT</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tbl.rows.map((r) => (
+                            <tr key={r.playerId} className="border-b border-slate-900/80 last:border-0">
+                              <td className="py-1 pr-2 font-semibold text-white">
+                                <span className="truncate">{r.name}</span>
+                                {r.isBench && <span className="ml-1 text-[9px] text-indigo-300">(BN)</span>}
+                              </td>
+                              <td className="px-1 text-right font-mono-num font-extrabold text-amber-300">{r.pts}</td>
+                              <td className="px-1 text-right font-mono-num text-slate-300">{r.reb}</td>
+                              <td className="px-1 text-right font-mono-num text-slate-300">{r.ast}</td>
+                              <td className="px-1 text-right font-mono-num text-slate-400">{r.stl}</td>
+                              <td className="px-1 text-right font-mono-num text-slate-400">{r.blk}</td>
+                              <td className="pl-1 text-right font-mono-num text-slate-400">{r.fgm}/{r.fga}</td>
+                              <td className="pl-1 text-right font-mono-num text-slate-400">{r.tpm}/{r.tpa}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+              )
             )}
           </div>
 
@@ -567,6 +584,82 @@ export function ShowdownScreen({
         </div>
       )}
 
+      {/* Round-Robin Tournament Standings & Results (3–6 Players) */}
+      {sim && sim.format === 'tournament' && sim.standings.length > 2 && (
+        <div className="rounded-3xl border border-slate-800 bg-[#111726]/92 p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-2xl font-bold uppercase text-white">
+              Round-Robin Standings
+            </h2>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              Top 2 Advance To Finals
+            </span>
+          </div>
+          <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/75">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                  <th className="px-3 py-2">Seed</th>
+                  <th className="px-3 py-2">Team</th>
+                  <th className="px-3 py-2 text-right">W-L</th>
+                  <th className="px-3 py-2 text-right">Diff</th>
+                  {showRatings && <th className="px-3 py-2 text-right">OVR</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {sim.standings.map((st, idx) => {
+                  const ptDiff = st.pointsFor - (st.pointsAgainst ?? st.pointsFor);
+                  return (
+                    <tr key={st.id} className="border-b border-slate-900/80 last:border-0">
+                      <td className="px-3 py-2.5 font-mono-num font-bold text-slate-400">#{idx + 1}</td>
+                      <td className="px-3 py-2.5 font-bold text-white">
+                        {st.name}
+                        {idx < 2 && (
+                          <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-amber-300">
+                            Finals
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono-num font-extrabold text-emerald-300">
+                        {st.wins}-{st.losses}
+                      </td>
+                      <td className={`px-3 py-2.5 text-right font-mono-num font-bold ${ptDiff >= 0 ? 'text-sky-300' : 'text-rose-300'}`}>
+                        {ptDiff >= 0 ? `+${ptDiff}` : ptDiff}
+                      </td>
+                      {showRatings && (
+                        <td className="px-3 py-2.5 text-right font-mono-num font-extrabold text-amber-400">
+                          {st.ovr}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {sim.matchups && sim.matchups.length > 0 && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {sim.matchups.map((gm) => (
+                <div
+                  key={`rr_${gm.game}`}
+                  className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/65 px-3 py-2 text-xs"
+                >
+                  <span className={gm.winnerId === gm.teamAId ? 'font-bold text-amber-300' : 'text-slate-400'}>
+                    {gm.teamAName} {gm.scoreA}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase text-slate-600">
+                    {gm.overtime ? 'OT' : 'vs'}
+                  </span>
+                  <span className={gm.winnerId === gm.teamBId ? 'font-bold text-amber-300' : 'text-slate-400'}>
+                    {gm.scoreB} {gm.teamBName}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Draft Awards Strip */}
       {room.awards.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -622,17 +715,25 @@ export function ShowdownScreen({
                       {m.name}
                     </div>
                     <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Starters {met.starterOvr}
-                      {met.hasBench ? ` • Bench ${met.benchOvr}` : ''}
+                      {showRatings ? (
+                        <>
+                          Starters {met.starterOvr}
+                          {met.hasBench ? ` • Bench ${met.benchOvr}` : ''}
+                        </>
+                      ) : (
+                        <span>{met.hasBench ? 'Starting 5 + Bench' : 'Starting 5'}</span>
+                      )}
                       {met.oopCount > 0 ? ` • ${met.oopCount} OOP (${met.totalPenalty})` : ''}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-center">
-                    <div className="font-mono-num text-2xl font-extrabold leading-none text-amber-400">
-                      {met.teamOvr}
+                  {showRatings && (
+                    <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-center">
+                      <div className="font-mono-num text-2xl font-extrabold leading-none text-amber-400">
+                        {met.teamOvr}
+                      </div>
+                      <div className="text-[8px] font-bold uppercase text-amber-200/80">Team OVR</div>
                     </div>
-                    <div className="text-[8px] font-bold uppercase text-amber-200/80">Team OVR</div>
-                  </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   {bars.map((b) => (
@@ -720,7 +821,7 @@ export function ShowdownScreen({
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {room.sessionLeaderboard.map((entry, idx) => (
               <div
-                key={entry.name}
+                key={`${entry.name}-${idx}`}
                 className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-950/75 px-4 py-3"
               >
                 <div>
@@ -728,7 +829,8 @@ export function ShowdownScreen({
                     {idx === 0 ? '👑 ' : `#${idx + 1} `}{entry.name}
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'} • Best {entry.bestTeamOvr} OVR
+                    {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'}
+                    {showRatings ? ` • Best ${entry.bestTeamOvr} OVR` : ''}
                   </div>
                 </div>
                 <div className="font-mono-num text-xl font-extrabold text-amber-400">

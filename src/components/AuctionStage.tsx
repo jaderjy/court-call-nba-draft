@@ -52,6 +52,9 @@ export function AuctionStage({
   onWildcard,
 }: AuctionStageProps) {
   const [customAmount, setCustomAmount] = useState<string>('');
+  const [forceCustomAmount, setForceCustomAmount] = useState<string>('');
+  const [localBidInputs, setLocalBidInputs] = useState<Record<string, string>>({});
+  const [localTargets, setLocalTargets] = useState<Record<string, string>>({});
   const [sealedInputs, setSealedInputs] = useState<Record<string, string>>({});
   const [forceTargetId, setForceTargetId] = useState<string>('');
   const [capSelection, setCapSelection] = useState<Record<string, string[]>>({});
@@ -65,19 +68,38 @@ export function AuctionStage({
   const auction = room.auction;
   const snake = room.snake;
   const salaryCap = room.salaryCap;
+  const showRatings = room.settings.showRatings !== false;
   const myManager: ManagerState | undefined =
     room.playStyle === 'online'
       ? room.managers.find((m) => m.isYou && !m.isBot && !m.isHostOnly)
       : undefined;
 
-  // Pick a sensible default opponent for Force-on-Opponent
+  // Reset per-round bid inputs when a new lot starts or room changes
+  useEffect(() => {
+    setSealedInputs({});
+    setCustomAmount('');
+    setForceCustomAmount('');
+    setLocalBidInputs({});
+  }, [auction?.roundNumber, room.code]);
+
+  // Reset salary cap selections on a new room/board
+  const firstCapPlayerId = salaryCap?.tiers?.[0]?.players?.[0]?.id || '';
+  useEffect(() => {
+    setCapSelection({});
+    setLocalCapMgrId('');
+  }, [room.code, firstCapPlayerId]);
+
+  // Pick a sensible default opponent for Force-on-Opponent (respecting Package Deal 2-slot rule)
   useEffect(() => {
     if (!myManager) return;
-    const opps = room.managers.filter((m) => m.id !== myManager.id && !m.isHostOnly && m.openSlots > 0);
+    const isPkg = Boolean(auction?.isPackageDeal);
+    const opps = room.managers.filter(
+      (m) => m.id !== myManager.id && !m.isHostOnly && m.openSlots >= (isPkg ? 2 : 1)
+    );
     if (opps.length > 0 && !opps.some((o) => o.id === forceTargetId)) {
       setForceTargetId(opps[0].id);
     }
-  }, [myManager?.id, room.managers, forceTargetId]);
+  }, [myManager?.id, room.managers, forceTargetId, auction?.isPackageDeal]);
 
   // Fun spinning ticker for Random Team Snake, Team Spin Auction & Draft Class Auction
   useEffect(() => {
@@ -195,7 +217,12 @@ export function AuctionStage({
                       <PlayerAvatar player={p} size="sm" />
                       <div className="mt-1 line-clamp-1 text-[11px] font-bold text-white">{p.name}</div>
                       <div className="text-[9px] font-semibold text-slate-400">
-                        {p.primaryPos} • <span className="text-amber-300">{p.ovr}</span>
+                        {p.primaryPos}
+                        {showRatings && p.ovr !== undefined && (
+                          <>
+                            {' '}• <span className="text-amber-300">{p.ovr}</span>
+                          </>
+                        )}
                       </div>
                     </button>
                   );
@@ -332,7 +359,9 @@ export function AuctionStage({
                       {(p.eligiblePos || [p.primaryPos]).join('/')} • {p.stats?.ppg} PPG
                     </div>
                   </div>
-                  <div className="font-mono-num text-lg font-extrabold text-amber-400">{p.ovr}</div>
+                  {showRatings && p.ovr !== undefined && (
+                    <div className="font-mono-num text-lg font-extrabold text-amber-400">{p.ovr}</div>
+                  )}
                 </button>
               ))}
             </div>
@@ -412,10 +441,13 @@ export function AuctionStage({
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold text-white">{item.name}</div>
                       <div className="text-[10px] text-slate-400">
-                        {item.team} • {item.primaryPos} • Tier {item.tier}
+                        {item.team} • {item.primaryPos}
+                        {showRatings && item.tier ? ` • Tier ${item.tier}` : ''}
                       </div>
                     </div>
-                    <span className="font-mono-num text-sm font-bold text-amber-400">{item.ovr}</span>
+                    {showRatings && item.ovr !== undefined && (
+                      <span className="font-mono-num text-sm font-bold text-amber-400">{item.ovr}</span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -540,14 +572,16 @@ export function AuctionStage({
             Package Deal — Takes 2 Roster Spots!
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <PlayerCard player={auction.packagePlayers[0]} variant="compact" />
-            <PlayerCard player={auction.packagePlayers[1]} variant="compact" />
+            <PlayerCard player={auction.packagePlayers[0]} variant="compact" hideRatings={!showRatings} />
+            <PlayerCard player={auction.packagePlayers[1]} variant="compact" hideRatings={!showRatings} />
           </div>
         </div>
       )}
 
       {/* Player / Mystery Card */}
-      {!auction.isPackageDeal && auction.player && <PlayerCard player={auction.player} variant="stage" />}
+      {!auction.isPackageDeal && auction.player && (
+        <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} />
+      )}
 
       {/* Team Spin / Draft Class Auction: Spinning Wheel */}
       {(room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') &&
@@ -644,7 +678,9 @@ export function AuctionStage({
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-mono-num text-base font-extrabold text-amber-400">{p.ovr}</div>
+                      {showRatings && p.ovr !== undefined && (
+                        <div className="font-mono-num text-base font-extrabold text-amber-400">{p.ovr}</div>
+                      )}
                       {canPickNow && (
                         <div className="text-[9px] font-extrabold uppercase text-emerald-300">Pick</div>
                       )}
@@ -742,16 +778,37 @@ export function AuctionStage({
       {!isSealed && auction.status === 'open' && room.playStyle === 'online' && myManager && myManager.openSlots > 0 && (
         <div className="mt-4 space-y-3">
           {(() => {
+            const isPkg = Boolean(auction.isPackageDeal);
+            const needsTwoBlocked = isPkg && myManager.openSlots < 2;
             const isHighLeaderTaking =
               auction.highBidderId === myManager.id && auction.bidIntent === 'take';
             const canAffordNext = myManager.maxLegalBid >= nextMinBid;
-            const opps = room.managers.filter((m) => m.id !== myManager.id && !m.isHostOnly && m.openSlots > 0);
+            const opps = room.managers.filter(
+              (m) => m.id !== myManager.id && !m.isHostOnly && m.openSlots >= (isPkg ? 2 : 1)
+            );
             const maxForce = calcMaxForce(myManager);
             const canForce = room.settings.allowForceDump && opps.length > 0 && maxForce >= nextMinBid;
             const targetOpp = opps.find((o) => o.id === forceTargetId) || opps[0];
             const beingTargeted = auction.bidIntent === 'force' && auction.forceTargetId === myManager.id;
             const isFrozen = myManager.frozenUntil > Date.now();
             const frozenSec = isFrozen ? Math.ceil((myManager.frozenUntil - Date.now()) / 1000) : 0;
+            const bidBlocked = isHighLeaderTaking || isFrozen || needsTwoBlocked;
+
+            const sliderMax = Math.max(nextMinBid, myManager.maxLegalBid);
+            const parsedCustom = Math.floor(Number(customAmount));
+            const validCustom =
+              !Number.isNaN(parsedCustom) &&
+              parsedCustom >= nextMinBid &&
+              parsedCustom <= myManager.maxLegalBid;
+            const sliderVal = validCustom
+              ? parsedCustom
+              : Math.min(sliderMax, Math.max(nextMinBid, nextMinBid));
+
+            const parsedForceCustom = Math.floor(Number(forceCustomAmount));
+            const validForceCustom =
+              !Number.isNaN(parsedForceCustom) &&
+              parsedForceCustom >= nextMinBid &&
+              parsedForceCustom <= maxForce;
 
             return (
               <>
@@ -759,6 +816,12 @@ export function AuctionStage({
                   <div className="flex items-center justify-center gap-2 rounded-xl border border-sky-400/70 bg-sky-500/25 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-sky-100 animate-pulse">
                     <Snowflake className="h-4 w-4" />
                     You are FROZEN for {frozenSec}s!
+                  </div>
+                )}
+
+                {needsTwoBlocked && (
+                  <div className="rounded-xl border border-violet-400/50 bg-violet-950/40 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wider text-violet-200">
+                    Need 2 open spots for a Package Deal — you have {myManager.openSlots} left.
                   </div>
                 )}
 
@@ -801,56 +864,34 @@ export function AuctionStage({
                   </div>
                 )}
 
-                {/* Bid to TAKE row */}
+                {/* Quick Bid to TAKE row */}
                 <div className="flex flex-wrap items-center gap-2">
                   {[
                     { label: `Bid $${nextMinBid}`, amt: nextMinBid },
                     { label: `+$2 ($${auction.highBid + 2})`, amt: auction.highBid + 2 },
                     { label: `+$5 ($${auction.highBid + 5})`, amt: auction.highBid + 5 },
+                    ...(myManager.maxLegalBid > nextMinBid
+                      ? [{ label: `All-In ($${myManager.maxLegalBid})`, amt: myManager.maxLegalBid }]
+                      : []),
                   ].map((btn) => (
                     <button
                       key={btn.label}
-                      disabled={isHighLeaderTaking || btn.amt > myManager.maxLegalBid}
+                      disabled={bidBlocked || btn.amt > myManager.maxLegalBid}
                       onClick={() => onBid(myManager.id, btn.amt)}
-                      className="flex-1 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-3 py-3 font-mono-num text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/15 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
+                      className={`flex-1 rounded-xl px-3 py-2.5 font-mono-num text-xs font-extrabold shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35 sm:text-sm ${
+                        btn.label.startsWith('All-In')
+                          ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 shadow-amber-500/15'
+                          : 'bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 shadow-emerald-500/15'
+                      }`}
                     >
                       {btn.label}
                     </button>
                   ))}
 
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const v = Number(customAmount);
-                      if (v >= nextMinBid) {
-                        onBid(myManager.id, v);
-                        setCustomAmount('');
-                      }
-                    }}
-                    className="flex items-center gap-1.5"
-                  >
-                    <input
-                      type="number"
-                      min={nextMinBid}
-                      max={myManager.maxLegalBid}
-                      value={customAmount}
-                      onChange={(e) => setCustomAmount(e.target.value)}
-                      placeholder="$"
-                      className="w-16 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2.5 text-center font-mono-num text-sm font-bold text-white focus:border-emerald-400 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isHighLeaderTaking || !customAmount || !canAffordNext}
-                      className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2.5 text-xs font-extrabold uppercase text-emerald-300 disabled:opacity-35"
-                    >
-                      Bid
-                    </button>
-                  </form>
-
                   <button
                     disabled={auction.highBidderId === myManager.id}
                     onClick={() => onPass(myManager.id)}
-                    className={`flex items-center gap-1.5 rounded-xl border px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-35 ${
+                    className={`flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:opacity-35 ${
                       myManager.passedCurrent
                         ? 'border-slate-600 bg-slate-800 text-slate-400'
                         : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-red-400/60 hover:text-red-300'
@@ -860,6 +901,51 @@ export function AuctionStage({
                     {myManager.passedCurrent ? 'Passed' : 'Pass'}
                   </button>
                 </div>
+
+                {/* Flexible Exact Bid Slider + Number Input */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (validCustom && !bidBlocked) {
+                      onBid(myManager.id, parsedCustom);
+                      setCustomAmount('');
+                    }
+                  }}
+                  className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 px-3 py-2.5"
+                >
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                    Exact Bid
+                  </span>
+                  <input
+                    type="range"
+                    min={nextMinBid}
+                    max={sliderMax}
+                    disabled={bidBlocked || !canAffordNext}
+                    value={sliderVal}
+                    onChange={(e) => setCustomAmount(e.target.value)}
+                    className="min-w-[110px] flex-1 accent-emerald-400 disabled:opacity-35"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono-num text-sm font-bold text-slate-400">$</span>
+                    <input
+                      type="number"
+                      min={nextMinBid}
+                      max={myManager.maxLegalBid}
+                      disabled={bidBlocked || !canAffordNext}
+                      value={customAmount}
+                      onChange={(e) => setCustomAmount(e.target.value)}
+                      placeholder={`${nextMinBid}-${myManager.maxLegalBid}`}
+                      className="w-20 rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-2 text-center font-mono-num text-sm font-bold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-35"
+                    />
+                    <button
+                      type="submit"
+                      disabled={bidBlocked || !canAffordNext || !validCustom}
+                      className="rounded-xl bg-emerald-400 px-3.5 py-2 font-mono-num text-xs font-extrabold uppercase text-slate-950 hover:bg-emerald-300 disabled:opacity-35"
+                    >
+                      Bid {validCustom ? `$${parsedCustom}` : ''}
+                    </button>
+                  </div>
+                </form>
 
                 {/* Pay to FORCE on Opponent row */}
                 {room.settings.allowForceDump && opps.length > 0 && targetOpp && (
@@ -883,11 +969,12 @@ export function AuctionStage({
                       </select>
                     )}
 
-                    <div className="ml-auto flex flex-wrap gap-1.5">
+                    <div className="ml-auto flex flex-wrap items-center gap-1.5">
                       {[nextMinBid, auction.highBid + 2].map((amt, i) => (
                         <button
                           key={i}
                           disabled={
+                            isFrozen ||
                             !canForce ||
                             amt > maxForce ||
                             (auction.highBidderId === myManager.id &&
@@ -900,6 +987,41 @@ export function AuctionStage({
                           Force {targetOpp.name} (${amt})
                         </button>
                       ))}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (validForceCustom && !isFrozen && canForce) {
+                            onForceBid(myManager.id, targetOpp.id, parsedForceCustom);
+                            setForceCustomAmount('');
+                          }
+                        }}
+                        className="flex items-center gap-1"
+                      >
+                        <input
+                          type="number"
+                          min={nextMinBid}
+                          max={maxForce}
+                          disabled={isFrozen || !canForce}
+                          value={forceCustomAmount}
+                          onChange={(e) => setForceCustomAmount(e.target.value)}
+                          placeholder="$"
+                          className="w-16 rounded-lg border border-rose-500/40 bg-slate-950 px-2 py-1.5 text-center font-mono-num text-xs font-bold text-white focus:border-rose-400 focus:outline-none disabled:opacity-35"
+                        />
+                        <button
+                          type="submit"
+                          disabled={
+                            isFrozen ||
+                            !canForce ||
+                            !validForceCustom ||
+                            (auction.highBidderId === myManager.id &&
+                              auction.bidIntent === 'force' &&
+                              auction.forceTargetId === targetOpp.id)
+                          }
+                          className="rounded-lg border border-rose-400/50 bg-rose-500/20 px-2.5 py-1.5 font-mono-num text-xs font-extrabold text-rose-200 hover:bg-rose-500/30 disabled:opacity-35"
+                        >
+                          Force {validForceCustom ? `$${parsedForceCustom}` : ''}
+                        </button>
+                      </form>
                     </div>
                   </div>
                 )}
@@ -919,14 +1041,34 @@ export function AuctionStage({
 
       {/* === LOCAL / SAME-SCREEN MULTI-MANAGER CONSOLE === */}
       {!isSealed && auction.status === 'open' && room.playStyle === 'local' && (
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
           {room.managers
             .filter((m) => !m.isBot && !m.isHostOnly)
             .map((m) => {
+              const isPkg = Boolean(auction.isPackageDeal);
               const full = m.openSlots === 0;
+              const needsTwoBlocked = isPkg && m.openSlots < 2;
+              const isFrozen = m.frozenUntil > Date.now();
+              const frozenSec = isFrozen ? Math.ceil((m.frozenUntil - Date.now()) / 1000) : 0;
               const isHighTaking = auction.highBidderId === m.id && auction.bidIntent === 'take';
-              const opp = room.managers.find((x) => x.id !== m.id && !x.isHostOnly && x.openSlots > 0);
+              const bidBlocked = isHighTaking || isFrozen || needsTwoBlocked;
+              const opps = room.managers.filter(
+                (x) => x.id !== m.id && !x.isHostOnly && x.openSlots >= (isPkg ? 2 : 1)
+              );
+              const chosenOpp = opps.find((o) => o.id === localTargets[m.id]) || opps[0];
               const maxForce = calcMaxForce(m);
+              const rawAmt = localBidInputs[m.id] ?? '';
+              const parsedAmt = Math.floor(Number(rawAmt));
+              const validAmt =
+                !Number.isNaN(parsedAmt) &&
+                parsedAmt >= nextMinBid &&
+                parsedAmt <= m.maxLegalBid;
+              const forceAmt = !rawAmt
+                ? nextMinBid
+                : !Number.isNaN(parsedAmt) && parsedAmt >= nextMinBid
+                ? parsedAmt
+                : nextMinBid;
+              const canForceAmt = !isFrozen && Boolean(chosenOpp) && forceAmt <= maxForce;
 
               return (
                 <div
@@ -936,13 +1078,22 @@ export function AuctionStage({
                       ? isForceActive
                         ? 'border-rose-500/60 bg-rose-950/30'
                         : 'border-emerald-500/60 bg-emerald-950/25'
+                      : isFrozen
+                      ? 'border-sky-400/60 bg-sky-950/25'
                       : 'border-slate-800 bg-slate-950/75'
                   }`}
                 >
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="font-display text-base font-bold uppercase text-white">
-                      {m.name}
-                    </span>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate font-display text-base font-bold uppercase text-white">
+                        {m.name}
+                      </span>
+                      {isFrozen && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-sky-200">
+                          <Snowflake className="h-2.5 w-2.5" /> {frozenSec}s
+                        </span>
+                      )}
+                    </div>
                     <span
                       className={`font-mono-num text-sm font-extrabold ${
                         m.budget === 0 ? 'text-red-400' : m.budget <= 4 ? 'text-amber-400' : 'text-emerald-400'
@@ -955,38 +1106,143 @@ export function AuctionStage({
                   {full ? (
                     <div className="text-center text-xs font-bold uppercase text-slate-500">Roster Full</div>
                   ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        disabled={isHighTaking || m.maxLegalBid < nextMinBid}
-                        onClick={() => onBid(m.id, nextMinBid)}
-                        className="flex-1 rounded-lg bg-emerald-500 py-2 font-mono-num text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-35"
-                      >
-                        ${nextMinBid}
-                      </button>
-                      <button
-                        disabled={isHighTaking || m.maxLegalBid < auction.highBid + 2}
-                        onClick={() => onBid(m.id, auction.highBid + 2)}
-                        className="rounded-lg bg-emerald-500/20 px-2.5 py-2 font-mono-num text-xs font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-35"
-                      >
-                        +$2
-                      </button>
-                      {room.settings.allowForceDump && opp && (
-                        <button
-                          disabled={maxForce < nextMinBid}
-                          onClick={() => onForceBid(m.id, opp.id, nextMinBid)}
-                          className="rounded-lg bg-rose-500/90 px-2.5 py-2 text-[11px] font-extrabold text-white hover:bg-rose-400 disabled:opacity-35"
-                          title={`Pay $${nextMinBid} to force onto ${opp.name}`}
-                        >
-                          Dump→
-                        </button>
+                    <div className="space-y-2">
+                      {needsTwoBlocked && (
+                        <div className="rounded-lg border border-violet-400/40 bg-violet-950/40 px-2 py-1 text-center text-[10px] font-bold uppercase text-violet-200">
+                          Need 2 spots for Package Deal
+                        </div>
                       )}
-                      <button
-                        disabled={auction.highBidderId === m.id}
-                        onClick={() => onPass(m.id)}
-                        className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-[11px] font-bold text-slate-300 hover:border-red-400/50 disabled:opacity-35"
+
+                      {/* Quick Bids */}
+                      <div className="flex flex-wrap gap-1">
+                        <button
+                          disabled={bidBlocked || m.maxLegalBid < nextMinBid}
+                          onClick={() => onBid(m.id, nextMinBid)}
+                          className="flex-1 rounded-lg bg-emerald-500 py-1.5 font-mono-num text-xs font-extrabold text-slate-950 hover:bg-emerald-400 disabled:opacity-35"
+                        >
+                          ${nextMinBid}
+                        </button>
+                        <button
+                          disabled={bidBlocked || m.maxLegalBid < auction.highBid + 2}
+                          onClick={() => onBid(m.id, auction.highBid + 2)}
+                          className="rounded-lg bg-emerald-500/20 px-2 py-1.5 font-mono-num text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-35"
+                        >
+                          +$2
+                        </button>
+                        <button
+                          disabled={bidBlocked || m.maxLegalBid < auction.highBid + 5}
+                          onClick={() => onBid(m.id, auction.highBid + 5)}
+                          className="rounded-lg bg-emerald-500/20 px-2 py-1.5 font-mono-num text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-35"
+                        >
+                          +$5
+                        </button>
+                        {m.maxLegalBid > nextMinBid && (
+                          <button
+                            disabled={bidBlocked}
+                            onClick={() => onBid(m.id, m.maxLegalBid)}
+                            className="rounded-lg bg-amber-400/90 px-2 py-1.5 font-mono-num text-[11px] font-extrabold text-slate-950 hover:bg-amber-300 disabled:opacity-35"
+                          >
+                            All-In
+                          </button>
+                        )}
+                        <button
+                          disabled={auction.highBidderId === m.id}
+                          onClick={() => onPass(m.id)}
+                          className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-bold text-slate-300 hover:border-red-400/50 disabled:opacity-35"
+                        >
+                          Pass
+                        </button>
+                      </div>
+
+                      {/* Flexible Exact Amount + Dump Row */}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (validAmt && !bidBlocked) {
+                            onBid(m.id, parsedAmt);
+                            setLocalBidInputs((prev) => ({ ...prev, [m.id]: '' }));
+                          }
+                        }}
+                        className="flex flex-wrap items-center gap-1"
                       >
-                        Pass
-                      </button>
+                        <input
+                          type="number"
+                          min={nextMinBid}
+                          max={m.maxLegalBid}
+                          disabled={bidBlocked && !canForceAmt}
+                          value={rawAmt}
+                          onChange={(e) => setLocalBidInputs((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                          placeholder="$ Amt"
+                          className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-center font-mono-num text-xs font-bold text-white focus:border-emerald-400 focus:outline-none disabled:opacity-35"
+                        />
+                        <button
+                          type="submit"
+                          disabled={bidBlocked || !validAmt}
+                          className="rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2 py-1 text-[10px] font-extrabold uppercase text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-35"
+                        >
+                          Bid
+                        </button>
+                        {room.settings.allowForceDump && chosenOpp && (
+                          <>
+                            {opps.length > 1 && (
+                              <select
+                                value={chosenOpp.id}
+                                onChange={(e) => setLocalTargets((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                                className="max-w-[92px] rounded-lg border border-rose-500/40 bg-slate-900 px-1.5 py-1 text-[10px] font-bold text-white"
+                              >
+                                {opps.map((o) => (
+                                  <option key={o.id} value={o.id}>{o.name}</option>
+                                ))}
+                              </select>
+                            )}
+                            <button
+                              type="button"
+                              disabled={
+                                !canForceAmt ||
+                                (auction.highBidderId === m.id &&
+                                  auction.bidIntent === 'force' &&
+                                  auction.forceTargetId === chosenOpp.id)
+                              }
+                              onClick={() => {
+                                onForceBid(m.id, chosenOpp.id, forceAmt);
+                                setLocalBidInputs((prev) => ({ ...prev, [m.id]: '' }));
+                              }}
+                              className="ml-auto rounded-lg bg-rose-500/90 px-2 py-1 text-[10px] font-extrabold text-white hover:bg-rose-400 disabled:opacity-35"
+                              title={`Pay $${forceAmt} to force onto ${chosenOpp.name}`}
+                            >
+                              Dump ${forceAmt}→
+                            </button>
+                          </>
+                        )}
+                      </form>
+
+                      {/* Local 1x Power-Ups Row */}
+                      {room.settings.powerUpsEnabled && !m.powerUpUsed && (
+                        <div className="flex flex-wrap gap-1 border-t border-slate-800/80 pt-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onUsePowerUp({ managerId: m.id, type: 'respin' })}
+                            className="flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-200 hover:bg-amber-500/20"
+                          >
+                            <RefreshCw className="h-2.5 w-2.5" /> 1x Re-Spin
+                          </button>
+                          {chosenOpp && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUsePowerUp({
+                                  managerId: m.id,
+                                  type: 'freeze',
+                                  targetManagerId: chosenOpp.id,
+                                })
+                              }
+                              className="flex items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase text-sky-200 hover:bg-sky-500/25"
+                            >
+                              <Snowflake className="h-2.5 w-2.5" /> Freeze {chosenOpp.name}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1000,8 +1256,26 @@ export function AuctionStage({
         <div className="mt-4 rounded-2xl border border-violet-500/40 bg-violet-950/20 p-4">
           {auction.status === 'sealed-open' ? (
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-violet-300">
-                <Lock className="h-4 w-4" /> Lock In Your Secret Bid (Revealed Together!)
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-violet-300">
+                  <Lock className="h-4 w-4" /> Lock In Your Secret Bid (Revealed Together!)
+                </div>
+                {room.settings.powerUpsEnabled && (() => {
+                  const respinMgr =
+                    room.playStyle === 'online'
+                      ? myManager && !myManager.powerUpUsed ? myManager : null
+                      : room.managers.find((m) => !m.isBot && !m.isHostOnly && !m.powerUpUsed && m.openSlots > 0) || null;
+                  if (!respinMgr) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onUsePowerUp({ managerId: respinMgr.id, type: 'respin' })}
+                      className="flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-[10px] font-extrabold uppercase text-amber-200 hover:bg-amber-500/25"
+                    >
+                      <RefreshCw className="h-3 w-3" /> {room.playStyle === 'local' ? `${respinMgr.name}: ` : ''}1x Re-Spin
+                    </button>
+                  );
+                })()}
               </div>
 
               {(room.playStyle === 'online'

@@ -30,6 +30,7 @@ export type PlayStyle = 'online' | 'local';
 export type RoomPhase = 'lobby' | 'drafting' | 'revealing' | 'prep' | 'showdown';
 
 export interface PlayerStats {
+  gp?: number;
   ppg: number;
   rpg: number;
   apg: number;
@@ -67,6 +68,7 @@ export interface PublicPlayer {
   eras?: string[];
   ovr?: number;
   tier?: 'S' | 'A' | 'B' | 'C';
+  statsSeason?: string;
   injuryRisk?: number;
   stats?: PlayerStats;
   ratings?: PlayerRatings;
@@ -154,6 +156,7 @@ export interface RoomSettings {
   powerUpsEnabled: boolean;
   packageDealsEnabled: boolean;
   showRatings: boolean;
+  showStats: boolean;
   seriesLength: SeriesLength;
   blindRevealTiming: BlindRevealTiming;
   hostMode: HostMode;
@@ -644,7 +647,7 @@ export const MODE_META: Record<
 
 export const POOL_LABELS: Record<PoolPreset, { label: string; desc: string }> = {
   'all-time': { label: 'All-Time Mix', desc: 'Legends, 2000s, 2010s, current stars & traps' },
-  'current': { label: 'Current NBA', desc: 'Active stars, rising youth & modern role players' },
+  'current': { label: 'Current NBA', desc: '2026–27 active stars, teams & live season stats' },
   'legends-90s': { label: '80s/90s Legends', desc: 'MJ, Magic, Bird, Hakeem, Shaq, Kobe & icons' },
   '2000s': { label: '2000s Era', desc: 'Kobe, Duncan, AI, T-Mac, Wade, Melo & more' },
   '2010s': { label: '2010s Era', desc: 'Prime LeBron, Steph, KD, Kawhi, Harden, Russ' },

@@ -25,6 +25,7 @@ export function RevealCeremony({
   const [swapActorId, setSwapActorId] = useState('');
   const [swapTargetId, setSwapTargetId] = useState('');
   const showRatings = room.settings.showRatings !== false;
+  const showStats = room.settings.showStats !== false;
 
   const eligibleLocalActors =
     room.playStyle === 'local'
@@ -109,6 +110,7 @@ export function RevealCeremony({
                 gradeTag={current.grade.tag}
                 gradeTone={current.grade.tone}
                 hideRatings={!showRatings}
+                hideStats={!showStats}
               />
             </div>
           ) : (

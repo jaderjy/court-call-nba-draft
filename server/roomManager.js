@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS = {
   powerUpsEnabled: true, // 1-per-game Re-Spin / Freeze / Blind Swap power-ups
   packageDealsEnabled: true, // Occasional 2-player Star + Trap bundles
   showRatings: true, // Toggle Tier badges & OVR ratings visibility
+  showStats: true, // Toggle player PPG/RPG/APG/accolades visibility
   seriesLength: 7, // 1 | 3 | 5 | 7
   blindRevealTiming: 'end', // 'end' | 'on-win'
   hostMode: 'auto', // 'auto' | 'custom-host'
@@ -252,13 +253,21 @@ export function buildBalancedDraftDeck(poolPlayers, numDrafters = 2, rosterSize 
   return [...tailPool, ...[...orderedWindow].reverse()];
 }
 
-function stripPlayerRatings(player, showRatings = true) {
-  if (!player || showRatings) return player;
-  const { ovr, tier, ...rest } = player;
-  return rest;
+function stripPlayerRatings(player, showRatings = true, showStats = true) {
+  if (!player) return player;
+  let out = player;
+  if (!showRatings && ('ovr' in out || 'tier' in out)) {
+    const { ovr, tier, ...rest } = out;
+    out = rest;
+  }
+  if (!showStats && ('stats' in out || 'statsSeason' in out)) {
+    const { stats, statsSeason, ...rest } = out;
+    out = rest;
+  }
+  return out;
 }
 
-function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, showRatings = true, cluesShown = 1, customClue = null, mode = 'open-auction' } = {}) {
+function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, showRatings = true, showStats = true, cluesShown = 1, customClue = null, mode = 'open-auction' } = {}) {
   if (!player) return null;
   if (!hideIdentity) {
     const base = {
@@ -268,7 +277,7 @@ function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, s
       displayClues: customClue ? [customClue] : player.clues.slice(0, Math.max(1, cluesShown)),
       totalClues: customClue ? 1 : player.clues.length,
     };
-    return stripPlayerRatings(base, showRatings && !hideOvr);
+    return stripPlayerRatings(base, showRatings && !hideOvr, showStats);
   }
 
   // Strictly strip all identifying fields so clients CANNOT cheat via DevTools!
@@ -667,6 +676,9 @@ export class RoomManager {
     if (patch.showRatings !== undefined) {
       room.settings.showRatings = Boolean(patch.showRatings);
     }
+    if (patch.showStats !== undefined) {
+      room.settings.showStats = Boolean(patch.showStats);
+    }
     if (patch.seriesLength !== undefined && [1, 3, 5, 7].includes(Number(patch.seriesLength))) {
       room.settings.seriesLength = Number(patch.seriesLength);
     }
@@ -943,6 +955,7 @@ export class RoomManager {
 
     const displayName = blindEnd ? 'MYSTERY PLAYER' : player.name;
     const showRatings = room.settings.showRatings !== false;
+    const showStats = room.settings.showStats !== false;
     room.lastSoldBanner = {
       id: makeId('sold'),
       managerId: manager.id,
@@ -954,6 +967,7 @@ export class RoomManager {
       player: sanitizePlayerPublic(player, {
         hideIdentity: blindEnd,
         showRatings,
+        showStats,
         cluesShown,
         customClue,
         mode: room.settings.mode,
@@ -3349,6 +3363,7 @@ export class RoomManager {
       supportsCustomHost(room.settings.mode);
     const isSealed = room.settings.mode === 'sealed-bid';
     const showRatings = room.settings.showRatings !== false;
+    const showStats = room.settings.showStats !== false;
 
     const managers = room.managers.map((m, idx) => {
       const canSeeSecrets = isCustomHostViewer || room.phase === 'prep' || room.phase === 'showdown';
@@ -3370,6 +3385,7 @@ export class RoomManager {
             player: sanitizePlayerPublic(slot.pick.player, {
               hideIdentity: hidePick,
               showRatings,
+              showStats,
               cluesShown: slot.pick.cluesShown || 1,
               customClue: slot.pick.customClue,
               mode: slot.pick.revealMode || room.settings.mode,
@@ -3444,6 +3460,7 @@ export class RoomManager {
             ? sanitizePlayerPublic(room.auction.player, {
                 hideIdentity: hideCurrent,
                 showRatings,
+                showStats,
                 cluesShown: room.auction.cluesShown,
                 customClue: room.auction.customClue,
                 mode: room.settings.mode,
@@ -3455,6 +3472,7 @@ export class RoomManager {
               sanitizePlayerPublic(pp, {
                 hideIdentity: hideCurrent,
                 showRatings,
+                showStats,
                 cluesShown: room.auction.cluesShown,
                 customClue: null,
                 mode: room.settings.mode,
@@ -3467,7 +3485,7 @@ export class RoomManager {
         spunTeam: room.auction.spunTeam || null,
         spunClassYear: room.auction.spunClassYear || null,
         teamPlayers: room.auction.teamPlayers
-          ? room.auction.teamPlayers.map((tp) => stripPlayerRatings(tp, showRatings))
+          ? room.auction.teamPlayers.map((tp) => stripPlayerRatings(tp, showRatings, showStats))
           : undefined,
         spinNonce: room.auction.spinNonce || 0,
         pickerId: room.auction.pickerId || null,
@@ -3517,7 +3535,7 @@ export class RoomManager {
             spinning: room.snake.spinning,
             spinNonce: room.snake.spinNonce,
             status: room.snake.status,
-            availablePlayers: room.snake.availablePlayers.map((sp) => stripPlayerRatings(sp, showRatings)),
+            availablePlayers: room.snake.availablePlayers.map((sp) => stripPlayerRatings(sp, showRatings, showStats)),
           }
         : null,
       salaryCap: room.salaryCap
@@ -3525,7 +3543,7 @@ export class RoomManager {
             cap: room.salaryCap.cap,
             tiers: room.salaryCap.tiers.map((t) => ({
               ...t,
-              players: t.players.map((sp) => stripPlayerRatings(sp, showRatings)),
+              players: t.players.map((sp) => stripPlayerRatings(sp, showRatings, showStats)),
             })),
             timeLeft: room.salaryCap.timeLeft,
             maxTime: room.salaryCap.maxTime,
@@ -3612,15 +3630,15 @@ export class RoomManager {
       ),
       feed: room.feed,
       lastSoldBanner: room.lastSoldBanner
-        ? { ...room.lastSoldBanner, player: stripPlayerRatings(room.lastSoldBanner.player, showRatings) }
+        ? { ...room.lastSoldBanner, player: stripPlayerRatings(room.lastSoldBanner.player, showRatings, showStats) }
         : null,
       revealRemaining: room.revealQueue.length,
       currentReveal: room.currentReveal
-        ? { ...room.currentReveal, player: stripPlayerRatings(room.currentReveal.player, showRatings) }
+        ? { ...room.currentReveal, player: stripPlayerRatings(room.currentReveal.player, showRatings, showStats) }
         : null,
       revealedHistory: room.revealedHistory.map((h) => ({
         ...h,
-        player: stripPlayerRatings(h.player, showRatings),
+        player: stripPlayerRatings(h.player, showRatings, showStats),
       })),
       simulation: room.simulation,
       voteCounts,

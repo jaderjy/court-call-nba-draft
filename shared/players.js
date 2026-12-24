@@ -1,6 +1,7 @@
 // Curated 360+ player basketball database spanning Legends, 2000s, 2010s, Current Stars,
 // Role Players, and sneaky Trap/Cult Hero picks for Blind & Open Auction Drafts & Solo Challenges.
 import { ALL_PLAYERS_RAW } from './allPlayers.js';
+import { CURRENT_SEASON_LABEL, CURRENT_SEASON_STATS_BY_ID } from './currentSeasonStats.js';
 
 export const PLAYERS = [
   // ======================== TIER S (94–99 OVR) ========================
@@ -3358,123 +3359,104 @@ export const DUNKER_IDS = new Set([
   'amar-e-stoudemire', 'jason-richardson', 'gerald-green', 'derrick-jones-jr',
 ]);
 
-// Live 2025-26 stats & active flags keyed by NBA ID (from stats.nba.com/stats/playerindex)
-const LIVE_2025_26_BY_NBA_ID = new Map();
-for (const row of ALL_PLAYERS_RAW) {
-  const [nbaId, , team, , , , , , , , , ppg, rpg, apg, , , activeFlag] = row;
-  LIVE_2025_26_BY_NBA_ID.set(Number(nbaId), {
-    team: team || '',
-    ppg: ppg ?? null,
-    rpg: rpg ?? null,
-    apg: apg ?? null,
-    active: Boolean(activeFlag),
-  });
-}
-
-// Caliber-blended 2025-26 Current Season consensus OVRs
-// Balances live 2025-26 production with proven player caliber/pedigree while still dropping declined vets
+// Live 2026-27 regular-season stats & active flags keyed by NBA ID (from stats.nba.com/stats/leaguedashplayerstats)
+// Caliber-blended 2026-27 Current Season consensus OVRs
+// Balances live 2026-27 production with proven player caliber/pedigree while still dropping declined vets
 export const CURRENT_SEASON_OVR_OVERRIDES = {
   // Tier S (93-98)
-  'nikola-jokic': 98,
+  'luka-doncic': 98,
+  'victor-wembanyama': 97,
   'shai-gilgeous-alexander': 97,
-  'luka-doncic': 97,
+  'nikola-jokic': 97,
   'giannis-antetokounmpo': 96,
-  'victor-wembanyama': 96,
-  'anthony-edwards': 94,
-  'jayson-tatum': 94,
-  'jaylen-brown': 93,
-  'stephen-curry': 93,
-  'kawhi-leonard': 93,
+  'jayson-tatum': 95,
+  'anthony-edwards': 95,
+  'stephen-curry': 94,
+  'scottie-barnes': 93,
   // Tier A (86-92)
+  'kawhi-leonard': 92,
+  'devin-booker': 92,
   'donovan-mitchell': 92,
+  'jalen-brunson': 92,
   'cade-cunningham': 92,
-  'tyrese-maxey': 92,
-  'kevin-durant': 92,
-  'joel-embiid': 92,
   'anthony-davis': 92,
-  'jalen-brunson': 91,
-  'devin-booker': 91,
-  'jalen-johnson': 91,
+  'franz-wagner': 92,
+  'alperen-sengun': 92,
+  'jamal-murray': 91,
+  'kevin-durant': 91,
+  'tyrese-maxey': 91,
   'paolo-banchero': 91,
-  'jamal-murray': 90,
-  'alperen-sengun': 90,
+  'joel-embiid': 91,
+  'jaylen-brown': 91,
   'karl-anthony-towns': 90,
   'pascal-siakam': 90,
-  'lauri-markkanen': 90,
-  'lebron-james': 90,
+  'austin-reaves': 90,
+  'deni-avdija': 90,
   'bam-adebayo': 90,
   'tyrese-haliburton': 90,
-  'ja-morant': 90,
+  'jalen-johnson': 90,
+  'lebron-james': 89,
   'evan-mobley': 89,
   'chet-holmgren': 89,
-  'franz-wagner': 89,
-  'deni-avdija': 89,
-  'james-harden': 89,
-  'kyrie-irving': 89,
-  'damian-lillard': 89,
-  'scottie-barnes': 89,
-  'jimmy-butler': 89,
+  'zion-williamson': 89,
+  'ja-morant': 89,
   'trae-young': 89,
-  'jaren-jackson-jr': 89,
-  'amen-thompson': 88,
-  'austin-reaves': 88,
+  'kyrie-irving': 89,
+  'james-harden': 89,
+  'damian-lillard': 89,
   'jay-williams-sc': 88, // Jalen Williams
+  'desmond-bane': 88,
+  'darius-garland': 88,
+  'lamelo-ball': 88,
   'domantas-sabonis': 88,
-  'deaaron-fox': 88,
-  'zion-williamson': 88,
-  'derrick-white': 87,
-  'darius-garland': 87,
-  'lamelo-ball': 87,
-  'michael-porter-jr': 87,
-  'brandon-ingram': 87,
-  'desmond-bane': 87,
-  'josh-giddey': 87,
-  'trey-murphy-iii': 87,
-  'norman-powell': 87,
+  'lauri-markkanen': 88,
+  'jaren-jackson-jr': 88,
+  'amen-thompson': 88,
+  'brandon-miller': 87,
   'tyler-herro': 87,
+  'norman-powell': 87,
+  'michael-porter-jr': 87,
+  'paul-george': 87,
+  'rj-barrett': 87,
+  'deaaron-fox': 87,
   'og-anunoby': 86,
+  'derrick-white': 86,
+  'naz-reid': 86,
+  'jaden-mcdaniels': 86,
+  'brandon-ingram': 86,
   'jarrett-allen': 86,
-  'rudy-gobert': 86,
-  'ivica-zubac': 86,
   'walker-kessler': 86,
-  'kristaps-porzingis': 86,
-  'brandon-miller': 86,
-  'shaedon-sharpe': 86,
+  'ivica-zubac': 86,
+  'rudy-gobert': 86,
+  'trey-murphy-iii': 86,
+  'josh-giddey': 86,
   'dyson-daniels': 86,
-  // Accurate 2025-26 role & veteran ratings (74-85)
-  'zach-edey': 85,
+  // Accurate 2026-27 role & veteran ratings (74-85)
+  'jalen-suggs': 85,
+  'immanuel-quickley': 85,
+  'coby-white': 85,
   'dillon-brooks': 85,
   'payton-pritchard': 85,
   'andrew-nembhard': 85,
   'isaiah-hartenstein': 85,
-  'jalen-suggs': 85,
-  'mikal-bridges': 85,
-  'demar-derozan': 85,
   'zach-lavine': 85,
-  'rj-barrett': 85,
-  'naz-reid': 85,
-  'aaron-gordon': 85,
-  'josh-hart': 85,
-  'jaden-mcdaniels': 85,
-  'paul-george': 85,
   'alex-caruso': 84,
+  'mikal-bridges': 84,
   'jrue-holiday': 84,
-  'draymond-green': 83,
-  'russell-westbrook': 80,
-  'brook-lopez': 79,
-  'klay-thompson': 79,
-  'khris-middleton': 79,
-  'al-horford': 79,
-  'bradley-beal': 79,
-  'marcus-smart': 79,
-  'dangelo-russell': 79,
+  'aaron-gordon': 84,
+  'josh-hart': 84,
+  'brandin-podziemski': 84,
+  'klay-thompson': 82,
+  'brook-lopez': 82,
+  'demar-derozan': 81,
+  'draymond-green': 80,
+  'al-horford': 78,
   'mike-conley': 77,
-  'kevin-love': 76,
-  'clint-capela': 76,
+  'khris-middleton': 76,
   'deandre-jordan': 75,
-  'kyle-lowry': 74,
-  'bismack-biyombo': 74,
-  'pat-connaughton': 74,
+  'clint-capela': 75,
+  'kyle-anderson': 74,
+  'tre-mann': 74,
 };
 
 // Injury-proneness scale: 1 = Ironman, 2 = Durable, 3 = Moderate, 4 = Fragile, 5 = High Risk
@@ -3537,14 +3519,15 @@ const clampRating = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 export function applyCurrentSeasonProfile(player) {
   if (!player) return null;
-  const live = LIVE_2025_26_BY_NBA_ID.get(Number(player.nbaId));
-  if (!live || !live.active) return null;
+  const live = CURRENT_SEASON_STATS_BY_ID[Number(player.nbaId)];
+  if (!live || !(live[1] > 0)) return null;
+  const [team, gp, ppg, rpg, apg] = live;
 
   let ovr;
   if (CURRENT_SEASON_OVR_OVERRIDES[player.id] !== undefined) {
     ovr = CURRENT_SEASON_OVR_OVERRIDES[player.id];
   } else {
-    const prod = (live.ppg ?? 0) * 1.0 + (live.rpg ?? 0) * 0.72 + (live.apg ?? 0) * 1.05;
+    const prod = (ppg ?? 0) * 1.0 + (rpg ?? 0) * 0.72 + (apg ?? 0) * 1.05;
     const defBonus = Math.max(0, ((player.ratings?.defense ?? 78) - 82) * 0.28);
     const statOvr = clampRating(72.5 + prod * 0.42 + defBonus, 73, 94);
     const baseCaliber = player.ovr ?? statOvr;
@@ -3557,7 +3540,7 @@ export function applyCurrentSeasonProfile(player) {
   }
 
   const tier = ovr >= 93 ? 'S' : ovr >= 86 ? 'A' : ovr >= 79 ? 'B' : 'C';
-  const teamInfo = live.team ? getTeamInfo(live.team) : null;
+  const teamInfo = team ? getTeamInfo(team) : null;
   const delta = ovr - (player.ovr ?? ovr);
   const scale = (val) => clampRating(Math.round((val ?? 75) + delta), 60, 99);
 
@@ -3565,15 +3548,17 @@ export function applyCurrentSeasonProfile(player) {
     ...player,
     ovr,
     tier,
+    statsSeason: CURRENT_SEASON_LABEL,
     team: teamInfo?.code || player.team,
     teamName: teamInfo?.name || player.teamName,
     teamColor: teamInfo?.color || player.teamColor,
     secondaryColor: teamInfo?.accent || player.secondaryColor,
     stats: {
       ...player.stats,
-      ppg: live.ppg ?? player.stats.ppg,
-      rpg: live.rpg ?? player.stats.rpg,
-      apg: live.apg ?? player.stats.apg,
+      gp,
+      ppg: ppg ?? player.stats.ppg,
+      rpg: rpg ?? player.stats.rpg,
+      apg: apg ?? player.stats.apg,
     },
     ratings: {
       offense: scale(player.ratings?.offense),

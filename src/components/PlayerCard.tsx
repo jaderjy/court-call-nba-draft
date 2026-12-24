@@ -129,6 +129,7 @@ interface PlayerCardProps {
   gradeTag?: string;
   gradeTone?: 'emerald' | 'red' | 'amber' | 'blue' | 'slate';
   hideRatings?: boolean;
+  hideStats?: boolean;
 }
 
 export function PlayerCard({
@@ -138,6 +139,7 @@ export function PlayerCard({
   gradeTag,
   gradeTone = 'slate',
   hideRatings = false,
+  hideStats = false,
 }: PlayerCardProps) {
   // === MYSTERY: BLIND CLUE CARD ===
   if (player.isHidden && player.revealMode !== 'mystery-stats') {
@@ -314,7 +316,9 @@ export function PlayerCard({
                 {player.name}
               </h3>
               {variant !== 'compact' && player.nickname && (
-                <div className="text-xs font-medium text-slate-400">“{player.nickname}” • {player.stats?.height}</div>
+                <div className="text-xs font-medium text-slate-400">
+                  “{player.nickname}”{!hideStats && player.stats?.height ? ` • ${player.stats.height}` : ''}
+                </div>
               )}
             </div>
             {!hideRatings && player.ovr !== undefined && (
@@ -327,13 +331,20 @@ export function PlayerCard({
             )}
           </div>
 
-          {variant !== 'compact' && player.stats && (
+          {variant !== 'compact' && !hideStats && player.stats && (
             <>
-              <div className="mt-3 grid grid-cols-4 gap-1.5">
+              {player.statsSeason && (
+                <div className="mt-2.5 flex items-center justify-center sm:justify-start">
+                  <span className="rounded border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                    {player.statsSeason} Season{player.stats.gp ? ` • ${player.stats.gp} GP` : ''}
+                  </span>
+                </div>
+              )}
+              <div className={`${player.statsSeason ? 'mt-1.5' : 'mt-3'} grid grid-cols-4 gap-1.5`}>
                 {[
-                  { label: 'PPG', val: player.stats.ppg.toFixed(1) },
-                  { label: 'RPG', val: player.stats.rpg.toFixed(1) },
-                  { label: 'APG', val: player.stats.apg.toFixed(1) },
+                  { label: player.statsSeason ? 'PPG' : 'PPG', val: player.stats.ppg.toFixed(1) },
+                  { label: player.statsSeason ? 'RPG' : 'RPG', val: player.stats.rpg.toFixed(1) },
+                  { label: player.statsSeason ? 'APG' : 'APG', val: player.stats.apg.toFixed(1) },
                   { label: 'RINGS', val: String(player.stats.rings) },
                 ].map((stat) => (
                   <div key={stat.label} className="rounded-lg border border-slate-800 bg-slate-950/65 px-2 py-1.5 text-center">
@@ -355,6 +366,13 @@ export function PlayerCard({
                 )}
               </div>
             </>
+          )}
+          {variant !== 'compact' && hideStats && pricePaid !== undefined && (
+            <div className="mt-2.5 flex justify-center sm:justify-start">
+              <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-emerald-300">
+                Paid ${pricePaid}
+              </span>
+            </div>
           )}
         </div>
       </div>

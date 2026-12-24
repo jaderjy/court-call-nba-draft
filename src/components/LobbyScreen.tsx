@@ -6,6 +6,7 @@ import {
   Copy,
   Crown,
   Disc3,
+  EyeOff,
   Flame,
   Gavel,
   HeartPulse,
@@ -551,6 +552,34 @@ export function LobbyScreen({
                   }`}
                 >
                   {s.showRatings !== false ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Show Player Stats */}
+              <button
+                disabled={!isHost}
+                onClick={() => onUpdateSettings({ showStats: s.showStats === false })}
+                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                  s.showStats !== false
+                    ? 'border-sky-500/45 bg-sky-500/10'
+                    : 'border-slate-800 bg-slate-950/65'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
+                    <EyeOff className={`h-4 w-4 ${s.showStats !== false ? 'text-sky-400' : 'text-slate-500'}`} />
+                    Show Player Stats
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Turn OFF to hide PPG, RPG, APG &amp; accolades — draft purely off names!
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                    s.showStats !== false ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {s.showStats !== false ? 'ON' : 'OFF'}
                 </span>
               </button>
 

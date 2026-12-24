@@ -72,6 +72,7 @@ export function AuctionStage({
   const snake = room.snake;
   const salaryCap = room.salaryCap;
   const showRatings = room.settings.showRatings !== false;
+  const showStats = room.settings.showStats !== false;
   const myManager: ManagerState | undefined =
     room.playStyle === 'online'
       ? room.managers.find((m) => m.isYou && !m.isBot && !m.isHostOnly)
@@ -453,7 +454,7 @@ export function AuctionStage({
                       {p.name}
                     </div>
                     <div className="text-[11px] font-semibold text-slate-400">
-                      {(p.eligiblePos || [p.primaryPos]).join('/')} • {p.stats?.ppg} PPG
+                      {(p.eligiblePos || [p.primaryPos]).join('/')}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG` : ''}
                     </div>
                   </div>
                   {showRatings && p.ovr !== undefined && (
@@ -670,15 +671,15 @@ export function AuctionStage({
             Package Deal — Takes 2 Roster Spots!
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <PlayerCard player={auction.packagePlayers[0]} variant="compact" hideRatings={!showRatings} />
-            <PlayerCard player={auction.packagePlayers[1]} variant="compact" hideRatings={!showRatings} />
+            <PlayerCard player={auction.packagePlayers[0]} variant="compact" hideRatings={!showRatings} hideStats={!showStats} />
+            <PlayerCard player={auction.packagePlayers[1]} variant="compact" hideRatings={!showRatings} hideStats={!showStats} />
           </div>
         </div>
       )}
 
       {/* Player / Mystery Card */}
       {!auction.isPackageDeal && auction.player && (
-        <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} />
+        <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} hideStats={!showStats} />
       )}
 
       {/* Team Spin / Draft Class Auction: Spinning Wheel */}
@@ -782,7 +783,7 @@ export function AuctionStage({
                         {p.name}
                       </div>
                       <div className="text-[10px] font-semibold text-slate-400">
-                        {(p.eligiblePos || [p.primaryPos]).join('/')} • {p.stats?.ppg} PPG • {p.stats?.rings}R
+                        {(p.eligiblePos || [p.primaryPos]).join('/')}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG • ${p.stats.rings}R` : ''}
                       </div>
                     </div>
                     <div className="text-right">

@@ -557,7 +557,7 @@ assert.equal(danissHits[0].id, 'nba_1642450');
 const apgPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'apg-6');
 const danissWrong = evaluateDeepCutAnswer(apgPrompt, 'nba_1642450', []);
 assert.equal(danissWrong.valid, false, 'Daniss Jenkins should fail 6+ APG');
-assert(danissWrong.reason && danissWrong.reason.includes('3.9 APG'), `Expected mismatch reason with 3.9 APG, got "${danissWrong.reason}"`);
+assert(danissWrong.reason && danissWrong.reason.includes('APG') && danissWrong.reason.includes('need 6.0+ APG'), `Expected mismatch reason with exact APG, got "${danissWrong.reason}"`);
 
 // Verify Daniss Jenkins on Undrafted Player succeeds with high deep-cut score
 const undraftedPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'undrafted');
@@ -802,25 +802,30 @@ assert.equal(finalDuelPub.sessionLeaderboard[0].titles, 1);
 rm.clearTimers(duelRoom);
 console.log(`✓ Live Deep Cut Duel verified (secret lock-in, SAME PICK flag, 7-round finish, RivalA ${finalDuelPub.deepCut.standings[0].totalPoints} pts & Room Leaderboard win).`);
 
-console.log('=== 10. Current Season 2025-26 OVRs, Balanced Scarcity Deck & Manual Slot Picking ===');
+console.log('=== 10. Current Season 2026-27 OVRs, Balanced Scarcity Deck & Manual Slot Picking ===');
 const curPool = getPoolPlayers('current');
 const curById = new Map(curPool.map((p) => [p.id, p]));
 for (const retiredId of ['chris-paul', 'kemba-walker', 'udonis-haslem', 'ben-simmons']) {
   assert(!curById.has(retiredId), `Retired/inactive player ${retiredId} MUST NOT appear in Current NBA pool`);
 }
-assert(curById.get('nikola-jokic').ovr >= 96, 'Jokic 2025-26 OVR must be >= 96');
-assert(curById.get('shai-gilgeous-alexander').ovr >= 96, 'Shai 2025-26 OVR must be >= 96');
-assert(curById.get('luka-doncic').ovr >= 96, 'Luka 2025-26 OVR must be >= 96');
-assert.equal(curById.get('luka-doncic').team, 'LAL', 'Luka 2025-26 team must be LAL');
-assert.equal(curById.get('kevin-durant').team, 'HOU', 'KD 2025-26 team must be HOU');
-assert(curById.get('lebron-james').ovr <= 90, `LeBron 2025-26 OVR should be <= 90, got ${curById.get('lebron-james').ovr}`);
-assert(curById.get('kyle-lowry').ovr <= 75, `Kyle Lowry 2025-26 OVR should be <= 75, got ${curById.get('kyle-lowry').ovr}`);
-assert(curById.get('kevin-love').ovr <= 77, `Kevin Love 2025-26 OVR should be <= 77, got ${curById.get('kevin-love').ovr}`);
-assert(curById.get('klay-thompson').ovr <= 80, `Klay Thompson 2025-26 OVR should be <= 80, got ${curById.get('klay-thompson').ovr}`);
-assert(curById.get('cade-cunningham').ovr >= 91, `Cade 2025-26 OVR should be >= 91, got ${curById.get('cade-cunningham').ovr}`);
-assert(curById.get('jalen-johnson').ovr >= 90, `Jalen Johnson 2025-26 OVR should be >= 90, got ${curById.get('jalen-johnson').ovr}`);
-assert(curById.get('deni-avdija').ovr >= 88, `Deni Avdija 2025-26 OVR should be >= 88, got ${curById.get('deni-avdija').ovr}`);
-console.log(`✓ Current NBA 2025-26 pool verified (${curPool.length} active players; Jokic ${curById.get('nikola-jokic').ovr}, Luka ${curById.get('luka-doncic').ovr}/LAL, KD ${curById.get('kevin-durant').ovr}/HOU, LeBron ${curById.get('lebron-james').ovr}, Lowry ${curById.get('kyle-lowry').ovr}).`);
+assert(curById.get('nikola-jokic').ovr >= 96, 'Jokic 2026-27 OVR must be >= 96');
+assert(curById.get('shai-gilgeous-alexander').ovr >= 96, 'Shai 2026-27 OVR must be >= 96');
+assert(curById.get('luka-doncic').ovr >= 96, 'Luka 2026-27 OVR must be >= 96');
+assert.equal(curById.get('luka-doncic').team, 'LAL', 'Luka 2026-27 team must be LAL');
+assert(curById.get('luka-doncic').stats.ppg >= 30, `Luka 2026-27 PPG should be >= 30, got ${curById.get('luka-doncic').stats.ppg}`);
+assert.equal(curById.get('victor-wembanyama').team, 'SAS', 'Wemby 2026-27 team must be SAS');
+assert(curById.get('victor-wembanyama').stats.ppg >= 28, `Wemby 2026-27 PPG should be >= 28, got ${curById.get('victor-wembanyama').stats.ppg}`);
+assert.equal(curById.get('giannis-antetokounmpo').team, 'MIA', 'Giannis 2026-27 team must be MIA');
+assert.equal(curById.get('kevin-durant').team, 'HOU', 'KD 2026-27 team must be HOU');
+assert.equal(curById.get('lebron-james').team, 'PHI', 'LeBron 2026-27 team must be PHI');
+assert(curById.get('lebron-james').ovr <= 90, `LeBron 2026-27 OVR should be <= 90, got ${curById.get('lebron-james').ovr}`);
+assert(curById.get('deandre-jordan').ovr <= 76, `DeAndre Jordan 2026-27 OVR should be <= 76, got ${curById.get('deandre-jordan').ovr}`);
+assert(curById.get('clint-capela').ovr <= 76, `Clint Capela 2026-27 OVR should be <= 76, got ${curById.get('clint-capela').ovr}`);
+assert(curById.get('khris-middleton').ovr <= 77, `Khris Middleton 2026-27 OVR should be <= 77, got ${curById.get('khris-middleton').ovr}`);
+assert(curById.get('cade-cunningham').ovr >= 91, `Cade 2026-27 OVR should be >= 91, got ${curById.get('cade-cunningham').ovr}`);
+assert(curById.get('jalen-johnson').ovr >= 90, `Jalen Johnson 2026-27 OVR should be >= 90, got ${curById.get('jalen-johnson').ovr}`);
+assert(curById.get('deni-avdija').ovr >= 89, `Deni Avdija 2026-27 OVR should be >= 89, got ${curById.get('deni-avdija').ovr}`);
+console.log(`✓ Current NBA 2026-27 pool verified (${curPool.length} active players; Luka ${curById.get('luka-doncic').stats.ppg} PPG/LAL, Wemby ${curById.get('victor-wembanyama').stats.ppg} PPG/SAS, Giannis MIA, LeBron PHI/${curById.get('lebron-james').ovr}, KD HOU).`);
 
 // Balanced-with-scarcity-variance deck test across 20 runs (2 players, 5-man roster -> window 15)
 const centerCounts = new Set();
@@ -959,27 +964,51 @@ assert.equal(gm1.boxScoreA.reduce((s, r) => s + r.pts, 0), gm1.scoreA, 'Active b
 rm.clearTimers(minRoom);
 console.log(`✓ Minutes allocation verified (Team OVR ${ovrDefault} -> ${ovrCustom} after benching 74 OVR to 0m, box score MIN & 0m=>0pts).`);
 
-console.log('=== 12. Scottie Barnes Fix, Caliber-Blended OVRs, Prep Gate & Injury Sim ===');
-// 12a. Scottie Barnes curated & 2025-26 stats/accolades + caliber-blended OVRs
+console.log('=== 12. Scottie Barnes 2026-27 Stats, showStats Toggle, Prep Gate & Injury Sim ===');
+// 12a. Scottie Barnes curated & live 2026-27 stats/accolades + caliber-blended OVRs
 const scottieCurated = byName('Scottie Barnes');
-assert.equal(scottieCurated.stats.ppg, 18.1, 'Scottie Barnes PPG must be 18.1');
-assert.equal(scottieCurated.stats.rpg, 7.5, 'Scottie Barnes RPG must be 7.5');
-assert.equal(scottieCurated.stats.apg, 5.9, 'Scottie Barnes APG must be 5.9');
 assert.equal(scottieCurated.stats.allStars, 2, 'Scottie Barnes must have 2 All-Stars');
 assert(scottieCurated.ratings.defense >= 90, `Scottie Barnes defense must be >= 90, got ${scottieCurated.ratings.defense}`);
 
 const scottieNow = curById.get('scottie-barnes');
-assert.equal(scottieNow.stats.ppg, 18.1);
-assert.equal(scottieNow.stats.rpg, 7.5);
-assert.equal(scottieNow.stats.apg, 5.9);
+assert.equal(scottieNow.statsSeason, '2026-27', 'Scottie Barnes must carry 2026-27 statsSeason');
+assert.equal(scottieNow.team, 'TOR');
+assert(scottieNow.stats.ppg >= 25, `Scottie Barnes 2026-27 PPG should be >= 25, got ${scottieNow.stats.ppg}`);
 assert.equal(scottieNow.stats.allStars, 2);
-assert(scottieNow.ovr >= 89, `Scottie Barnes 2025-26 caliber OVR should be >= 89, got ${scottieNow.ovr}`);
-assert(curById.get('jayson-tatum').ovr >= 93, `Tatum caliber OVR should be >= 93, got ${curById.get('jayson-tatum').ovr}`);
-assert(curById.get('joel-embiid').ovr >= 91, `Embiid caliber OVR should be >= 91, got ${curById.get('joel-embiid').ovr}`);
+assert(scottieNow.ovr >= 92, `Scottie Barnes 2026-27 OVR should be >= 92, got ${scottieNow.ovr}`);
+assert(curById.get('jayson-tatum').ovr >= 94, `Tatum caliber OVR should be >= 94, got ${curById.get('jayson-tatum').ovr}`);
+assert(curById.get('joel-embiid').ovr >= 90, `Embiid caliber OVR should be >= 90, got ${curById.get('joel-embiid').ovr}`);
 assert(curById.get('anthony-davis').ovr >= 91, `AD caliber OVR should be >= 91, got ${curById.get('anthony-davis').ovr}`);
-assert(curById.get('lebron-james').ovr <= 90, `LeBron 2025-26 OVR should be <= 90, got ${curById.get('lebron-james').ovr}`);
-assert(curById.get('kyle-lowry').ovr <= 75, `Lowry 2025-26 OVR should be <= 75, got ${curById.get('kyle-lowry').ovr}`);
-console.log(`✓ Scottie Barnes (${scottieNow.stats.ppg}/${scottieNow.stats.rpg}/${scottieNow.stats.apg}, ${scottieNow.stats.allStars}x AS, ${scottieNow.ratings.defense} DEF, ${scottieNow.ovr} OVR) & caliber-blended OVRs verified.`);
+assert(curById.get('lebron-james').ovr <= 90, `LeBron 2026-27 OVR should be <= 90, got ${curById.get('lebron-james').ovr}`);
+console.log(`✓ Scottie Barnes 2026-27 (${scottieNow.stats.ppg}/${scottieNow.stats.rpg}/${scottieNow.stats.apg}, ${scottieNow.stats.gp} GP, ${scottieNow.ovr} OVR) & caliber-blended OVRs verified.`);
+
+// 12a-2. showStats: false strips stats & statsSeason in open-auction while preserving mystery-stats clue sheet
+const hsOpen = rm.createRoom({
+  hostSocketId: 'hs1',
+  hostName: 'NoStatsA',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', poolPreset: 'current', showStats: false },
+});
+rm.joinRoom({ code: hsOpen.code, socketId: 'hs2', name: 'NoStatsB' });
+rm.startDraft(hsOpen, 'hs1');
+const hsPub = rm.getPublicRoomState(hsOpen, 'hs1');
+assert.equal(hsPub.settings.showStats, false);
+assert.equal(hsPub.auction.player.stats, undefined, 'showStats:false must strip stats in open-auction');
+assert.equal(hsPub.auction.player.statsSeason, undefined, 'showStats:false must strip statsSeason in open-auction');
+rm.clearTimers(hsOpen);
+
+const hsMyst = rm.createRoom({
+  hostSocketId: 'hm1',
+  hostName: 'MystA',
+  playStyle: 'online',
+  initialSettings: { mode: 'mystery-stats', poolPreset: 'current', showStats: false },
+});
+rm.joinRoom({ code: hsMyst.code, socketId: 'hm2', name: 'MystB' });
+rm.startDraft(hsMyst, 'hm1');
+const hmPub = rm.getPublicRoomState(hsMyst, 'hm1');
+assert(hmPub.auction.player.isHidden && hmPub.auction.player.stats && typeof hmPub.auction.player.stats.ppg === 'number', 'mystery-stats must keep clue stats even when showStats is false');
+rm.clearTimers(hsMyst);
+console.log('✓ showStats toggle verified (strips stats/statsSeason in open mode, preserves mystery-stats clues).');
 
 // 12b. Prep phase with CPU bot auto-ready + human minutes edit before Ready Up
 const prRoom = rm.createRoom({

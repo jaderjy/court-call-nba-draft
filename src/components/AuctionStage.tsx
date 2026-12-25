@@ -157,7 +157,7 @@ export function AuctionStage({
     const effective = chosenIdx !== null && openSlots.some((s) => s.slotIndex === chosenIdx) ? chosenIdx : null;
 
     return (
-      <div className={`flex flex-wrap items-center gap-1${compact ? 'pt-0.5' : 'rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-2'}`}>
+      <div className={`flex flex-wrap items-center gap-1 ${compact ? 'pt-0.5' : 'rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-2'}`}>
         <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
           Slot
         </span>
@@ -655,26 +655,34 @@ export function AuctionStage({
           )}
           {isTurnBasedOpen ? (
             <div
-              className={`flex items-center gap-1.5 rounded-none border-2 px-2.5 py-0.5 font-mono-num text-xs font-bold sm:text-sm ${
+              className={`flex items-center gap-1.5 rounded-none border-2 border-[#0E0E0E] px-2.5 py-0.5 font-mono-num text-xs font-bold sm:text-sm ${
                 isWaitingOnline
-                  ? 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                  ? 'bg-[#FAF7F0] text-[#27272A]'
                   : urgent
-                  ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
-                  : 'border-[#0E0E0E] bg-[#FACC15] text-[#FF4D00]'
+                  ? 'bg-[#DC2626] text-white'
+                  : 'bg-[#FACC15] text-[#0E0E0E]'
               }`}
             >
-              <Timer className="h-3.5 w-3.5" />
-              <span>
+              <Timer className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
                 {room.playStyle === 'online' && isMyTurnOnline
                   ? 'YOUR TURN'
                   : `${auction.activeTurnManagerName}’s Turn`}
               </span>
-              <span className={isWaitingOnline ? 'text-zinc-300' : urgent ? 'text-red-200' : 'text-white'}>
+              <span
+                className={`px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                  isWaitingOnline
+                    ? 'bg-[#E7E0D0] text-[#0E0E0E]'
+                    : urgent
+                    ? 'bg-[#0E0E0E] text-[#FACC15]'
+                    : 'bg-[#0E0E0E] text-[#FACC15]'
+                }`}
+              >
                 {auction.timeLeft}s
               </span>
             </div>
           ) : (
-            <div className={`flex items-center gap-1.5 font-mono-num text-base font-bold${urgent ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'}`}>
+            <div className={`flex items-center gap-1.5 font-mono-num text-base font-bold ${urgent ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'}`}>
               <Timer className="h-4 w-4 text-[#FF4D00]" />
               {auction.timeLeft}s
             </div>
@@ -683,11 +691,11 @@ export function AuctionStage({
       </div>
 
       {/* Slim Shot Clock Progress Bar */}
-      <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-[#FFFFFF]">
+      <div className="mb-3 h-2 w-full overflow-hidden rounded-none border border-[#0E0E0E] bg-[#E7E0D0]">
         <div
           className={`h-full transition-all duration-700 ease-linear ${
             isWaitingOnline
-              ? 'bg-zinc-600'
+              ? 'bg-[#71717A]'
               : urgent
               ? 'bg-[#DC2626]'
               : isForceActive
@@ -1050,14 +1058,14 @@ export function AuctionStage({
                     <>
                       {/* Segmented Intent Tabs (only shown when Force-Dump is available) */}
                       {canForceOption && (
-                        <div className="grid grid-cols-2 gap-1 rounded-none bg-[#FAF7F0] p-1">
+                        <div className="grid grid-cols-2 gap-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] p-1">
                           <button
                             type="button"
                             onClick={() => setBidIntentTab('take')}
-                            className={`rounded-none py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                            className={`whitespace-nowrap rounded-none px-2 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'take'
-                                ? 'bg-[#E7E0D0] text-[#0E0E0E]'
-                                : 'text-[#52525B] hover:text-zinc-300'
+                                ? 'bg-[#0E0E0E] text-[#FACC15]'
+                                : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
                             }`}
                           >
                             Bid to Take
@@ -1065,13 +1073,15 @@ export function AuctionStage({
                           <button
                             type="button"
                             onClick={() => setBidIntentTab('force')}
-                            className={`flex items-center justify-center gap-1 rounded-none py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                            className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-none px-2 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'force'
-                                ? 'bg-rose-600/90 text-[#0E0E0E]'
-                                : 'text-[#52525B] hover:text-[#DC2626]'
+                                ? 'bg-[#DC2626] text-white'
+                                : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
                             }`}
                           >
-                            <Flame className="h-3 w-3" /> Force on Opponent
+                            <Flame className="h-3 w-3 shrink-0" />
+                            <span className="sm:hidden">Force</span>
+                            <span className="hidden sm:inline">Force on Opponent</span>
                           </button>
                         </div>
                       )}

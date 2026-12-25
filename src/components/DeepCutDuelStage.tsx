@@ -120,15 +120,15 @@ export function DeepCutDuelStage({
 
   const rankColor = (rank: number) => {
     if (rank === 1) return 'text-[#FF4D00]';
-    if (rank === 2) return 'text-zinc-200';
-    if (rank === 3) return 'text-orange-400';
+    if (rank === 2) return 'text-[#0E0E0E]';
+    if (rank === 3) return 'text-[#B45309]';
     return 'text-[#52525B]';
   };
 
   const renderEntryCard = (entry: DeepCutDuelRoundEntry) => (
     <div
       key={`${entry.managerId}-${entry.roundIdx ?? dc.roundIdx}`}
-      className={`rounded-none border-2 p-3.5${toneClass(entry.rarityTone)}`}
+      className={`rounded-none border-2 p-3.5 ${toneClass(entry.rarityTone)}`}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0E0E0E]">
@@ -198,7 +198,7 @@ export function DeepCutDuelStage({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className={`font-mono-num text-xs font-bold${rankColor(idx + 1)}`}>
+                  <span className={`font-mono-num text-xs font-bold ${rankColor(idx + 1)}`}>
                     {idx === 0 && p.totalPoints > 0 ? <Crown className="h-3.5 w-3.5" /> : idx + 1}
                   </span>
                   <div className="min-w-0">
@@ -218,7 +218,7 @@ export function DeepCutDuelStage({
                 <div className="text-right">
                   <div className="font-mono-num text-sm font-bold text-[#0E0E0E]">{p.totalPoints}</div>
                   {dc.status === 'playing' && (
-                    <div className={`text-[10px] font-medium${p.locked ? 'text-[#15803D]' : 'text-[#52525B]'}`}>
+                    <div className={`text-[10px] font-medium ${p.locked ? 'text-[#15803D]' : 'text-[#52525B]'}`}>
                       {p.locked ? 'Locked' : 'Typing'}
                     </div>
                   )}
@@ -455,7 +455,7 @@ export function DeepCutDuelStage({
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className={`font-mono-num text-sm font-bold${rankColor(st.rank)}`}>
+                    <span className={`font-mono-num text-sm font-bold ${rankColor(st.rank)}`}>
                       {st.rank}
                     </span>
                     <div>

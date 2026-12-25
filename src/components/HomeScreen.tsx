@@ -87,7 +87,7 @@ export function HomeScreen({
   const modes = Object.keys(MODE_META) as DraftMode[];
 
   return (
-    <div className="min-h-[calc(100vh-56px)] bg-[#F2EDE2] px-4 pb-16 pt-6 text-[#0E0E0E] sm:pt-8">
+    <div className="min-h-[calc(100vh-56px)] overflow-x-hidden bg-[#F2EDE2] px-4 pb-16 pt-6 text-[#0E0E0E] sm:pt-8">
       <div className="mx-auto max-w-6xl space-y-6">
         {/* 90s Hoops Zine Masthead */}
         <header className="border-b-4 border-[#0E0E0E] pb-5">
@@ -140,7 +140,7 @@ export function HomeScreen({
         {/* Asymmetric 7/5 Zine Layout */}
         <div className="grid gap-6 lg:grid-cols-12">
           {/* LEFT (7 cols): Dominant Multiplayer Launch + Daily Posters */}
-          <div className="space-y-6 lg:col-span-7">
+          <div className="min-w-0 space-y-6 lg:col-span-7">
             {/* Multiplayer Control Deck */}
             <section className="border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
               <div className="mb-4 flex items-center justify-between border-b-2 border-[#0E0E0E] pb-2">
@@ -162,7 +162,7 @@ export function HomeScreen({
                     <div className="flex items-center gap-2 font-display text-lg uppercase leading-tight">
                       <Users className="h-4 w-4 shrink-0" /> Create Online
                     </div>
-                    <p className="mt-1 text-xs font-medium text-white/95">
+                    <p className="mt-1 text-xs font-bold text-white">
                       Invite friends with one link
                     </p>
                   </div>
@@ -286,10 +286,32 @@ export function HomeScreen({
                 </button>
               </div>
             </section>
+
+            {/* Compact Zine House Notes balancing the 7/5 split */}
+            <section className="grid grid-cols-3 divide-x-2 divide-[#0E0E0E] border-2 border-[#0E0E0E] bg-[#0E0E0E] text-[#F2EDE2] shadow-[4px_4px_0_#FF4D00]">
+              <div className="p-3.5 text-center sm:p-4">
+                <div className="font-mono-num text-xl font-bold text-[#FACC15] sm:text-2xl">5–10</div>
+                <div className="mt-0.5 font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#F2EDE2]">
+                  Man Rosters
+                </div>
+              </div>
+              <div className="p-3.5 text-center sm:p-4">
+                <div className="font-mono-num text-xl font-bold text-[#FACC15] sm:text-2xl">1x–8x</div>
+                <div className="mt-0.5 font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#F2EDE2]">
+                  Live Sim Speed
+                </div>
+              </div>
+              <div className="p-3.5 text-center sm:p-4">
+                <div className="font-mono-num text-xl font-bold text-[#FACC15] sm:text-2xl">BO7</div>
+                <div className="mt-0.5 font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#F2EDE2]">
+                  Playoff Series
+                </div>
+              </div>
+            </section>
           </div>
 
           {/* RIGHT (5 cols): Tight Hairline-Divided 9-Mode Zine Index */}
-          <aside className="border-2 border-[#0E0E0E] bg-[#FFFFFF] shadow-[4px_4px_0_#0E0E0E] lg:col-span-5">
+          <aside className="min-w-0 border-2 border-[#0E0E0E] bg-[#FFFFFF] shadow-[4px_4px_0_#0E0E0E] lg:col-span-5">
             <div className="flex items-center justify-between border-b-2 border-[#0E0E0E] bg-[#0E0E0E] px-4 py-3 text-[#F2EDE2]">
               <h2 className="font-display text-lg uppercase">All 9 Modes</h2>
               <span className="font-mono-num text-[10px] font-bold uppercase text-[#FACC15]">
@@ -316,7 +338,7 @@ export function HomeScreen({
                       <div className="truncate font-display text-sm uppercase leading-tight text-[#0E0E0E]">
                         {meta.title}
                       </div>
-                      <div className="truncate text-[11px] font-medium text-[#52525B] group-hover:text-[#0E0E0E]">
+                      <div className="line-clamp-2 text-[11px] font-medium leading-snug text-[#52525B] group-hover:text-[#0E0E0E]">
                         {meta.desc}
                       </div>
                     </div>

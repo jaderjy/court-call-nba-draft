@@ -363,7 +363,7 @@ export default function App() {
       )}
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (
-        <main className="mx-auto max-w-7xl px-4 py-5 pb-16">
+        <main className="mx-auto max-w-7xl px-4 py-5 pb-24">
           <div className="grid gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
             <div className={`space-y-4 ${room.settings.mode === 'salary-cap' ? 'lg:col-span-12' : 'lg:col-span-6'}`}>

@@ -1314,6 +1314,56 @@ assert.equal(rmTest.managers[0].budget, 20, 'instantRematch must reset starting 
 rm.clearTimers(rmTest);
 console.log(`✓ Possession play-by-play (${pbpGame.plays.length} plays, max +3, exact final ${prevA}-${prevB}) & Lobby/Instant Rematch verified.`);
 
+console.log('=== 16. Audit Fixes (Dynasty Duplicates, Auth Guards, Naming & Meta Sanitizer) ===');
+// 16a. Dynasty boss never duplicates user players & game log length === userWins + bossWins
+const sampleBoss0 = buildDynastyBoss(1, '2026-12-26', []);
+const userExclude = sampleBoss0.squad.map((p) => p.id);
+const sampleBossNoDup = buildDynastyBoss(1, '2026-12-26', userExclude);
+const dupIds = sampleBossNoDup.squad.filter((p) => userExclude.includes(p.id));
+assert.equal(dupIds.length, 0, `Boss must not duplicate excluded user players: ${dupIds.map((p) => p.name)}`);
+const userSq = {};
+['PG', 'SG', 'SF', 'PF', 'C'].forEach((pos, idx) => { userSq[pos] = { ...sampleBoss0.squad[idx], capCost: 3 }; });
+const dySim = simulateDynastySeries(userSq, sampleBossNoDup, 1, '2026-12-26', 0);
+assert.equal(dySim.games.length, dySim.userWins + dySim.bossWins, 'Dynasty game log length must equal userWins + bossWins');
+
+// 16b. uniqueManagerName prevents Player2 / Player 2 collision
+const nameRoom = rm.createRoom({ hostSocketId: 'nmH', hostName: 'Player2', playStyle: 'local' });
+nameRoom.managers.push(rm.makeManager({ name: 'Player2', socketId: 'nmH', isBot: false }));
+const uniqueCandidate = rm.uniqueManagerName(nameRoom, 'Player 2');
+assert.notEqual(uniqueCandidate.toLowerCase().replace(/\s+/g, ''), 'player2', `Expected non-colliding name for 'Player 2' vs 'Player2', got '${uniqueCandidate}'`);
+rm.clearTimers(nameRoom);
+
+// 16c. Spectator / non-host auth guards on revealNextPick, revealAllPicks, runSimulation, advanceLeftoverStep
+const authRoom = rm.createRoom({ hostSocketId: 'auHost', hostName: 'AuthHost', playStyle: 'online', initialSettings: { mode: 'blind-clue' } });
+rm.joinRoom({ code: authRoom.code, socketId: 'auPeer', name: 'AuthPeer' });
+rm.startDraft(authRoom, 'auHost');
+authRoom.auction.status = 'leftover-deal';
+assert(rm.advanceLeftoverStep(authRoom, 'auSpectator').error, 'Spectator must be blocked from advanceLeftoverStep');
+authRoom.phase = 'revealing';
+authRoom.revealQueue = [{ managerId: authRoom.managers[0].id, slotIndex: 0, pickId: 'fake' }];
+assert(rm.revealNextPick(authRoom, 'auPeer').error, 'Non-host must be blocked from revealNextPick');
+assert(rm.revealAllPicks(authRoom, 'auPeer').error, 'Non-host must be blocked from revealAllPicks');
+authRoom.phase = 'showdown';
+assert(rm.runSimulation(authRoom, 3, 'auPeer').error, 'Non-host must be blocked from runSimulation');
+rm.clearTimers(authRoom);
+
+// 16d. LeaderboardStore strips unknown/bloated meta keys
+const lbAudit = new LeaderboardStore({ databaseUrl: '' });
+const savedAudit = await lbAudit.submit({
+  mode: 'deep-cut',
+  dateKey: '2026-12-26',
+  name: 'AuditTester',
+  score: 210,
+  tiebreaker: 99,
+  meta: { hits: 5, comboOddsText: '1 in 120', evilBlob: 'x'.repeat(5000), nested: { hack: true } },
+  clientId: 'audit_client_1',
+});
+assert.equal(savedAudit.entry.meta.hits, 5);
+assert.equal(savedAudit.entry.meta.comboOddsText, '1 in 120');
+assert.equal(savedAudit.entry.meta.evilBlob, undefined, 'Unknown meta keys must be stripped');
+assert.equal(savedAudit.entry.meta.nested, undefined, 'Nested meta objects must be stripped');
+console.log('✓ Audit fixes verified (0 boss duplicates, game log integrity, name collision guard, host auth guards, meta sanitizer).');
+
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);
 rm.clearTimers(roomObj);

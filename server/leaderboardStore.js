@@ -123,6 +123,31 @@ function buildSeededEntries(mode, dateKey) {
   });
 }
 
+function sanitizeMeta(mode, rawMeta) {
+  if (!rawMeta || typeof rawMeta !== 'object' || Array.isArray(rawMeta)) return {};
+  if (mode === 'deep-cut') {
+    const out = {};
+    if (Number.isFinite(Number(rawMeta.hits))) {
+      out.hits = Math.max(0, Math.min(7, Math.round(Number(rawMeta.hits))));
+    }
+    if (typeof rawMeta.comboOddsText === 'string') {
+      out.comboOddsText = rawMeta.comboOddsText.trim().slice(0, 32);
+    }
+    return out;
+  }
+  if (mode === 'dynasty') {
+    const out = {};
+    if (typeof rawMeta.gamesRecord === 'string') {
+      out.gamesRecord = rawMeta.gamesRecord.trim().slice(0, 16);
+    }
+    if (Number.isFinite(Number(rawMeta.finalOvr))) {
+      out.finalOvr = Number(Math.max(0, Math.min(120, Number(rawMeta.finalOvr))).toFixed(1));
+    }
+    return out;
+  }
+  return {};
+}
+
 export class LeaderboardStore {
   constructor({ databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '' } = {}) {
     // Map structure for file/memory fallback:
@@ -396,7 +421,7 @@ export class LeaderboardStore {
     const cleanClientId = sanitizeClientId(clientId);
     const cleanScore = clampScore(mode, score);
     const cleanTie = Number.isFinite(Number(tiebreaker)) ? Number(tiebreaker) : 0;
-    const cleanMeta = meta && typeof meta === 'object' ? { ...meta } : {};
+    const cleanMeta = sanitizeMeta(mode, meta);
 
     const entry = {
       clientId: cleanClientId,

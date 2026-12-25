@@ -252,7 +252,7 @@ export function PrepScreen({
       </div>
 
       {/* Side-by-Side Coaching Cards */}
-      <div className={`grid gap-4${gridCols}`}>
+      <div className={`grid gap-4 ${gridCols}`}>
         {drafters.map((m) => {
           const canControl = (room.playStyle === 'local' || m.isYou) && !m.isBot;
           const canEdit = canControl && !m.prepReady;
@@ -498,7 +498,7 @@ export function PrepScreen({
                                 )}
                                 {injuriesEnabled && (
                                   <span
-                                    className={`rounded border-2 px-1.5 py-0.5 text-[9px] font-semibold${riskBadge.cls}`}
+                                    className={`rounded border-2 px-1.5 py-0.5 text-[9px] font-semibold ${riskBadge.cls}`}
                                   >
                                     {riskBadge.label}
                                   </span>

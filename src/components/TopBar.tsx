@@ -68,16 +68,16 @@ export function TopBar({
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-[#0E0E0E] bg-[#FAF7F0]">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-1.5 px-3 sm:gap-4 sm:px-4">
         {/* Brand + Mode Tabs */}
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <button
             onClick={onLeave}
-            className="flex items-center gap-2 text-left focus:outline-none"
+            className="flex shrink-0 items-center gap-1.5 text-left focus:outline-none sm:gap-2"
             title="HoopDuel Home"
           >
             <HoopLogoMark />
-            <span className="font-display text-xl uppercase leading-none tracking-tight text-[#0E0E0E]">
+            <span className="font-display text-lg uppercase leading-none tracking-tight text-[#0E0E0E] sm:text-xl">
               HOOP<span className="text-[#FF4D00]">DUEL</span>
             </span>
           </button>
@@ -130,19 +130,19 @@ export function TopBar({
         )}
 
         {/* Right Controls */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {room && (
             <button
               onClick={handleCopyInvite}
-              className="flex items-center gap-1.5 border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-1 font-mono-num text-xs font-bold text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FDE047]"
+              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#FACC15] px-2 font-mono-num text-[11px] font-bold text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FDE047] sm:gap-1.5 sm:px-2.5 sm:text-xs"
               title="Copy invite link"
             >
               <span className="hidden text-[10px] uppercase sm:inline">Code</span>
-              <span className="tracking-widest">{streamerMode ? '••••' : room.code}</span>
+              <span className="tracking-wider sm:tracking-widest">{streamerMode ? '••••' : room.code}</span>
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-[#15803D]" />
               ) : (
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="hidden h-3.5 w-3.5 sm:inline" />
               )}
             </button>
           )}
@@ -150,8 +150,9 @@ export function TopBar({
           {room && onReturnToLobby && (
             <button
               onClick={onReturnToLobby}
-              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 font-mono-num text-[11px] font-bold uppercase text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FF4D00] hover:text-white"
+              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2 font-mono-num text-[11px] font-bold uppercase text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FF4D00] hover:text-white sm:px-2.5"
               title="Return everyone to Lobby"
+              aria-label="Return to Lobby"
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Lobby</span>
@@ -161,7 +162,7 @@ export function TopBar({
           {room && (
             <button
               onClick={() => setStreamerMode(!streamerMode)}
-              className={`flex h-8 w-8 items-center justify-center border-2 border-[#0E0E0E] transition ${
+              className={`hidden h-8 w-8 items-center justify-center border-2 border-[#0E0E0E] transition sm:flex ${
                 streamerMode
                   ? 'bg-[#FF4D00] text-white'
                   : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
@@ -175,7 +176,7 @@ export function TopBar({
 
           <button
             onClick={() => setAvatarMode(avatarMode === 'headshots' ? 'jerseys' : 'headshots')}
-            className={`flex h-8 items-center gap-1 border-2 border-[#0E0E0E] px-2 font-mono-num text-[10px] font-bold uppercase transition ${
+            className={`flex h-8 items-center gap-1 border-2 border-[#0E0E0E] px-1.5 font-mono-num text-[10px] font-bold uppercase transition sm:px-2 ${
               avatarMode === 'jerseys'
                 ? 'bg-[#0E0E0E] text-[#F2EDE2]'
                 : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
@@ -204,18 +205,44 @@ export function TopBar({
             {muted ? <VolumeX className="h-4 w-4 text-[#DC2626]" /> : <Volume2 className="h-4 w-4" />}
           </button>
 
-          {(room || inSoloView) && (
+          {room && (
             <button
               onClick={onLeave}
-              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 font-mono-num text-[11px] font-bold uppercase text-[#F2EDE2] transition hover:bg-[#DC2626] hover:text-white"
-              title={room ? 'Leave room' : 'Home'}
+              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2 font-mono-num text-[11px] font-bold uppercase text-[#F2EDE2] transition hover:bg-[#DC2626] hover:text-white sm:px-2.5"
+              title="Leave room"
+              aria-label="Leave room"
             >
               <Home className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{room ? 'Exit' : 'Home'}</span>
+              <span className="hidden sm:inline">Exit</span>
             </button>
           )}
         </div>
       </div>
+
+      {/* Compact Mobile Solo Navigation Strip */}
+      {!room && onNavigateSolo && (
+        <nav className="grid grid-cols-3 gap-1 border-t-2 border-[#0E0E0E] bg-[#F2EDE2] px-3 py-1.5 sm:hidden">
+          {([
+            { id: 'home' as const, label: 'Play' },
+            { id: 'deep-cut' as const, label: 'Deep Cut 7' },
+            { id: 'daily-cap' as const, label: '$15 Dynasty' },
+          ]).map((tab) => {
+            const active = soloView === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onNavigateSolo(tab.id)}
+                className={`border-2 border-[#0E0E0E] py-1 font-mono-num text-[10px] font-bold uppercase transition ${
+                  active ? 'bg-[#0E0E0E] text-[#FACC15]' : 'bg-[#FFFFFF] text-[#0E0E0E]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </header>
   );
 }

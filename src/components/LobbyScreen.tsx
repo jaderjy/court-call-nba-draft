@@ -183,7 +183,7 @@ export function LobbyScreen({
                     } ${!isHost ? 'cursor-default opacity-80' : ''}`}
                   >
                     <div className="mb-1.5 flex items-center justify-between">
-                      <Icon className={`h-4 w-4${active ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
+                      <Icon className={`h-4 w-4 ${active ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                       <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#0E0E0E]">
                         {meta.badge}
                       </span>
@@ -318,7 +318,7 @@ export function LobbyScreen({
                       }`}
                     >
                       <div className="text-xs font-bold">{info.label}</div>
-                      <div className="mt-0.5 line-clamp-1 text-[10px] text-[#52525B]">{info.desc}</div>
+                      <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[#52525B]">{info.desc}</div>
                     </button>
                   );
                 })}
@@ -476,7 +476,7 @@ export function LobbyScreen({
                 >
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                      <Flame className={`h-4 w-4${s.allowForceDump ? 'text-[#B91C1C]' : 'text-[#52525B]'}`} />
+                      <Flame className={`h-4 w-4 ${s.allowForceDump ? 'text-[#B91C1C]' : 'text-[#52525B]'}`} />
                       Pay to Force on Opponent
                     </div>
                     <p className="mt-1 text-[11px] leading-snug text-[#27272A]">
@@ -508,7 +508,7 @@ export function LobbyScreen({
                 >
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                      <Zap className={`h-4 w-4${s.powerUpsEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
+                      <Zap className={`h-4 w-4 ${s.powerUpsEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                       1-Per-Game Power-Ups
                     </div>
                     <p className="mt-1 text-[11px] text-[#27272A]">
@@ -538,7 +538,7 @@ export function LobbyScreen({
                 >
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                      <Package className={`h-4 w-4${s.packageDealsEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
+                      <Package className={`h-4 w-4 ${s.packageDealsEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                       Package Deal Lots
                     </div>
                     <p className="mt-1 text-[11px] text-[#27272A]">
@@ -567,7 +567,7 @@ export function LobbyScreen({
               >
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                    <BarChart3 className={`h-4 w-4${s.showRatings !== false ? 'text-[#15803D]' : 'text-[#52525B]'}`} />
+                    <BarChart3 className={`h-4 w-4 ${s.showRatings !== false ? 'text-[#15803D]' : 'text-[#52525B]'}`} />
                     Show Tiers &amp; OVR
                   </div>
                   <p className="mt-1 text-[11px] text-[#52525B]">
@@ -595,7 +595,7 @@ export function LobbyScreen({
               >
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                    <EyeOff className={`h-4 w-4${s.showStats !== false ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
+                    <EyeOff className={`h-4 w-4 ${s.showStats !== false ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                     Show Player Stats
                   </div>
                   <p className="mt-1 text-[11px] text-[#52525B]">
@@ -623,7 +623,7 @@ export function LobbyScreen({
               >
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                    <ShieldAlert className={`h-4 w-4${s.oopPenaltyEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
+                    <ShieldAlert className={`h-4 w-4 ${s.oopPenaltyEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                     Out-of-Position Penalty
                   </div>
                   <p className="mt-1 text-[11px] text-[#52525B]">
@@ -651,7 +651,7 @@ export function LobbyScreen({
               >
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                    <Clock className={`h-4 w-4${s.minutesAllocationEnabled !== false ? 'text-[#FF4D00]' : 'text-[#52525B]'}`} />
+                    <Clock className={`h-4 w-4 ${s.minutesAllocationEnabled !== false ? 'text-[#FF4D00]' : 'text-[#52525B]'}`} />
                     Minutes Allocation
                   </div>
                   <p className="mt-1 text-[11px] text-[#52525B]">
@@ -679,7 +679,7 @@ export function LobbyScreen({
               >
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                    <HeartPulse className={`h-4 w-4${s.injuriesEnabled ? 'text-[#B91C1C]' : 'text-[#52525B]'}`} />
+                    <HeartPulse className={`h-4 w-4 ${s.injuriesEnabled ? 'text-[#B91C1C]' : 'text-[#52525B]'}`} />
                     Injury Simulation
                   </div>
                   <p className="mt-1 text-[11px] text-[#52525B]">
@@ -918,7 +918,7 @@ export function LobbyScreen({
               <button
                 disabled={!canStart}
                 onClick={onStart}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-none bg-[#FF4D00] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:cursor-not-allowed disabled:bg-[#D4CFC4] disabled:text-[#52525B]"
               >
                 <Play className="h-6 w-6 fill-current" />
                 {s.mode === 'deep-cut-duel' ? 'Tip Off Duel' : 'Tip Off Draft'}

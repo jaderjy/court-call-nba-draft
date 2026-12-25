@@ -17,7 +17,30 @@ const SHARE_MODE = process.argv.includes('--share') || process.env.SHARE_TUNNEL 
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json());
+app.use(express.json({ limit: '16kb' }));
+
+// Lightweight in-memory rate limiters
+const lbRateMap = new Map();
+const reactionRateMap = new Map();
+
+function checkLeaderboardRateLimit(ip) {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const maxReqs = 20;
+  const key = String(ip || 'unknown');
+  const prev = (lbRateMap.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (prev.length >= maxReqs) return false;
+  prev.push(now);
+  lbRateMap.set(key, prev);
+  if (lbRateMap.size > 1000) {
+    for (const [k, list] of lbRateMap.entries()) {
+      const fresh = list.filter((ts) => now - ts < windowMs);
+      if (fresh.length === 0) lbRateMap.delete(k);
+      else lbRateMap.set(k, fresh);
+    }
+  }
+  return true;
+}
 
 let activePublicUrl = process.env.PUBLIC_URL || null;
 let activeTunnel = null;
@@ -94,6 +117,9 @@ app.get('/api/leaderboard/:mode', async (req, res) => {
 
 app.post('/api/leaderboard/:mode', async (req, res) => {
   try {
+    if (!checkLeaderboardRateLimit(req.ip)) {
+      return res.status(429).json({ ok: false, error: 'Too many score submissions. Please wait a bit.' });
+    }
     const mode = String(req.params.mode || '').toLowerCase();
     if (!VALID_LEADERBOARD_MODES.has(mode)) {
       return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
@@ -142,12 +168,17 @@ io.on('connection', (socket) => {
       socketRoomMap.delete(socket.id);
     }
 
-    const room = roomManager.createRoom({
-      hostSocketId: socket.id,
-      hostName,
-      playStyle,
-      initialSettings,
-    });
+    let room;
+    try {
+      room = roomManager.createRoom({
+        hostSocketId: socket.id,
+        hostName,
+        playStyle,
+        initialSettings,
+      });
+    } catch (err) {
+      return replyErr(cb, err?.message || 'Could not create room.');
+    }
     socket.join(room.code);
     socketRoomMap.set(socket.id, room.code);
 
@@ -300,7 +331,7 @@ io.on('connection', (socket) => {
   socket.on('auction:nextLeftover', (_payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.advanceLeftoverStep(room);
+    const res = roomManager.advanceLeftoverStep(room, socket.id);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });
@@ -367,6 +398,10 @@ io.on('connection', (socket) => {
   socket.on('room:reaction', ({ emoji, senderName } = {}) => {
     const room = getActiveRoom();
     if (!room || !emoji) return;
+    const now = Date.now();
+    const last = reactionRateMap.get(socket.id) || 0;
+    if (now - last < 750) return;
+    reactionRateMap.set(socket.id, now);
     const allowed = ['🔥', '💀', '😂', '💸', '🧱', '👑'];
     if (!allowed.includes(emoji)) return;
     io.to(room.code).emit('room:reaction', {
@@ -428,7 +463,7 @@ io.on('connection', (socket) => {
   socket.on('reveal:next', (_payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.revealNextPick(room);
+    const res = roomManager.revealNextPick(room, socket.id);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb, res);
   });
@@ -436,7 +471,7 @@ io.on('connection', (socket) => {
   socket.on('reveal:all', (_payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.revealAllPicks(room);
+    const res = roomManager.revealAllPicks(room, socket.id);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });
@@ -444,7 +479,7 @@ io.on('connection', (socket) => {
   socket.on('showdown:simulate', ({ seriesLength } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.runSimulation(room, seriesLength);
+    const res = roomManager.runSimulation(room, seriesLength, socket.id);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });
@@ -475,6 +510,7 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     socketRoomMap.delete(socket.id);
+    reactionRateMap.delete(socket.id);
     roomManager.handleDisconnect(socket.id);
   });
 });

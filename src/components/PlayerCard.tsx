@@ -13,6 +13,15 @@ function getInitials(name = 'NBA') {
     .toUpperCase();
 }
 
+function isLightHex(hex: string) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 155;
+}
+
 export function PlayerAvatar({
   player,
   size = 'md',
@@ -45,7 +54,7 @@ export function PlayerAvatar({
   if (avatarMode === 'headshots' && headshotUrl && !imgFailed) {
     return (
       <div
-        className={`relative shrink-0 overflow-hidden rounded-none border-2 border-[#0E0E0E]${sizeClass}`}
+        className={`relative shrink-0 overflow-hidden rounded-none border-2 border-[#0E0E0E] ${sizeClass}`}
         style={{ boxShadow: `inset 0 -10px 24px ${bg}55` }}
       >
         <img
@@ -65,7 +74,7 @@ export function PlayerAvatar({
   const isTiny = size === 'xs' || size === 'sm';
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-none border-2 border-[#0E0E0E]${sizeClass}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-none border-2 border-[#0E0E0E] ${sizeClass}`}
       style={{ boxShadow: `inset 0 -12px 24px ${bg}44` }}
       title={player.name || 'Player'}
     >
@@ -99,7 +108,7 @@ export function PlayerAvatar({
             fillOpacity="0.88"
             fontSize="12"
             fontWeight="800"
-            fontFamily="Oswald, sans-serif"
+            fontFamily="Archivo Black, sans-serif"
             letterSpacing="1"
           >
             {teamCode}
@@ -113,7 +122,7 @@ export function PlayerAvatar({
           fill="#FFFFFF"
           fontSize={isTiny ? '34' : '30'}
           fontWeight="800"
-          fontFamily="JetBrains Mono, monospace"
+          fontFamily="Space Mono, monospace"
         >
           {jerseyNum}
         </text>
@@ -148,18 +157,18 @@ export function PlayerCard({
       ? player.displayClues
       : ['Mystery NBA superstar or sneaky trap pick!'];
     return (
-      <div className={`relative overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF]${isCompact ? 'p-3' : 'p-5'}`}>
+      <div className={`relative overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] ${isCompact ? 'p-3' : 'p-5'}`}>
         <div className="relative flex flex-col items-center text-center">
-          <div className={`flex items-center gap-1.5 rounded-full border-2 border-[#0E0E0E] bg-[#FEF08A] font-bold uppercase tracking-[0.2em] text-[#0E0E0E]${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'mb-3 px-3 py-1 text-[11px]'}`}>
+          <div className={`flex items-center gap-1.5 rounded-full border-2 border-[#0E0E0E] bg-[#FEF08A] font-bold uppercase tracking-[0.2em] text-[#0E0E0E] ${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'mb-3 px-3 py-1 text-[11px]'}`}>
             <HelpCircle className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
             Blind Clue Mystery
           </div>
 
-          <div className={`flex items-center justify-center rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FAF7F0]${isCompact ? 'mb-2.5 h-12 w-12' : 'mb-4 h-24 w-24'}`}>
-            <span className={`font-display font-bold text-[#0E0E0E]${isCompact ? 'text-2xl' : 'text-5xl'}`}>?</span>
+          <div className={`flex items-center justify-center rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FAF7F0] ${isCompact ? 'mb-2.5 h-12 w-12' : 'mb-4 h-24 w-24'}`}>
+            <span className={`font-display font-bold text-[#0E0E0E] ${isCompact ? 'text-2xl' : 'text-5xl'}`}>?</span>
           </div>
 
-          <div className={`w-full${isCompact ? 'space-y-1.5' : 'space-y-2.5'}`}>
+          <div className={`w-full ${isCompact ? 'space-y-1.5' : 'space-y-2.5'}`}>
             {clues.map((clue, idx) => (
               <div
                 key={idx}
@@ -169,10 +178,10 @@ export function PlayerCard({
                     : 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
                 }`}
               >
-                <div className={`mb-0.5 font-bold uppercase tracking-[0.18em] text-[#0E0E0E]${isCompact ? 'text-[9px]' : 'text-[10px]'}`}>
+                <div className={`mb-0.5 font-bold uppercase tracking-[0.18em] text-[#0E0E0E] ${isCompact ? 'text-[9px]' : 'text-[10px]'}`}>
                   {idx === 0 ? 'Primary Clue' : `Bonus Clue #${idx}`}
                 </div>
-                <p className={`font-semibold leading-snug${isCompact ? 'text-xs sm:text-sm' : 'text-base sm:text-lg'}`}>
+                <p className={`font-semibold leading-snug ${isCompact ? 'text-xs sm:text-sm' : 'text-base sm:text-lg'}`}>
                   “{clue}”
                 </p>
               </div>
@@ -257,17 +266,17 @@ export function PlayerCard({
       : player.tier === 'A'
       ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
       : player.tier === 'B'
-      ? 'border-sky-400/50 bg-sky-500/20 text-sky-300'
+      ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
       : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]';
 
   const gradeClass =
     gradeTone === 'emerald'
       ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
       : gradeTone === 'red'
-      ? 'border-red-400/60 bg-red-500/20 text-red-300'
+      ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
       : gradeTone === 'amber'
       ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
-      : 'border-sky-400/50 bg-sky-500/20 text-sky-300';
+      : 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]';
 
   return (
     <div
@@ -281,13 +290,15 @@ export function PlayerCard({
         style={{ background: accent }}
       />
 
-      <div className={`flex${variant === 'compact' ? 'items-center gap-2.5' : 'items-start gap-3.5'}`}>
+      <div className={`flex ${variant === 'compact' ? 'items-center gap-2.5' : 'items-start gap-3.5'}`}>
         <PlayerAvatar player={player} size={variant === 'compact' ? 'sm' : 'md'} />
 
         <div className="min-w-0 flex-1 text-left">
           <div className="mb-1 flex flex-wrap items-center gap-1">
             <span
-              className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]"
+              className={`border border-[#0E0E0E] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                isLightHex(accent) ? 'text-[#0E0E0E]' : 'text-white'
+              }`}
               style={{ backgroundColor: accent }}
             >
               {player.team} #{player.jersey}
@@ -296,12 +307,12 @@ export function PlayerCard({
               {(player.eligiblePos || [player.primaryPos]).join(' / ')}
             </span>
             {!hideRatings && player.tier && (
-              <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase${tierColor}`}>
+              <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase ${tierColor}`}>
                 Tier {player.tier}
               </span>
             )}
             {gradeTag && (
-              <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider${gradeClass}`}>
+              <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${gradeClass}`}>
                 {gradeTag}
               </span>
             )}
@@ -309,7 +320,7 @@ export function PlayerCard({
 
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className={`truncate font-display font-bold uppercase leading-tight text-[#0E0E0E]${variant === 'compact' ? 'text-lg' : 'text-2xl sm:text-[26px]'}`}>
+              <h3 className={`truncate font-display font-bold uppercase leading-tight text-[#0E0E0E] ${variant === 'compact' ? 'text-lg' : 'text-2xl sm:text-[26px]'}`}>
                 {player.name}
               </h3>
               {variant !== 'compact' && (

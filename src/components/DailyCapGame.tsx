@@ -17,6 +17,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { buildSalaryCapBoard } from '../../shared/players.js';
+import { calculateTeamMetrics, createEmptyRoster } from '../../shared/gameEngine.js';
 import {
   getTodayDateKey,
   getDailyChallengeNumber,
@@ -109,14 +110,33 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     return buildSalaryCapBoard('all-time');
   }, [mode, effectiveDateKey, seedNonce]);
 
+  const userPickedIds = useMemo(
+    () => POS_COLS.map((pos) => squadByPos[pos]?.id).filter(Boolean) as string[],
+    [squadByPos]
+  );
+
   const currentBoss: any = useMemo(
-    () => buildDynastyBoss(roundIdx + 1, seedKey),
-    [roundIdx, seedKey]
+    () => buildDynastyBoss(roundIdx + 1, seedKey, userPickedIds),
+    [roundIdx, seedKey, userPickedIds]
   );
   const nextBoss: any = useMemo(
-    () => buildDynastyBoss(roundIdx + 2, seedKey),
-    [roundIdx, seedKey]
+    () => buildDynastyBoss(roundIdx + 2, seedKey, userPickedIds),
+    [roundIdx, seedKey, userPickedIds]
   );
+
+  const userPreviewOvr = useMemo(() => {
+    const r = createEmptyRoster(5, 'strict');
+    let filled = 0;
+    POS_COLS.forEach((pos, idx) => {
+      const p = squadByPos[pos];
+      if (p) {
+        r[idx].pick = { pickId: `prev_${pos}`, player: p, pricePaid: p.capCost ?? 0, revealed: true };
+        filled += 1;
+      }
+    });
+    if (filled === 0) return 0;
+    return Number((calculateTeamMetrics(r, true).teamOvr + userChemBonus).toFixed(1));
+  }, [squadByPos, userChemBonus]);
 
   const spent = POS_COLS.reduce((sum, pos) => sum + (squadByPos[pos]?.capCost || 0), 0);
   const cashLeft = budgetTotal - spent;
@@ -135,6 +155,12 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     const last = roundResults[roundResults.length - 1];
     return last?.userOvr ?? 0;
   }, [roundResults]);
+
+  useEffect(() => {
+    if (stage === 'matchup' || stage === 'upgrade' || stage === 'summary') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [stage]);
 
   useEffect(() => {
     if (stage !== 'simming' || !activeSeries) return;
@@ -310,9 +336,9 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         {tiers.map((tier) => (
           <div
             key={tier.cost}
-            className="grid gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2 sm:grid-cols-[64px_repeat(5,minmax(0,1fr))] sm:items-stretch"
+            className="grid grid-cols-2 gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2 sm:grid-cols-[64px_repeat(5,minmax(0,1fr))] sm:items-stretch"
           >
-            <div className="flex items-center justify-between rounded-none bg-[#FFFFFF] px-2.5 py-1.5 sm:flex-col sm:justify-center sm:px-1">
+            <div className="col-span-2 flex items-center justify-between rounded-none border border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1.5 sm:col-span-1 sm:flex-col sm:justify-center sm:px-1">
               <span className="font-mono-num text-base font-bold text-[#0E0E0E]">${tier.cost}</span>
               <span className="text-[9px] font-medium uppercase text-[#52525B] sm:text-center">
                 {tier.label.split(' ')[0]}
@@ -446,7 +472,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     : 0;
 
   return (
-    <main className="min-h-[calc(100vh-56px)] px-4 pb-16 pt-6 sm:pt-8">
+    <main className="min-h-[calc(100vh-56px)] overflow-x-hidden px-3 pb-24 pt-5 sm:px-4 sm:pt-8">
       <div className="mx-auto max-w-5xl space-y-4">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 sm:items-center sm:p-5 shadow-[4px_4px_0_#0E0E0E]">
@@ -622,8 +648,10 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase text-[#52525B]">
                   <span>Your squad{userChemBonus > 0 ? ` (+${userChemBonus.toFixed(1)})` : ''}</span>
-                  {activeSeries && !hideOvr && (
-                    <span className="font-mono-num text-[#15803D]">{activeSeries.userOvr} OVR</span>
+                  {!hideOvr && (activeSeries || userPreviewOvr > 0) && (
+                    <span className="font-mono-num text-[#15803D]">
+                      {activeSeries ? activeSeries.userOvr : userPreviewOvr} OVR
+                    </span>
                   )}
                 </div>
                 <div className="space-y-1.5">
@@ -673,9 +701,9 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={handlePlaySeries}
-                className="flex w-full items-center justify-center gap-2 rounded-none bg-[#FF4D00] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
+                className="flex w-full items-center justify-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
               >
-                <Play className="h-4 w-4 fill-zinc-950" /> Sim Best of 7
+                <Play className="h-4 w-4 fill-current" /> Sim Best of 7
               </button>
             )}
 
@@ -842,7 +870,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={copyShare}
-                className="flex items-center gap-1.5 rounded-none bg-[#0E0E0E] px-5 py-2.5 text-xs font-semibold text-[#F2EDE2] hover:bg-[#FF4D00]"
+                className="flex items-center gap-1.5 rounded-none bg-[#0E0E0E] px-5 py-2.5 text-xs font-semibold text-[#F2EDE2] hover:bg-[#FF4D00] hover:text-white"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy streak'}

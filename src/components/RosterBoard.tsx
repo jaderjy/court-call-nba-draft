@@ -128,7 +128,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   };
 
   return (
-    <div className={`grid gap-4${gridCols}`}>
+    <div className={`grid gap-4 ${gridCols}`}>
       {drafters.map((m) => {
         const starterSlots = m.roster.filter((s) => !s.isBench);
         const benchSlots = m.roster.filter((s) => s.isBench);
@@ -313,7 +313,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                           ? 'text-[#15803D]'
                           : m.metrics.synergy.bonus < 0
                           ? 'text-[#B91C1C]'
-                          : 'text-zinc-400'
+                          : 'text-[#52525B]'
                       }
                     >
                       • Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
@@ -374,7 +374,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   )}
 
                 {room.settings.mode !== 'random-team-snake' && (
-                  <div className={`rounded-none border-2 px-3 py-1.5 text-center${budgetClass}`}>
+                  <div className={`rounded-none border-2 px-3 py-1.5 text-center ${budgetClass}`}>
                     <div className="font-mono-num text-xl font-extrabold leading-none">
                       ${m.budget}
                     </div>
@@ -385,7 +385,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             </div>
 
             {/* Slots */}
-            <div className={`space-y-1.5 p-3${compact ? '' : 'flex-1'}`}>
+            <div className={`space-y-1.5 p-3 ${compact ? '' : 'flex-1'}`}>
               {starterSlots.map(renderSlot)}
 
               {benchSlots.length > 0 && (

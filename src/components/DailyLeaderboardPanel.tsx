@@ -172,13 +172,13 @@ export function DailyLeaderboardPanel({
 
   const rankColor = (rank: number) => {
     if (rank === 1) return 'text-[#FF4D00]';
-    if (rank === 2) return 'text-zinc-200';
-    if (rank === 3) return 'text-orange-400';
+    if (rank === 2) return 'text-[#0E0E0E]';
+    if (rank === 3) return 'text-[#B45309]';
     return 'text-[#52525B]';
   };
 
   return (
-    <div className={`rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0]${compact ? 'p-3.5' : 'p-4'}text-left`}>
+    <div className={`rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] shadow-[4px_4px_0_#0E0E0E] ${compact ? 'p-4' : 'p-5'} text-left`}>
       {/* Header + Scope Tabs */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -223,7 +223,7 @@ export function DailyLeaderboardPanel({
             title="Refresh"
             className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-1.5 text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]"
           >
-            <RefreshCw className={`h-3.5 w-3.5${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
@@ -249,7 +249,7 @@ export function DailyLeaderboardPanel({
         <button
           type="submit"
           disabled={saving}
-          className="rounded-none bg-[#0E0E0E] px-3.5 py-1.5 text-xs font-semibold text-[#F2EDE2] transition hover:bg-[#FF4D00] disabled:opacity-50"
+          className="rounded-none border-2 border-[#0E0E0E] bg-[#0E0E0E] px-3.5 py-1.5 text-xs font-bold uppercase text-[#F2EDE2] transition hover:bg-[#FF4D00] hover:text-white disabled:opacity-50"
         >
           {saving ? 'Saving' : 'Save'}
         </button>
@@ -286,7 +286,7 @@ export function DailyLeaderboardPanel({
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className={`w-6 shrink-0 text-center font-mono-num text-xs font-bold${rankColor(row.rank)}`}>
+                <span className={`w-6 shrink-0 text-center font-mono-num text-xs font-bold ${rankColor(row.rank)}`}>
                   {row.rank}
                 </span>
                 <div className="min-w-0">

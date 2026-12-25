@@ -371,33 +371,37 @@ export function ShowdownScreen({
               )}
 
               <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-1">
-                  {([
-                    { val: 1 as const, label: '1G' },
-                    { val: 3 as const, label: 'Bo3' },
-                    { val: 5 as const, label: 'Bo5' },
-                    { val: 7 as const, label: 'Bo7' },
-                  ]).map((opt) => (
+                {room.isHost && (
+                  <div className="flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-1">
+                    {([
+                      { val: 1 as const, label: '1G' },
+                      { val: 3 as const, label: 'Bo3' },
+                      { val: 5 as const, label: 'Bo5' },
+                      { val: 7 as const, label: 'Bo7' },
+                    ]).map((opt) => (
+                      <button
+                        key={opt.val}
+                        onClick={() => onSimulate(opt.val)}
+                        className={`rounded-none px-2.5 py-1 text-[11px] font-extrabold uppercase transition ${
+                          (sim.seriesLength || room.settings.seriesLength) === opt.val
+                            ? 'bg-[#FACC15] text-[#0E0E0E]'
+                            : 'text-[#52525B] hover:text-[#0E0E0E]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {room.isHost && (
                     <button
-                      key={opt.val}
-                      onClick={() => onSimulate(opt.val)}
-                      className={`rounded-none px-2.5 py-1 text-[11px] font-extrabold uppercase transition ${
-                        (sim.seriesLength || room.settings.seriesLength) === opt.val
-                          ? 'bg-[#FACC15] text-[#0E0E0E]'
-                          : 'text-[#52525B] hover:text-[#0E0E0E]'
-                      }`}
+                      onClick={() => onSimulate(sim.seriesLength)}
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E] transition hover:bg-[#FDE047]"
                     >
-                      {opt.label}
+                      <RefreshCw className="h-3.5 w-3.5" /> Re-Sim
                     </button>
-                  ))}
-                </div>
-                <div className="flex gap-1.5">
-                  <button
-                    onClick={() => onSimulate(sim.seriesLength)}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E] transition hover:bg-[#FDE047]"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" /> Re-Sim
-                  </button>
+                  )}
                   <button
                     onClick={() => downloadMatchupCard(room)}
                     className="flex items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0]"
@@ -825,11 +829,11 @@ export function ShowdownScreen({
                   </div>
                   {isRevealed ? (
                     <div className="mt-1 space-y-0.5 font-mono-num text-xs">
-                      <div className={`flex justify-between${g.winnerId === (stage === 'regular' ? g.teamAId : sim.series.teamA.id) ? 'font-extrabold text-[#0E0E0E]' : 'text-[#52525B]'}`}>
+                      <div className={`flex justify-between ${g.winnerId === (stage === 'regular' ? g.teamAId : sim.series.teamA.id) ? 'font-extrabold text-[#0E0E0E]' : 'text-[#52525B]'}`}>
                         <span className="truncate pr-1">{stage === 'regular' ? g.teamAName : sim.series.teamA.name}</span>
                         <span>{g.scoreA}</span>
                       </div>
-                      <div className={`flex justify-between${g.winnerId === (stage === 'regular' ? g.teamBId : sim.series.teamB.id) ? 'font-extrabold text-[#0E0E0E]' : 'text-[#52525B]'}`}>
+                      <div className={`flex justify-between ${g.winnerId === (stage === 'regular' ? g.teamBId : sim.series.teamB.id) ? 'font-extrabold text-[#0E0E0E]' : 'text-[#52525B]'}`}>
                         <span className="truncate pr-1">{stage === 'regular' ? g.teamBName : sim.series.teamB.name}</span>
                         <span>{g.scoreB}</span>
                       </div>
@@ -887,7 +891,7 @@ export function ShowdownScreen({
                       <td className="px-3 py-2.5 text-right font-mono-num font-extrabold text-[#15803D]">
                         {st.wins}-{st.losses}
                       </td>
-                      <td className={`px-3 py-2.5 text-right font-mono-num font-bold${ptDiff >= 0 ? 'text-[#0E0E0E]' : 'text-[#B91C1C]'}`}>
+                      <td className={`px-3 py-2.5 text-right font-mono-num font-bold ${ptDiff >= 0 ? 'text-[#0E0E0E]' : 'text-[#B91C1C]'}`}>
                         {ptDiff >= 0 ? `+${ptDiff}` : ptDiff}
                       </td>
                       {showRatings && (
@@ -945,9 +949,9 @@ export function ShowdownScreen({
                 ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C] shadow-[3px_3px_0_#0E0E0E]'
                 : a.tone === 'amber'
                 ? 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E] shadow-[3px_3px_0_#0E0E0E]'
-                : 'border-sky-500/35 bg-sky-950/20 text-sky-300';
+                : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E] shadow-[3px_3px_0_#0E0E0E]';
             return (
-              <div key={a.id} className={`rounded-none border-2 p-4${tone}`}>
+              <div key={a.id} className={`rounded-none border-2 p-4 ${tone}`}>
                 <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest opacity-90">
                   <Trophy className="h-3.5 w-3.5" />
                   {a.title}
@@ -974,11 +978,11 @@ export function ShowdownScreen({
             const met = m.metrics;
             if (!met) return null;
             const bars = [
-              { label: 'Offense', val: met.offense, color: 'bg-amber-400' },
-              { label: 'Defense', val: met.defense, color: 'bg-sky-400' },
-              { label: 'Playmaking', val: met.playmaking, color: 'bg-emerald-400' },
-              { label: 'Rebounding', val: met.rebounding, color: 'bg-violet-400' },
-              { label: 'Clutch', val: met.clutch, color: 'bg-rose-400' },
+              { label: 'Offense', val: met.offense, color: 'bg-[#FF4D00]' },
+              { label: 'Defense', val: met.defense, color: 'bg-[#0E0E0E]' },
+              { label: 'Playmaking', val: met.playmaking, color: 'bg-[#16A34A]' },
+              { label: 'Rebounding', val: met.rebounding, color: 'bg-[#FACC15]' },
+              { label: 'Clutch', val: met.clutch, color: 'bg-[#DC2626]' },
             ];
             return (
               <div key={m.id} className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
@@ -1013,8 +1017,8 @@ export function ShowdownScreen({
                   {bars.map((b) => (
                     <div key={b.label} className="flex items-center gap-2 text-[11px]">
                       <span className="w-20 font-semibold text-[#52525B]">{b.label}</span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#E7E0D0]">
-                        <div className={`h-full rounded-full${b.color}`} style={{ width: `${Math.min(100, b.val)}%` }} />
+                      <div className="h-2.5 flex-1 overflow-hidden rounded-none border border-[#0E0E0E] bg-[#E7E0D0]">
+                        <div className={`h-full rounded-none ${b.color}`} style={{ width: `${Math.min(100, b.val)}%` }} />
                       </div>
                       <span className="w-7 text-right font-mono-num font-bold text-[#0E0E0E]">{b.val}</span>
                     </div>

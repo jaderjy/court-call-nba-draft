@@ -23,7 +23,7 @@ export function simulateDailyCapSeason(selectedPlayers: any[], boardTiers: any[]
 export function buildGauntletBosses(dateKey?: string): any[];
 export function simulateGauntletSeries(userSquadByPos: Record<string, any>, boss: any, roundIdx?: number, seedKey?: string): any;
 export function buildGauntletShareText(opts: any): string;
-export function buildDynastyBoss(roundNumber?: number, seedKey?: string): any;
+export function buildDynastyBoss(roundNumber?: number, seedKey?: string, excludeIds?: string[]): any;
 export function simulateDynastySeries(
   userSquadByPos: Record<string, any>,
   boss: any,

@@ -357,15 +357,40 @@ function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, s
   };
 }
 
+export const MAX_ROOMS = 250;
+export const IDLE_ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+
 export class RoomManager {
   constructor(onStateChange) {
     this.rooms = new Map();
     this.onStateChange = onStateChange; // (room) => void
+    this.cleanupInterval = setInterval(() => {
+      this.pruneIdleRooms(IDLE_ROOM_TTL_MS);
+    }, 10 * 60 * 1000);
+    if (typeof this.cleanupInterval.unref === 'function') {
+      this.cleanupInterval.unref();
+    }
+  }
+
+  pruneIdleRooms(maxIdleMs = IDLE_ROOM_TTL_MS) {
+    const cutoff = Date.now() - maxIdleMs;
+    let pruned = 0;
+    for (const [code, room] of this.rooms.entries()) {
+      const last = room.lastActivity || room.updatedAt || room.createdAt || 0;
+      if (last < cutoff) {
+        this.clearTimers(room);
+        this.rooms.delete(code);
+        pruned += 1;
+      }
+    }
+    return pruned;
   }
 
   emit(room) {
     if (!room) return;
-    room.updatedAt = Date.now();
+    const now = Date.now();
+    room.updatedAt = now;
+    room.lastActivity = now;
     this.onStateChange(room);
   }
 
@@ -399,6 +424,12 @@ export class RoomManager {
   }
 
   createRoom({ hostSocketId, hostName, playStyle = 'online', initialSettings = {} }) {
+    if (this.rooms.size >= MAX_ROOMS) {
+      this.pruneIdleRooms(30 * 60 * 1000);
+      if (this.rooms.size >= MAX_ROOMS) {
+        throw new Error('Server is temporarily at room capacity. Try again shortly.');
+      }
+    }
     const code = generateRoomCode(this.rooms);
     const settings = { ...DEFAULT_SETTINGS, ...initialSettings };
     settings.rosterSize = clampRosterSize(settings.rosterSize);
@@ -438,6 +469,7 @@ export class RoomManager {
       votes: {}, // voterKey -> managerId
       createdAt: Date.now(),
       updatedAt: Date.now(),
+      lastActivity: Date.now(),
       timers: {
         clockInterval: null,
         phaseTimeout: null,
@@ -493,12 +525,13 @@ export class RoomManager {
 
   uniqueManagerName(room, rawName) {
     const base = (rawName || 'Hooper').trim().slice(0, 20) || 'Hooper';
-    const existing = new Set(room.managers.map((m) => m.name.toLowerCase()));
-    if (!existing.has(base.toLowerCase())) return base;
+    const norm = (s) => s.toLowerCase().replace(/\s+/g, '');
+    const existing = new Set(room.managers.map((m) => norm(m.name)));
+    if (!existing.has(norm(base))) return base;
     for (let i = 2; i < 99; i++) {
       const suffix = ` ${i}`;
       const candidate = `${base.slice(0, Math.max(1, 20 - suffix.length))}${suffix}`;
-      if (!existing.has(candidate.toLowerCase())) return candidate;
+      if (!existing.has(norm(candidate))) return candidate;
     }
     return base;
   }
@@ -1715,9 +1748,16 @@ export class RoomManager {
     return true;
   }
 
-  advanceLeftoverStep(room) {
+  advanceLeftoverStep(room, socketId = null) {
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'leftover-deal') {
       return { error: 'Not currently dealing leftover picks.' };
+    }
+    if (socketId !== null && socketId !== undefined) {
+      const isHost = socketId === room.hostSocketId;
+      const isManager = room.managers.some((m) => !m.isBot && m.socketId === socketId);
+      if (!isHost && !isManager) {
+        return { error: 'Only players or the host can advance leftover picks.' };
+      }
     }
     this.clearTimers(room);
     if (this.getRemainingDrafters(room).length === 0) {
@@ -3383,8 +3423,11 @@ export class RoomManager {
     return { ok: true };
   }
 
-  revealNextPick(room) {
+  revealNextPick(room, socketId = null) {
     if (room.phase !== 'revealing') return { error: 'Not in reveal phase.' };
+    if (socketId !== null && socketId !== undefined && socketId !== room.hostSocketId) {
+      return { error: 'Only the host can reveal picks.' };
+    }
     if (room.revealQueue.length === 0) {
       this.enterPrepPhase(room);
       return { ok: true, finished: true };
@@ -3419,8 +3462,11 @@ export class RoomManager {
     return { ok: true, entry, remaining: room.revealQueue.length };
   }
 
-  revealAllPicks(room) {
+  revealAllPicks(room, socketId = null) {
     if (room.phase !== 'revealing') return { error: 'Not in reveal phase.' };
+    if (socketId !== null && socketId !== undefined && socketId !== room.hostSocketId) {
+      return { error: 'Only the host can reveal all picks.' };
+    }
     while (room.revealQueue.length > 0) {
       const next = room.revealQueue.shift();
       const mgr = room.managers.find((m) => m.id === next.managerId);
@@ -3446,8 +3492,11 @@ export class RoomManager {
     return { ok: true };
   }
 
-  runSimulation(room, overrideSeriesLength = undefined) {
+  runSimulation(room, overrideSeriesLength = undefined, socketId = null) {
     if (room.phase !== 'showdown') return { error: 'Draft is not finished yet.' };
+    if (socketId !== null && socketId !== undefined && socketId !== room.hostSocketId) {
+      return { error: 'Only the host can re-simulate the series.' };
+    }
     if (overrideSeriesLength !== undefined && [1, 3, 5, 7].includes(Number(overrideSeriesLength))) {
       room.settings.seriesLength = Number(overrideSeriesLength);
     }

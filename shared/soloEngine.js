@@ -1109,7 +1109,7 @@ export function buildGauntletShareText({ mode, challengeNum, roundResults, wonAl
 
 // ====================== $15 ENDLESS DYNASTY RUN (UNCAPPED RING STREAK) ======================
 
-export function buildDynastyBoss(roundNumber = 1, seedKey = getTodayDateKey()) {
+export function buildDynastyBoss(roundNumber = 1, seedKey = getTodayDateKey(), excludeIds = []) {
   const r = Math.max(1, Math.floor(Number(roundNumber) || 1));
   const rng = mulberry32(hashDateSeed(`dynasty-boss:${seedKey}:r${r}`));
 
@@ -1157,7 +1157,7 @@ export function buildDynastyBoss(roundNumber = 1, seedKey = getTodayDateKey()) {
     boost = Number((1.4 + (r - 6) * 1.15).toFixed(1));
   }
 
-  const usedIds = new Set();
+  const usedIds = new Set(Array.isArray(excludeIds) ? excludeIds.filter(Boolean) : []);
   const squad = [];
   const roster = createEmptyRoster(5, 'strict');
   GAUNTLET_POS_ORDER.forEach((pos, idx) => {
@@ -1168,7 +1168,7 @@ export function buildDynastyBoss(roundNumber = 1, seedKey = getTodayDateKey()) {
     const fallback = PLAYERS
       .filter((p) => !usedIds.has(p.id) && p.primaryPos === pos)
       .sort((a, b) => Math.abs(a.ovr - (lo + hi) / 2) - Math.abs(b.ovr - (lo + hi) / 2));
-    const pick = exact[0] || fallback[0] || PLAYERS.find((p) => p.primaryPos === pos);
+    const pick = exact[0] || fallback[0] || PLAYERS.find((p) => !usedIds.has(p.id) && p.primaryPos === pos);
     if (pick) {
       usedIds.add(pick.id);
       squad.push({ ...pick, slotPos: pos });

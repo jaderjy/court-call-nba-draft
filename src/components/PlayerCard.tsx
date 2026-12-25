@@ -347,16 +347,16 @@ export function PlayerCard({
 
           {variant !== 'compact' && !hideStats && player.stats && (
             <>
-              <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+              <div className="mt-2.5 grid grid-cols-4 gap-1 sm:gap-1.5">
                 {[
                   { label: 'PPG', val: player.stats.ppg.toFixed(1) },
                   { label: 'RPG', val: player.stats.rpg.toFixed(1) },
                   { label: 'APG', val: player.stats.apg.toFixed(1) },
                   { label: 'RINGS', val: String(player.stats.rings) },
                 ].map((stat) => (
-                  <div key={stat.label} className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-1.5 py-1 text-center">
-                    <div className="font-mono-num text-sm font-bold text-[#0E0E0E]">{stat.val}</div>
-                    <div className="text-[9px] font-semibold uppercase tracking-wider text-[#52525B]">{stat.label}</div>
+                  <div key={stat.label} className="min-w-0 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-1 py-1 text-center sm:px-1.5">
+                    <div className="font-mono-num text-xs font-bold text-[#0E0E0E] sm:text-sm">{stat.val}</div>
+                    <div className="text-[8px] font-semibold uppercase tracking-wide text-[#52525B] sm:text-[9px] sm:tracking-wider">{stat.label}</div>
                   </div>
                 ))}
               </div>

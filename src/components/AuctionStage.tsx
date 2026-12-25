@@ -644,7 +644,7 @@ export function AuctionStage({
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {showBonusClue && (
             <button
               onClick={onBonusClue}

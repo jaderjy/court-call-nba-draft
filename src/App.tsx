@@ -363,10 +363,10 @@ export default function App() {
       )}
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (
-        <main className="mx-auto max-w-7xl px-4 py-5 pb-24">
-          <div className="grid gap-5 lg:grid-cols-12">
+        <main className="mx-auto max-w-7xl overflow-x-hidden px-3 py-4 pb-24 sm:px-4 sm:py-5">
+          <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
-            <div className={`space-y-4 ${room.settings.mode === 'salary-cap' ? 'lg:col-span-12' : 'lg:col-span-6'}`}>
+            <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' ? 'lg:col-span-12' : 'lg:col-span-6'}`}>
               <AuctionStage
                 room={room}
                 onBid={(managerId, amount, slotIndex) =>
@@ -442,7 +442,7 @@ export default function App() {
 
             {/* Live Side-by-Side Rosters */}
             {room.settings.mode !== 'salary-cap' && (
-              <div className="lg:col-span-6">
+              <div className="min-w-0 lg:col-span-6">
                 <RosterBoard
                   room={room}
                   onSwapSlots={(managerId, idxA, idxB) =>

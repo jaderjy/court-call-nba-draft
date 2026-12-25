@@ -1,32 +1,33 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Oswald", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Archivo Black", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  color-scheme: dark;
-  --arena-bg: #0A0B0D;
-  --arena-panel: #121419;
-  --arena-inset: #0D0F13;
-  --arena-border: #27272A;
-  --arena-accent: #F97316;
-  --arena-emerald: #10B981;
-  --arena-danger: #EF4444;
+  color-scheme: light;
+  --zine-cream: #F2EDE2;
+  --zine-paper: #FAF7F0;
+  --zine-white: #FFFFFF;
+  --zine-ink: #0E0E0E;
+  --zine-orange: #FF4D00;
+  --zine-green: #16A34A;
+  --zine-yellow: #FACC15;
+  --zine-red: #DC2626;
 }
 
 html, body {
   min-height: 100%;
-  background-color: var(--arena-bg);
-  color: #F4F4F5;
+  background-color: var(--zine-cream);
+  color: var(--zine-ink);
   font-family: var(--font-sans);
 }
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: 0.02em;
+  letter-spacing: -0.02em;
 }
 
 .font-mono-num {
@@ -34,7 +35,38 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Kept as clean neutral container hook */
+/* Streetball Brutalist / 90s Hoops Zine primitives */
+.zine-card {
+  background-color: #FFFFFF;
+  border: 2px solid #0E0E0E;
+  box-shadow: 4px 4px 0 #0E0E0E;
+  border-radius: 0;
+}
+
+.zine-card-cream {
+  background-color: #FAF7F0;
+  border: 2px solid #0E0E0E;
+  box-shadow: 4px 4px 0 #0E0E0E;
+  border-radius: 0;
+}
+
+.zine-btn {
+  border: 2px solid #0E0E0E;
+  box-shadow: 3px 3px 0 #0E0E0E;
+  border-radius: 0;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.1s ease;
+}
+
+.zine-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #0E0E0E;
+}
+
+.zine-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #0E0E0E;
+}
+
 .arena-grid {
   background-image: none;
 }
@@ -54,28 +86,28 @@ html, body {
 }
 
 @keyframes gavelSlam {
-  0% { transform: scale(1.4) rotate(-8deg); opacity: 0; }
+  0% { transform: scale(1.35) rotate(-6deg); opacity: 0; }
   50% { transform: scale(0.97) rotate(1deg); opacity: 1; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
 }
 .animate-gavel-slam {
-  animation: gavelSlam 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gavelSlam 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes pulseUrgent {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
-  50% { box-shadow: 0 0 18px 2px rgba(239, 68, 68, 0.2); }
+  0%, 100% { box-shadow: 4px 4px 0 #DC2626; }
+  50% { box-shadow: 6px 6px 0 #0E0E0E; }
 }
 .animate-urgent {
-  animation: pulseUrgent 0.85s ease-in-out infinite;
+  animation: pulseUrgent 0.75s ease-in-out infinite;
 }
 
 @keyframes slideUp {
-  from { transform: translateY(8px); opacity: 0; }
+  from { transform: translateY(6px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
 .animate-slide-up {
-  animation: slideUp 0.24s ease-out forwards;
+  animation: slideUp 0.2s ease-out forwards;
 }
 
 @keyframes floatReaction {
@@ -88,18 +120,19 @@ html, body {
   animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Clean minimal scrollbars */
+/* Crisp brutalist scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0A0B0D;
+  background: #E7E0D0;
+  border-left: 1px solid #0E0E0E;
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272A;
-  border-radius: 999px;
+  background: #0E0E0E;
+  border-radius: 0;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #F97316;
+  background: #FF4D00;
 }

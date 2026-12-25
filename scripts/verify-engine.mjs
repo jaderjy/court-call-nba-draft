@@ -1269,6 +1269,51 @@ console.log(
   `✓ Archetype Synergy verified (Modern '${modernMetrics.synergy.label}' ${modernMetrics.synergy.bonus > 0 ? '+' : ''}${modernMetrics.synergy.bonus} [${modernMetrics.synergy.badges.map((b) => b.label).join(', ')}] vs Cramped '${crampedMetrics.synergy.label}' ${crampedMetrics.synergy.bonus} [${crampedMetrics.synergy.badges.map((b) => b.label).join(', ')}]).`
 );
 
+console.log('=== 15. Possession Play-by-Play & Rematch / Return to Lobby ===');
+const pbpSim = simulateShowdown([
+  { id: 'pbpA', name: 'TeamA', roster: modernSynergyRoster },
+  { id: 'pbpB', name: 'TeamB', roster: crampedRoster },
+], false, 1, { injuriesEnabled: false });
+const pbpGame = pbpSim.series.games[0];
+assert(pbpGame.plays.length >= 70, `Expected >= 70 single-possession plays, got ${pbpGame.plays.length}`);
+let prevA = 0;
+let prevB = 0;
+for (const play of pbpGame.plays) {
+  const dA = play.scoreA - prevA;
+  const dB = play.scoreB - prevB;
+  assert(dA >= 0 && dA <= 3, `Invalid scoreA delta ${dA} on play ${play.id}`);
+  assert(dB >= 0 && dB <= 3, `Invalid scoreB delta ${dB} on play ${play.id}`);
+  assert(!(dA > 0 && dB > 0), `Both teams scored on the same possession: ${play.id} (+${dA}/+${dB})`);
+  prevA = play.scoreA;
+  prevB = play.scoreB;
+}
+assert.equal(prevA, pbpGame.scoreA, 'Play-by-play final scoreA mismatch');
+assert.equal(prevB, pbpGame.scoreB, 'Play-by-play final scoreB mismatch');
+
+// Test Return to Lobby (rematch) & Instant Rematch (instantRematch) preserving sessionStats
+const rmTest = rm.createRoom({
+  hostSocketId: 'rmHost',
+  hostName: 'HostOne',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 5, startingBudget: 20 },
+});
+rm.addBot(rmTest, 'rmHost');
+rmTest.sessionStats['hostone'] = { name: 'HostOne', titles: 2, draftsPlayed: 3, totalVotes: 1, bestTeamOvr: 94.2 };
+rm.startDraft(rmTest, 'rmHost');
+assert.equal(rmTest.phase, 'drafting');
+const lobbyRes = rm.rematch(rmTest, 'rmHost');
+assert(lobbyRes.ok);
+assert.equal(rmTest.phase, 'lobby', 'rematch must return to lobby');
+assert.equal(rmTest.sessionStats['hostone'].titles, 2, 'rematch must preserve sessionStats');
+assert.equal(rmTest.managers.length, 2, 'rematch must keep all players/bots');
+const instantRes = rm.instantRematch(rmTest, 'rmHost');
+assert(instantRes.ok);
+assert.equal(rmTest.phase, 'drafting', 'instantRematch must start a brand-new draft immediately');
+assert.equal(rmTest.sessionStats['hostone'].titles, 2, 'instantRematch must preserve sessionStats');
+assert.equal(rmTest.managers[0].budget, 20, 'instantRematch must reset starting budget');
+rm.clearTimers(rmTest);
+console.log(`✓ Possession play-by-play (${pbpGame.plays.length} plays, max +3, exact final ${prevA}-${prevB}) & Lobby/Instant Rematch verified.`);
+
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);
 rm.clearTimers(roomObj);

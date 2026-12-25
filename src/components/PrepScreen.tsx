@@ -23,15 +23,15 @@ function getRiskBadge(risk?: number) {
   const r = Math.max(1, Math.min(5, Math.round(Number(risk) || 2)));
   switch (r) {
     case 1:
-      return { label: 'Ironman', cls: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300' };
+      return { label: 'Ironman', cls: 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]' };
     case 2:
-      return { label: 'Durable', cls: 'border-sky-500/35 bg-sky-500/12 text-sky-300' };
+      return { label: 'Durable', cls: 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]' };
     case 3:
-      return { label: 'Moderate', cls: 'border-zinc-700 bg-zinc-800/80 text-zinc-300' };
+      return { label: 'Moderate', cls: 'border-[#0E0E0E] bg-[#E7E0D0] text-[#27272A]' };
     case 4:
-      return { label: 'Fragile', cls: 'border-amber-500/40 bg-amber-500/15 text-amber-300' };
+      return { label: 'Fragile', cls: 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]' };
     default:
-      return { label: 'High Risk', cls: 'border-rose-500/45 bg-rose-500/15 text-rose-300' };
+      return { label: 'High Risk', cls: 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]' };
   }
 }
 
@@ -197,62 +197,62 @@ export function PrepScreen({
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 pb-20">
       {/* Coaching Header Bar */}
-      <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
+      <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F97316]/40 bg-[#F97316]/12 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#F97316]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#FF4D00]">
                 <Clock className="h-3 w-3" />
                 Pre-Game Rotation Check
               </span>
-              <span className="rounded-full border border-zinc-700 bg-[#0D0F13] px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
+              <span className="rounded-full border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#27272A]">
                 {formatLabel}
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-medium ${
                   injuriesEnabled
-                    ? 'border-rose-500/45 bg-rose-500/12 text-rose-300'
-                    : 'border-zinc-800 bg-[#0D0F13] text-zinc-500'
+                    ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
                 }`}
               >
                 <HeartPulse className="h-3 w-3" />
                 {injuriesEnabled ? 'Injuries ON' : 'Injuries OFF'}
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-medium ${
                   minutesEnabled
-                    ? 'border-amber-500/40 bg-amber-500/12 text-amber-300'
-                    : 'border-zinc-800 bg-[#0D0F13] text-zinc-500'
+                    ? 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
                 }`}
               >
                 <Clock className="h-3 w-3" />
                 {minutesEnabled ? 'Custom Minutes' : 'Auto-Rotation'}
               </span>
             </div>
-            <h1 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
               {minutesEnabled ? 'Pre-Game Lineup & Minutes' : 'Pre-Game Lineup Check'}
             </h1>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-[#52525B]">
               {minutesEnabled
                 ? `Click two slots to swap positions, dial in your playoff rotation minutes (>38m adds fatigue, >42m heavy fatigue${injuriesEnabled ? ' & injury risk' : ''}), then Ready Up.`
                 : 'Click two slots to swap positions (auto-rotation minutes enabled), then Ready Up for tip-off.'}
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-start rounded-xl border border-zinc-800 bg-[#0D0F13] px-4 py-3 sm:items-end">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+          <div className="flex shrink-0 flex-col items-start rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-3 sm:items-end">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
               Tip-Off Status
             </div>
-            <div className="font-mono-num text-2xl font-bold text-white">
-              {readyCount} <span className="text-zinc-500">/ {drafters.length}</span>{' '}
-              <span className="text-sm font-semibold text-emerald-400">Ready</span>
+            <div className="font-mono-num text-2xl font-bold text-[#0E0E0E]">
+              {readyCount} <span className="text-[#52525B]">/ {drafters.length}</span>{' '}
+              <span className="text-sm font-semibold text-[#15803D]">Ready</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Side-by-Side Coaching Cards */}
-      <div className={`grid gap-4 ${gridCols}`}>
+      <div className={`grid gap-4${gridCols}`}>
         {drafters.map((m) => {
           const canControl = (room.playStyle === 'local' || m.isYou) && !m.isBot;
           const canEdit = canControl && !m.prepReady;
@@ -264,63 +264,63 @@ export function PrepScreen({
           return (
             <section
               key={m.id}
-              className={`flex flex-col overflow-hidden rounded-xl border bg-[#121419] transition ${
-                m.prepReady ? 'border-emerald-500/50' : 'border-zinc-800'
+              className={`flex flex-col overflow-hidden rounded-none border-2 bg-[#FFFFFF] transition ${
+                m.prepReady ? 'border-[#0E0E0E]' : 'border-[#0E0E0E]'
               }`}
             >
               {/* Card Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-[#0D0F13] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0E0E0E] bg-[#FAF7F0] px-4 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="truncate font-display text-2xl font-bold uppercase text-white">
+                    <h2 className="truncate font-display text-2xl font-bold uppercase text-[#0E0E0E]">
                       {m.name}
                     </h2>
                     {m.isBot && (
-                      <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                      <span className="inline-flex items-center gap-1 rounded bg-[#FACC15] px-1.5 py-0.5 text-[10px] font-semibold text-[#0E0E0E]">
                         <Bot className="h-3 w-3" /> CPU
                       </span>
                     )}
                     {m.isYou && room.playStyle === 'online' && !m.isBot && (
-                      <span className="rounded bg-[#F97316]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#F97316]">
+                      <span className="rounded bg-[#FACC15] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#FF4D00]">
                         You
                       </span>
                     )}
                   </div>
                   {m.metrics && (
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono-num text-[11px] text-zinc-400">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono-num text-[11px] text-[#52525B]">
                       {showRatings && (
                         <>
                           <span>
-                            OVR <strong className="text-white">{m.metrics.teamOvr}</strong>
+                            OVR <strong className="text-[#0E0E0E]">{m.metrics.teamOvr}</strong>
                           </span>
                           <span>
-                            Start <strong className="text-zinc-200">{m.metrics.starterOvr}</strong>
+                            Start <strong className="text-[#0E0E0E]">{m.metrics.starterOvr}</strong>
                           </span>
                           {m.metrics.hasBench && (
                             <span>
-                              Bench <strong className="text-zinc-200">{m.metrics.benchOvr}</strong>
+                              Bench <strong className="text-[#0E0E0E]">{m.metrics.benchOvr}</strong>
                             </span>
                           )}
                         </>
                       )}
                       <span>
-                        Chem <strong className="text-emerald-400">{m.metrics.chemistry}</strong>
+                        Chem <strong className="text-[#15803D]">{m.metrics.chemistry}</strong>
                       </span>
                       {m.metrics.synergy && m.metrics.synergy.label !== 'Incomplete' && (
                         <span
-                          className={`rounded border px-1.5 py-px font-bold ${
+                          className={`rounded border-2 px-1.5 py-px font-bold ${
                             m.metrics.synergy.bonus > 0
-                              ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-300'
+                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
                               : m.metrics.synergy.bonus < 0
-                              ? 'border-rose-500/35 bg-rose-500/12 text-rose-300'
-                              : 'border-zinc-700 bg-zinc-800/70 text-zinc-300'
+                              ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                              : 'border-[#0E0E0E] bg-[#E7E0D0] text-[#27272A]'
                           }`}
                         >
                           Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
                         </span>
                       )}
                       {m.metrics.totalPenalty < 0 && (
-                        <span className="text-amber-400">OOP {m.metrics.totalPenalty}</span>
+                        <span className="text-[#0E0E0E]">OOP {m.metrics.totalPenalty}</span>
                       )}
                     </div>
                   )}
@@ -329,10 +329,10 @@ export function PrepScreen({
                       {m.metrics.synergy.badges.slice(0, 3).map((bg) => (
                         <span
                           key={bg.label}
-                          className={`rounded border px-1.5 py-px text-[10px] font-medium ${
+                          className={`rounded border-2 px-1.5 py-px text-[10px] font-medium ${
                             bg.tone === 'emerald'
-                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                              : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                              : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
                           }`}
                         >
                           {bg.label} {bg.delta > 0 ? `+${bg.delta.toFixed(1)}` : bg.delta.toFixed(1)}
@@ -347,9 +347,9 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => onAutoOptimize(m.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 transition hover:border-zinc-500"
+                      className="inline-flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1.5 text-[11px] font-semibold text-[#0E0E0E] transition hover:border-[#0E0E0E]"
                     >
-                      <Wand2 className="h-3 w-3 text-[#F97316]" /> Auto-Fix
+                      <Wand2 className="h-3 w-3 text-[#FF4D00]" /> Auto-Fix
                     </button>
                   )}
 
@@ -357,10 +357,10 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => handleReadyClick(m)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-none px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
                         m.prepReady
-                          ? 'border border-emerald-500/50 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
-                          : 'bg-[#F97316] text-zinc-950 hover:bg-orange-400'
+                          ? 'border-2 border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0]'
+                          : 'bg-[#FF4D00] text-white hover:bg-[#E04400]'
                       }`}
                     >
                       {m.prepReady ? (
@@ -374,15 +374,15 @@ export function PrepScreen({
                       )}
                     </button>
                   ) : m.isBot ? (
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-bold uppercase text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-3 py-1.5 text-[11px] font-bold uppercase text-[#15803D]">
                       <Check className="h-3.5 w-3.5" /> CPU Ready
                     </span>
                   ) : (
                     <span
-                      className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase ${
+                      className={`inline-flex items-center gap-1 rounded-none border-2 px-3 py-1.5 text-[11px] font-bold uppercase ${
                         m.prepReady
-                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                          : 'border-zinc-700 bg-zinc-900 text-zinc-400'
+                          ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       {m.prepReady ? (
@@ -399,9 +399,9 @@ export function PrepScreen({
 
               {/* Minutes Presets & Budget Strip */}
               {minutesEnabled && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 bg-[#0F1116] px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#0F1116] px-4 py-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                       Rotation:
                     </span>
                     {(
@@ -416,10 +416,10 @@ export function PrepScreen({
                         type="button"
                         disabled={!canEdit}
                         onClick={() => applyPreset(m, p.id)}
-                        className={`rounded border px-2 py-0.5 text-[10px] font-semibold transition ${
+                        className={`rounded border-2 px-2 py-0.5 text-[10px] font-semibold transition ${
                           canEdit
-                            ? 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-[#F97316] hover:text-white'
-                            : 'border-zinc-800 bg-zinc-950 text-zinc-600 cursor-default'
+                            ? 'border-[#0E0E0E] bg-[#FFFFFF] text-[#27272A] hover:border-[#F97316] hover:text-[#0E0E0E]'
+                            : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] cursor-default'
                         }`}
                       >
                         {p.label}
@@ -427,10 +427,10 @@ export function PrepScreen({
                     ))}
                   </div>
                   <div className="font-mono-num text-[11px] font-semibold">
-                    <span className="text-zinc-500">Total: </span>
+                    <span className="text-[#52525B]">Total: </span>
                     <span
                       className={
-                        hasBench && totalMins !== 240 ? 'text-amber-400' : 'text-zinc-200'
+                        hasBench && totalMins !== 240 ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'
                       }
                     >
                       {totalMins}
@@ -441,7 +441,7 @@ export function PrepScreen({
               )}
 
               {/* Slot & Minutes Rows */}
-              <div className="divide-y divide-zinc-800/70 p-2">
+              <div className="divide-y divide-[#0E0E0E] p-2">
                 {m.roster.map((slot) => {
                   const player = slot.pick?.player;
                   const slotMin = mins[slot.slotIndex] ?? 30;
@@ -455,8 +455,8 @@ export function PrepScreen({
                   return (
                     <div
                       key={slot.slotIndex}
-                      className={`flex flex-col gap-2 rounded-lg p-2 transition sm:flex-row sm:items-center ${
-                        isSelected ? 'bg-[#F97316]/12 ring-1 ring-[#F97316]/60' : 'hover:bg-zinc-900/50'
+                      className={`flex flex-col gap-2 rounded-none p-2 transition sm:flex-row sm:items-center ${
+                        isSelected ? 'bg-[#FACC15] ring-1 ring-[#FF4D00]' : 'hover:bg-[#FACC15]'
                       }`}
                     >
                       {/* Clickable Slot Info (swap positions) */}
@@ -469,10 +469,10 @@ export function PrepScreen({
                         }`}
                       >
                         <div
-                          className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-md font-display text-xs font-bold uppercase ${
+                          className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-none font-display text-xs font-bold uppercase ${
                             slot.isBench
-                              ? 'border border-zinc-700 bg-zinc-800/80 text-zinc-300'
-                              : 'bg-zinc-800 text-zinc-200'
+                              ? 'border-2 border-[#0E0E0E] bg-[#E7E0D0] text-[#27272A]'
+                              : 'bg-[#E7E0D0] text-[#0E0E0E]'
                           }`}
                         >
                           {slot.slotType}
@@ -483,31 +483,31 @@ export function PrepScreen({
                             <PlayerAvatar player={player} size="xs" />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate text-xs font-bold text-white sm:text-sm">
+                                <span className="truncate text-xs font-bold text-[#0E0E0E] sm:text-sm">
                                   {player.name}
                                 </span>
                                 {showRatings && player.ovr !== undefined && (
-                                  <span className="font-mono-num text-[11px] font-bold text-amber-400">
+                                  <span className="font-mono-num text-[11px] font-bold text-[#0E0E0E]">
                                     {player.ovr}
                                   </span>
                                 )}
                                 {fit && fit.penalty < 0 && (
-                                  <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold text-amber-300">
+                                  <span className="inline-flex items-center gap-0.5 rounded bg-[#FEF08A] px-1 py-0.5 text-[9px] font-bold text-[#0E0E0E]">
                                     <AlertTriangle className="h-2.5 w-2.5" /> {fit.penalty}
                                   </span>
                                 )}
                                 {injuriesEnabled && (
                                   <span
-                                    className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold ${riskBadge.cls}`}
+                                    className={`rounded border-2 px-1.5 py-0.5 text-[9px] font-semibold${riskBadge.cls}`}
                                   >
                                     {riskBadge.label}
                                   </span>
                                 )}
                               </div>
-                              <div className="truncate text-[10px] text-zinc-500">
+                              <div className="truncate text-[10px] text-[#52525B]">
                                 {player.team} • {(player.eligiblePos || [player.primaryPos]).join('/')}
                                 {isSelected && (
-                                  <span className="ml-1.5 font-semibold text-[#F97316]">
+                                  <span className="ml-1.5 font-semibold text-[#FF4D00]">
                                     • Click another slot to swap
                                   </span>
                                 )}
@@ -515,7 +515,7 @@ export function PrepScreen({
                             </div>
                           </>
                         ) : (
-                          <span className="text-xs text-zinc-600">Empty slot</span>
+                          <span className="text-xs text-[#52525B]">Empty slot</span>
                         )}
                       </button>
 
@@ -531,23 +531,23 @@ export function PrepScreen({
                             onChange={(e) => updateLocalMinute(m, slot.slotIndex, Number(e.target.value))}
                             onPointerUp={() => commitMinutes(m, getActiveMinutes(m))}
                             onKeyUp={() => commitMinutes(m, getActiveMinutes(m))}
-                            className="h-1.5 flex-1 cursor-pointer accent-[#F97316] disabled:cursor-default disabled:opacity-50"
+                            className="h-1.5 flex-1 cursor-pointer accent-[#FF4D00] disabled:cursor-default disabled:opacity-50"
                           />
                           <div className="w-14 text-right font-mono-num text-xs font-bold">
                             <span
                               className={
                                 isHeavyFatigue
-                                  ? 'text-rose-400'
+                                  ? 'text-[#B91C1C]'
                                   : isMildFatigue
-                                  ? 'text-amber-400'
-                                  : 'text-zinc-200'
+                                  ? 'text-[#B45309]'
+                                  : 'text-[#0E0E0E]'
                               }
                             >
                               {slotMin}m
                             </span>
                             {isHeavyFatigue && (
                               <span
-                                className="block text-[9px] font-semibold text-rose-400"
+                                className="block text-[9px] font-semibold text-[#B91C1C]"
                                 title={
                                   injuriesEnabled
                                     ? 'Heavy load: severe fatigue (-1.4 to -8.0 OVR) + higher injury risk'
@@ -559,7 +559,7 @@ export function PrepScreen({
                             )}
                             {isMildFatigue && (
                               <span
-                                className="block text-[9px] font-semibold text-amber-400"
+                                className="block text-[9px] font-semibold text-[#0E0E0E]"
                                 title="Mild fatigue above 38 min (-0.35 OVR/m)"
                               >
                                 Fatigue
@@ -574,7 +574,7 @@ export function PrepScreen({
               </div>
 
               {minutesEnabled && hasBench && totalMins !== 240 && canEdit && (
-                <div className="border-t border-zinc-800 bg-amber-950/20 px-4 py-1.5 text-center text-[10px] text-amber-300">
+                <div className="border-t border-[#0E0E0E] bg-[#FEF08A] px-4 py-1.5 text-center text-[10px] text-[#0E0E0E]">
                   {m.roster.length}-man rotations auto-balance to 240 minutes when saved.
                 </div>
               )}

@@ -84,215 +84,251 @@ export function HomeScreen({
   const displayName = name.trim() || 'Hooper';
   const hasInviteCode =
     typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('room'));
+  const modes = Object.keys(MODE_META) as DraftMode[];
 
   return (
-    <div className="min-h-[calc(100vh-56px)] px-4 pb-14 pt-6 sm:pt-8">
+    <div className="min-h-[calc(100vh-56px)] bg-[#F2EDE2] px-4 pb-16 pt-6 text-[#0E0E0E] sm:pt-8">
       <div className="mx-auto max-w-6xl space-y-6">
-        {/* Compact Game Hub Header */}
-        <div className="flex flex-col justify-between gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="font-display text-4xl font-bold uppercase leading-none text-white sm:text-5xl">
-              Hoop<span className="text-[#F97316]">Duel</span>
-            </h1>
-            <p className="mt-1.5 text-sm text-zinc-400">
-              Live basketball draft rooms and daily solo games.
-            </p>
+        {/* 90s Hoops Zine Masthead */}
+        <header className="border-b-4 border-[#0E0E0E] pb-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-block border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-0.5 font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E]">
+              Issue 01 • Live Drafts + Daily Trivia
+            </span>
+            <span className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+              5,200+ Players • Real 2026–27 Stats
+            </span>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:w-72">
-            <label className="shrink-0 text-xs font-medium text-zinc-400">Name</label>
-            <input
-              type="text"
-              maxLength={20}
-              value={name}
-              onChange={(e) => persistName(e.target.value)}
-              placeholder="Display name"
-              className="w-full rounded-lg border border-zinc-800 bg-[#121419] px-3 py-2 text-sm font-medium text-white placeholder:text-zinc-600 focus:border-[#F97316] focus:outline-none"
-            />
-          </div>
-        </div>
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <h1 className="font-display text-5xl uppercase leading-[0.9] tracking-tight text-[#0E0E0E] sm:text-7xl">
+                HOOP<span className="text-[#FF4D00]">DUEL</span>
+              </h1>
+              <p className="mt-2 max-w-xl text-sm font-medium text-[#27272A] sm:text-base">
+                Auction drafts, team-spin wars, open-recall trivia, and simulated playoff series.
+              </p>
+            </div>
 
-        {/* Invite Banner when joining via link */}
+            <div className="w-full md:w-72">
+              <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+                Your Handle
+              </label>
+              <input
+                type="text"
+                maxLength={20}
+                value={name}
+                onChange={(e) => persistName(e.target.value)}
+                placeholder="Display name"
+                className="w-full border-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-2 text-sm font-bold text-[#0E0E0E] shadow-[3px_3px_0_#0E0E0E] placeholder:text-[#71717A] focus:bg-[#FAF7F0] focus:outline-none"
+              />
+            </div>
+          </div>
+        </header>
+
+        {/* Invite Banner */}
         {hasInviteCode && joinCode && (
-          <div className="rounded-xl border border-[#F97316]/50 bg-orange-500/10 px-4 py-3 text-sm font-medium text-orange-100">
+          <div className="border-2 border-[#0E0E0E] bg-[#FACC15] px-4 py-3 text-sm font-bold text-[#0E0E0E] shadow-[4px_4px_0_#0E0E0E]">
             Invited to room{' '}
-            <span className="font-mono-num font-bold tracking-widest text-[#F97316]">{joinCode}</span>.
-            Enter your name and click Join Room below.
+            <span className="border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2 py-0.5 font-mono-num tracking-widest text-[#FACC15]">
+              {joinCode}
+            </span>{' '}
+            — hit Join below to jump in.
           </div>
         )}
 
-        {/* Daily Solo Games (Above the Fold) */}
-        <section>
-          <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Daily Games
-          </h2>
-          <div className="grid gap-3 md:grid-cols-2">
-            <button
-              type="button"
-              onClick={onOpenDeepCut}
-              className="group flex flex-col justify-between rounded-xl border border-zinc-800 bg-[#121419] p-5 text-left transition hover:border-[#F97316]/70"
-            >
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
-                    Daily + Endless
-                  </span>
-                  {deepCutMeta.streak > 0 && (
-                    <span className="inline-flex items-center gap-1 font-mono-num text-xs font-semibold text-amber-400">
-                      <Flame className="h-3.5 w-3.5" /> {deepCutMeta.streak}d
-                    </span>
-                  )}
-                </div>
-                <div className="font-display text-3xl font-bold uppercase text-white">
-                  Deep Cut 7
-                </div>
-                <p className="mt-1 text-sm text-zinc-400">
-                  7 prompts across 5,200+ players. No autocomplete. Global and friend leaderboards.
-                </p>
+        {/* Asymmetric 7/5 Zine Layout */}
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* LEFT (7 cols): Dominant Multiplayer Launch + Daily Posters */}
+          <div className="space-y-6 lg:col-span-7">
+            {/* Multiplayer Control Deck */}
+            <section className="border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+              <div className="mb-4 flex items-center justify-between border-b-2 border-[#0E0E0E] pb-2">
+                <h2 className="font-display text-xl uppercase text-[#0E0E0E]">
+                  Start a Room
+                </h2>
+                <span className="border border-[#0E0E0E] bg-[#0E0E0E] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#F2EDE2]">
+                  2–6 Players
+                </span>
               </div>
-              <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F97316]">
-                {deepCutMeta.doneToday ? 'Play endless' : 'Play today'}
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </div>
-            </button>
 
-            <button
-              type="button"
-              onClick={onOpenDailyCap}
-              className="group flex flex-col justify-between rounded-xl border border-zinc-800 bg-[#121419] p-5 text-left transition hover:border-[#F97316]/70"
-            >
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
-                    Daily + Random
-                  </span>
-                  {dailyCapMeta.streak > 0 && (
-                    <span className="inline-flex items-center gap-1 font-mono-num text-xs font-semibold text-amber-400">
-                      <Flame className="h-3.5 w-3.5" /> {dailyCapMeta.streak}d
-                    </span>
-                  )}
-                </div>
-                <div className="font-display text-3xl font-bold uppercase text-white">
-                  $15 Endless Dynasty
-                </div>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Build PG–C under $15. Earn +$1 per ring and defend until you lose.
-                </p>
-              </div>
-              <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F97316]">
-                {dailyCapMeta.doneToday ? 'Play random' : 'Start run'}
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </div>
-            </button>
-          </div>
-        </section>
-
-        {/* Multiplayer Room Actions */}
-        <section>
-          <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Multiplayer Rooms
-          </h2>
-          <div className="grid gap-3 md:grid-cols-3">
-            <button
-              disabled={busy}
-              onClick={() => onCreateOnline(displayName, 'blind-clue')}
-              className="flex items-center justify-between gap-3 rounded-xl border border-[#F97316]/40 bg-[#F97316] p-4 text-left text-zinc-950 transition hover:bg-orange-400 disabled:opacity-60"
-            >
-              <div>
-                <div className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-                  <Users className="h-4 w-4" /> Create Online Room
-                </div>
-                <p className="mt-0.5 text-xs font-medium text-zinc-900">
-                  2–6 players via invite link
-                </p>
-              </div>
-              <ArrowRight className="h-4 w-4 shrink-0" />
-            </button>
-
-            <button
-              disabled={busy}
-              onClick={() => onCreateLocal(displayName, 'blind-clue')}
-              className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#121419] p-4 text-left text-white transition hover:border-zinc-600 disabled:opacity-60"
-            >
-              <div>
-                <div className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-                  <Monitor className="h-4 w-4 text-zinc-300" /> Local / Vs Bots
-                </div>
-                <p className="mt-0.5 text-xs text-zinc-400">
-                  Same screen or solo vs CPU
-                </p>
-              </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-zinc-500" />
-            </button>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!busy && joinCode.length >= 3) onJoinRoom(joinCode, displayName);
-              }}
-              className={`flex items-center gap-2 rounded-xl border bg-[#121419] p-3 ${
-                hasInviteCode ? 'border-[#F97316]' : 'border-zinc-800'
-              }`}
-            >
-              <input
-                type="text"
-                maxLength={6}
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                placeholder="ROOM CODE"
-                className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-[#0D0F13] px-3 py-2 text-center font-mono-num text-sm font-bold tracking-[0.2em] text-white placeholder:tracking-normal placeholder:text-zinc-600 focus:border-[#F97316] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={busy || joinCode.length < 3}
-                className="shrink-0 rounded-lg bg-zinc-100 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-zinc-950 transition hover:bg-white disabled:bg-zinc-800 disabled:text-zinc-500"
-              >
-                Join
-              </button>
-            </form>
-          </div>
-
-          {error && (
-            <div className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-medium text-rose-300">
-              {error}
-            </div>
-          )}
-        </section>
-
-        {/* Clickable 9 Multiplayer Modes Grid */}
-        <section>
-          <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Quick-Launch a Mode
-          </h2>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {(Object.keys(MODE_META) as DraftMode[]).map((modeKey) => {
-              const meta = MODE_META[modeKey];
-              const Icon = MODE_ICONS[modeKey];
-              return (
+              <div className="grid gap-3 sm:grid-cols-2">
                 <button
-                  key={modeKey}
-                  type="button"
                   disabled={busy}
-                  onClick={() => onCreateOnline(displayName, modeKey)}
-                  className={`group flex flex-col rounded-xl border p-4 text-left transition disabled:opacity-60 ${meta.accent}`}
+                  onClick={() => onCreateOnline(displayName, 'blind-clue')}
+                  className="zine-btn flex items-center justify-between gap-2 bg-[#FF4D00] p-4 text-left text-white disabled:opacity-60"
                 >
-                  <div className="mb-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-zinc-400 transition group-hover:text-[#F97316]" />
-                      <span className="font-display text-lg font-bold uppercase text-white">
-                        {meta.title}
-                      </span>
+                  <div>
+                    <div className="flex items-center gap-2 font-display text-lg uppercase leading-tight">
+                      <Users className="h-4 w-4 shrink-0" /> Create Online
                     </div>
-                    <span className="rounded-md bg-zinc-800/90 px-2 py-0.5 text-[10px] font-semibold text-zinc-400">
+                    <p className="mt-1 text-xs font-medium text-white/95">
+                      Invite friends with one link
+                    </p>
+                  </div>
+                  <ArrowRight className="h-5 w-5 shrink-0" />
+                </button>
+
+                <button
+                  disabled={busy}
+                  onClick={() => onCreateLocal(displayName, 'blind-clue')}
+                  className="zine-btn flex items-center justify-between gap-2 bg-[#FACC15] p-4 text-left text-[#0E0E0E] disabled:opacity-60"
+                >
+                  <div>
+                    <div className="flex items-center gap-2 font-display text-lg uppercase leading-tight">
+                      <Monitor className="h-4 w-4 shrink-0" /> Local / Vs Bots
+                    </div>
+                    <p className="mt-1 text-xs font-semibold text-[#0E0E0E]">
+                      Same screen or solo vs CPU
+                    </p>
+                  </div>
+                  <ArrowRight className="h-5 w-5 shrink-0" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!busy && joinCode.length >= 3) onJoinRoom(joinCode, displayName);
+                }}
+                className="mt-4 flex flex-col gap-2 border-t-2 border-[#0E0E0E] pt-4 sm:flex-row"
+              >
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  placeholder="ENTER ROOM CODE"
+                  className="min-w-0 flex-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-2.5 text-center font-mono-num text-sm font-bold tracking-[0.25em] text-[#0E0E0E] placeholder:tracking-wider placeholder:text-[#71717A] focus:bg-[#FFFFFF] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || joinCode.length < 3}
+                  className="zine-btn shrink-0 bg-[#0E0E0E] px-6 py-2.5 font-mono-num text-xs font-bold uppercase tracking-wider text-[#FACC15] disabled:cursor-not-allowed disabled:bg-[#D4CFC4] disabled:text-[#52525B]"
+                >
+                  Join Room →
+                </button>
+              </form>
+
+              {error && (
+                <div className="mt-3 border-2 border-[#0E0E0E] bg-[#DC2626] px-3 py-2 text-xs font-bold text-white">
+                  {error}
+                </div>
+              )}
+            </section>
+
+            {/* Daily Solo Posters */}
+            <section>
+              <div className="mb-2.5 flex items-center gap-2">
+                <span className="h-2.5 w-2.5 bg-[#FF4D00] border border-[#0E0E0E]" />
+                <h2 className="font-mono-num text-xs font-bold uppercase tracking-wider text-[#0E0E0E]">
+                  Daily Solo Games
+                </h2>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={onOpenDeepCut}
+                  className="zine-btn group flex flex-col justify-between bg-[#FAF7F0] p-5 text-left"
+                >
+                  <div>
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <span className="border border-[#0E0E0E] bg-[#0E0E0E] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#F2EDE2]">
+                        Daily + Endless
+                      </span>
+                      {deepCutMeta.streak > 0 && (
+                        <span className="inline-flex items-center gap-1 border border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[#0E0E0E]">
+                          <Flame className="h-3 w-3" /> {deepCutMeta.streak}d
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-display text-2xl uppercase leading-none text-[#0E0E0E]">
+                      Deep Cut 7
+                    </div>
+                    <p className="mt-2 text-xs font-medium leading-relaxed text-[#3F3F46]">
+                      7 prompts across 5,200+ players. No autocomplete. Daily global &amp; friend boards.
+                    </p>
+                  </div>
+                  <div className="mt-4 inline-flex items-center gap-1.5 border-t-2 border-[#0E0E0E] pt-2.5 font-mono-num text-[11px] font-bold uppercase text-[#FF4D00]">
+                    {deepCutMeta.doneToday ? 'Play Endless' : 'Play Today'}
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenDailyCap}
+                  className="zine-btn group flex flex-col justify-between bg-[#FAF7F0] p-5 text-left"
+                >
+                  <div>
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <span className="border border-[#0E0E0E] bg-[#16A34A] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-white">
+                        Daily + Random
+                      </span>
+                      {dailyCapMeta.streak > 0 && (
+                        <span className="inline-flex items-center gap-1 border border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[#0E0E0E]">
+                          <Flame className="h-3 w-3" /> {dailyCapMeta.streak}d
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-display text-2xl uppercase leading-none text-[#0E0E0E]">
+                      $15 Endless Dynasty
+                    </div>
+                    <p className="mt-2 text-xs font-medium leading-relaxed text-[#3F3F46]">
+                      Draft PG–C under $15. Earn +$1 per ring and defend until you lose.
+                    </p>
+                  </div>
+                  <div className="mt-4 inline-flex items-center gap-1.5 border-t-2 border-[#0E0E0E] pt-2.5 font-mono-num text-[11px] font-bold uppercase text-[#15803D]">
+                    {dailyCapMeta.doneToday ? 'Play Random' : 'Start Run'}
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          {/* RIGHT (5 cols): Tight Hairline-Divided 9-Mode Zine Index */}
+          <aside className="border-2 border-[#0E0E0E] bg-[#FFFFFF] shadow-[4px_4px_0_#0E0E0E] lg:col-span-5">
+            <div className="flex items-center justify-between border-b-2 border-[#0E0E0E] bg-[#0E0E0E] px-4 py-3 text-[#F2EDE2]">
+              <h2 className="font-display text-lg uppercase">All 9 Modes</h2>
+              <span className="font-mono-num text-[10px] font-bold uppercase text-[#FACC15]">
+                Click to host
+              </span>
+            </div>
+            <div className="divide-y-2 divide-[#0E0E0E]">
+              {modes.map((mode, idx) => {
+                const Icon = MODE_ICONS[mode];
+                const meta = MODE_META[mode];
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onCreateOnline(displayName, mode)}
+                    className="group flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-[#FACC15] disabled:opacity-60"
+                  >
+                    <span className="w-6 shrink-0 font-mono-num text-xs font-bold text-[#71717A] group-hover:text-[#0E0E0E]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <Icon className="h-4 w-4 shrink-0 text-[#FF4D00] group-hover:text-[#0E0E0E]" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-display text-sm uppercase leading-tight text-[#0E0E0E]">
+                        {meta.title}
+                      </div>
+                      <div className="truncate text-[11px] font-medium text-[#52525B] group-hover:text-[#0E0E0E]">
+                        {meta.desc}
+                      </div>
+                    </div>
+                    <span className="shrink-0 border border-[#0E0E0E] bg-[#FAF7F0] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#0E0E0E] group-hover:bg-[#0E0E0E] group-hover:text-[#FACC15]">
                       {meta.badge}
                     </span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-zinc-400">{meta.desc}</p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   );

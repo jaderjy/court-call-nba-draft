@@ -241,12 +241,13 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen text-slate-100">
+    <div className="min-h-screen bg-[#F2EDE2] text-[#0E0E0E]">
       <TopBar
         room={room}
         muted={muted}
         onToggleMute={toggleMute}
         onLeave={handleLeave}
+        onReturnToLobby={room && room.phase !== 'lobby' && room.isHost ? () => callAction('room:rematch') : undefined}
         inSoloView={!room && soloView !== 'home'}
         soloView={soloView}
         onNavigateSolo={navigateSolo}
@@ -256,15 +257,15 @@ export default function App() {
       {toast && (
         <div className="pointer-events-none fixed left-1/2 top-16 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up">
           <div
-            className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-center text-xs font-semibold shadow-xl ${
+            className={`flex items-center justify-center gap-2 border-2 border-[#0E0E0E] px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wide shadow-[4px_4px_0_#0E0E0E] ${
               toast.tone === 'red'
-                ? 'border-rose-500/50 bg-[#1A0E12] text-rose-200'
+                ? 'bg-[#DC2626] text-white'
                 : toast.tone === 'emerald'
-                ? 'border-emerald-500/50 bg-[#0D1A15] text-emerald-200'
-                : 'border-zinc-700 bg-[#121419] text-zinc-100'
+                ? 'bg-[#16A34A] text-white'
+                : 'bg-[#FACC15] text-[#0E0E0E]'
             }`}
           >
-            {toast.tone === 'red' && <Flame className="h-4 w-4 shrink-0 text-rose-400" />}
+            {toast.tone === 'red' && <Flame className="h-4 w-4 shrink-0" />}
             {toast.text}
           </div>
         </div>
@@ -355,7 +356,8 @@ export default function App() {
           }}
           onSkip={(managerId) => callAction('deepcut:skip', { managerId })}
           onNextRound={() => callAction('deepcut:next')}
-          onRematch={() => callAction('room:rematch')}
+          onRematch={() => callAction('room:instantRematch')}
+          onReturnToLobby={() => callAction('room:rematch')}
           onLeave={handleLeave}
         />
       )}
@@ -399,17 +401,17 @@ export default function App() {
               />
 
               {/* Compact Collapsible Draft Log */}
-              <div className="rounded-xl border border-zinc-800 bg-[#121419] px-3.5 py-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                    <ScrollText className="h-3.5 w-3.5 text-[#F97316]" />
+              <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3.5 py-2.5 shadow-[4px_4px_0_#0E0E0E]">
+                <div className="flex items-center justify-between border-b border-[#0E0E0E]/20 pb-1.5">
+                  <div className="flex items-center gap-1.5 font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+                    <ScrollText className="h-3.5 w-3.5 text-[#FF4D00]" />
                     Draft Log
                   </div>
                   {room.feed.length > 3 && (
                     <button
                       type="button"
                       onClick={() => setLogExpanded((v) => !v)}
-                      className="text-[10px] font-semibold text-zinc-400 hover:text-white"
+                      className="font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] underline hover:text-[#FF4D00]"
                     >
                       {logExpanded ? 'Collapse' : `Show ${Math.min(10, room.feed.length)}`}
                     </button>
@@ -421,14 +423,14 @@ export default function App() {
                       key={item.id}
                       className={
                         item.tone === 'gold'
-                          ? 'font-medium text-amber-300'
+                          ? 'font-bold text-[#B45309]'
                           : item.tone === 'red'
-                          ? 'font-medium text-rose-300'
+                          ? 'font-bold text-[#B91C1C]'
                           : item.tone === 'emerald'
-                          ? 'font-medium text-emerald-300'
+                          ? 'font-bold text-[#15803D]'
                           : item.tone === 'blue'
-                          ? 'text-zinc-300'
-                          : 'text-zinc-400'
+                          ? 'font-medium text-[#0E0E0E]'
+                          : 'text-[#3F3F46]'
                       }
                     >
                       {item.text}
@@ -503,7 +505,8 @@ export default function App() {
           onSetMinutes={(managerId, minutesBySlot) =>
             callAction('roster:setMinutes', { managerId, minutesBySlot })
           }
-          onRematch={() => callAction('room:rematch')}
+          onRematch={() => callAction('room:instantRematch')}
+          onReturnToLobby={() => callAction('room:rematch')}
         />
       )}
 

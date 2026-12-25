@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Home,
+  LayoutGrid,
   Shirt,
   User,
   Users,
@@ -19,6 +20,7 @@ interface TopBarProps {
   muted: boolean;
   onToggleMute: () => void;
   onLeave: () => void;
+  onReturnToLobby?: () => void;
   inSoloView?: boolean;
   soloView?: string;
   onNavigateSolo?: (view: 'home' | 'deep-cut' | 'daily-cap') => void;
@@ -26,19 +28,14 @@ interface TopBarProps {
 
 function HoopLogoMark() {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      className="h-8 w-8 shrink-0"
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="8" fill="#F97316" />
-      <circle cx="16" cy="16" r="9.5" fill="none" stroke="#0A0B0D" strokeWidth="2.4" />
+    <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0 border-2 border-[#0E0E0E]" aria-hidden="true">
+      <rect width="32" height="32" fill="#FF4D00" />
+      <circle cx="16" cy="16" r="9.5" fill="none" stroke="#0E0E0E" strokeWidth="2.6" />
       <path
         d="M6.5 16h19M16 6.5v19M9.3 9.4c4 3.6 4 9.6 0 13.2M22.7 9.4c-4 3.6-4 9.6 0 13.2"
         fill="none"
-        stroke="#0A0B0D"
-        strokeWidth="1.9"
-        strokeLinecap="round"
+        stroke="#0E0E0E"
+        strokeWidth="2"
       />
     </svg>
   );
@@ -49,6 +46,7 @@ export function TopBar({
   muted,
   onToggleMute,
   onLeave,
+  onReturnToLobby,
   inSoloView = false,
   soloView = 'home',
   onNavigateSolo,
@@ -69,18 +67,18 @@ export function TopBar({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-800 bg-[#0A0B0D]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b-2 border-[#0E0E0E] bg-[#FAF7F0]">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4">
         {/* Brand + Mode Tabs */}
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-4">
           <button
             onClick={onLeave}
             className="flex items-center gap-2 text-left focus:outline-none"
             title="HoopDuel Home"
           >
             <HoopLogoMark />
-            <span className="font-display text-xl font-bold tracking-wide text-white">
-              HOOP<span className="text-[#F97316]">DUEL</span>
+            <span className="font-display text-xl uppercase leading-none tracking-tight text-[#0E0E0E]">
+              HOOP<span className="text-[#FF4D00]">DUEL</span>
             </span>
           </button>
 
@@ -97,10 +95,10 @@ export function TopBar({
                     key={tab.id}
                     type="button"
                     onClick={() => onNavigateSolo(tab.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`border-2 border-[#0E0E0E] px-3 py-1 font-mono-num text-[11px] font-bold uppercase transition ${
                       active
-                        ? 'bg-zinc-800 text-white'
-                        : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                        ? 'bg-[#0E0E0E] text-[#FACC15]'
+                        : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
                     }`}
                   >
                     {tab.label}
@@ -114,17 +112,17 @@ export function TopBar({
         {/* Active Room Info */}
         {room && (
           <div className="hidden items-center gap-2 md:flex">
-            <span className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-zinc-200">
+            <span className="border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#F2EDE2]">
               {MODE_META[room.settings.mode].short}
             </span>
             {room.settings.mode !== 'deep-cut-duel' && (
-              <span className="rounded-md border border-zinc-800 bg-[#121419] px-2.5 py-1 text-[11px] font-medium text-zinc-400">
-                {room.settings.rosterSize}-Man •{' '}
+              <span className="border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-0.5 font-mono-num text-[11px] font-bold text-[#0E0E0E]">
+                {room.settings.rosterSize}-MAN •{' '}
                 {room.settings.positionMode === 'flex' ? 'G/G/F/F/C' : 'PG–C'}
               </span>
             )}
             {room.spectatorsCount > 0 && (
-              <span className="flex items-center gap-1 rounded-md border border-zinc-800 bg-[#121419] px-2 py-1 text-[11px] font-medium text-zinc-300">
+              <span className="flex items-center gap-1 border-2 border-[#0E0E0E] bg-[#FACC15] px-2 py-0.5 font-mono-num text-[11px] font-bold text-[#0E0E0E]">
                 <Users className="h-3 w-3" /> {room.spectatorsCount}
               </span>
             )}
@@ -136,30 +134,37 @@ export function TopBar({
           {room && (
             <button
               onClick={handleCopyInvite}
-              className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-[#121419] px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-500 hover:text-white"
+              className="flex items-center gap-1.5 border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-1 font-mono-num text-xs font-bold text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FDE047]"
               title="Copy invite link"
             >
-              <span className="hidden text-[10px] uppercase tracking-wider text-zinc-500 sm:inline">
-                Code
-              </span>
-              <span className="font-mono-num text-sm font-bold tracking-widest text-[#F97316]">
-                {streamerMode ? '••••' : room.code}
-              </span>
+              <span className="hidden text-[10px] uppercase sm:inline">Code</span>
+              <span className="tracking-widest">{streamerMode ? '••••' : room.code}</span>
               {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                <Check className="h-3.5 w-3.5 text-[#15803D]" />
               ) : (
-                <Copy className="h-3.5 w-3.5 text-zinc-400" />
+                <Copy className="h-3.5 w-3.5" />
               )}
+            </button>
+          )}
+
+          {room && onReturnToLobby && (
+            <button
+              onClick={onReturnToLobby}
+              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 font-mono-num text-[11px] font-bold uppercase text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FF4D00] hover:text-white"
+              title="Return everyone to Lobby"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Lobby</span>
             </button>
           )}
 
           {room && (
             <button
               onClick={() => setStreamerMode(!streamerMode)}
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+              className={`flex h-8 w-8 items-center justify-center border-2 border-[#0E0E0E] transition ${
                 streamerMode
-                  ? 'border-[#F97316]/60 bg-orange-500/15 text-[#F97316]'
-                  : 'border-zinc-800 bg-[#121419] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                  ? 'bg-[#FF4D00] text-white'
+                  : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
               }`}
               title={streamerMode ? 'Room code hidden' : 'Hide room code'}
               aria-label="Toggle Streamer Mode"
@@ -170,10 +175,10 @@ export function TopBar({
 
           <button
             onClick={() => setAvatarMode(avatarMode === 'headshots' ? 'jerseys' : 'headshots')}
-            className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition ${
+            className={`flex h-8 items-center gap-1 border-2 border-[#0E0E0E] px-2 font-mono-num text-[10px] font-bold uppercase transition ${
               avatarMode === 'jerseys'
-                ? 'border-zinc-600 bg-zinc-800 text-white'
-                : 'border-zinc-800 bg-[#121419] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                ? 'bg-[#0E0E0E] text-[#F2EDE2]'
+                : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
             }`}
             title={avatarMode === 'headshots' ? 'Switch to jersey icons' : 'Switch to player photos'}
             aria-label="Toggle jersey or headshot avatars"
@@ -193,16 +198,16 @@ export function TopBar({
 
           <button
             onClick={onToggleMute}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-[#121419] text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
+            className="flex h-8 w-8 items-center justify-center border-2 border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E] transition hover:bg-[#FACC15]"
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
           >
-            {muted ? <VolumeX className="h-4 w-4 text-zinc-600" /> : <Volume2 className="h-4 w-4 text-zinc-200" />}
+            {muted ? <VolumeX className="h-4 w-4 text-[#DC2626]" /> : <Volume2 className="h-4 w-4" />}
           </button>
 
           {(room || inSoloView) && (
             <button
               onClick={onLeave}
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-zinc-800 bg-[#121419] px-2.5 text-xs font-semibold text-zinc-300 transition hover:border-zinc-600 hover:text-white"
+              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 font-mono-num text-[11px] font-bold uppercase text-[#F2EDE2] transition hover:bg-[#DC2626] hover:text-white"
               title={room ? 'Leave room' : 'Home'}
             >
               <Home className="h-3.5 w-3.5" />

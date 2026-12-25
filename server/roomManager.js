@@ -3474,8 +3474,7 @@ export class RoomManager {
     return { ok: true };
   }
 
-  rematch(room, socketId) {
-    if (socketId !== room.hostSocketId) return { error: 'Only the host can start a rematch.' };
+  resetRoomToLobby(room, { silent = false } = {}) {
     this.clearTimers(room);
     room.phase = 'lobby';
     room.roundNumber = 0;
@@ -3503,9 +3502,22 @@ export class RoomManager {
       m.prepReady = false;
       m.isHostOnly = false;
     }
-    this.addFeed(room, 'Back to the lobby — tweak modes or tip off again!', 'gold');
-    this.emit(room);
+    if (!silent) {
+      this.addFeed(room, 'Returned to lobby — tweak rules or tip off again.', 'gold');
+      this.emit(room);
+    }
+  }
+
+  rematch(room, socketId) {
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can return to the lobby.' };
+    this.resetRoomToLobby(room, { silent: false });
     return { ok: true };
+  }
+
+  instantRematch(room, socketId) {
+    if (socketId !== room.hostSocketId) return { error: 'Only the host can start a rematch.' };
+    this.resetRoomToLobby(room, { silent: true });
+    return this.startDraft(room, socketId);
   }
 
   // ====================== SANITIZED PUBLIC SNAPSHOT ======================

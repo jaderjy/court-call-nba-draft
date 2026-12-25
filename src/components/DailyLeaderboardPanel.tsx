@@ -171,24 +171,24 @@ export function DailyLeaderboardPanel({
   };
 
   const rankColor = (rank: number) => {
-    if (rank === 1) return 'text-amber-400';
+    if (rank === 1) return 'text-[#FF4D00]';
     if (rank === 2) return 'text-zinc-200';
     if (rank === 3) return 'text-orange-400';
-    return 'text-zinc-500';
+    return 'text-[#52525B]';
   };
 
   return (
-    <div className={`rounded-xl border border-zinc-800 bg-[#0D0F13] ${compact ? 'p-3.5' : 'p-4'} text-left`}>
+    <div className={`rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0]${compact ? 'p-3.5' : 'p-4'}text-left`}>
       {/* Header + Scope Tabs */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            <Trophy className="h-3.5 w-3.5 text-[#F97316]" />
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+            <Trophy className="h-3.5 w-3.5 text-[#FF4D00]" />
             {scope === 'global' ? 'Daily Leaderboard' : `Group: ${groupCode || '—'}`}
           </div>
           {data?.myRank && (
-            <div className="mt-0.5 text-xs font-medium text-zinc-300">
-              Rank <span className="font-mono-num font-bold text-[#F97316]">#{data.myRank}</span> of{' '}
+            <div className="mt-0.5 text-xs font-medium text-[#27272A]">
+              Rank <span className="font-mono-num font-bold text-[#FF4D00]">#{data.myRank}</span> of{' '}
               <span className="font-mono-num">{data.totalEntries}</span>
               {data.percentile ? ` (Top ${data.percentile}%)` : ''}
             </div>
@@ -196,12 +196,12 @@ export function DailyLeaderboardPanel({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex gap-0.5 rounded-lg border border-zinc-800 bg-[#121419] p-0.5">
+          <div className="flex gap-0.5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-0.5">
             <button
               type="button"
               onClick={() => setScope('global')}
-              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                scope === 'global' ? 'bg-[#F97316] text-zinc-950' : 'text-zinc-400 hover:text-white'
+              className={`flex items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold transition ${
+                scope === 'global' ? 'bg-[#FF4D00] text-white' : 'text-[#52525B] hover:text-[#0E0E0E]'
               }`}
             >
               <Globe className="h-3 w-3" /> Global
@@ -209,8 +209,8 @@ export function DailyLeaderboardPanel({
             <button
               type="button"
               onClick={() => setScope('group')}
-              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                scope === 'group' ? 'bg-[#F97316] text-zinc-950' : 'text-zinc-400 hover:text-white'
+              className={`flex items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold transition ${
+                scope === 'group' ? 'bg-[#FF4D00] text-white' : 'text-[#52525B] hover:text-[#0E0E0E]'
               }`}
             >
               <Users className="h-3 w-3" /> Friends
@@ -221,9 +221,9 @@ export function DailyLeaderboardPanel({
             type="button"
             onClick={() => (scope === 'group' && !groupCode ? null : fetchBoard(activeGroup))}
             title="Refresh"
-            className="rounded-lg border border-zinc-800 bg-[#121419] p-1.5 text-zinc-400 hover:border-zinc-600 hover:text-white"
+            className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-1.5 text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
@@ -236,7 +236,7 @@ export function DailyLeaderboardPanel({
           value={gmName}
           onChange={(e) => setGmName(e.target.value)}
           placeholder="Display name"
-          className="min-w-[120px] flex-1 rounded-lg border border-zinc-800 bg-[#121419] px-3 py-1.5 text-xs font-medium text-white placeholder:text-zinc-600 focus:border-[#F97316] focus:outline-none"
+          className="min-w-[120px] flex-1 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#0E0E0E] placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none"
         />
         <input
           type="text"
@@ -244,61 +244,61 @@ export function DailyLeaderboardPanel({
           value={draftGroup}
           onChange={(e) => setDraftGroup(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
           placeholder="Group code"
-          className="w-32 rounded-lg border border-zinc-800 bg-[#121419] px-3 py-1.5 font-mono-num text-xs font-semibold uppercase tracking-wider text-zinc-200 placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-zinc-600 focus:border-[#F97316] focus:outline-none"
+          className="w-32 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-1.5 font-mono-num text-xs font-semibold uppercase tracking-wider text-[#0E0E0E] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none"
         />
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-zinc-100 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-white disabled:opacity-50"
+          className="rounded-none bg-[#0E0E0E] px-3.5 py-1.5 text-xs font-semibold text-[#F2EDE2] transition hover:bg-[#FF4D00] disabled:opacity-50"
         >
           {saving ? 'Saving' : 'Save'}
         </button>
       </form>
 
       {statusMsg && (
-        <div className="mb-2 text-[11px] font-medium text-emerald-400">{statusMsg}</div>
+        <div className="mb-2 text-[11px] font-medium text-[#15803D]">{statusMsg}</div>
       )}
       {error && (
-        <div className="mb-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-[11px] font-medium text-rose-300">
+        <div className="mb-2 rounded-none border-2 border-[#0E0E0E] bg-[#FEE2E2] px-3 py-1.5 text-[11px] font-medium text-[#B91C1C]">
           {error}
         </div>
       )}
 
       {scope === 'group' && !groupCode ? (
-        <div className="rounded-lg border border-dashed border-zinc-800 bg-[#121419] p-4 text-center text-xs text-zinc-400">
-          Enter a group code (e.g. <span className="font-mono-num text-zinc-200">BOYS</span>) and hit Save to share a private daily board.
+        <div className="rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-[4px_4px_0_#0E0E0E]">
+          Enter a group code (e.g. <span className="font-mono-num text-[#0E0E0E]">BOYS</span>) and hit Save to share a private daily board.
         </div>
       ) : loading && !data ? (
-        <div className="py-6 text-center text-xs text-zinc-500">Loading...</div>
+        <div className="py-6 text-center text-xs text-[#52525B]">Loading...</div>
       ) : data && data.top.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-800 bg-[#121419] p-4 text-center text-xs text-zinc-400">
-          No scores in <span className="font-mono-num text-zinc-200">{groupCode}</span> yet today.
+        <div className="rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-[4px_4px_0_#0E0E0E]">
+          No scores in <span className="font-mono-num text-[#0E0E0E]">{groupCode}</span> yet today.
         </div>
       ) : (
         <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
           {(data?.top || []).map((row) => (
             <div
               key={`${row.rank}-${row.name}-${row.updatedAt || ''}`}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+              className={`flex items-center justify-between gap-2 rounded-none border-2 px-3 py-2 text-xs ${
                 row.isYou
-                  ? 'border-[#F97316]/50 bg-orange-500/10'
-                  : 'border-zinc-800/80 bg-[#121419] text-zinc-200'
+                  ? 'border-[#0E0E0E] bg-[#FFEDD5]'
+                  : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E]'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className={`w-6 shrink-0 text-center font-mono-num text-xs font-bold ${rankColor(row.rank)}`}>
+                <span className={`w-6 shrink-0 text-center font-mono-num text-xs font-bold${rankColor(row.rank)}`}>
                   {row.rank}
                 </span>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 truncate font-semibold text-white">
+                  <div className="flex items-center gap-1.5 truncate font-semibold text-[#0E0E0E]">
                     <span className="truncate">{row.name}</span>
                     {row.isYou && (
-                      <span className="rounded bg-[#F97316] px-1 py-0.2 text-[9px] font-bold uppercase text-zinc-950">
+                      <span className="rounded bg-[#FF4D00] px-1 py-0.2 text-[9px] font-bold uppercase text-white">
                         You
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-zinc-500">
+                  <div className="text-[11px] text-[#52525B]">
                     {mode === 'deep-cut'
                       ? `${row.meta?.hits ?? '?'}/7 • ${row.meta?.comboOddsText || '—'}`
                       : `${row.meta?.gamesRecord || '0-0'} • ${row.meta?.finalOvr ?? '—'} OVR`}
@@ -306,14 +306,14 @@ export function DailyLeaderboardPanel({
                 </div>
               </div>
 
-              <div className="shrink-0 text-right font-mono-num text-sm font-bold text-white">
+              <div className="shrink-0 text-right font-mono-num text-sm font-bold text-[#0E0E0E]">
                 {mode === 'deep-cut' ? (
                   <>
-                    {row.score} <span className="text-[10px] font-normal text-zinc-500">pts</span>
+                    {row.score} <span className="text-[10px] font-normal text-[#52525B]">pts</span>
                   </>
                 ) : (
                   <>
-                    {row.score} <span className="text-[10px] font-normal text-zinc-500">{row.score === 1 ? 'ring' : 'rings'}</span>
+                    {row.score} <span className="text-[10px] font-normal text-[#52525B]">{row.score === 1 ? 'ring' : 'rings'}</span>
                   </>
                 )}
               </div>

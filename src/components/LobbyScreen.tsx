@@ -107,16 +107,16 @@ export function LobbyScreen({
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 pb-20">
       {/* Top Invite Banner */}
-      <div className="mb-6 flex flex-col justify-between gap-4 rounded-xl border border-zinc-800 bg-[#121419] p-5 lg:flex-row lg:items-center">
+      <div className="mb-6 flex flex-col justify-between gap-4 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 lg:flex-row lg:items-center shadow-[4px_4px_0_#0E0E0E]">
         <div>
-          <div className="mb-1 flex items-center gap-2 text-xs font-medium text-zinc-400">
-            <Users className="h-3.5 w-3.5 text-[#F97316]" />
+          <div className="mb-1 flex items-center gap-2 text-xs font-medium text-[#52525B]">
+            <Users className="h-3.5 w-3.5 text-[#FF4D00]" />
             {room.playStyle === 'online' ? 'Online Lobby' : 'Local / Vs Bots Lobby'}
           </div>
-          <h1 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
             Draft Lobby
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-[#52525B]">
             {isHost
               ? 'Pick a mode, configure rules, and share the link.'
               : `Waiting for ${room.hostName} to start.`}
@@ -124,26 +124,26 @@ export function LobbyScreen({
         </div>
 
         <div className="flex flex-col items-start gap-2 lg:items-end">
-          <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-700 bg-slate-950/90 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2.5">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-[#52525B]">
                 Room Code
               </div>
-              <div className="font-mono-num text-2xl font-extrabold tracking-[0.25em] text-amber-400">
+              <div className="font-mono-num text-2xl font-extrabold tracking-[0.25em] text-[#0E0E0E]">
                 {streamerMode ? '••••' : room.code}
               </div>
             </div>
             <button
               onClick={copyLink}
-              className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-slate-950 transition hover:bg-amber-300"
+              className="flex items-center gap-1.5 rounded-none bg-[#FACC15] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E] transition hover:bg-[#FDE047]"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? 'Copied!' : 'Copy Invite'}
             </button>
           </div>
           {hasPublicInternetUrl && (
-            <div className="flex max-w-full items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+            <div className="flex max-w-full items-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-2.5 py-1 text-[11px] font-medium text-[#15803D]">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#16A34A]" />
               <span className="truncate">
                 {room.playStyle === 'local' ? 'Spectator link' : 'Invite link'}:{' '}
                 {streamerMode ? `${shareBaseUrl}/?room=••••` : inviteUrl}
@@ -157,13 +157,13 @@ export function LobbyScreen({
         {/* Left: Mode & Rules Configurator */}
         <div className="space-y-6 lg:col-span-8">
           {/* 1. Draft Mode */}
-          <section className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
+          <section className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold uppercase text-white">
+              <h2 className="font-display text-xl font-bold uppercase text-[#0E0E0E]">
                 1. Draft Mode
               </h2>
               {!isHost && (
-                <span className="text-[11px] font-semibold text-slate-400">Host controls rules</span>
+                <span className="text-[11px] font-semibold text-[#52525B]">Host controls rules</span>
               )}
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -176,22 +176,22 @@ export function LobbyScreen({
                     key={key}
                     disabled={!isHost}
                     onClick={() => onUpdateSettings({ mode: key })}
-                    className={`flex flex-col rounded-2xl border p-3.5 text-left transition ${
+                    className={`flex flex-col rounded-none border-2 p-3.5 text-left transition ${
                       active
-                        ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50'
-                        : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
+                        ? 'border-[#0E0E0E] bg-[#FEF08A] ring-1 ring-amber-400/50'
+                        : 'border-[#0E0E0E] bg-[#FAF7F0] hover:border-[#0E0E0E]'
                     } ${!isHost ? 'cursor-default opacity-80' : ''}`}
                   >
                     <div className="mb-1.5 flex items-center justify-between">
-                      <Icon className={`h-4 w-4 ${active ? 'text-amber-300' : 'text-slate-400'}`} />
-                      <span className="text-[9px] font-extrabold uppercase tracking-wider text-amber-300/90">
+                      <Icon className={`h-4 w-4${active ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
+                      <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#0E0E0E]">
                         {meta.badge}
                       </span>
                     </div>
-                    <div className="font-display text-base font-bold uppercase text-white">
+                    <div className="font-display text-base font-bold uppercase text-[#0E0E0E]">
                       {meta.title}
                     </div>
-                    <div className="mt-1 text-[11px] leading-snug text-slate-400">
+                    <div className="mt-1 text-[11px] leading-snug text-[#52525B]">
                       {meta.inspiration}
                     </div>
                   </button>
@@ -202,22 +202,22 @@ export function LobbyScreen({
 
           {/* 2. Roster Format & Player Pool (hidden in Deep Cut Duel) */}
           {s.mode === 'deep-cut-duel' ? (
-            <section className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
-              <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-zinc-400">
-                <Swords className="h-3.5 w-3.5 text-[#F97316]" /> Live Trivia Duel
+            <section className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+              <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-[#52525B]">
+                <Swords className="h-3.5 w-3.5 text-[#FF4D00]" /> Live Trivia Duel
               </div>
-              <h2 className="font-display text-2xl font-bold uppercase text-white">
+              <h2 className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
                 Deep Cut Duel Rules
               </h2>
-              <p className="mt-1 text-sm text-slate-300">
+              <p className="mt-1 text-sm text-[#27272A]">
                 Everyone races the exact same <strong>7 prompts</strong> from all <strong>5,200+ NBA players</strong>. No autocomplete list — pure ball knowledge with fuzzy typo autocorrect! Answers stay hidden until everyone locks in.
               </p>
-              <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+              <div className="mt-4 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#27272A]">
                     Shot Clock Timer per Prompt
                   </span>
-                  <span className="font-mono-num text-xl font-extrabold text-amber-400">
+                  <span className="font-mono-num text-xl font-extrabold text-[#0E0E0E]">
                     {s.shotClockSeconds}s
                   </span>
                 </div>
@@ -227,10 +227,10 @@ export function LobbyScreen({
                       key={sec}
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ shotClockSeconds: sec })}
-                      className={`rounded-xl border py-2 font-mono-num text-xs font-bold transition ${
+                      className={`rounded-none border-2 py-2 font-mono-num text-xs font-bold transition ${
                         s.shotClockSeconds === sec
-                          ? 'border-violet-400 bg-violet-500/25 text-violet-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'
+                          ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B] hover:border-[#0E0E0E]'
                       }`}
                     >
                       {sec}s
@@ -243,8 +243,8 @@ export function LobbyScreen({
           <>
           <section className="grid gap-4 sm:grid-cols-2">
             {/* Roster Size */}
-            <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
-              <h2 className="mb-3 font-display text-xl font-bold uppercase text-white">
+            <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+              <h2 className="mb-3 font-display text-xl font-bold uppercase text-[#0E0E0E]">
                 2. Roster Size (5–10)
               </h2>
               <div className="grid grid-cols-3 gap-2">
@@ -256,23 +256,23 @@ export function LobbyScreen({
                       key={val}
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ rosterSize: val })}
-                      className={`rounded-xl border p-2.5 text-left transition ${
+                      className={`rounded-none border-2 p-2.5 text-left transition ${
                         s.rosterSize === val
-                          ? 'border-amber-400 bg-amber-500/15'
-                          : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'
+                          ? 'border-[#0E0E0E] bg-[#FEF08A]'
+                          : 'border-[#0E0E0E] bg-[#FAF7F0] hover:border-[#0E0E0E]'
                       }`}
                     >
-                      <div className="font-display text-lg font-bold uppercase leading-tight text-white">
+                      <div className="font-display text-lg font-bold uppercase leading-tight text-[#0E0E0E]">
                         {val} Players
                       </div>
-                      <div className="text-[10px] font-medium text-slate-400">{sub}</div>
+                      <div className="text-[10px] font-medium text-[#52525B]">{sub}</div>
                     </button>
                   );
                 })}
               </div>
 
               <div className="mt-3">
-                <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
                   Position Slots
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -284,10 +284,10 @@ export function LobbyScreen({
                       key={opt.val}
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ positionMode: opt.val })}
-                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      className={`rounded-none border-2 px-3 py-2 text-xs font-bold transition ${
                         s.positionMode === opt.val
-                          ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
-                          : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600'
+                          ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                          : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E]'
                       }`}
                     >
                       {opt.label}
@@ -298,8 +298,8 @@ export function LobbyScreen({
             </div>
 
             {/* Player Pool */}
-            <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
-              <h2 className="mb-3 font-display text-xl font-bold uppercase text-white">
+            <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+              <h2 className="mb-3 font-display text-xl font-bold uppercase text-[#0E0E0E]">
                 3. Player Pool
               </h2>
               <div className="grid grid-cols-2 gap-2">
@@ -311,14 +311,14 @@ export function LobbyScreen({
                       key={key}
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ poolPreset: key })}
-                      className={`rounded-xl border p-2.5 text-left transition ${
+                      className={`rounded-none border-2 p-2.5 text-left transition ${
                         active
-                          ? 'border-sky-400 bg-sky-500/15 text-white'
-                          : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-600'
+                          ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
+                          : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#27272A] hover:border-[#0E0E0E]'
                       }`}
                     >
                       <div className="text-xs font-bold">{info.label}</div>
-                      <div className="mt-0.5 line-clamp-1 text-[10px] text-slate-400">{info.desc}</div>
+                      <div className="mt-0.5 line-clamp-1 text-[10px] text-[#52525B]">{info.desc}</div>
                     </button>
                   );
                 })}
@@ -327,8 +327,8 @@ export function LobbyScreen({
           </section>
 
           {/* 3. Budget, Force-Dump & Auction Rules */}
-          <section className="rounded-xl border border-zinc-800 bg-[#121419] p-5">
-            <h2 className="mb-4 font-display text-xl font-bold uppercase text-white">
+          <section className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+            <h2 className="mb-4 font-display text-xl font-bold uppercase text-[#0E0E0E]">
               4. Budget &amp; House Rules
             </h2>
 
@@ -345,25 +345,25 @@ export function LobbyScreen({
                   ])
                 ).sort((a, b) => a - b);
                 return (
-                  <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
+                  <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#27272A]">
                         {s.mode === 'salary-cap' ? 'Salary Cap Limit' : 'Starting Budget'}
                       </span>
-                      <span className="font-mono-num text-xl font-extrabold text-emerald-400">
+                      <span className="font-mono-num text-xl font-extrabold text-[#15803D]">
                         ${s.startingBudget}
                       </span>
                     </div>
                     <div className="mb-2 flex items-center justify-between text-[11px]">
-                      <span className="text-zinc-400">
+                      <span className="text-[#52525B]">
                         Recommended for {s.rosterSize}P:{' '}
-                        <strong className="font-mono-num text-emerald-300">${recBudget}</strong>
+                        <strong className="font-mono-num text-[#15803D]">${recBudget}</strong>
                       </span>
                       {s.startingBudget !== recBudget && isHost && (
                         <button
                           type="button"
                           onClick={() => onUpdateSettings({ startingBudget: recBudget })}
-                          className="rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/25"
+                          className="rounded border-2 border-[#0E0E0E] bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#15803D] hover:bg-[#BBF7D0]"
                         >
                           Use ${recBudget}
                         </button>
@@ -384,10 +384,10 @@ export function LobbyScreen({
                           key={v}
                           disabled={!isHost}
                           onClick={() => onUpdateSettings({ startingBudget: v })}
-                          className={`flex-1 rounded-lg border py-1 font-mono-num text-[11px] font-bold transition ${
+                          className={`flex-1 rounded-none border-2 py-1 font-mono-num text-[11px] font-bold transition ${
                             s.startingBudget === v
-                              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
-                              : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'
+                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                              : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B] hover:border-[#0E0E0E]'
                           }`}
                         >
                           ${v}{v === recBudget ? '★' : ''}
@@ -400,12 +400,12 @@ export function LobbyScreen({
 
               {/* Shot Clock */}
               {s.mode !== 'random-team-snake' && s.mode !== 'salary-cap' && (
-                <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
+                <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#27272A]">
                       Shot Clock Timer
                     </span>
-                    <span className="font-mono-num text-xl font-extrabold text-amber-400">
+                    <span className="font-mono-num text-xl font-extrabold text-[#0E0E0E]">
                       {s.shotClockSeconds}s
                     </span>
                   </div>
@@ -415,10 +415,10 @@ export function LobbyScreen({
                         key={sec}
                         disabled={!isHost}
                         onClick={() => onUpdateSettings({ shotClockSeconds: sec })}
-                        className={`rounded-lg border py-2 font-mono-num text-xs font-bold transition ${
+                        className={`rounded-none border-2 py-2 font-mono-num text-xs font-bold transition ${
                           s.shotClockSeconds === sec
-                            ? 'border-amber-400 bg-amber-500/20 text-amber-300'
-                            : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'
+                            ? 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
+                            : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B] hover:border-[#0E0E0E]'
                         }`}
                       >
                         {sec}s
@@ -430,34 +430,34 @@ export function LobbyScreen({
 
               {/* Spend to $0 vs $1 reserve */}
               {s.mode !== 'random-team-snake' && s.mode !== 'salary-cap' && (
-                <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
-                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+                <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
+                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#27272A]">
                     Low-Cash Rule
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ budgetRule: 'shorts-zero' })}
-                      className={`rounded-xl border p-2.5 text-left transition ${
+                      className={`rounded-none border-2 p-2.5 text-left transition ${
                         s.budgetRule === 'shorts-zero'
-                          ? 'border-emerald-400 bg-emerald-500/15'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-[#0E0E0E] bg-[#DCFCE7]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
-                      <div className="text-xs font-bold text-white">Spend to $0</div>
-                      <div className="text-[10px] text-slate-400">Leftover deals fill empty spots</div>
+                      <div className="text-xs font-bold text-[#0E0E0E]">Spend to $0</div>
+                      <div className="text-[10px] text-[#52525B]">Leftover deals fill empty spots</div>
                     </button>
                     <button
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ budgetRule: 'reserve-one' })}
-                      className={`rounded-xl border p-2.5 text-left transition ${
+                      className={`rounded-none border-2 p-2.5 text-left transition ${
                         s.budgetRule === 'reserve-one'
-                          ? 'border-amber-400 bg-amber-500/15'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-[#0E0E0E] bg-[#FEF08A]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
-                      <div className="text-xs font-bold text-white">$1 Reserve</div>
-                      <div className="text-[10px] text-slate-400">Keep $1 per open spot</div>
+                      <div className="text-xs font-bold text-[#0E0E0E]">$1 Reserve</div>
+                      <div className="text-[10px] text-[#52525B]">Keep $1 per open spot</div>
                     </button>
                   </div>
                 </div>
@@ -468,26 +468,26 @@ export function LobbyScreen({
                 <button
                   disabled={!isHost}
                   onClick={() => onUpdateSettings({ allowForceDump: !s.allowForceDump })}
-                  className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                  className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                     s.allowForceDump
-                      ? 'border-rose-500/60 bg-gradient-to-br from-rose-500/20 to-orange-500/10'
-                      : 'border-slate-800 bg-slate-950/65'
+                      ? 'border-[#0E0E0E] from-rose-500/20 to-orange-500/10'
+                      : 'border-[#0E0E0E] bg-[#FAF7F0]'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                      <Flame className={`h-4 w-4 ${s.allowForceDump ? 'text-rose-400' : 'text-slate-500'}`} />
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                      <Flame className={`h-4 w-4${s.allowForceDump ? 'text-[#B91C1C]' : 'text-[#52525B]'}`} />
                       Pay to Force on Opponent
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-slate-300">
+                    <p className="mt-1 text-[11px] leading-snug text-[#27272A]">
                       Spend cash to dump a bad/trap player onto an opponent’s open roster spot!
                     </p>
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
                       s.allowForceDump
-                        ? 'bg-rose-500 text-white'
-                        : 'bg-slate-800 text-slate-400'
+                        ? 'bg-[#DC2626] text-white'
+                        : 'bg-[#E7E0D0] text-[#52525B]'
                     }`}
                   >
                     {s.allowForceDump ? 'ON' : 'OFF'}
@@ -500,24 +500,24 @@ export function LobbyScreen({
                 <button
                   disabled={!isHost}
                   onClick={() => onUpdateSettings({ powerUpsEnabled: !s.powerUpsEnabled })}
-                  className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                  className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                     s.powerUpsEnabled
-                      ? 'border-sky-500/50 bg-sky-500/12'
-                      : 'border-slate-800 bg-slate-950/65'
+                      ? 'border-[#0E0E0E] bg-[#FACC15]'
+                      : 'border-[#0E0E0E] bg-[#FAF7F0]'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                      <Zap className={`h-4 w-4 ${s.powerUpsEnabled ? 'text-sky-400' : 'text-slate-500'}`} />
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                      <Zap className={`h-4 w-4${s.powerUpsEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                       1-Per-Game Power-Ups
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-300">
+                    <p className="mt-1 text-[11px] text-[#27272A]">
                       Each GM gets 1 Re-Spin, Freeze (6s), or Blind Swap!
                     </p>
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                      s.powerUpsEnabled ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                      s.powerUpsEnabled ? 'bg-sky-400 text-[#0E0E0E]' : 'bg-[#E7E0D0] text-[#52525B]'
                     }`}
                   >
                     {s.powerUpsEnabled ? 'ON' : 'OFF'}
@@ -530,24 +530,24 @@ export function LobbyScreen({
                 <button
                   disabled={!isHost}
                   onClick={() => onUpdateSettings({ packageDealsEnabled: !s.packageDealsEnabled })}
-                  className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                  className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                     s.packageDealsEnabled
-                      ? 'border-violet-500/50 bg-violet-500/12'
-                      : 'border-slate-800 bg-slate-950/65'
+                      ? 'border-[#0E0E0E] bg-[#FACC15]'
+                      : 'border-[#0E0E0E] bg-[#FAF7F0]'
                   }`}
                 >
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                      <Package className={`h-4 w-4 ${s.packageDealsEnabled ? 'text-violet-400' : 'text-slate-500'}`} />
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                      <Package className={`h-4 w-4${s.packageDealsEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                       Package Deal Lots
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-300">
+                    <p className="mt-1 text-[11px] text-[#27272A]">
                       Random 2-player bundles (Star + Trap) filling 2 spots at once!
                     </p>
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                      s.packageDealsEnabled ? 'bg-violet-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                      s.packageDealsEnabled ? 'bg-[#FACC15] text-[#0E0E0E]' : 'bg-[#E7E0D0] text-[#52525B]'
                     }`}
                   >
                     {s.packageDealsEnabled ? 'ON' : 'OFF'}
@@ -559,24 +559,24 @@ export function LobbyScreen({
               <button
                 disabled={!isHost}
                 onClick={() => onUpdateSettings({ showRatings: s.showRatings === false })}
-                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                   s.showRatings !== false
-                    ? 'border-emerald-500/45 bg-emerald-500/10'
-                    : 'border-slate-800 bg-slate-950/65'
+                    ? 'border-[#0E0E0E] bg-[#DCFCE7]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
                 }`}
               >
                 <div>
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                    <BarChart3 className={`h-4 w-4 ${s.showRatings !== false ? 'text-emerald-400' : 'text-slate-500'}`} />
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                    <BarChart3 className={`h-4 w-4${s.showRatings !== false ? 'text-[#15803D]' : 'text-[#52525B]'}`} />
                     Show Tiers &amp; OVR
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-[#52525B]">
                     Turn OFF to hide Tier badges &amp; OVR ratings — judge purely off ball knowledge!
                   </p>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                    s.showRatings !== false ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    s.showRatings !== false ? 'bg-[#16A34A] text-white' : 'bg-[#E7E0D0] text-[#52525B]'
                   }`}
                 >
                   {s.showRatings !== false ? 'ON' : 'OFF'}
@@ -587,24 +587,24 @@ export function LobbyScreen({
               <button
                 disabled={!isHost}
                 onClick={() => onUpdateSettings({ showStats: s.showStats === false })}
-                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                   s.showStats !== false
-                    ? 'border-sky-500/45 bg-sky-500/10'
-                    : 'border-slate-800 bg-slate-950/65'
+                    ? 'border-[#0E0E0E] bg-[#FACC15]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
                 }`}
               >
                 <div>
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                    <EyeOff className={`h-4 w-4 ${s.showStats !== false ? 'text-sky-400' : 'text-slate-500'}`} />
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                    <EyeOff className={`h-4 w-4${s.showStats !== false ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                     Show Player Stats
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-[#52525B]">
                     Turn OFF to hide PPG, RPG, APG &amp; accolades — draft purely off names!
                   </p>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                    s.showStats !== false ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    s.showStats !== false ? 'bg-sky-400 text-[#0E0E0E]' : 'bg-[#E7E0D0] text-[#52525B]'
                   }`}
                 >
                   {s.showStats !== false ? 'ON' : 'OFF'}
@@ -615,24 +615,24 @@ export function LobbyScreen({
               <button
                 disabled={!isHost}
                 onClick={() => onUpdateSettings({ oopPenaltyEnabled: !s.oopPenaltyEnabled })}
-                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                   s.oopPenaltyEnabled
-                    ? 'border-amber-500/40 bg-amber-500/10'
-                    : 'border-slate-800 bg-slate-950/65'
+                    ? 'border-[#0E0E0E] bg-[#FEF08A]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
                 }`}
               >
                 <div>
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                    <ShieldAlert className={`h-4 w-4 ${s.oopPenaltyEnabled ? 'text-amber-400' : 'text-slate-500'}`} />
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                    <ShieldAlert className={`h-4 w-4${s.oopPenaltyEnabled ? 'text-[#0E0E0E]' : 'text-[#52525B]'}`} />
                     Out-of-Position Penalty
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-[#52525B]">
                     Playing a PG at Center costs -3 OVR (can swap slots anytime).
                   </p>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                    s.oopPenaltyEnabled ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    s.oopPenaltyEnabled ? 'bg-[#FACC15] text-[#0E0E0E]' : 'bg-[#E7E0D0] text-[#52525B]'
                   }`}
                 >
                   {s.oopPenaltyEnabled ? 'ON' : 'OFF'}
@@ -643,24 +643,24 @@ export function LobbyScreen({
               <button
                 disabled={!isHost}
                 onClick={() => onUpdateSettings({ minutesAllocationEnabled: s.minutesAllocationEnabled === false })}
-                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                   s.minutesAllocationEnabled !== false
-                    ? 'border-[#F97316]/50 bg-[#F97316]/10'
-                    : 'border-slate-800 bg-slate-950/65'
+                    ? 'border-[#0E0E0E] bg-[#FACC15]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
                 }`}
               >
                 <div>
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                    <Clock className={`h-4 w-4 ${s.minutesAllocationEnabled !== false ? 'text-[#F97316]' : 'text-slate-500'}`} />
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                    <Clock className={`h-4 w-4${s.minutesAllocationEnabled !== false ? 'text-[#FF4D00]' : 'text-[#52525B]'}`} />
                     Minutes Allocation
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-[#52525B]">
                     ON lets you edit rotation minutes (heavy load &gt;38m adds fatigue). OFF uses balanced auto-rotations.
                   </p>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                    s.minutesAllocationEnabled !== false ? 'bg-[#F97316] text-zinc-950' : 'bg-slate-800 text-slate-400'
+                    s.minutesAllocationEnabled !== false ? 'bg-[#FF4D00] text-white' : 'bg-[#E7E0D0] text-[#52525B]'
                   }`}
                 >
                   {s.minutesAllocationEnabled !== false ? 'ON' : 'OFF'}
@@ -671,24 +671,24 @@ export function LobbyScreen({
               <button
                 disabled={!isHost}
                 onClick={() => onUpdateSettings({ injuriesEnabled: !s.injuriesEnabled })}
-                className={`flex items-start justify-between gap-3 rounded-2xl border p-4 text-left transition ${
+                className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
                   s.injuriesEnabled
-                    ? 'border-rose-500/50 bg-rose-500/12'
-                    : 'border-slate-800 bg-slate-950/65'
+                    ? 'border-[#0E0E0E] bg-[#FEE2E2]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
                 }`}
               >
                 <div>
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-white">
-                    <HeartPulse className={`h-4 w-4 ${s.injuriesEnabled ? 'text-rose-400' : 'text-slate-500'}`} />
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                    <HeartPulse className={`h-4 w-4${s.injuriesEnabled ? 'text-[#B91C1C]' : 'text-[#52525B]'}`} />
                     Injury Simulation
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-[#52525B]">
                     Players can suffer mid-game or series injuries based on durability &amp; heavy minutes (&gt;42m).
                   </p>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                    s.injuriesEnabled ? 'bg-rose-500 text-white' : 'bg-slate-800 text-slate-400'
+                    s.injuriesEnabled ? 'bg-[#DC2626] text-white' : 'bg-[#E7E0D0] text-[#52525B]'
                   }`}
                 >
                   {s.injuriesEnabled ? 'ON' : 'OFF'}
@@ -696,8 +696,8 @@ export function LobbyScreen({
               </button>
 
               {/* Playoff / Finals Series Format */}
-              <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
-                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+              <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
+                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#27272A]">
                   Matchup Format (Finals)
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -711,10 +711,10 @@ export function LobbyScreen({
                       key={opt.val}
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ seriesLength: opt.val })}
-                      className={`rounded-xl border py-2 text-[11px] font-bold transition ${
+                      className={`rounded-none border-2 py-2 text-[11px] font-bold transition ${
                         s.seriesLength === opt.val
-                          ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'
+                          ? 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B] hover:border-[#0E0E0E]'
                       }`}
                     >
                       {opt.label}
@@ -725,18 +725,18 @@ export function LobbyScreen({
 
               {/* Blind Reveal Timing */}
               {isBlindFamily && (
-                <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
-                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+                <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
+                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#27272A]">
                     Blind Reveal Timing
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ blindRevealTiming: 'end' })}
-                      className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
+                      className={`rounded-none border-2 px-2.5 py-2 text-xs font-bold ${
                         s.blindRevealTiming === 'end'
-                          ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       Grand Reveal at End
@@ -744,10 +744,10 @@ export function LobbyScreen({
                     <button
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ blindRevealTiming: 'on-win' })}
-                      className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
+                      className={`rounded-none border-2 px-2.5 py-2 text-xs font-bold ${
                         s.blindRevealTiming === 'on-win'
-                          ? 'border-sky-400 bg-sky-500/15 text-sky-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       Reveal on Win
@@ -758,18 +758,18 @@ export function LobbyScreen({
 
               {/* Auctioneer Mode (Online) */}
               {room.playStyle === 'online' && supportsCustomHost && (
-                <div className="rounded-2xl border border-slate-800 bg-slate-950/65 p-4">
-                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">
+                <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
+                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#27272A]">
                     Auctioneer
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ hostMode: 'auto' })}
-                      className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
+                      className={`rounded-none border-2 px-2.5 py-2 text-xs font-bold ${
                         s.hostMode === 'auto'
-                          ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       Auto (All Play)
@@ -777,10 +777,10 @@ export function LobbyScreen({
                     <button
                       disabled={!isHost}
                       onClick={() => onUpdateSettings({ hostMode: 'custom-host' })}
-                      className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
+                      className={`rounded-none border-2 px-2.5 py-2 text-xs font-bold ${
                         s.hostMode === 'custom-host'
-                          ? 'border-violet-400 bg-violet-500/15 text-violet-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       Human Host + Clues
@@ -796,12 +796,12 @@ export function LobbyScreen({
 
         {/* Right: Managers Panel & Tip Off */}
         <div className="lg:col-span-4">
-          <div className="sticky top-20 rounded-xl border border-zinc-800 bg-[#121419] p-5">
+          <div className="sticky top-20 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold uppercase text-white">
+              <h2 className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
                 Managers ({room.managers.length}/6)
               </h2>
-              <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+              <span className="rounded-full bg-[#E7E0D0] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#27272A]">
                 Min 2 to Start
               </span>
             </div>
@@ -810,16 +810,16 @@ export function LobbyScreen({
               {room.managers.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-950/75 px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3.5 py-2.5"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-none text-sm font-bold ${
                         m.isBot
-                          ? 'bg-sky-500/20 text-sky-300'
+                          ? 'bg-[#FACC15] text-[#0E0E0E]'
                           : m.isHostSeat
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'bg-emerald-500/20 text-emerald-300'
+                          ? 'bg-[#FEF08A] text-[#0E0E0E]'
+                          : 'bg-[#DCFCE7] text-[#15803D]'
                       }`}
                     >
                       {m.isBot ? <Bot className="h-4 w-4" /> : m.isHostSeat ? <Crown className="h-4 w-4" /> : m.name[0]?.toUpperCase()}
@@ -831,17 +831,17 @@ export function LobbyScreen({
                           maxLength={20}
                           value={m.name}
                           onChange={(e) => onRenameManager(m.id, e.target.value)}
-                          className="w-full rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-sm font-bold text-white hover:border-slate-700 focus:border-amber-400 focus:bg-slate-900 focus:outline-none"
+                          className="w-full rounded-none border-2 border-transparent bg-transparent px-1 py-0.5 text-sm font-bold text-[#0E0E0E] hover:border-[#0E0E0E] focus:border-[#FF4D00] focus:bg-[#FAF7F0] focus:outline-none"
                         />
                       ) : (
-                        <div className="truncate text-sm font-bold text-white">
+                        <div className="truncate text-sm font-bold text-[#0E0E0E]">
                           {m.name}{' '}
                           {m.isYou && room.playStyle === 'online' && (
-                            <span className="text-[10px] font-bold uppercase text-amber-400">(You)</span>
+                            <span className="text-[10px] font-bold uppercase text-[#0E0E0E]">(You)</span>
                           )}
                         </div>
                       )}
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                         {m.isBot
                           ? `CPU • ${m.botPersonality}`
                           : m.isHostSeat && s.hostMode === 'custom-host' && room.playStyle === 'online' && supportsCustomHost
@@ -860,7 +860,7 @@ export function LobbyScreen({
                   {isHost && (room.playStyle === 'local' || m.isBot || !m.isHostSeat) && room.managers.length > 1 && (
                     <button
                       onClick={() => onRemoveManager(m.id)}
-                      className="rounded-lg p-1.5 text-slate-500 transition hover:bg-red-500/15 hover:text-red-400"
+                      className="rounded-none p-1.5 text-[#52525B] transition hover:bg-[#FECACA] hover:text-red-400"
                       title="Remove manager"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -886,11 +886,11 @@ export function LobbyScreen({
                   value={newFriend}
                   onChange={(e) => setNewFriend(e.target.value)}
                   placeholder="Add friend name..."
-                  className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-2 text-sm text-[#0E0E0E] placeholder:text-[#71717A] focus:border-emerald-400 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="flex shrink-0 items-center gap-1 rounded-xl bg-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/30"
+                  className="flex shrink-0 items-center gap-1 rounded-none bg-[#DCFCE7] px-3 py-2 text-xs font-bold text-[#15803D] transition hover:bg-[#BBF7D0]"
                 >
                   <UserPlus className="h-4 w-4" /> Add
                 </button>
@@ -901,14 +901,14 @@ export function LobbyScreen({
             {isHost && room.managers.length < 6 && (
               <button
                 onClick={onAddBot}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-sky-500/45 bg-sky-500/10 py-2.5 text-xs font-bold uppercase tracking-wider text-sky-300 transition hover:border-sky-400 hover:bg-sky-500/20"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FACC15] py-2.5 text-xs font-bold uppercase tracking-wider text-[#0E0E0E] transition hover:border-[#0E0E0E] hover:bg-[#FDE047]"
               >
                 <Plus className="h-4 w-4" /> Add CPU Bot GM
               </button>
             )}
 
             {error && (
-              <div className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
+              <div className="mt-3 rounded-none border-2 border-[#0E0E0E] bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-[#B91C1C]">
                 {error}
               </div>
             )}
@@ -918,21 +918,21 @@ export function LobbyScreen({
               <button
                 disabled={!canStart}
                 onClick={onStart}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#F97316] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-none bg-[#FF4D00] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Play className="h-6 w-6 fill-slate-950" />
+                <Play className="h-6 w-6 fill-current" />
                 {s.mode === 'deep-cut-duel' ? 'Tip Off Duel' : 'Tip Off Draft'}
               </button>
             ) : (
-              <div className="mt-5 rounded-2xl border border-slate-700 bg-slate-950/70 p-4 text-center text-sm font-semibold text-slate-300">
+              <div className="mt-5 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4 text-center text-sm font-semibold text-[#27272A]">
                 Waiting for host to start the draft...
               </div>
             )}
 
             {/* Session Leaderboard (persists across rematches!) */}
             {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
-              <div className="mt-5 rounded-2xl border border-amber-500/30 bg-slate-950/75 p-3.5">
-                <div className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+              <div className="mt-5 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
+                <div className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#0E0E0E]">
                   <Trophy className="h-3.5 w-3.5" />
                   Room Leaderboard
                 </div>
@@ -940,13 +940,13 @@ export function LobbyScreen({
                   {room.sessionLeaderboard.map((entry, idx) => (
                     <div
                       key={`${entry.name}-${idx}`}
-                      className="flex items-center justify-between rounded-lg bg-slate-900/90 px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between rounded-none bg-[#FFFFFF] px-2.5 py-1.5 text-xs"
                     >
-                      <span className="flex items-center gap-1.5 font-semibold text-white">
-                        {idx === 0 && <Crown className="h-3 w-3 text-amber-400" />}
+                      <span className="flex items-center gap-1.5 font-semibold text-[#0E0E0E]">
+                        {idx === 0 && <Crown className="h-3 w-3 text-[#0E0E0E]" />}
                         {entry.name}
                       </span>
-                      <span className="font-mono-num text-[11px] font-bold text-amber-300">
+                      <span className="font-mono-num text-[11px] font-bold text-[#0E0E0E]">
                         {entry.titles}W{s.showRatings !== false ? ` • Best ${entry.bestTeamOvr}` : ''}
                       </span>
                     </div>

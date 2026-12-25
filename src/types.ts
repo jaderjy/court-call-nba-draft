@@ -601,7 +601,7 @@ export const MODE_META: Record<
     badge: 'Blind',
     desc: 'Bid on players using wordplay clues. Identities stay hidden until the reveal.',
     inspiration: 'Clue-based bidding',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'open-auction': {
     title: 'Open Auction Draft',
@@ -609,7 +609,7 @@ export const MODE_META: Record<
     badge: 'Auction',
     desc: 'Face-up live bidding with a shared cash budget and optional opponent dumps.',
     inspiration: 'Live face-up bidding',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'team-auction': {
     title: 'Team Spin Auction',
@@ -617,7 +617,7 @@ export const MODE_META: Record<
     badge: 'Wheel',
     desc: 'Spins a random franchise each round. Bid for rights to draft from that team.',
     inspiration: 'Team wheel + bidding',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'draft-class-auction': {
     title: 'Draft Class Auction',
@@ -625,7 +625,7 @@ export const MODE_META: Record<
     badge: 'Wheel',
     desc: 'Spins a draft year each round. Bid for rights to pick from that class.',
     inspiration: 'Draft year + bidding',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'mystery-stats': {
     title: 'Mystery Stat Sheet',
@@ -633,7 +633,7 @@ export const MODE_META: Record<
     badge: 'Stats',
     desc: 'Names redacted. Bid off career PPG, RPG, APG, rings, draft year, and height.',
     inspiration: 'Career stats only',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'sealed-bid': {
     title: 'Secret Sealed-Bid',
@@ -641,7 +641,7 @@ export const MODE_META: Record<
     badge: 'Auction',
     desc: 'Everyone submits one hidden bid at once. Highest offer takes the player.',
     inspiration: 'Simultaneous bids',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'salary-cap': {
     title: '$15 Salary Cap',
@@ -649,7 +649,7 @@ export const MODE_META: Record<
     badge: 'Cap',
     desc: 'Build a balanced squad from $5 to $1 rows without going over the cap.',
     inspiration: 'Tiered board',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'random-team-snake': {
     title: 'Random Team Snake',
@@ -657,7 +657,7 @@ export const MODE_META: Record<
     badge: 'Wheel',
     desc: 'Spin a team on your clock and draft from it. Snake order with one re-spin.',
     inspiration: 'Snake order',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'deep-cut-duel': {
     title: 'Deep Cut Duel',
@@ -665,7 +665,7 @@ export const MODE_META: Record<
     badge: 'Trivia',
     desc: 'Race 2–6 players on 7 open-recall prompts. Deeper cuts score higher.',
     inspiration: '5,200+ players',
-    accent: 'border-zinc-800 bg-[#121419] hover:border-orange-500/60',
+    accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
 };
 

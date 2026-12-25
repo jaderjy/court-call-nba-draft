@@ -465,6 +465,14 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
+  socket.on('room:instantRematch', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.instantRematch(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
   socket.on('disconnect', () => {
     socketRoomMap.delete(socket.id);
     roomManager.handleDisconnect(socket.id);

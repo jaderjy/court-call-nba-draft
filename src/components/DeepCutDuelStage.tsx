@@ -30,15 +30,16 @@ interface DeepCutDuelStageProps {
   onSkip: (managerId: string) => Promise<void>;
   onNextRound: () => Promise<void>;
   onRematch: () => Promise<void>;
+  onReturnToLobby: () => Promise<void>;
   onLeave: () => void;
 }
 
 function toneClass(tone: string) {
-  if (tone === 'violet') return 'border-orange-400/60 bg-orange-500/15 text-orange-200';
-  if (tone === 'emerald') return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200';
-  if (tone === 'sky') return 'border-zinc-600 bg-zinc-800/80 text-zinc-200';
-  if (tone === 'amber') return 'border-amber-500/50 bg-amber-500/10 text-amber-200';
-  return 'border-rose-500/50 bg-rose-500/10 text-rose-200';
+  if (tone === 'violet') return 'border-[#0E0E0E] bg-[#FF4D00] text-white';
+  if (tone === 'emerald') return 'border-[#0E0E0E] bg-[#16A34A] text-white';
+  if (tone === 'sky') return 'border-[#0E0E0E] bg-[#0E0E0E] text-[#F2EDE2]';
+  if (tone === 'amber') return 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]';
+  return 'border-[#0E0E0E] bg-[#DC2626] text-white';
 }
 
 export function DeepCutDuelStage({
@@ -47,6 +48,7 @@ export function DeepCutDuelStage({
   onSkip,
   onNextRound,
   onRematch,
+  onReturnToLobby,
   onLeave,
 }: DeepCutDuelStageProps) {
   const dc = room.deepCut;
@@ -117,33 +119,33 @@ export function DeepCutDuelStage({
   };
 
   const rankColor = (rank: number) => {
-    if (rank === 1) return 'text-amber-400';
+    if (rank === 1) return 'text-[#FF4D00]';
     if (rank === 2) return 'text-zinc-200';
     if (rank === 3) return 'text-orange-400';
-    return 'text-zinc-500';
+    return 'text-[#52525B]';
   };
 
   const renderEntryCard = (entry: DeepCutDuelRoundEntry) => (
     <div
       key={`${entry.managerId}-${entry.roundIdx ?? dc.roundIdx}`}
-      className={`rounded-lg border p-3.5 ${toneClass(entry.rarityTone)}`}
+      className={`rounded-none border-2 p-3.5${toneClass(entry.rarityTone)}`}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-          {entry.isBot && <Bot className="h-3.5 w-3.5 text-zinc-400" />}
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0E0E0E]">
+          {entry.isBot && <Bot className="h-3.5 w-3.5 text-[#52525B]" />}
           <span>{entry.managerName}</span>
           {entry.duplicatePick && (
-            <span className="rounded bg-[#F97316] px-1.5 py-0.5 text-[9px] font-bold uppercase text-zinc-950">
+            <span className="rounded bg-[#FF4D00] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
               Same pick
             </span>
           )}
           {entry.autocorrected && entry.player && (
-            <span className="rounded bg-black/40 px-1.5 py-0.5 text-[10px]">
+            <span className="rounded bg-[#0E0E0E]/10 px-1.5 py-0.5 text-[10px]">
               autocorrected
             </span>
           )}
         </div>
-        <span className="font-mono-num text-base font-bold text-white">
+        <span className="font-mono-num text-base font-bold text-[#0E0E0E]">
           {entry.valid ? `+${entry.points}` : '0'} <span className="text-[10px] font-normal opacity-75">pts</span>
         </span>
       </div>
@@ -151,7 +153,7 @@ export function DeepCutDuelStage({
       <div className="flex items-center gap-3">
         {entry.player && <PlayerAvatar player={entry.player as any} size="sm" />}
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-xl font-bold uppercase text-white">
+          <div className="truncate font-display text-xl font-bold uppercase text-[#0E0E0E]">
             {entry.player ? entry.player.name : 'No answer'}
           </div>
           <div className="text-[11px] opacity-85">
@@ -168,16 +170,16 @@ export function DeepCutDuelStage({
     <main className="min-h-[calc(100vh-56px)] px-4 pb-16 pt-5">
       <div className="mx-auto max-w-4xl space-y-4">
         {/* Live Scoreboard Strip */}
-        <div className="rounded-xl border border-zinc-800 bg-[#121419] p-4">
+        <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 shadow-[4px_4px_0_#0E0E0E]">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              <Swords className="h-3.5 w-3.5 text-[#F97316]" />
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+              <Swords className="h-3.5 w-3.5 text-[#FF4D00]" />
               Deep Cut Duel • Round {Math.min(dc.roundIdx + 1, dc.totalRounds)} of {dc.totalRounds}
             </div>
             {dc.status !== 'finished' && (
               <span
                 className={`flex items-center gap-1 font-mono-num text-sm font-bold ${
-                  dc.timeLeft <= 5 ? 'text-rose-400' : 'text-zinc-200'
+                  dc.timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'
                 }`}
               >
                 <Timer className="h-3.5 w-3.5" /> {dc.timeLeft}s
@@ -189,34 +191,34 @@ export function DeepCutDuelStage({
             {sortedLive.map((p, idx) => (
               <div
                 key={p.id}
-                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                className={`flex items-center justify-between gap-2 rounded-none border-2 px-3 py-2 text-xs ${
                   p.isYou && !isLocal
-                    ? 'border-[#F97316]/60 bg-orange-500/10'
-                    : 'border-zinc-800 bg-[#0D0F13]'
+                    ? 'border-[#0E0E0E] bg-[#FFEDD5]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className={`font-mono-num text-xs font-bold ${rankColor(idx + 1)}`}>
+                  <span className={`font-mono-num text-xs font-bold${rankColor(idx + 1)}`}>
                     {idx === 0 && p.totalPoints > 0 ? <Crown className="h-3.5 w-3.5" /> : idx + 1}
                   </span>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1 truncate font-semibold text-white">
-                      {p.isBot && <Bot className="h-3 w-3 shrink-0 text-zinc-500" />}
+                    <div className="flex items-center gap-1 truncate font-semibold text-[#0E0E0E]">
+                      {p.isBot && <Bot className="h-3 w-3 shrink-0 text-[#52525B]" />}
                       <span className="truncate">{p.name}</span>
                       {p.isYou && !isLocal && (
-                        <span className="text-[10px] font-medium text-[#F97316]">(you)</span>
+                        <span className="text-[10px] font-medium text-[#FF4D00]">(you)</span>
                       )}
                     </div>
-                    <div className="text-[10px] text-zinc-500">
+                    <div className="text-[10px] text-[#52525B]">
                       {p.hits}/{dc.status === 'finished' ? dc.totalRounds : dc.roundIdx + (dc.status === 'round-reveal' ? 1 : 0)} hit • {p.comboOddsText}
                     </div>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <div className="font-mono-num text-sm font-bold text-white">{p.totalPoints}</div>
+                  <div className="font-mono-num text-sm font-bold text-[#0E0E0E]">{p.totalPoints}</div>
                   {dc.status === 'playing' && (
-                    <div className={`text-[10px] font-medium ${p.locked ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                    <div className={`text-[10px] font-medium${p.locked ? 'text-[#15803D]' : 'text-[#52525B]'}`}>
                       {p.locked ? 'Locked' : 'Typing'}
                     </div>
                   )}
@@ -236,16 +238,16 @@ export function DeepCutDuelStage({
             return (
               <div
                 key={idx}
-                className={`rounded-lg border py-1.5 text-center font-mono-num text-[11px] font-bold ${
+                className={`rounded-none border-2 py-1.5 text-center font-mono-num text-[11px] font-bold ${
                   isCurr
-                    ? 'border-[#F97316] bg-orange-500/10 text-[#F97316]'
+                    ? 'border-[#0E0E0E] bg-[#FFEDD5] text-[#FF4D00]'
                     : done && myHist
                     ? myHist.valid
                       ? toneClass(myHist.rarityTone)
-                      : 'border-rose-500/50 bg-rose-500/10 text-rose-300'
+                      : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
                     : done
-                    ? 'border-zinc-700 bg-zinc-800 text-zinc-400'
-                    : 'border-zinc-800 bg-[#0D0F13] text-zinc-600'
+                    ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#52525B]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
                 }`}
               >
                 {done && myHist ? (myHist.valid ? `+${myHist.points}` : '✕') : `${idx + 1}`}
@@ -256,37 +258,37 @@ export function DeepCutDuelStage({
 
         {/* PLAYING */}
         {dc.status === 'playing' && dc.currentPrompt && (
-          <div className="rounded-xl border border-zinc-800 bg-[#121419] p-5 sm:p-6">
-            <div className="mb-4 h-1 w-full overflow-hidden rounded-full bg-zinc-800">
+          <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 sm:p-6 shadow-[4px_4px_0_#0E0E0E]">
+            <div className="mb-4 h-1 w-full overflow-hidden rounded-full bg-[#E7E0D0]">
               <div
                 className={`h-full transition-all duration-700 ease-linear ${
-                  dc.timeLeft <= 5 ? 'bg-rose-500' : 'bg-[#F97316]'
+                  dc.timeLeft <= 5 ? 'bg-[#DC2626]' : 'bg-[#FF4D00]'
                 }`}
                 style={{ width: `${Math.max(0, (dc.timeLeft / Math.max(1, dc.maxTime)) * 100)}%` }}
               />
             </div>
 
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#52525B]">
               <span>
                 {dc.roundIdx + 1} / {dc.totalRounds} • {dc.currentPrompt.badge}
               </span>
               {activePlayer && !activePlayer.locked && (
-                <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300">
+                <span className="rounded-none bg-[#E7E0D0] px-2 py-0.5 text-[11px] text-[#27272A]">
                   {activePlayer.triesLeft} {activePlayer.triesLeft === 1 ? 'try' : 'tries'} left
                 </span>
               )}
             </div>
 
             <div className="text-center">
-              <h2 className="font-display text-3xl font-bold uppercase text-white sm:text-5xl">
+              <h2 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-5xl">
                 {dc.currentPrompt.title}
               </h2>
-              <p className="mt-1.5 text-sm text-zinc-400">{dc.currentPrompt.subtitle}</p>
+              <p className="mt-1.5 text-sm text-[#52525B]">{dc.currentPrompt.subtitle}</p>
             </div>
 
             {isLocal && unlockedLocalHumans.length > 0 && (
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                <span className="text-xs text-zinc-500">Turn:</span>
+                <span className="text-xs text-[#52525B]">Turn:</span>
                 {dc.players.filter((p) => !p.isBot).map((p) => (
                   <button
                     key={p.id}
@@ -298,12 +300,12 @@ export function DeepCutDuelStage({
                       setFeedback(null);
                       inputRef.current?.focus();
                     }}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-none border-2 px-3 py-1.5 text-xs font-semibold transition ${
                       p.locked
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 opacity-70'
+                        ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D] opacity-70'
                         : activePlayer?.id === p.id
-                        ? 'border-[#F97316] bg-[#F97316] text-zinc-950'
-                        : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-zinc-500'
+                        ? 'border-[#0E0E0E] bg-[#FF4D00] text-white'
+                        : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E] hover:border-[#0E0E0E]'
                     }`}
                   >
                     {p.name}
@@ -316,7 +318,7 @@ export function DeepCutDuelStage({
               <form onSubmit={handleSubmit} className="mt-6 space-y-2.5">
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-zinc-500" />
+                    <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-[#52525B]" />
                     <input
                       ref={inputRef}
                       type="text"
@@ -330,13 +332,13 @@ export function DeepCutDuelStage({
                           ? `${activePlayer.name}: player name`
                           : 'Player name (hidden until reveal)'
                       }
-                      className="w-full rounded-lg border border-zinc-700 bg-[#0D0F13] py-3 pl-10 pr-4 text-sm font-medium text-white placeholder:text-zinc-600 focus:border-[#F97316] focus:outline-none"
+                      className="w-full rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] py-3 pl-10 pr-4 text-sm font-medium text-[#0E0E0E] placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={!query.trim() || submitting}
-                    className="rounded-lg bg-[#F97316] px-6 font-display text-lg font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-orange-400 disabled:opacity-35"
+                    className="rounded-none bg-[#FF4D00] px-6 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:opacity-35"
                   >
                     Lock
                   </button>
@@ -344,10 +346,10 @@ export function DeepCutDuelStage({
 
                 {feedback && (
                   <div
-                    className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
+                    className={`flex items-start gap-2 rounded-none border-2 px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
                       feedback.tone === 'red'
-                        ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
-                        : 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                        ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                        : 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
                     }`}
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -357,14 +359,14 @@ export function DeepCutDuelStage({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-zinc-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#52525B]">
                   <span className="inline-flex items-center gap-1">
                     <Lock className="h-3 w-3" /> Hidden until everyone locks or time runs out.
                   </span>
                   <button
                     type="button"
                     onClick={() => onSkip(activePlayer.id)}
-                    className="font-medium text-zinc-400 hover:text-zinc-200"
+                    className="font-medium text-[#52525B] hover:text-[#0E0E0E]"
                   >
                     Skip
                   </button>
@@ -373,8 +375,8 @@ export function DeepCutDuelStage({
             ) : (
               <div className="mt-6 space-y-3">
                 {activePlayer?.myRoundResult && !isLocal && renderEntryCard(activePlayer.myRoundResult)}
-                <div className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 bg-[#0D0F13] py-4 text-xs font-medium text-zinc-400">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <div className="flex items-center justify-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] py-4 text-xs font-medium text-[#52525B]">
+                  <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
                   Waiting ({dc.players.filter((p) => p.locked).length}/{dc.players.length} locked)
                 </div>
               </div>
@@ -384,12 +386,12 @@ export function DeepCutDuelStage({
 
         {/* ROUND REVEAL */}
         {dc.status === 'round-reveal' && dc.lastRoundReveal && (
-          <div className="space-y-4 rounded-xl border border-zinc-800 bg-[#121419] p-5 sm:p-6 animate-slide-up">
+          <div className="space-y-4 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 sm:p-6 animate-slide-up shadow-[4px_4px_0_#0E0E0E]">
             <div className="text-center">
-              <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                 Round {dc.lastRoundReveal.roundIdx + 1} reveal
               </div>
-              <h2 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">
+              <h2 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
                 {dc.lastRoundReveal.prompt.title}
               </h2>
             </div>
@@ -399,14 +401,14 @@ export function DeepCutDuelStage({
             </div>
 
             {dc.lastRoundReveal.bestDeepCut && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#0D0F13] px-3.5 py-2 text-xs">
-                <span className="text-zinc-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3.5 py-2 text-xs">
+                <span className="text-[#52525B]">
                   Rarer option:{' '}
-                  <strong className="text-zinc-100">{dc.lastRoundReveal.bestDeepCut.name}</strong>{' '}
+                  <strong className="text-[#0E0E0E]">{dc.lastRoundReveal.bestDeepCut.name}</strong>{' '}
                   ({dc.lastRoundReveal.bestDeepCut.team}, {dc.lastRoundReveal.bestDeepCut.pos}
                   {dc.lastRoundReveal.bestDeepCut.years ? `, ${dc.lastRoundReveal.bestDeepCut.years}` : ''})
                 </span>
-                <span className="font-mono-num font-semibold text-zinc-200">
+                <span className="font-mono-num font-semibold text-[#0E0E0E]">
                   {dc.lastRoundReveal.bestDeepCut.points} pts ({dc.lastRoundReveal.bestDeepCut.multiplier}x)
                 </span>
               </div>
@@ -415,7 +417,7 @@ export function DeepCutDuelStage({
             <button
               type="button"
               onClick={onNextRound}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#F97316] py-3 font-display text-lg font-bold uppercase tracking-wide text-zinc-950 transition hover:bg-orange-400"
+              className="flex w-full items-center justify-center gap-2 rounded-none bg-[#FF4D00] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
             >
               {dc.roundIdx + 1 >= dc.totalRounds
                 ? `Final standings (${dc.timeLeft}s)`
@@ -427,16 +429,16 @@ export function DeepCutDuelStage({
 
         {/* FINISHED */}
         {dc.status === 'finished' && (
-          <div className="space-y-5 rounded-xl border border-zinc-800 bg-[#121419] p-6 animate-slide-up">
+          <div className="space-y-5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-6 animate-slide-up shadow-[4px_4px_0_#0E0E0E]">
             {dc.standings[0] && (
               <div className="text-center">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                   Winner
                 </div>
-                <h2 className="font-display text-4xl font-bold uppercase text-white sm:text-5xl">
+                <h2 className="font-display text-4xl font-bold uppercase text-[#0E0E0E] sm:text-5xl">
                   {dc.standings[0].name}
                 </h2>
-                <p className="mt-1 font-mono-num text-xs text-zinc-400">
+                <p className="mt-1 font-mono-num text-xs text-[#52525B]">
                   {dc.standings[0].totalPoints} / 700 pts • {dc.standings[0].hits}/7 hit • {dc.standings[0].comboOddsText}
                 </p>
               </div>
@@ -446,42 +448,42 @@ export function DeepCutDuelStage({
               {dc.standings.map((st) => (
                 <div
                   key={st.managerId}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm ${
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-none border-2 px-4 py-3 text-sm ${
                     st.rank === 1
-                      ? 'border-[#F97316]/50 bg-orange-500/10'
-                      : 'border-zinc-800 bg-[#0D0F13]'
+                      ? 'border-[#0E0E0E] bg-[#FFEDD5]'
+                      : 'border-[#0E0E0E] bg-[#FAF7F0]'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className={`font-mono-num text-sm font-bold ${rankColor(st.rank)}`}>
+                    <span className={`font-mono-num text-sm font-bold${rankColor(st.rank)}`}>
                       {st.rank}
                     </span>
                     <div>
-                      <div className="flex items-center gap-1.5 font-semibold text-white">
-                        {st.isBot && <Bot className="h-3.5 w-3.5 text-zinc-500" />}
+                      <div className="flex items-center gap-1.5 font-semibold text-[#0E0E0E]">
+                        {st.isBot && <Bot className="h-3.5 w-3.5 text-[#52525B]" />}
                         {st.name}
                       </div>
-                      <div className="text-[11px] text-zinc-500">
+                      <div className="text-[11px] text-[#52525B]">
                         {st.hits}/7 hit • {st.comboOddsText}
                       </div>
                     </div>
                   </div>
-                  <div className="font-mono-num text-xl font-bold text-white">
-                    {st.totalPoints} <span className="text-xs font-normal text-zinc-500">pts</span>
+                  <div className="font-mono-num text-xl font-bold text-[#0E0E0E]">
+                    {st.totalPoints} <span className="text-xs font-normal text-[#52525B]">pts</span>
                   </div>
                 </div>
               ))}
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                <Trophy className="h-3.5 w-3.5 text-[#F97316]" /> Breakdown
+              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+                <Trophy className="h-3.5 w-3.5 text-[#FF4D00]" /> Breakdown
               </div>
               {Array.from({ length: dc.totalRounds }).map((_, rIdx) => {
                 const title = dc.standings[0]?.history?.[rIdx]?.promptTitle || `Prompt ${rIdx + 1}`;
                 return (
-                  <div key={rIdx} className="rounded-lg border border-zinc-800 bg-[#0D0F13] p-3">
-                    <div className="mb-1.5 text-xs font-semibold text-zinc-300">
+                  <div key={rIdx} className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
+                    <div className="mb-1.5 text-xs font-semibold text-[#27272A]">
                       {rIdx + 1}. {title}
                     </div>
                     <div className="grid gap-1.5 sm:grid-cols-2">
@@ -490,15 +492,15 @@ export function DeepCutDuelStage({
                         return (
                           <div
                             key={`${st.managerId}-${rIdx}`}
-                            className="flex items-center justify-between rounded-md bg-[#121419] px-2.5 py-1.5 text-xs"
+                            className="flex items-center justify-between rounded-none bg-[#FFFFFF] px-2.5 py-1.5 text-xs"
                           >
-                            <span className="truncate text-zinc-300">
-                              <strong className="text-white">{st.name}:</strong>{' '}
+                            <span className="truncate text-[#27272A]">
+                              <strong className="text-[#0E0E0E]">{st.name}:</strong>{' '}
                               {h?.valid && h.player ? `${h.player.name} (${h.multiplier}x)` : 'Missed'}
                             </span>
                             <span
                               className={`ml-2 shrink-0 rounded px-1.5 py-0.5 font-mono-num text-[10px] font-bold ${
-                                h?.valid ? toneClass(h.rarityTone) : 'bg-rose-500/10 text-rose-300'
+                                h?.valid ? toneClass(h.rarityTone) : 'bg-[#FEE2E2] text-[#B91C1C]'
                               }`}
                             >
                               {h?.valid ? `+${h.points}` : '0'}
@@ -514,18 +516,27 @@ export function DeepCutDuelStage({
 
             <div className="flex flex-wrap gap-2 pt-1">
               {room.isHost && (
-                <button
-                  type="button"
-                  onClick={onRematch}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#F97316] px-5 py-3 font-display text-lg font-bold uppercase tracking-wide text-zinc-950 hover:bg-orange-400"
-                >
-                  <RotateCcw className="h-4 w-4" /> Rematch
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={onRematch}
+                    className="zine-btn flex flex-1 items-center justify-center gap-2 bg-[#FF4D00] px-5 py-3 font-display text-lg uppercase text-white"
+                  >
+                    <RotateCcw className="h-4 w-4" /> Rematch
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onReturnToLobby}
+                    className="zine-btn bg-[#FACC15] px-5 py-3 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+                  >
+                    Return to Lobby
+                  </button>
+                </>
               )}
               <button
                 type="button"
                 onClick={onLeave}
-                className="rounded-lg border border-zinc-700 bg-zinc-900 px-6 py-3 text-xs font-semibold text-zinc-300 hover:text-white"
+                className="zine-btn bg-[#0E0E0E] px-6 py-3 font-mono-num text-xs font-bold uppercase text-[#F2EDE2]"
               >
                 Exit
               </button>

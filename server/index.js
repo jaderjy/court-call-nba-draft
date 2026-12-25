@@ -57,21 +57,43 @@ const io = new Server(httpServer, {
   },
 });
 
-const roomManager = new RoomManager((room) => {
-  // Broadcast individually sanitized snapshots per connected socket so blind clues never leak!
-  const socketsInRoom = io.sockets.adapter.rooms.get(room.code);
-  if (!socketsInRoom) return;
-  for (const sid of socketsInRoom) {
-    const sock = io.sockets.sockets.get(sid);
-    if (sock) {
-      sock.emit('room:state', withPublicMeta(roomManager.getPublicRoomState(room, sid)));
-    }
-  }
-});
-
-// Track socket -> active room code
 const socketRoomMap = new Map();
 const leaderboardStore = new LeaderboardStore();
+const quickQueue = new Map(); // mode -> [{ socketId, name, joinedAt }]
+
+function pruneQuickQueue() {
+  for (const [mode, list] of quickQueue.entries()) {
+    const alive = list.filter((item) => io.sockets.sockets.has(item.socketId) && !socketRoomMap.has(item.socketId));
+    if (alive.length === 0) quickQueue.delete(mode);
+    else quickQueue.set(mode, alive);
+  }
+}
+
+function removeFromQuickQueue(socketId) {
+  for (const [mode, list] of quickQueue.entries()) {
+    const filtered = list.filter((item) => item.socketId !== socketId);
+    if (filtered.length === 0) quickQueue.delete(mode);
+    else quickQueue.set(mode, filtered);
+  }
+}
+
+const roomManager = new RoomManager(
+  (room) => {
+    // Broadcast individually sanitized snapshots per connected socket so blind clues never leak!
+    const socketsInRoom = io.sockets.adapter.rooms.get(room.code);
+    if (!socketsInRoom) return;
+    for (const sid of socketsInRoom) {
+      const sock = io.sockets.sockets.get(sid);
+      if (sock) {
+        sock.emit('room:state', withPublicMeta(roomManager.getPublicRoomState(room, sid)));
+      }
+    }
+  },
+  {
+    onLeagueRecord: (leagueCode, entries) => leaderboardStore.recordLeagueMatch(leagueCode, entries),
+    onLeagueFetch: (leagueCode) => leaderboardStore.getLeagueStandings(leagueCode),
+  }
+);
 
 function replyErr(cb, error) {
   if (typeof cb === 'function') cb({ ok: false, error });
@@ -94,6 +116,18 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/teams', (_req, res) => {
   res.json({ teams: NBA_TEAMS });
+});
+
+app.get('/api/league/:code', async (req, res) => {
+  try {
+    const code = String(req.params.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    if (!code) return res.status(400).json({ ok: false, error: 'Invalid league code.' });
+    const standings = await leaderboardStore.getLeagueStandings(code);
+    res.json({ ok: true, leagueCode: code, standings });
+  } catch (err) {
+    console.error('GET /api/league error:', err?.message || err);
+    res.status(500).json({ ok: false, error: 'League error.' });
+  }
 });
 
 app.get('/api/leaderboard/:mode', async (req, res) => {
@@ -320,6 +354,95 @@ io.on('connection', (socket) => {
     replyOk(cb, res);
   });
 
+  socket.on('prep:proposeTrade', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.proposeTrade(room, socket.id, payload);
+    if (res.error && !res.ok) return replyErr(cb, res.error);
+    replyOk(cb, res);
+  });
+
+  socket.on('prep:respondTrade', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.respondTrade(room, socket.id, payload);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, res);
+  });
+
+  socket.on('team:setGameplan', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.setGameplan(room, socket.id, payload);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, res);
+  });
+
+  socket.on('queue:join', ({ name, mode } = {}, cb) => {
+    pruneQuickQueue();
+    removeFromQuickQueue(socket.id);
+    if (socketRoomMap.has(socket.id)) {
+      return replyErr(cb, 'Leave your current room before queueing.');
+    }
+    const queueMode = mode === 'blind-clue' ? 'blind-clue' : 'open-auction';
+    const cleanName = String(name || 'Hooper').trim().slice(0, 20) || 'Hooper';
+    const list = quickQueue.get(queueMode) || [];
+
+    if (list.length > 0) {
+      const opp = list.shift();
+      if (list.length === 0) quickQueue.delete(queueMode);
+      else quickQueue.set(queueMode, list);
+      const oppSock = io.sockets.sockets.get(opp.socketId);
+      if (oppSock && !socketRoomMap.has(opp.socketId)) {
+        try {
+          const room = roomManager.createRoom({
+            hostSocketId: opp.socketId,
+            hostName: opp.name,
+            playStyle: 'online',
+            initialSettings: { mode: queueMode, rosterSize: 5, startingBudget: 20, shotClockSeconds: 18 },
+          });
+          const joinRes = roomManager.joinRoom({
+            code: room.code,
+            socketId: socket.id,
+            name: cleanName,
+          });
+          oppSock.join(room.code);
+          socket.join(room.code);
+          socketRoomMap.set(opp.socketId, room.code);
+          socketRoomMap.set(socket.id, room.code);
+          roomManager.startDraft(room, opp.socketId);
+
+          const oppState = withPublicMeta(roomManager.getPublicRoomState(room, opp.socketId));
+          const myState = withPublicMeta(roomManager.getPublicRoomState(room, socket.id));
+          oppSock.emit('queue:matched', {
+            code: room.code,
+            state: oppState,
+            clientToken: room.managers[0]?.clientToken || null,
+          });
+          socket.emit('queue:matched', {
+            code: room.code,
+            state: myState,
+            clientToken: joinRes.manager?.clientToken || null,
+          });
+          replyOk(cb, { matched: true, code: room.code, state: myState });
+          return;
+        } catch (err) {
+          return replyErr(cb, err?.message || 'Could not start match.');
+        }
+      }
+    }
+
+    const updated = quickQueue.get(queueMode) || [];
+    updated.push({ socketId: socket.id, name: cleanName, joinedAt: Date.now() });
+    quickQueue.set(queueMode, updated);
+    replyOk(cb, { queued: true, mode: queueMode, waitingCount: updated.length });
+  });
+
+  socket.on('queue:leave', (_payload, cb) => {
+    removeFromQuickQueue(socket.id);
+    replyOk(cb, { left: true });
+  });
+
   socket.on('auction:bonusClue', (_payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
@@ -511,6 +634,7 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     socketRoomMap.delete(socket.id);
     reactionRateMap.delete(socket.id);
+    removeFromQuickQueue(socket.id);
     roomManager.handleDisconnect(socket.id);
   });
 });

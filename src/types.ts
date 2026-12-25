@@ -51,6 +51,32 @@ export interface PlayerRatings {
   clutch: number;
 }
 
+export type GameplanId = 'balanced' | 'pace-and-space' | 'lockdown' | 'paint-bully' | 'feed-star';
+
+export interface PendingTrade {
+  id: string;
+  fromManagerId: string;
+  fromManagerName: string;
+  fromSlotIndex: number;
+  fromPlayerName: string;
+  fromSlotType: string;
+  toManagerId: string;
+  toManagerName: string;
+  toSlotIndex: number;
+  toPlayerName: string;
+  toSlotType: string;
+  createdAt: number;
+}
+
+export interface LeagueStandingEntry {
+  playerKey: string;
+  name: string;
+  titles: number;
+  draftsPlayed: number;
+  bestOvr: number;
+  updatedAt?: number;
+}
+
 export interface PublicPlayer {
   id: string;
   isHidden?: boolean;
@@ -70,6 +96,7 @@ export interface PublicPlayer {
   tier?: 'S' | 'A' | 'B' | 'C';
   statsSeason?: string;
   injuryRisk?: number;
+  archetype?: string;
   stats?: PlayerStats;
   ratings?: PlayerRatings;
   clues?: string[];
@@ -159,6 +186,7 @@ export interface ManagerState {
   hasSubmittedSealed: boolean;
   hasLockedCap: boolean;
   prepReady?: boolean;
+  gameplan?: GameplanId;
   roster: RosterSlot[];
   metrics: TeamMetrics | null;
 }
@@ -182,6 +210,7 @@ export interface RoomSettings {
   seriesLength: SeriesLength;
   blindRevealTiming: BlindRevealTiming;
   hostMode: HostMode;
+  leagueCode?: string;
 }
 
 export interface BidEvent {
@@ -579,6 +608,8 @@ export interface RoomState {
   salaryCap: SalaryCapState | null;
   deepCut?: DeepCutDuelState | null;
   sessionLeaderboard: SessionLeaderEntry[];
+  leagueStandings?: LeagueStandingEntry[];
+  pendingTrades?: PendingTrade[];
   feed: FeedItem[];
   lastSoldBanner: LastSoldBanner | null;
   revealRemaining: number;

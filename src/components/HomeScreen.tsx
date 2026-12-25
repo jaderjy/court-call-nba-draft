@@ -21,6 +21,9 @@ interface HomeScreenProps {
   onCreateOnline: (name: string, defaultMode?: DraftMode) => Promise<void>;
   onCreateLocal: (name: string, defaultMode?: DraftMode) => Promise<void>;
   onJoinRoom: (code: string, name: string) => Promise<void>;
+  onFindMatch: (name: string, mode: 'open-auction' | 'blind-clue') => void;
+  onCancelMatch: () => void;
+  quickMatchMode: 'open-auction' | 'blind-clue' | null;
   onOpenDeepCut: () => void;
   onOpenDailyCap: () => void;
   error: string | null;
@@ -58,6 +61,9 @@ export function HomeScreen({
   onCreateOnline,
   onCreateLocal,
   onJoinRoom,
+  onFindMatch,
+  onCancelMatch,
+  quickMatchMode,
   onOpenDeepCut,
   onOpenDailyCap,
   error,
@@ -65,6 +71,7 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const [name, setName] = useState(() => localStorage.getItem('cc_name') || '');
   const [joinCode, setJoinCode] = useState('');
+  const [qmPick, setQmPick] = useState<'open-auction' | 'blind-clue'>('open-auction');
   const [deepCutMeta, setDeepCutMeta] = useState({ streak: 0, doneToday: false });
   const [dailyCapMeta, setDailyCapMeta] = useState({ streak: 0, doneToday: false });
 
@@ -209,6 +216,49 @@ export function HomeScreen({
                   Join Room →
                 </button>
               </form>
+
+              {/* 1v1 Public Quick-Match Queue */}
+              <div className="mt-4 flex flex-col gap-2 border-t-2 border-[#0E0E0E] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+                    Quick 1v1:
+                  </span>
+                  {(['open-auction', 'blind-clue'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      disabled={Boolean(quickMatchMode)}
+                      onClick={() => setQmPick(m)}
+                      className={`border-2 border-[#0E0E0E] px-2 py-1 font-mono-num text-[10px] font-bold uppercase transition ${
+                        qmPick === m
+                          ? 'bg-[#0E0E0E] text-[#FACC15]'
+                          : 'bg-[#FAF7F0] text-[#0E0E0E] hover:bg-[#FACC15]'
+                      } disabled:opacity-50`}
+                    >
+                      {m === 'open-auction' ? 'Open' : 'Blind'}
+                    </button>
+                  ))}
+                </div>
+                {quickMatchMode ? (
+                  <button
+                    type="button"
+                    onClick={onCancelMatch}
+                    className="zine-btn inline-flex items-center justify-center gap-2 bg-[#FACC15] px-4 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-[#FF4D00] animate-pulse" />
+                    Searching {quickMatchMode === 'open-auction' ? 'Open' : 'Blind'}... Cancel
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onFindMatch(displayName, qmPick)}
+                    className="zine-btn inline-flex items-center justify-center gap-1.5 bg-[#16A34A] px-4 py-2 font-mono-num text-xs font-bold uppercase text-white disabled:opacity-60"
+                  >
+                    <Swords className="h-3.5 w-3.5" /> Find 1v1 Match
+                  </button>
+                )}
+              </div>
 
               {error && (
                 <div className="mt-3 border-2 border-[#0E0E0E] bg-[#DC2626] px-3 py-2 text-xs font-bold text-white">

@@ -1,15 +1,25 @@
 import { useState, useEffect } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Bot,
   Check,
   Clock,
   HeartPulse,
   Play,
   Wand2,
+  X,
 } from 'lucide-react';
-import { ManagerState, RoomState } from '../types';
+import { GameplanId, ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
+
+const GAMEPLAN_OPTIONS: { id: GameplanId; label: string; tip: string }[] = [
+  { id: 'balanced', label: 'Balanced', tip: 'Standard tempo & defense' },
+  { id: 'pace-and-space', label: 'Pace & 3s', tip: '+Offense, -Rebounding' },
+  { id: 'lockdown', label: 'Lockdown', tip: '+Defense, -Offense' },
+  { id: 'paint-bully', label: 'Paint', tip: '+Rebounding & grit' },
+  { id: 'feed-star', label: 'Feed Star', tip: '+Clutch, -Defense' },
+];
 
 interface PrepScreenProps {
   room: RoomState;
@@ -17,6 +27,14 @@ interface PrepScreenProps {
   onAutoOptimize: (managerId: string) => void;
   onSetMinutes: (managerId: string, minutesBySlot: number[]) => void;
   onToggleReady: (managerId: string) => void;
+  onSetGameplan: (managerId: string, gameplan: GameplanId) => void;
+  onProposeTrade: (payload: {
+    fromManagerId: string;
+    fromSlotIndex: number;
+    toManagerId: string;
+    toSlotIndex: number;
+  }) => void;
+  onRespondTrade: (tradeId: string, accept: boolean) => void;
 }
 
 function getRiskBadge(risk?: number) {
@@ -41,6 +59,9 @@ export function PrepScreen({
   onAutoOptimize,
   onSetMinutes,
   onToggleReady,
+  onSetGameplan,
+  onProposeTrade,
+  onRespondTrade,
 }: PrepScreenProps) {
   const drafters = room.managers.filter((m) => !m.isHostOnly);
   const showRatings = room.settings.showRatings !== false;
@@ -50,6 +71,17 @@ export function PrepScreen({
   const [selected, setSelected] = useState<{ managerId: string; slotIndex: number } | null>(null);
   const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
   const [dirtyMinutes, setDirtyMinutes] = useState<Record<string, boolean>>({});
+  const [tradeOpen, setTradeOpen] = useState(false);
+  const defaultMyMgr =
+    room.playStyle === 'online'
+      ? drafters.find((m) => m.isYou && !m.isBot)
+      : drafters.find((m) => !m.isBot);
+  const [tradeFromMgrId, setTradeFromMgrId] = useState(defaultMyMgr?.id || '');
+  const [tradeFromSlot, setTradeFromSlot] = useState(0);
+  const [tradeToMgrId, setTradeToMgrId] = useState('');
+  const [tradeToSlot, setTradeToSlot] = useState(0);
+
+  const pendingTrades = room.pendingTrades || [];
 
   useEffect(() => {
     setSelected(null);
@@ -251,6 +283,165 @@ export function PrepScreen({
         </div>
       </div>
 
+      {/* Incoming / Pending 1-for-1 Trade Banners */}
+      {pendingTrades.length > 0 && (
+        <div className="space-y-2">
+          {pendingTrades.map((tr) => {
+            const toMgr = drafters.find((d) => d.id === tr.toManagerId);
+            const fromMgr = drafters.find((d) => d.id === tr.fromManagerId);
+            const canAccept = room.playStyle === 'local' ? room.isHost : Boolean(toMgr?.isYou && !toMgr.isBot);
+            const canCancel = room.playStyle === 'local' ? room.isHost : Boolean(fromMgr?.isYou && !fromMgr.isBot);
+            return (
+              <div
+                key={tr.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#0E0E0E] bg-[#FEF08A] px-4 py-2.5 text-xs shadow-[3px_3px_0_#0E0E0E]"
+              >
+                <div className="flex items-center gap-2 font-bold text-[#0E0E0E]">
+                  <ArrowLeftRight className="h-4 w-4 text-[#FF4D00]" />
+                  <span>
+                    {tr.fromManagerName} offers <u>{tr.fromPlayerName}</u> ({tr.fromSlotType}) to {tr.toManagerName} for <u>{tr.toPlayerName}</u> ({tr.toSlotType})
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {canAccept && (
+                    <button
+                      type="button"
+                      onClick={() => onRespondTrade(tr.id, true)}
+                      className="border-2 border-[#0E0E0E] bg-[#16A34A] px-3 py-1 font-mono-num text-[11px] font-bold uppercase text-white hover:bg-[#15803D]"
+                    >
+                      Accept
+                    </button>
+                  )}
+                  {(canAccept || canCancel) && (
+                    <button
+                      type="button"
+                      onClick={() => onRespondTrade(tr.id, false)}
+                      className="border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1 font-mono-num text-[11px] font-bold uppercase text-[#B91C1C] hover:bg-[#FEE2E2]"
+                    >
+                      <X className="inline h-3 w-3" /> {canAccept ? 'Decline' : 'Cancel'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Collapsible 1-for-1 Trade Block */}
+      {drafters.length >= 2 && defaultMyMgr && (() => {
+        const fromMgr =
+          room.playStyle === 'local'
+            ? drafters.find((d) => d.id === tradeFromMgrId && !d.isBot) || defaultMyMgr
+            : defaultMyMgr;
+        const targetOptions = drafters.filter((d) => d.id !== fromMgr.id);
+        const toMgr = targetOptions.find((d) => d.id === tradeToMgrId) || targetOptions[0];
+        const fromSlots = fromMgr.roster.filter((s) => s.pick?.player && s.pick.revealed !== false);
+        const toSlots = toMgr ? toMgr.roster.filter((s) => s.pick?.player && s.pick.revealed !== false) : [];
+        const effFromSlot = fromSlots.find((s) => s.slotIndex === tradeFromSlot) || fromSlots[0];
+        const effToSlot = toSlots.find((s) => s.slotIndex === tradeToSlot) || toSlots[0];
+
+        return (
+          <div className="border-2 border-[#0E0E0E] bg-[#FFFFFF] p-3.5 shadow-[4px_4px_0_#0E0E0E]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]">
+                <ArrowLeftRight className="h-4 w-4 text-[#FF4D00]" />
+                Pre-Game 1-for-1 Trade Block
+              </div>
+              <button
+                type="button"
+                onClick={() => setTradeOpen((v) => !v)}
+                className="border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] hover:bg-[#FACC15]"
+              >
+                {tradeOpen ? 'Hide' : 'Propose Swap'}
+              </button>
+            </div>
+            {tradeOpen && toMgr && effFromSlot && effToSlot && (
+              <div className="mt-3 grid gap-2 border-t-2 border-[#0E0E0E] pt-3 sm:grid-cols-12 sm:items-end">
+                <div className="sm:col-span-4">
+                  <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+                    {room.playStyle === 'local' ? 'Send From' : 'Your Player'}
+                  </label>
+                  <div className="flex gap-1.5">
+                    {room.playStyle === 'local' && (
+                      <select
+                        value={fromMgr.id}
+                        onChange={(e) => setTradeFromMgrId(e.target.value)}
+                        className="w-28 border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                      >
+                        {drafters.filter((d) => !d.isBot).map((d) => (
+                          <option key={d.id} value={d.id}>{d.name}</option>
+                        ))}
+                      </select>
+                    )}
+                    <select
+                      value={effFromSlot.slotIndex}
+                      onChange={(e) => setTradeFromSlot(Number(e.target.value))}
+                      className="min-w-0 flex-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                    >
+                      {fromSlots.map((s) => (
+                        <option key={s.slotIndex} value={s.slotIndex}>
+                          {s.slotType}: {s.pick!.player.name}{showRatings && s.pick!.player.ovr ? ` (${s.pick!.player.ovr})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-3">
+                  <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+                    With Team
+                  </label>
+                  <select
+                    value={toMgr.id}
+                    onChange={(e) => setTradeToMgrId(e.target.value)}
+                    className="w-full border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                  >
+                    {targetOptions.map((d) => (
+                      <option key={d.id} value={d.id}>{d.name}{d.isBot ? ' (CPU)' : ''}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-3">
+                  <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+                    For Player
+                  </label>
+                  <select
+                    value={effToSlot.slotIndex}
+                    onChange={(e) => setTradeToSlot(Number(e.target.value))}
+                    className="w-full border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                  >
+                    {toSlots.map((s) => (
+                      <option key={s.slotIndex} value={s.slotIndex}>
+                        {s.slotType}: {s.pick!.player.name}{showRatings && s.pick!.player.ovr ? ` (${s.pick!.player.ovr})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onProposeTrade({
+                        fromManagerId: fromMgr.id,
+                        fromSlotIndex: effFromSlot.slotIndex,
+                        toManagerId: toMgr.id,
+                        toSlotIndex: effToSlot.slotIndex,
+                      })
+                    }
+                    className="zine-btn w-full bg-[#FF4D00] px-3 py-1.5 font-mono-num text-[11px] font-bold uppercase text-white"
+                  >
+                    Send Offer
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Side-by-Side Coaching Cards */}
       <div className={`grid gap-4 ${gridCols}`}>
         {drafters.map((m) => {
@@ -397,9 +588,36 @@ export function PrepScreen({
                 </div>
               </div>
 
+              {/* Coaching Gameplan Strip */}
+              <div className="flex flex-wrap items-center gap-1 border-b-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2">
+                <span className="mr-1 font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+                  Plan:
+                </span>
+                {GAMEPLAN_OPTIONS.map((gp) => {
+                  const active = (m.gameplan || 'balanced') === gp.id;
+                  const canPlan = (room.playStyle === 'local' || m.isYou) && !m.isBot;
+                  return (
+                    <button
+                      key={gp.id}
+                      type="button"
+                      disabled={!canPlan}
+                      onClick={() => onSetGameplan(m.id, gp.id)}
+                      title={gp.tip}
+                      className={`border border-[#0E0E0E] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase transition ${
+                        active
+                          ? 'bg-[#0E0E0E] text-[#FACC15]'
+                          : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
+                      } disabled:opacity-60`}
+                    >
+                      {gp.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Minutes Presets & Budget Strip */}
               {minutesEnabled && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#0F1116] px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                       Rotation:

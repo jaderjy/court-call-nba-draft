@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Flame, ScrollText } from 'lucide-react';
-import { DraftMode, ReactionEvent, RoomSettings, RoomState } from './types';
+import { DraftMode, GameplanId, ReactionEvent, RoomSettings, RoomState } from './types';
 import { emitAck, getSocket } from './utils/socket';
 import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
 import { TopBar } from './components/TopBar';
@@ -12,10 +12,28 @@ import { RevealCeremony } from './components/RevealCeremony';
 import { PrepScreen } from './components/PrepScreen';
 import { ShowdownScreen } from './components/ShowdownScreen';
 import { ReactionOverlay } from './components/ReactionOverlay';
-import { DeepCutGame } from './components/DeepCutGame';
-import { DeepCutDuelStage } from './components/DeepCutDuelStage';
-import { DailyCapGame } from './components/DailyCapGame';
 import { LegalFooter, LegalPage } from './components/LegalFooter';
+
+// Code-split the 5,203-player directory + solo trivia/dynasty views out of the initial bundle
+const DeepCutGame = lazy(() =>
+  import('./components/DeepCutGame').then((m) => ({ default: m.DeepCutGame }))
+);
+const DeepCutDuelStage = lazy(() =>
+  import('./components/DeepCutDuelStage').then((m) => ({ default: m.DeepCutDuelStage }))
+);
+const DailyCapGame = lazy(() =>
+  import('./components/DailyCapGame').then((m) => ({ default: m.DailyCapGame }))
+);
+
+function LazyFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center p-8">
+      <div className="border-2 border-[#0E0E0E] bg-[#FACC15] px-5 py-3 font-mono-num text-xs font-bold uppercase text-[#0E0E0E] shadow-[4px_4px_0_#0E0E0E]">
+        Loading court...
+      </div>
+    </div>
+  );
+}
 
 type SoloView = 'home' | 'deep-cut' | 'daily-cap' | 'privacy' | 'terms';
 
@@ -39,6 +57,7 @@ export default function App() {
   const [myVote, setMyVote] = useState<string | null>(null);
   const [logExpanded, setLogExpanded] = useState(false);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
+  const [quickMatchMode, setQuickMatchMode] = useState<'open-auction' | 'blind-clue' | null>(null);
 
   useEffect(() => {
     if (!room || room.phase !== 'showdown') {
@@ -139,12 +158,21 @@ export default function App() {
       }, 2500);
     };
 
+    const handleQueueMatched = (payload: { code: string; clientToken?: string | null; state: RoomState }) => {
+      setQuickMatchMode(null);
+      if (payload.clientToken) localStorage.setItem(`cc_tok_${payload.code}`, payload.clientToken);
+      setRoom(payload.state);
+      showToast(`Matched! Entering 1v1 room ${payload.code}`, 'emerald');
+    };
+
     socket.on('room:state', handleState);
     socket.on('room:reaction', handleReaction);
+    socket.on('queue:matched', handleQueueMatched);
 
     return () => {
       socket.off('room:state', handleState);
       socket.off('room:reaction', handleReaction);
+      socket.off('queue:matched', handleQueueMatched);
     };
   }, []);
 
@@ -221,7 +249,35 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleFindMatch = async (name: string, mode: 'open-auction' | 'blind-clue') => {
+    setError(null);
+    const res = await emitAck<{ queued?: boolean; matched?: boolean; code?: string; state?: RoomState }>('queue:join', {
+      name,
+      mode,
+    });
+    if (!res.ok) {
+      setError(res.error || 'Could not join 1v1 queue.');
+      return;
+    }
+    if (res.matched && res.state) {
+      setQuickMatchMode(null);
+      setRoom(res.state);
+    } else if (res.queued) {
+      setQuickMatchMode(mode);
+      showToast(`Searching for a 1v1 ${mode === 'open-auction' ? 'Open' : 'Blind'} opponent...`, 'gold');
+    }
+  };
+
+  const handleCancelMatch = async () => {
+    setQuickMatchMode(null);
+    await emitAck('queue:leave');
+  };
+
   const handleLeave = async () => {
+    if (quickMatchMode) {
+      setQuickMatchMode(null);
+      await emitAck('queue:leave');
+    }
     if (room) {
       await emitAck('room:leave');
       setRoom(null);
@@ -278,6 +334,9 @@ export default function App() {
             onCreateOnline={handleCreateOnline}
             onCreateLocal={handleCreateLocal}
             onJoinRoom={handleJoinRoom}
+            onFindMatch={handleFindMatch}
+            onCancelMatch={handleCancelMatch}
+            quickMatchMode={quickMatchMode}
             onOpenDeepCut={() => navigateSolo('deep-cut')}
             onOpenDailyCap={() => navigateSolo('daily-cap')}
             error={error}
@@ -292,15 +351,17 @@ export default function App() {
 
       {!room && soloView === 'deep-cut' && (
         <>
-          <DeepCutGame
-            onBackHome={() => navigateSolo('home')}
-            onHostLiveDuel={() =>
-              handleCreateOnline(
-                (typeof localStorage !== 'undefined' && localStorage.getItem('cc_name')?.trim()) || 'Hooper',
-                'deep-cut-duel'
-              )
-            }
-          />
+          <Suspense fallback={<LazyFallback />}>
+            <DeepCutGame
+              onBackHome={() => navigateSolo('home')}
+              onHostLiveDuel={() =>
+                handleCreateOnline(
+                  (typeof localStorage !== 'undefined' && localStorage.getItem('cc_name')?.trim()) || 'Hooper',
+                  'deep-cut-duel'
+                )
+              }
+            />
+          </Suspense>
           <LegalFooter
             onOpenPrivacy={() => navigateSolo('privacy')}
             onOpenTerms={() => navigateSolo('terms')}
@@ -310,7 +371,9 @@ export default function App() {
 
       {!room && soloView === 'daily-cap' && (
         <>
-          <DailyCapGame onBackHome={() => navigateSolo('home')} />
+          <Suspense fallback={<LazyFallback />}>
+            <DailyCapGame onBackHome={() => navigateSolo('home')} />
+          </Suspense>
           <LegalFooter
             onOpenPrivacy={() => navigateSolo('privacy')}
             onOpenTerms={() => navigateSolo('terms')}
@@ -336,30 +399,32 @@ export default function App() {
       )}
 
       {room && room.phase !== 'lobby' && room.settings.mode === 'deep-cut-duel' && room.deepCut && (
-        <DeepCutDuelStage
-          room={room}
-          onGuess={async (managerId, guess) => {
-            const res = await emitAck<{
-              locked?: boolean;
-              valid?: boolean;
-              feedbackTone?: string;
-              feedbackTitle?: string;
-            }>('deepcut:guess', { managerId, guess });
-            return {
-              ok: res.ok,
-              error: res.error,
-              feedbackTone: (res as any).feedbackTone,
-              feedbackTitle: (res as any).feedbackTitle,
-              locked: res.locked,
-              valid: res.valid,
-            };
-          }}
-          onSkip={(managerId) => callAction('deepcut:skip', { managerId })}
-          onNextRound={() => callAction('deepcut:next')}
-          onRematch={() => callAction('room:instantRematch')}
-          onReturnToLobby={() => callAction('room:rematch')}
-          onLeave={handleLeave}
-        />
+        <Suspense fallback={<LazyFallback />}>
+          <DeepCutDuelStage
+            room={room}
+            onGuess={async (managerId, guess) => {
+              const res = await emitAck<{
+                locked?: boolean;
+                valid?: boolean;
+                feedbackTone?: string;
+                feedbackTitle?: string;
+              }>('deepcut:guess', { managerId, guess });
+              return {
+                ok: res.ok,
+                error: res.error,
+                feedbackTone: (res as any).feedbackTone,
+                feedbackTitle: (res as any).feedbackTitle,
+                locked: res.locked,
+                valid: res.valid,
+              };
+            }}
+            onSkip={(managerId) => callAction('deepcut:skip', { managerId })}
+            onNextRound={() => callAction('deepcut:next')}
+            onRematch={() => callAction('room:instantRematch')}
+            onReturnToLobby={() => callAction('room:rematch')}
+            onLeave={handleLeave}
+          />
+        </Suspense>
       )}
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (
@@ -484,6 +549,19 @@ export default function App() {
             callAction('roster:setMinutes', { managerId, minutesBySlot })
           }
           onToggleReady={(managerId) => callAction('prep:ready', { managerId })}
+          onSetGameplan={(managerId, gameplan: GameplanId) =>
+            callAction('team:setGameplan', { managerId, gameplan })
+          }
+          onProposeTrade={async (payload) => {
+            const res = await emitAck<{ accepted?: boolean }>('prep:proposeTrade', payload);
+            if (!res.ok && res.error) showToast(res.error, 'red');
+            else if (res.accepted === false && res.error) showToast(res.error, 'gold');
+            else if (res.accepted === true) showToast('Trade accepted!', 'emerald');
+            else showToast('Trade offer sent!', 'gold');
+          }}
+          onRespondTrade={(tradeId, accept) =>
+            callAction('prep:respondTrade', { tradeId, accept })
+          }
         />
       )}
 
@@ -504,6 +582,9 @@ export default function App() {
           onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
           onSetMinutes={(managerId, minutesBySlot) =>
             callAction('roster:setMinutes', { managerId, minutesBySlot })
+          }
+          onSetGameplan={(managerId, gameplan: GameplanId, completedGames?: number) =>
+            callAction('team:setGameplan', { managerId, gameplan, completedGames })
           }
           onRematch={() => callAction('room:instantRematch')}
           onReturnToLobby={() => callAction('room:rematch')}

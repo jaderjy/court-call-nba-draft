@@ -4,6 +4,16 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('shared/allPlayers')) return 'nba-directory';
+          if (id.includes('shared/soloEngine')) return 'solo-engine';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

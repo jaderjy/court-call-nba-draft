@@ -311,6 +311,11 @@ export function PlayerCard({
                 Tier {player.tier}
               </span>
             )}
+            {player.archetype && (
+              <span className="border border-[#0E0E0E] bg-[#0E0E0E] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wide text-[#FACC15]">
+                {player.archetype}
+              </span>
+            )}
             {gradeTag && (
               <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${gradeClass}`}>
                 {gradeTag}

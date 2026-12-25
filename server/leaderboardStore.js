@@ -194,6 +194,19 @@ export class LeaderboardStore {
         ON daily_leaderboard_entries (mode, date_key, scope_key, score DESC, tiebreaker DESC, updated_at ASC);
       `);
 
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS league_standings (
+          league_code TEXT NOT NULL,
+          player_key TEXT NOT NULL,
+          display_name TEXT NOT NULL,
+          titles INTEGER NOT NULL DEFAULT 0,
+          drafts_played INTEGER NOT NULL DEFAULT 0,
+          best_ovr DOUBLE PRECISION NOT NULL DEFAULT 0,
+          updated_at BIGINT NOT NULL,
+          PRIMARY KEY (league_code, player_key)
+        );
+      `);
+
       this.pool = pool;
       this.storageMode = 'postgres';
       console.log('LeaderboardStore connected to Postgres.');
@@ -477,5 +490,82 @@ export class LeaderboardStore {
     }
     const bucket = this._getBucket(mode, cleanDate, cleanGroup);
     return this._buildBoardPayload(mode, cleanDate, cleanGroup, clientId, bucket);
+  }
+
+  async getLeagueStandings(leagueCode) {
+    const code = sanitizeGroupCode(leagueCode);
+    if (!code) return [];
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT player_key, display_name, titles, drafts_played, best_ovr, updated_at
+         FROM league_standings
+         WHERE league_code = $1
+         ORDER BY titles DESC, best_ovr DESC, drafts_played DESC
+         LIMIT 25`,
+        [code]
+      );
+      return res.rows.map((r) => ({
+        playerKey: r.player_key,
+        name: r.display_name,
+        titles: Number(r.titles || 0),
+        draftsPlayed: Number(r.drafts_played || 0),
+        bestOvr: Number(r.best_ovr || 0),
+        updatedAt: Number(r.updated_at || 0),
+      }));
+    }
+    const bucket = this.data._leagues?.[code] || {};
+    return Object.values(bucket)
+      .sort((a, b) => b.titles - a.titles || b.bestOvr - a.bestOvr || b.draftsPlayed - a.draftsPlayed)
+      .slice(0, 25);
+  }
+
+  async recordLeagueMatch(leagueCode, entries = []) {
+    const code = sanitizeGroupCode(leagueCode);
+    if (!code || !Array.isArray(entries) || entries.length === 0) return [];
+    const now = Date.now();
+    if (this.pool) {
+      for (const e of entries) {
+        const name = sanitizeName(e.name);
+        const key = name.toLowerCase().replace(/\s+/g, '');
+        const titleInc = e.won ? 1 : 0;
+        const bestOvr = Number.isFinite(Number(e.ovr)) ? Number(Math.max(0, Math.min(100, Number(e.ovr))).toFixed(1)) : 0;
+        await this.pool.query(
+          `INSERT INTO league_standings (league_code, player_key, display_name, titles, drafts_played, best_ovr, updated_at)
+           VALUES ($1, $2, $3, $4, 1, $5, $6)
+           ON CONFLICT (league_code, player_key) DO UPDATE SET
+             display_name = EXCLUDED.display_name,
+             titles = league_standings.titles + EXCLUDED.titles,
+             drafts_played = league_standings.drafts_played + 1,
+             best_ovr = GREATEST(league_standings.best_ovr, EXCLUDED.best_ovr),
+             updated_at = EXCLUDED.updated_at`,
+          [code, key, name, titleInc, bestOvr, now]
+        );
+      }
+      return this.getLeagueStandings(code);
+    }
+
+    if (!this.data._leagues) this.data._leagues = {};
+    if (!this.data._leagues[code]) this.data._leagues[code] = {};
+    for (const e of entries) {
+      const name = sanitizeName(e.name);
+      const key = name.toLowerCase().replace(/\s+/g, '');
+      const prev = this.data._leagues[code][key] || {
+        playerKey: key,
+        name,
+        titles: 0,
+        draftsPlayed: 0,
+        bestOvr: 0,
+        updatedAt: now,
+      };
+      prev.name = name;
+      prev.titles += e.won ? 1 : 0;
+      prev.draftsPlayed += 1;
+      const ovr = Number.isFinite(Number(e.ovr)) ? Number(Math.max(0, Math.min(100, Number(e.ovr))).toFixed(1)) : 0;
+      if (ovr > prev.bestOvr) prev.bestOvr = ovr;
+      prev.updatedAt = now;
+      this.data._leagues[code][key] = prev;
+    }
+    this._save();
+    return this.getLeagueStandings(code);
   }
 }

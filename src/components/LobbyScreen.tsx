@@ -929,6 +929,48 @@ export function LobbyScreen({
               </div>
             )}
 
+            {/* Friend League Code (Persistent in Neon Postgres) */}
+            <div className="mt-4 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+                  Friend League Code
+                </span>
+                <span className="font-mono-num text-[9px] font-bold uppercase text-[#15803D]">
+                  All-Time DB
+                </span>
+              </div>
+              <input
+                type="text"
+                maxLength={12}
+                disabled={!isHost}
+                value={s.leagueCode || ''}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    leagueCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+                  })
+                }
+                placeholder="Optional (e.g. SQUAD26)"
+                className="w-full rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1.5 font-mono-num text-xs font-bold uppercase tracking-widest text-[#0E0E0E] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none disabled:opacity-60"
+              />
+              {room.leagueStandings && room.leagueStandings.length > 0 && (
+                <div className="mt-2.5 space-y-1 border-t border-[#0E0E0E] pt-2">
+                  <div className="font-mono-num text-[9px] font-bold uppercase text-[#52525B]">
+                    All-Time Standings ({s.leagueCode})
+                  </div>
+                  {room.leagueStandings.slice(0, 6).map((st, idx) => (
+                    <div key={st.playerKey} className="flex items-center justify-between bg-[#FFFFFF] px-2 py-1 text-[11px]">
+                      <span className="font-bold text-[#0E0E0E]">
+                        #{idx + 1} {st.name}
+                      </span>
+                      <span className="font-mono-num text-[10px] font-bold text-[#0E0E0E]">
+                        {st.titles}W / {st.draftsPlayed}G
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Session Leaderboard (persists across rematches!) */}
             {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
               <div className="mt-5 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">

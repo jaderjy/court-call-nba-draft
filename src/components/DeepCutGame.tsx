@@ -5,6 +5,7 @@ import {
   Calendar,
   Check,
   Copy,
+  Download,
   Flame,
   HelpCircle,
   Infinity as InfinityIcon,
@@ -27,6 +28,7 @@ import {
 } from '../../shared/soloEngine.js';
 import { PlayerAvatar } from './PlayerCard';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
+import { downloadDeepCutCard } from '../utils/matchupCard';
 import {
   DeepCutChallenge,
   buildChallengeUrl,
@@ -757,6 +759,24 @@ export function DeepCutGame({
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy grid'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadDeepCutCard({
+                    mode,
+                    challengeNum,
+                    totalPoints,
+                    hits,
+                    totalRounds: 7,
+                    comboOddsText: hits > 0 ? formatRarityOdds(totalMultiplier) : '—',
+                    results,
+                  })
+                }
+                className="flex items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FACC15] px-4 py-2.5 text-xs font-bold uppercase text-[#0E0E0E] transition hover:bg-[#FDE047]"
+                title="Download shareable PNG scorecard"
+              >
+                <Download className="h-3.5 w-3.5" /> PNG
               </button>
               {onHostLiveDuel && (
                 <button

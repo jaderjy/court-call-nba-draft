@@ -979,7 +979,7 @@ export function AuctionStage({
                             key={m.id}
                             className={`rounded-none border-2 px-2 py-0.5 font-mono-num text-[11px] font-semibold ${
                               isAct
-                                ? 'border-[#0E0E0E] bg-[#FACC15] text-[#FF4D00]'
+                                ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
                                 : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
                             }`}
                           >

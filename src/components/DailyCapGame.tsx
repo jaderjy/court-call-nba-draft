@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Crown,
+  Download,
   Eye,
   EyeOff,
   FastForward,
@@ -28,6 +29,7 @@ import {
 } from '../../shared/soloEngine.js';
 import { PlayerAvatar } from './PlayerCard';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
+import { downloadDynastyCard } from '../utils/matchupCard';
 import {
   DynastyChallenge,
   buildChallengeUrl,
@@ -874,6 +876,24 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy streak'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadDynastyCard({
+                    mode,
+                    challengeNum,
+                    rings,
+                    totalWins: totalGameWins,
+                    totalLosses: totalGameLosses,
+                    finalOvr,
+                    squadByPos,
+                  })
+                }
+                className="flex items-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FACC15] px-4 py-2.5 text-xs font-bold uppercase text-[#0E0E0E] hover:bg-[#FDE047]"
+                title="Download shareable PNG scorecard"
+              >
+                <Download className="h-3.5 w-3.5" /> PNG
               </button>
               <button
                 type="button"

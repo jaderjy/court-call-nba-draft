@@ -32,6 +32,8 @@ import {
   calculateTeamMetrics,
   getPlayerArchetype,
   evaluateTeamSynergy,
+  GAMEPLANS,
+  resimRemainingSeriesGames,
   simulateShowdown,
 } from '../shared/gameEngine.js';
 import { RoomManager, DEFAULT_SETTINGS, buildBalancedDraftDeck } from '../server/roomManager.js';
@@ -1363,6 +1365,89 @@ assert.equal(savedAudit.entry.meta.comboOddsText, '1 in 120');
 assert.equal(savedAudit.entry.meta.evilBlob, undefined, 'Unknown meta keys must be stripped');
 assert.equal(savedAudit.entry.meta.nested, undefined, 'Nested meta objects must be stripped');
 console.log('✓ Audit fixes verified (0 boss duplicates, game log integrity, name collision guard, host auth guards, meta sanitizer).');
+
+console.log('=== 17. Archetype Tags, Smart Bots, Trades, Gameplans & Persistent Friend Leagues ===');
+// 17a. Local createRoom with host 'Player2' never duplicates 'Player 2'
+const locP2 = rm.createRoom({ hostSocketId: 'lp2', hostName: 'Player2', playStyle: 'local' });
+assert.notEqual(
+  locP2.managers[0].name.toLowerCase().replace(/\s+/g, ''),
+  locP2.managers[1].name.toLowerCase().replace(/\s+/g, ''),
+  `Local room created colliding default names: ${locP2.managers.map((m) => m.name)}`
+);
+rm.clearTimers(locP2);
+
+// 17b. PublicPlayer exposes archetype in open mode and hides it strictly in blind mode
+const openArch = rm.createRoom({ hostSocketId: 'oa1', hostName: 'OA', playStyle: 'online', initialSettings: { mode: 'open-auction' } });
+rm.addBot(openArch, 'oa1');
+rm.startDraft(openArch, 'oa1');
+const oaPub = rm.getPublicRoomState(openArch, 'oa1');
+assert(typeof oaPub.auction.player.archetype === 'string' && oaPub.auction.player.archetype.length > 0, 'Open mode must expose player archetype');
+rm.clearTimers(openArch);
+
+const blindArch = rm.createRoom({ hostSocketId: 'ba1', hostName: 'BA', playStyle: 'online', initialSettings: { mode: 'blind-clue' } });
+rm.addBot(blindArch, 'ba1');
+rm.startDraft(blindArch, 'ba1');
+const baPub = rm.getPublicRoomState(blindArch, 'ba1');
+assert.equal(baPub.auction.player.archetype, undefined, 'Blind mode MUST NOT leak player archetype!');
+rm.clearTimers(blindArch);
+
+// 17c. Pre-game 1-for-1 trade (human-to-human accept swaps picks & resets prepReady)
+const trdRoom = rm.createRoom({ hostSocketId: 'trdA', hostName: 'GM1', playStyle: 'online', initialSettings: { mode: 'open-auction', rosterSize: 5 } });
+rm.joinRoom({ code: trdRoom.code, socketId: 'trdB', name: 'GM2' });
+const trdGm1 = trdRoom.managers[0];
+const trdGm2 = trdRoom.managers[1];
+trdGm1.roster = createEmptyRoster(5, 'strict');
+trdGm2.roster = createEmptyRoster(5, 'strict');
+trdGm1.roster[0].pick = { pickId: 'g1_0', player: byId.get('stephen-curry'), pricePaid: 5, revealed: true };
+trdGm2.roster[0].pick = { pickId: 'g2_0', player: byId.get('nikola-jokic'), pricePaid: 5, revealed: true };
+trdGm1.prepReady = true;
+trdGm2.prepReady = true;
+trdRoom.phase = 'prep';
+const propRes = rm.proposeTrade(trdRoom, 'trdA', { fromManagerId: trdGm1.id, fromSlotIndex: 0, toManagerId: trdGm2.id, toSlotIndex: 0 });
+assert(propRes.ok && propRes.trade);
+const accRes = rm.respondTrade(trdRoom, 'trdB', { tradeId: propRes.trade.id, accept: true });
+assert(accRes.ok && accRes.accepted === true);
+assert.equal(trdGm1.roster[0].pick.player.id, 'nikola-jokic');
+assert.equal(trdGm2.roster[0].pick.player.id, 'stephen-curry');
+assert.equal(trdGm1.prepReady, false, 'Trade accept must reset prepReady');
+assert.equal(trdGm2.prepReady, false, 'Trade accept must reset prepReady');
+
+// 17d. Coaching Gameplans + resimRemainingSeriesGames keeps played Games 1-2 untouched
+const gpSim = simulateShowdown([
+  { id: 'gpA', name: 'A', roster: modernSynergyRoster, gameplan: 'balanced' },
+  { id: 'gpB', name: 'B', roster: crampedRoster, gameplan: 'balanced' },
+], false, 7, { injuriesEnabled: false });
+const g1Orig = `${gpSim.series.games[0].scoreA}-${gpSim.series.games[0].scoreB}`;
+const g2Orig = `${gpSim.series.games[1].scoreA}-${gpSim.series.games[1].scoreB}`;
+const adjusted = resimRemainingSeriesGames(
+  gpSim,
+  { id: 'gpA', name: 'A', roster: modernSynergyRoster, gameplan: 'pace-and-space' },
+  { id: 'gpB', name: 'B', roster: crampedRoster, gameplan: 'lockdown' },
+  2,
+  { oopPenaltyEnabled: false, injuriesEnabled: false }
+);
+assert.equal(`${adjusted.series.games[0].scoreA}-${adjusted.series.games[0].scoreB}`, g1Orig, 'Game 1 must stay untouched');
+assert.equal(`${adjusted.series.games[1].scoreA}-${adjusted.series.games[1].scoreB}`, g2Orig, 'Game 2 must stay untouched');
+assert(adjusted.series.winsA === 4 || adjusted.series.winsB === 4, 'Re-simmed series must finish at 4 wins');
+assert(GAMEPLANS['pace-and-space'].off > 0 && GAMEPLANS.lockdown.def > 0);
+rm.clearTimers(trdRoom);
+
+// 17e. Persistent Friend League Standings (file fallback & sort order)
+const lgStore = new LeaderboardStore({ databaseUrl: '' });
+await lgStore.recordLeagueMatch('SQUAD26', [
+  { name: 'Alex', won: true, ovr: 92.4 },
+  { name: 'Jordan', won: false, ovr: 89.1 },
+]);
+const lgRows = await lgStore.recordLeagueMatch('SQUAD26', [
+  { name: 'Alex', won: true, ovr: 94.0 },
+  { name: 'Jordan', won: false, ovr: 90.2 },
+]);
+assert.equal(lgRows.length, 2);
+assert.equal(lgRows[0].name, 'Alex');
+assert.equal(lgRows[0].titles, 2);
+assert.equal(lgRows[0].draftsPlayed, 2);
+assert.equal(lgRows[0].bestOvr, 94.0);
+console.log('✓ Suite 17 passed (archetype tags, local naming, trades, gameplans + mid-series re-sim, persistent league standings).');
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

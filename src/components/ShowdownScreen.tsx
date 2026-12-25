@@ -12,10 +12,18 @@ import {
   Trophy,
   RefreshCw,
 } from 'lucide-react';
-import { BoxScoreRow, RoomState, SeriesLength } from '../types';
+import { BoxScoreRow, GameplanId, RoomState, SeriesLength } from '../types';
 import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
+
+const COACHING_PLANS: { id: GameplanId; label: string }[] = [
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'pace-and-space', label: 'Pace & 3s' },
+  { id: 'lockdown', label: 'Lockdown' },
+  { id: 'paint-bully', label: 'Paint' },
+  { id: 'feed-star', label: 'Feed Star' },
+];
 
 interface ShowdownScreenProps {
   room: RoomState;
@@ -25,6 +33,7 @@ interface ShowdownScreenProps {
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
   onAutoOptimize: (managerId: string) => void;
   onSetMinutes: (managerId: string, minutesBySlot: number[]) => void;
+  onSetGameplan: (managerId: string, gameplan: GameplanId, completedGames?: number) => void;
   onRematch: () => void;
   onReturnToLobby: () => void;
 }
@@ -53,6 +62,7 @@ export function ShowdownScreen({
   onSwapSlots,
   onAutoOptimize,
   onSetMinutes,
+  onSetGameplan,
   onRematch,
   onReturnToLobby,
 }: ShowdownScreenProps) {
@@ -272,6 +282,46 @@ export function ShowdownScreen({
   };
 
   const shownPlays = plays.slice(Math.max(0, playIdx - 59), Math.min(playIdx + 1, plays.length)).reverse();
+  const revealedPlays = useMemo(
+    () => (seriesFinished ? plays : plays.slice(0, Math.min(playIdx + 1, plays.length))),
+    [plays, playIdx, seriesFinished]
+  );
+
+  // Spoiler-free live Quarter-by-Quarter Box, Scoring Run & Top Scorers
+  const liveBroadcast = useMemo(() => {
+    const qLabels = activeGame?.overtime ? ['Q1', 'Q2', 'Q3', 'Q4', 'OT'] : ['Q1', 'Q2', 'Q3', 'Q4'];
+    const qA: Record<string, number> = { Q1: 0, Q2: 0, Q3: 0, Q4: 0, OT: 0 };
+    const qB: Record<string, number> = { Q1: 0, Q2: 0, Q3: 0, Q4: 0, OT: 0 };
+    const ptsA = new Map<string, number>();
+    const ptsB = new Map<string, number>();
+
+    let pA = 0;
+    let pB = 0;
+    let runTeam: 'A' | 'B' | null = null;
+    let runPts = 0;
+
+    for (const pl of revealedPlays) {
+      const dA = Math.max(0, pl.scoreA - pA);
+      const dB = Math.max(0, pl.scoreB - pB);
+      pA = pl.scoreA;
+      pB = pl.scoreB;
+      if (dA > 0) {
+        qA[pl.quarter] = (qA[pl.quarter] || 0) + dA;
+        if (pl.playerName) ptsA.set(pl.playerName, (ptsA.get(pl.playerName) || 0) + dA);
+        if (runTeam === 'A') runPts += dA;
+        else { runTeam = 'A'; runPts = dA; }
+      } else if (dB > 0) {
+        qB[pl.quarter] = (qB[pl.quarter] || 0) + dB;
+        if (pl.playerName) ptsB.set(pl.playerName, (ptsB.get(pl.playerName) || 0) + dB);
+        if (runTeam === 'B') runPts += dB;
+        else { runTeam = 'B'; runPts = dB; }
+      }
+    }
+
+    const topA = Array.from(ptsA.entries()).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const topB = Array.from(ptsB.entries()).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    return { qLabels, qA, qB, runTeam, runPts, topA, topB };
+  }, [revealedPlays, activeGame?.overtime]);
   const displayScoreA = seriesFinished
     ? games[games.length - 1]?.scoreA ?? 0
     : currentPlay?.scoreA ?? 0;
@@ -590,10 +640,119 @@ export function ShowdownScreen({
               </div>
             )}
 
-            {/* End-of-Game MVP Callout */}
+            {/* Live Quarter-by-Quarter Box + Momentum Lead Meter + Top Scorers */}
+            {revealedPlays.length > 0 && (
+              <div className="mt-3 grid gap-2 border-t-2 border-[#0E0E0E] pt-3 lg:grid-cols-12">
+                {/* Quarter Box */}
+                <div className="overflow-x-auto border-2 border-[#0E0E0E] bg-[#FFFFFF] lg:col-span-6">
+                  <table className="w-full text-center font-mono-num text-[11px]">
+                    <thead>
+                      <tr className="border-b-2 border-[#0E0E0E] bg-[#0E0E0E] text-[9px] font-bold uppercase text-[#FACC15]">
+                        <th className="px-2 py-1 text-left">Team</th>
+                        {liveBroadcast.qLabels.map((q) => (
+                          <th key={q} className="px-1.5 py-1">{q}</th>
+                        ))}
+                        <th className="px-2 py-1 text-[#F2EDE2]">TOT</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0E0E0E]/20 font-bold text-[#0E0E0E]">
+                      <tr>
+                        <td className="max-w-[96px] truncate px-2 py-1 text-left font-sans text-[11px]">{activeTeamA.name}</td>
+                        {liveBroadcast.qLabels.map((q) => (
+                          <td key={`a_${q}`} className="px-1.5 py-1">{liveBroadcast.qA[q] || 0}</td>
+                        ))}
+                        <td className="px-2 py-1 font-extrabold text-[#FF4D00]">{displayScoreA}</td>
+                      </tr>
+                      <tr>
+                        <td className="max-w-[96px] truncate px-2 py-1 text-left font-sans text-[11px]">{activeTeamB.name}</td>
+                        {liveBroadcast.qLabels.map((q) => (
+                          <td key={`b_${q}`} className="px-1.5 py-1">{liveBroadcast.qB[q] || 0}</td>
+                        ))}
+                        <td className="px-2 py-1 font-extrabold text-[#FF4D00]">{displayScoreB}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Live Momentum & Top Scorers */}
+                <div className="flex flex-col justify-between gap-1.5 border-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-2 text-[11px] lg:col-span-6">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+                      {displayScoreA === displayScoreB
+                        ? 'TIED GAME'
+                        : `${displayScoreA > displayScoreB ? activeTeamA.name : activeTeamB.name} +${Math.abs(displayScoreA - displayScoreB)}`}
+                    </span>
+                    {liveBroadcast.runPts >= 4 && liveBroadcast.runTeam && (
+                      <span className="border border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#0E0E0E]">
+                        {liveBroadcast.runPts}-0 RUN • {liveBroadcast.runTeam === 'A' ? activeTeamA.name : activeTeamB.name}
+                      </span>
+                    )}
+                  </div>
+                  {/* Lead balance bar */}
+                  <div className="flex h-2 w-full overflow-hidden border border-[#0E0E0E] bg-[#E7E0D0]">
+                    <div
+                      className="h-full bg-[#FF4D00] transition-all duration-300"
+                      style={{
+                        width: `${Math.max(10, Math.min(90, 50 + (displayScoreA - displayScoreB) * 2.2))}%`,
+                      }}
+                    />
+                    <div className="h-full flex-1 bg-[#0E0E0E]" />
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[10px] font-medium text-[#27272A]">
+                    <span className="truncate">
+                      <strong className="text-[#FF4D00]">{activeTeamA.name}:</strong>{' '}
+                      {liveBroadcast.topA.map(([n, p]) => `${n.split(' ').slice(-1)[0]} ${p}`).join(', ') || '—'}
+                    </span>
+                    <span className="truncate">
+                      <strong className="text-[#0E0E0E]">{activeTeamB.name}:</strong>{' '}
+                      {liveBroadcast.topB.map(([n, p]) => `${n.split(' ').slice(-1)[0]} ${p}`).join(', ') || '—'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* End-of-Game MVP Callout & Between-Game Coaching Adjustment */}
             {gameEndedPause && activeGame.gameMvp && (
               <div className="mt-3 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-4 py-2 text-center text-xs font-bold text-[#15803D]">
                 Game {activeGame.game} Final: {activeGame.note} • Game MVP: {activeGame.gameMvp.name} ({activeGame.gameMvp.pts} PTS / {activeGame.gameMvp.reb} REB / {activeGame.gameMvp.ast} AST)
+              </div>
+            )}
+
+            {gameEndedPause && !isLastGame && stage === 'finals' && sim.seriesLength > 1 && (
+              <div className="mt-2.5 border-2 border-[#0E0E0E] bg-[#FEF08A] p-3">
+                <div className="mb-2 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]">
+                  Between-Game Coaching Adjustment (applies to Game {activeGame.game + 1}+)
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[sim.series.teamA.id, sim.series.teamB.id].map((tid) => {
+                    const m = drafters.find((d) => d.id === tid);
+                    if (!m) return null;
+                    const canAdjust =
+                      (room.playStyle === 'local' ? room.isHost : m.isYou || (m.isBot && room.isHost)) &&
+                      !(room.playStyle === 'online' && !m.isYou && !room.isHost);
+                    if (!canAdjust) return null;
+                    return (
+                      <div key={m.id} className="flex flex-wrap items-center gap-1 border border-[#0E0E0E] bg-[#FFFFFF] p-2">
+                        <span className="mr-1 font-display text-xs uppercase text-[#0E0E0E]">{m.name}:</span>
+                        {COACHING_PLANS.map((gp) => (
+                          <button
+                            key={gp.id}
+                            type="button"
+                            onClick={() => onSetGameplan(m.id, gp.id, gameIdx + 1)}
+                            className={`border border-[#0E0E0E] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase ${
+                              (m.gameplan || 'balanced') === gp.id
+                                ? 'bg-[#0E0E0E] text-[#FACC15]'
+                                : 'bg-[#FAF7F0] text-[#0E0E0E] hover:bg-[#FACC15]'
+                            }`}
+                          >
+                            {gp.label}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -1132,6 +1291,45 @@ export function ShowdownScreen({
           })}
         </div>
       </div>
+
+      {/* Persistent Friend League Standings (Neon Postgres) */}
+      {room.settings.leagueCode && room.leagueStandings && room.leagueStandings.length > 0 && (
+        <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Crown className="h-5 w-5 text-[#FF4D00]" />
+              <h2 className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+                All-Time League: {room.settings.leagueCode}
+              </h2>
+            </div>
+            <span className="border border-[#0E0E0E] bg-[#DCFCE7] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#15803D]">
+              Saved Permanently
+            </span>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {room.leagueStandings.map((entry, idx) => (
+              <div
+                key={entry.playerKey}
+                className="flex items-center justify-between rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-3"
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 font-display text-lg font-bold uppercase text-[#0E0E0E]">
+                    <span className="font-mono-num text-sm text-[#FF4D00]">#{idx + 1}</span>
+                    {entry.name}
+                  </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                    {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'}
+                    {showRatings && entry.bestOvr > 0 ? ` • Best ${entry.bestOvr} OVR` : ''}
+                  </div>
+                </div>
+                <div className="font-mono-num text-xl font-extrabold text-[#0E0E0E]">
+                  {entry.titles}W
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Session Leaderboard */}
       {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (

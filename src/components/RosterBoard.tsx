@@ -229,6 +229,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     </div>
                     <div className="truncate text-[10px] text-[#52525B]">
                       {slot.pick!.player.team} • {(slot.pick!.player.eligiblePos || [slot.pick!.player.primaryPos]).join('/')}
+                      {slot.pick!.player.archetype ? ` • ${slot.pick!.player.archetype}` : ''}
                       {slot.pick!.source === 'leftover' && (
                         <span className="font-semibold text-[#0E0E0E]"> • Leftover</span>
                       )}

@@ -14,7 +14,7 @@ import {
   Trophy,
   RefreshCw,
 } from 'lucide-react';
-import { BoxScoreRow, GameplanId, RoomState, SeriesLength } from '../types';
+import { AutoSetScope, BoxScoreRow, GameplanId, RoomState, SeriesLength } from '../types';
 import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
@@ -33,7 +33,7 @@ interface ShowdownScreenProps {
   onSimulate: (seriesLength?: SeriesLength) => void;
   onVote: (managerId: string) => void;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
-  onAutoOptimize: (managerId: string) => void;
+  onAutoOptimize: (managerId: string, scope?: AutoSetScope) => void;
   onSetMinutes: (managerId: string, minutesBySlot: number[]) => void;
   onSetGameplan: (managerId: string, gameplan: GameplanId, completedGames?: number) => void;
   onRematch: () => void;

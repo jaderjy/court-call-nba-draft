@@ -555,12 +555,12 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
-  socket.on('roster:autoOptimize', ({ managerId } = {}, cb) => {
+  socket.on('roster:autoOptimize', ({ managerId, scope } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.autoOptimizeRoster(room, socket.id, managerId);
+    const res = roomManager.autoOptimizeRoster(room, socket.id, managerId, scope);
     if (res.error) return replyErr(cb, res.error);
-    replyOk(cb);
+    replyOk(cb, res);
   });
 
   socket.on('cap:submit', (payload = {}, cb) => {

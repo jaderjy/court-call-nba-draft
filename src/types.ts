@@ -10,6 +10,7 @@ export type DraftMode =
   | 'deep-cut-duel';
 
 export type RosterSize = 5 | 6 | 7 | 8 | 9 | 10;
+export type AutoSetScope = 'lineup' | 'minutes' | 'both';
 export type PositionMode = 'strict' | 'flex';
 export type PoolPreset =
   | 'all-time'

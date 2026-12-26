@@ -30,6 +30,7 @@ import {
   countOpenSlots,
   evaluateSlotFit,
   optimizeRosterPositions,
+  optimizeRosterMinutes,
   calculateTeamMetrics,
   getPlayerArchetype,
   evaluateTeamSynergy,
@@ -1880,6 +1881,91 @@ assert(rLocal.managers.every((m) => m.socketId === 'rlH2' && m.connected), 'All 
 assert.equal(rm.startDraft(rLocal, 'rlH2').ok, true, 'Reconnected local host must be able to start draft');
 rm.clearTimers(rLocal);
 console.log('✓ Suite 21 passed (zero seeded bots, mode/roster/pool guardrails, reload reconnects).');
+
+console.log('=== 22. Authentic Nicknames & Auto-Set Dropdown (Lineup / Minutes / Both) ===');
+// 22a. Verify authentic BBRef nicknames & zero lazy name-repetition fillers
+const nickById = Object.fromEntries(PLAYERS.map((p) => [p.id, p.nickname]));
+assert.equal(nickById['shaquille-oneal'], 'Diesel');
+assert.equal(nickById['anthony-davis'], 'The Brow');
+assert.equal(nickById['jalen-brunson'], 'Captain Clutch');
+assert.equal(nickById['jose-alvarado'], 'Grand Theft Alvarado');
+assert.equal(nickById['jaren-jackson-jr'], 'The Block Panther');
+assert.equal(nickById['deni-avdija'], 'Turbo');
+assert.equal(nickById['scottie-barnes'], 'Scottie 2 Hottie');
+assert.equal(nickById['victor-wembanyama'], 'The Alien');
+assert.equal(nickById['duncan-robinson'], 'Jimmy Neutron');
+assert.equal(nickById['john-starks'], 'Starsky');
+assert.equal(nickById['myles-turner'], 'Samurai Myles');
+assert.equal(nickById['deaaron-fox'], 'Swipa');
+assert.equal(nickById['shai-gilgeous-alexander'], '');
+for (const lazyId of ['bruce-bowen', 'matt-barnes', 'darko-milicic', 'boban-marjanovic', 'spud-webb', 'rick-fox']) {
+  assert.equal(nickById[lazyId], '', `Expected lazy nickname stripped for ${lazyId}`);
+}
+
+// 22b. Verify optimizeRosterMinutes & autoOptimizeRoster scopes ('lineup' | 'minutes' | 'both')
+const s22Room = rm.createRoom({
+  hostSocketId: 's22H',
+  hostName: 'AutoHost',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 7, minutesAllocationEnabled: true, injuriesEnabled: true },
+});
+rm.addBot(s22Room, 's22H');
+const s22Mgr = s22Room.managers[0];
+const s22Ids = [
+  'shaquille-oneal',         // C (placed at PG intentionally)
+  'stephen-curry',           // PG (placed at C intentionally)
+  'kevin-durant',            // SF
+  'tim-duncan',              // PF
+  'anthony-davis',           // PF/C (high injuryRisk)
+  'shai-gilgeous-alexander', // 94+ guard on bench initially
+  'kwame-brown',             // weak bench big (<75 OVR)
+];
+s22Mgr.roster = createEmptyRoster(7, 'strict');
+s22Ids.forEach((id, idx) => {
+  const pl = PLAYERS.find((p) => p.id === id);
+  assert(pl, `Missing ${id}`);
+  s22Mgr.roster[idx].pick = { pickId: `s22_${idx}`, player: pl, pricePaid: 1, revealed: true };
+  s22Mgr.roster[idx].minutes = idx < 5 ? 36 : 30;
+});
+// Verify minutes-only disabled error
+s22Room.settings.minutesAllocationEnabled = false;
+assert(rm.autoOptimizeRoster(s22Room, 's22H', s22Mgr.id, 'minutes').error, 'minutes-only must fail when minutesAllocationEnabled=false');
+s22Room.settings.minutesAllocationEnabled = true;
+
+// 'lineup' fixes OOP & promotes SGA without altering custom minutes
+const lineOnlyRes = rm.autoOptimizeRoster(s22Room, 's22H', s22Mgr.id, 'lineup');
+assert.equal(lineOnlyRes.ok, true);
+assert.equal(lineOnlyRes.scope, 'lineup');
+assert.equal(s22Mgr.roster[0].minutes, 36, 'lineup-only must preserve existing minutes');
+assert.equal(s22Mgr.roster[5].minutes, 30, 'lineup-only must preserve existing bench minutes');
+
+// Now put Shaq back out-of-position and test 'minutes' keeps slot order while optimizing minutes to 240
+const tmpSwap = s22Mgr.roster[0].pick;
+s22Mgr.roster[0].pick = s22Mgr.roster[4].pick;
+s22Mgr.roster[4].pick = tmpSwap;
+const beforeSlot0 = s22Mgr.roster[0].pick.player.id;
+const minOnlyRes = rm.autoOptimizeRoster(s22Room, 's22H', s22Mgr.id, 'minutes');
+assert.equal(minOnlyRes.ok, true);
+assert.equal(minOnlyRes.scope, 'minutes');
+assert.equal(s22Mgr.roster[0].pick.player.id, beforeSlot0, 'minutes-only must NOT rearrange lineup slots');
+const minSum = minOnlyRes.minutes.reduce((a, b) => a + b, 0);
+assert.equal(minSum, 240, `7-man optimized minutes must sum to 240, got ${minSum}`);
+const kwameSlot = s22Mgr.roster.find((s) => s.pick?.player?.id === 'kwame-brown');
+const starSlot = s22Mgr.roster.find((s) => s.pick?.player?.id === 'shaquille-oneal');
+assert(kwameSlot && starSlot && kwameSlot.minutes <= 12 && kwameSlot.minutes < starSlot.minutes, `Weak bench Kwame should get minimal minutes (<=12m, well below stars), got ${kwameSlot?.minutes}`);
+
+// 'both' optimizes lineup AND minutes to 240 in one call, protecting fragile AD <= 38m
+const bothRes = rm.autoOptimizeRoster(s22Room, 's22H', s22Mgr.id, 'both');
+assert.equal(bothRes.ok, true);
+assert.equal(bothRes.scope, 'both');
+assert.equal(bothRes.minutes.reduce((a, b) => a + b, 0), 240);
+const adSlot = s22Mgr.roster.find((s) => s.pick?.player?.id === 'anthony-davis');
+assert(adSlot && adSlot.minutes <= 38, `Fragile AD with injuries ON must be capped <= 38m, got ${adSlot?.minutes}`);
+const direct5 = optimizeRosterMinutes(s22Mgr.roster.slice(0, 5), { injuriesEnabled: true });
+assert.equal(direct5.length, 5);
+assert(direct5.every((m) => m >= 24 && m <= 41), '5-man auto minutes must stay in [24, 41]');
+rm.clearTimers(s22Room);
+console.log('✓ Suite 22 passed (authentic nicknames + Auto-Set lineup/minutes/both optimizer).');
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

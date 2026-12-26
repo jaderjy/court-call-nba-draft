@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Eye, FastForward, Flame, Play, Shuffle, Trophy } from 'lucide-react';
-import { RoomState } from '../types';
+import { AutoSetScope, RoomState } from '../types';
 import { PlayerCard } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
 
@@ -9,7 +9,7 @@ interface RevealCeremonyProps {
   onRevealNext: () => void;
   onRevealAll: () => void;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
-  onAutoOptimize: (managerId: string) => void;
+  onAutoOptimize: (managerId: string, scope?: AutoSetScope) => void;
   onUsePowerUp: (payload: { managerId: string; type: 'blind-swap'; targetManagerId: string }) => void;
 }
 

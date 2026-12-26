@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeftRight, Bot, Clock, Flame, HelpCircle, AlertTriangle, Snowflake, Wand2 } from 'lucide-react';
-import { ManagerState, RoomState } from '../types';
+import { ArrowLeftRight, Bot, Clock, Flame, HelpCircle, AlertTriangle, Snowflake } from 'lucide-react';
+import { AutoSetScope, ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
+import { AutoSetMenu } from './AutoSetMenu';
 
 interface RosterBoardProps {
   room: RoomState;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
-  onAutoOptimize?: (managerId: string) => void;
+  onAutoOptimize?: (managerId: string, scope?: AutoSetScope) => void;
   onSetMinutes?: (managerId: string, minutesBySlot: number[]) => void;
   compact?: boolean;
 }
@@ -269,7 +270,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
         return (
           <div
             key={m.id}
-            className={`flex flex-col overflow-hidden rounded-none border-2 bg-[#FFFFFF] transition ${
+            className={`flex flex-col rounded-none border-2 bg-[#FFFFFF] transition ${
               room.auction?.status === 'open' && room.auction.activeTurnManagerId === m.id
                 ? 'border-[#0E0E0E] ring-1 ring-[#FF4D00]'
                 : room.auction?.highBidderId === m.id && room.auction.status === 'open'
@@ -387,14 +388,20 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   canSwap &&
                   m.roster.filter((s) => s.pick && !s.pick.player.isHidden).length >= 2 &&
                   !m.roster.some((s) => s.pick && s.pick.player.isHidden) && (
-                    <button
-                      type="button"
-                      onClick={() => onAutoOptimize(m.id)}
-                      className="flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0]"
-                      title="Auto-set players into best natural positions"
-                    >
-                      <Wand2 className="h-3 w-3" /> Auto-Set
-                    </button>
+                    <AutoSetMenu
+                      size="sm"
+                      canSetMinutes={minutesEnabled}
+                      onSelect={(scope) => {
+                        if (scope === 'minutes' || scope === 'both') {
+                          setDraftMinutes((prev) => {
+                            const next = { ...prev };
+                            delete next[m.id];
+                            return next;
+                          });
+                        }
+                        onAutoOptimize(m.id, scope);
+                      }}
+                    />
                   )}
 
                 {room.settings.mode !== 'random-team-snake' && (

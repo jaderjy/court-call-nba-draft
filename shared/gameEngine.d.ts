@@ -1,4 +1,5 @@
 export function createEmptyRoster(rosterSize?: number, positionMode?: string): any[];
+export function optimizeRosterMinutes(roster: any[], options?: { injuriesEnabled?: boolean }): number[];
 export function calculateTeamMetrics(roster: any[], oopPenaltyEnabled?: boolean): any;
 export function getPlayerBallProfile(player: any): any;
 export function evaluateBenchUnit(roster: any[], oopPenaltyEnabled?: boolean): any;

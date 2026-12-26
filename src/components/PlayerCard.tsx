@@ -336,7 +336,9 @@ export function PlayerCard({
               {variant !== 'compact' && (
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#52525B]">
                   {player.nickname && <span>“{player.nickname}”</span>}
-                  {!hideStats && player.stats?.height && <span>• {player.stats.height}</span>}
+                  {!hideStats && player.stats?.height && (
+                    <span>{player.nickname ? '• ' : ''}{player.stats.height}</span>
+                  )}
                   {!hideStats && player.statsSeason && (
                     <span className="rounded border-2 border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0 text-[10px] font-semibold text-[#0E0E0E]">
                       {player.statsSeason}{player.stats?.gp ? ` • ${player.stats.gp} GP` : ''}

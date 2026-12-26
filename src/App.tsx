@@ -732,7 +732,7 @@ export default function App() {
                   onSwapSlots={(managerId, idxA, idxB) =>
                     callAction('roster:swap', { managerId, idxA, idxB })
                   }
-                  onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+                  onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
                   onSetMinutes={(managerId, minutesBySlot) =>
                     callAction('roster:setMinutes', { managerId, minutesBySlot })
                   }
@@ -752,7 +752,7 @@ export default function App() {
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }
-          onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+          onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
           onUsePowerUp={(payload) => callAction('powerup:use', payload)}
         />
       )}
@@ -763,7 +763,7 @@ export default function App() {
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }
-          onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+          onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
           onSetMinutes={(managerId, minutesBySlot) =>
             callAction('roster:setMinutes', { managerId, minutesBySlot })
           }
@@ -801,7 +801,7 @@ export default function App() {
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }
-          onAutoOptimize={(managerId) => callAction('roster:autoOptimize', { managerId })}
+          onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
           onSetMinutes={(managerId, minutesBySlot) =>
             callAction('roster:setMinutes', { managerId, minutesBySlot })
           }

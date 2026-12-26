@@ -7,11 +7,11 @@ import {
   Clock,
   HeartPulse,
   Play,
-  Wand2,
   X,
 } from 'lucide-react';
-import { GameplanId, ManagerState, RoomState } from '../types';
+import { AutoSetScope, GameplanId, ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
+import { AutoSetMenu } from './AutoSetMenu';
 
 const GAMEPLAN_OPTIONS: { id: GameplanId; label: string; tip: string }[] = [
   { id: 'balanced', label: 'Balanced', tip: 'Standard tempo & defense' },
@@ -24,7 +24,7 @@ const GAMEPLAN_OPTIONS: { id: GameplanId; label: string; tip: string }[] = [
 interface PrepScreenProps {
   room: RoomState;
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
-  onAutoOptimize: (managerId: string) => void;
+  onAutoOptimize: (managerId: string, scope?: AutoSetScope) => void;
   onSetMinutes: (managerId: string, minutesBySlot: number[]) => void;
   onSetClosingFive: (managerId: string, slotIndices: number[]) => void;
   onToggleReady: (managerId: string) => void;
@@ -467,7 +467,7 @@ export function PrepScreen({
           return (
             <section
               key={m.id}
-              className={`flex flex-col overflow-hidden rounded-none border-2 bg-[#FFFFFF] transition ${
+              className={`flex flex-col rounded-none border-2 bg-[#FFFFFF] transition ${
                 m.prepReady ? 'border-[#0E0E0E]' : 'border-[#0E0E0E]'
               }`}
             >
@@ -564,14 +564,20 @@ export function PrepScreen({
 
                 <div className="flex items-center gap-2">
                   {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => onAutoOptimize(m.id)}
-                      title="Auto-set players into best natural positions"
-                      className="inline-flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0]"
-                    >
-                      <Wand2 className="h-3 w-3" /> Auto-Set
-                    </button>
+                    <AutoSetMenu
+                      canSetMinutes={minutesEnabled}
+                      onSelect={(scope) => {
+                        if (scope === 'minutes' || scope === 'both') {
+                          setDraftMinutes((prev) => {
+                            const next = { ...prev };
+                            delete next[m.id];
+                            return next;
+                          });
+                          setDirtyMinutes((prev) => ({ ...prev, [m.id]: false }));
+                        }
+                        onAutoOptimize(m.id, scope);
+                      }}
+                    />
                   )}
 
                   {canControl ? (

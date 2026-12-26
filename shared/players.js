@@ -42,7 +42,7 @@ export const PLAYERS = [
     clues: ['Traded on draft day for Vlade Divac', 'Won an Oscar after retiring from 20 seasons with one franchise', 'Scored 81 points in a single game in 2006'],
   },
   {
-    id: 'tim-duncan', nbaId: 1495, name: 'Tim Duncan', nickname: 'Big Fundamental',
+    id: 'tim-duncan', nbaId: 1495, name: 'Tim Duncan', nickname: 'The Big Fundamental',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'SAS', teamName: 'Spurs',
     teamColor: '#C4CED4', secondaryColor: '#111111', jersey: '21',
     eras: ['legends', '2000s', '2010s'], ovr: 97, tier: 'S',
@@ -69,7 +69,7 @@ export const PLAYERS = [
     clues: ['Won 3 straight MVPs and won a 3-point contest without taking off his warmup jacket', 'Only person to win MVP, Coach of the Year, and Executive of the Year', 'Once played a whole game left-handed because he was saving his right'],
   },
   {
-    id: 'shaquille-oneal', nbaId: 406, name: "Shaquille O'Neal", nickname: 'Shaq',
+    id: 'shaquille-oneal', nbaId: 406, name: "Shaquille O'Neal", nickname: 'Diesel',
     primaryPos: 'C', eligiblePos: ['C'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '34',
     eras: ['legends', '2000s'], ovr: 97, tier: 'S',
@@ -96,7 +96,7 @@ export const PLAYERS = [
     clues: ['All-time NBA leader in blocked shots', 'Drafted ahead of Michael Jordan and won MVP + DPOY + Finals MVP in the same year', 'Charges superstars top dollar to learn his post footwork'],
   },
   {
-    id: 'nikola-jokic', nbaId: 203999, name: 'Nikola Jokic', nickname: 'Joker',
+    id: 'nikola-jokic', nbaId: 203999, name: 'Nikola Jokic', nickname: 'The Joker',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'DEN', teamName: 'Nuggets',
     teamColor: '#0E2240', secondaryColor: '#FEC524', jersey: '15',
     eras: ['2010s', 'current'], ovr: 97, tier: 'S',
@@ -114,7 +114,7 @@ export const PLAYERS = [
     clues: ['2007 top three pick who famously loves burner accounts', 'Played his rookie season for a franchise that no longer exists', 'Won 4 scoring titles and stands nearly seven feet tall'],
   },
   {
-    id: 'giannis-antetokounmpo', nbaId: 203507, name: 'Giannis Antetokounmpo', nickname: 'Greek Freak',
+    id: 'giannis-antetokounmpo', nbaId: 203507, name: 'Giannis Antetokounmpo', nickname: 'The Greek Freak',
     primaryPos: 'PF', eligiblePos: ['PF', 'C', 'SF'], team: 'MIL', teamName: 'Bucks',
     teamColor: '#00471B', secondaryColor: '#EEE1C6', jersey: '34',
     eras: ['2010s', 'current'], ovr: 96, tier: 'S',
@@ -132,7 +132,7 @@ export const PLAYERS = [
     clues: ['Averaged 48.5 minutes per game in a single season', 'Once led the league in assists just to prove he could pass', '100-point game in Hershey, Pennsylvania'],
   },
   {
-    id: 'bill-russell', nbaId: 78049, name: 'Bill Russell', nickname: 'Mr. Eleven Rings',
+    id: 'bill-russell', nbaId: 78049, name: 'Bill Russell', nickname: 'Bill the Hill',
     primaryPos: 'C', eligiblePos: ['C'], team: 'BOS', teamName: 'Celtics',
     teamColor: '#007A33', secondaryColor: '#BA9653', jersey: '6',
     eras: ['legends'], ovr: 95, tier: 'S',
@@ -159,7 +159,7 @@ export const PLAYERS = [
     clues: ['Yelled "ANYTHING IS POSSIBLE!" after finally escaping Minnesota for a ring', 'First player in 20 years drafted straight out of high school', 'Most intense trash talker in Uncut Gems'],
   },
   {
-    id: 'dirk-nowitzki', nbaId: 1717, name: 'Dirk Nowitzki', nickname: 'German Wunderkind',
+    id: 'dirk-nowitzki', nbaId: 1717, name: 'Dirk Nowitzki', nickname: 'The Big German',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'DAL', teamName: 'Mavericks',
     teamColor: '#00538C', secondaryColor: '#B8C4CA', jersey: '41',
     eras: ['2000s', '2010s'], ovr: 94, tier: 'S',
@@ -213,7 +213,7 @@ export const PLAYERS = [
     clues: ['Has a medical nickname despite never attending med school', 'Dunked from the free throw line in the original ABA Dunk Contest', 'Bridged the ABA merger into the modern NBA era'],
   },
   {
-    id: 'shai-gilgeous-alexander', nbaId: 1628983, name: 'Shai Gilgeous-Alexander', nickname: 'SGA',
+    id: 'shai-gilgeous-alexander', nbaId: 1628983, name: 'Shai Gilgeous-Alexander', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'OKC', teamName: 'Thunder',
     teamColor: '#007AC1', secondaryColor: '#EF3B24', jersey: '2',
     eras: ['current'], ovr: 94, tier: 'S',
@@ -222,7 +222,7 @@ export const PLAYERS = [
     clues: ['Traded for Paul George in what became an all-time fleece', 'Canadian guard known for elite tunnel fits and 31 PPG consistency', 'Led the NBA in scoring while barely attempting 3-pointers'],
   },
   {
-    id: 'victor-wembanyama', nbaId: 1641705, name: 'Victor Wembanyama', nickname: 'Wemby',
+    id: 'victor-wembanyama', nbaId: 1641705, name: 'Victor Wembanyama', nickname: 'The Alien',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'SAS', teamName: 'Spurs',
     teamColor: '#C4CED4', secondaryColor: '#111111', jersey: '1',
     eras: ['current'], ovr: 94, tier: 'S',
@@ -251,7 +251,7 @@ export const PLAYERS = [
     clues: ['Signed one of the most underpaid 7-year contracts in sports history', 'The ultimate point-forward Batman-sidekick with 6 rings', 'Refused to enter the final 1.8 seconds of a playoff game'],
   },
   {
-    id: 'jayson-tatum', nbaId: 1628369, name: 'Jayson Tatum', nickname: 'JT',
+    id: 'jayson-tatum', nbaId: 1628369, name: 'Jayson Tatum', nickname: 'Big Deuce',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF', 'SG'], team: 'BOS', teamName: 'Celtics',
     teamColor: '#007A33', secondaryColor: '#BA9653', jersey: '0',
     eras: ['current'], ovr: 93, tier: 'A',
@@ -260,7 +260,7 @@ export const PLAYERS = [
     clues: ['Texted a dead legend before Game 7 of the East Finals', 'Celebrated his 2024 ring by repeating "We did it!"', 'Duke #3 overall pick traded down for from #1'],
   },
   {
-    id: 'anthony-davis', nbaId: 203076, name: 'Anthony Davis', nickname: 'AD',
+    id: 'anthony-davis', nbaId: 203076, name: 'Anthony Davis', nickname: 'The Brow',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '3',
     eras: ['2010s', 'current'], ovr: 93, tier: 'A',
@@ -296,7 +296,7 @@ export const PLAYERS = [
     clues: ['Hit a huge 3 to cut the lead down to 42', 'Has a fictional twin brother who works in insurance commercials', 'Made every franchise he joined immediately better — still hunting ring #1'],
   },
   {
-    id: 'steve-nash', nbaId: 959, name: 'Steve Nash', nickname: 'MV2',
+    id: 'steve-nash', nbaId: 959, name: 'Steve Nash', nickname: 'Two Time',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'PHX', teamName: 'Suns',
     teamColor: '#1D1160', secondaryColor: '#E56020', jersey: '13',
     eras: ['2000s'], ovr: 91, tier: 'A',
@@ -305,7 +305,7 @@ export const PLAYERS = [
     clues: ['Won back-to-back MVPs while averaging under 19 points per game', 'Born in South Africa, grew up in Canada, huge soccer fan', 'Engine of the "Seven Seconds or Less" Suns'],
   },
   {
-    id: 'jason-kidd', nbaId: 467, name: 'Jason Kidd', nickname: 'J-Kidd',
+    id: 'jason-kidd', nbaId: 467, name: 'Jason Kidd', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'NJN', teamName: 'Nets',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '5',
     eras: ['legends', '2000s', '2010s'], ovr: 90, tier: 'A',
@@ -314,7 +314,7 @@ export const PLAYERS = [
     clues: ['Famously yelled "Hit me!" so a player would spill soda for a free timeout', 'Back-to-back Finals appearances with New Jersey', 'Later transformed into a reliable spot-up shooter to win a title in 2011'],
   },
   {
-    id: 'john-stockton', nbaId: 304, name: 'John Stockton', nickname: 'Stock',
+    id: 'john-stockton', nbaId: 304, name: 'John Stockton', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'UTA', teamName: 'Jazz',
     teamColor: '#002B5C', secondaryColor: '#F9A01B', jersey: '12',
     eras: ['legends', '2000s'], ovr: 91, tier: 'A',
@@ -368,7 +368,7 @@ export const PLAYERS = [
     clues: ['Waved goodbye to the Thunder after a 37-foot series winner', 'Releases rap albums under the name Dame D.O.L.L.A.', 'Spent 11 loyal years in Portland pointing at his wrist'],
   },
   {
-    id: 'devin-booker', nbaId: 1626164, name: 'Devin Booker', nickname: 'Book',
+    id: 'devin-booker', nbaId: 1626164, name: 'Devin Booker', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG', 'SF'], team: 'PHX', teamName: 'Suns',
     teamColor: '#1D1160', secondaryColor: '#E56020', jersey: '1',
     eras: ['current'], ovr: 90, tier: 'A',
@@ -377,7 +377,7 @@ export const PLAYERS = [
     clues: ['Dropped 70 points in Boston at age 20 — and lost the game', 'Refused to get double-teamed in an offseason pickup run', 'Mid-range assassin who was a glue-guy superstar for Team USA'],
   },
   {
-    id: 'jaylen-brown', nbaId: 1627759, name: 'Jaylen Brown', nickname: 'JB',
+    id: 'jaylen-brown', nbaId: 1627759, name: 'Jaylen Brown', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'BOS', teamName: 'Celtics',
     teamColor: '#007A33', secondaryColor: '#BA9653', jersey: '7',
     eras: ['current'], ovr: 90, tier: 'A',
@@ -395,7 +395,7 @@ export const PLAYERS = [
     clues: ['Charges $20 a cup for BigFace Coffee in the bubble', 'Beat Minnesota starters with third-stringers in practice', 'Showed up to media day with emo bangs and a lip ring'],
   },
   {
-    id: 'paul-george', nbaId: 202331, name: 'Paul George', nickname: 'PG13',
+    id: 'paul-george', nbaId: 202331, name: 'Paul George', nickname: 'PG-13',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG', 'PF'], team: 'PHI', teamName: '76ers',
     teamColor: '#006BB6', secondaryColor: '#ED174C', jersey: '8',
     eras: ['2010s', 'current'], ovr: 88, tier: 'A',
@@ -467,7 +467,7 @@ export const PLAYERS = [
     clues: ['Shaq gave him his iconic nickname after a 42-point game', 'Returned to win Finals MVP after leaving Game 1 in a wheelchair', 'Slowest deadly step-back jumper in NBA history'],
   },
   {
-    id: 'manu-ginobili', nbaId: 1938, name: 'Manu Ginobili', nickname: 'El Contusion',
+    id: 'manu-ginobili', nbaId: 1938, name: 'Manu Ginobili', nickname: 'El Contusione',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'SAS', teamName: 'Spurs',
     teamColor: '#C4CED4', secondaryColor: '#111111', jersey: '20',
     eras: ['2000s', '2010s'], ovr: 88, tier: 'A',
@@ -476,7 +476,7 @@ export const PLAYERS = [
     clues: ['Swatted a live bat out of the air mid-game with his bare hand', '57th overall pick who won Olympic gold beating Team USA', 'Lefty Euro-step legend with 4 championships'],
   },
   {
-    id: 'tony-parker', nbaId: 2225, name: 'Tony Parker', nickname: 'TP9',
+    id: 'tony-parker', nbaId: 2225, name: 'Tony Parker', nickname: 'Parisian Torpedo',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'SAS', teamName: 'Spurs',
     teamColor: '#C4CED4', secondaryColor: '#111111', jersey: '9',
     eras: ['2000s', '2010s'], ovr: 88, tier: 'A',
@@ -485,7 +485,7 @@ export const PLAYERS = [
     clues: ['First European-born player to win NBA Finals MVP', 'Deadliest teardrop floater of the 2000s', '28th overall pick who became Popovich\'s most yelled-at point guard'],
   },
   {
-    id: 'pau-gasol', nbaId: 2200, name: 'Pau Gasol', nickname: 'The Spaniard',
+    id: 'pau-gasol', nbaId: 2200, name: 'Pau Gasol', nickname: 'The Meal Ticket',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '16',
     eras: ['2000s', '2010s'], ovr: 89, tier: 'A',
@@ -494,7 +494,7 @@ export const PLAYERS = [
     clues: ['Traded from Memphis for Kwame Brown in a move Popovich called larceny', 'High-IQ Spanish big man who went to med school before the NBA', 'Won back-to-back titles alongside Kobe Bryant'],
   },
   {
-    id: 'chris-bosh', nbaId: 2547, name: 'Chris Bosh', nickname: 'CB1',
+    id: 'chris-bosh', nbaId: 2547, name: 'Chris Bosh', nickname: 'CB4',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'MIA', teamName: 'Heat',
     teamColor: '#98002E', secondaryColor: '#F9A01B', jersey: '1',
     eras: ['2000s', '2010s'], ovr: 88, tier: 'A',
@@ -503,7 +503,7 @@ export const PLAYERS = [
     clues: ['Photobomb king of post-game Heat interviews', 'Grabbed the most famous offensive rebound in NBA Finals history', 'Went 4th in the loaded 2003 draft right before D-Wade'],
   },
   {
-    id: 'draymond-green', nbaId: 203110, name: 'Draymond Green', nickname: 'Dray',
+    id: 'draymond-green', nbaId: 203110, name: 'Draymond Green', nickname: 'The Dancing Bear',
     primaryPos: 'PF', eligiblePos: ['PF', 'C', 'SF'], team: 'GSW', teamName: 'Warriors',
     teamColor: '#1D428A', secondaryColor: '#FFC72C', jersey: '23',
     eras: ['2010s', 'current'], ovr: 85, tier: 'A',
@@ -557,7 +557,7 @@ export const PLAYERS = [
     clues: ['7\'6" #1 pick who shot 83% from the free throw line', 'Made Charles Barkley kiss a donkey\'s backside after a rookie bet', 'Turned an iconic laughing face into one of the internet\'s top memes'],
   },
   {
-    id: 'tyrese-haliburton', nbaId: 1630169, name: 'Tyrese Haliburton', nickname: 'Hali',
+    id: 'tyrese-haliburton', nbaId: 1630169, name: 'Tyrese Haliburton', nickname: 'The Moment',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '0',
     eras: ['current'], ovr: 89, tier: 'A',
@@ -566,7 +566,7 @@ export const PLAYERS = [
     clues: ['Ugly jumper form that somehow drops at 40% from three', 'Has two completely different speaking voices', 'Sacramento traded him straight up for a Lithuanian big man'],
   },
   {
-    id: 'jalen-brunson', nbaId: 1628973, name: 'Jalen Brunson', nickname: 'JB',
+    id: 'jalen-brunson', nbaId: 1628973, name: 'Jalen Brunson', nickname: 'Captain Clutch',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'NYK', teamName: 'Knicks',
     teamColor: '#006BB6', secondaryColor: '#F58426', jersey: '11',
     eras: ['current'], ovr: 90, tier: 'A',
@@ -611,7 +611,7 @@ export const PLAYERS = [
     clues: ['Inaugural NBA Clutch Player of the Year award winner', 'Fastest end-to-end blur in the league who dropped 38 on Lonzo in college', 'Loved Dragon Ball Z and "Light the Beam" nights'],
   },
   {
-    id: 'bam-adebayo', nbaId: 1628389, name: 'Bam Adebayo', nickname: 'Bam',
+    id: 'bam-adebayo', nbaId: 1628389, name: 'Bam Adebayo', nickname: '',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'MIA', teamName: 'Heat',
     teamColor: '#98002E', secondaryColor: '#F9A01B', jersey: '13',
     eras: ['current'], ovr: 87, tier: 'A',
@@ -620,7 +620,7 @@ export const PLAYERS = [
     clues: ['Pinned Jayson Tatum\'s dunk at the rim in the Bubble ECF', 'Named after a Flintstones character', 'Switchable Miami anchor who guards 1 through 5'],
   },
   {
-    id: 'domantas-sabonis', nbaId: 1627734, name: 'Domantas Sabonis', nickname: 'Domas',
+    id: 'domantas-sabonis', nbaId: 1627734, name: 'Domantas Sabonis', nickname: '',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '11',
     eras: ['current'], ovr: 87, tier: 'A',
@@ -629,7 +629,7 @@ export const PLAYERS = [
     clues: ['Son of a Hall of Fame Lithuanian center who led the league in rebounds', 'Double-double machine traded for Tyrese Haliburton', 'Got stomped on the chest by Draymond Green in a playoff series'],
   },
   {
-    id: 'karl-anthony-towns', nbaId: 1626157, name: 'Karl-Anthony Towns', nickname: 'KAT',
+    id: 'karl-anthony-towns', nbaId: 1626157, name: 'Karl-Anthony Towns', nickname: '',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'NYK', teamName: 'Knicks',
     teamColor: '#006BB6', secondaryColor: '#F58426', jersey: '32',
     eras: ['2010s', 'current'], ovr: 89, tier: 'A',
@@ -638,7 +638,7 @@ export const PLAYERS = [
     clues: ['Calls himself "the greatest big man shooter of all time"', 'Won the 2022 Three-Point Contest as a 7-footer', '2015 #1 overall pick who played at Kentucky before moving to NYC'],
   },
   {
-    id: 'zion-williamson', nbaId: 1629627, name: 'Zion Williamson', nickname: 'Zanos',
+    id: 'zion-williamson', nbaId: 1629627, name: 'Zion Williamson', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'NOP', teamName: 'Pelicans',
     teamColor: '#0C2340', secondaryColor: '#C8102E', jersey: '1',
     eras: ['current'], ovr: 86, tier: 'A',
@@ -647,7 +647,7 @@ export const PLAYERS = [
     clues: ['Exploded straight through a Nike shoe on national TV in college', '280-pound human bowling ball with a 45-inch vertical', 'Most unstoppable paint force when he actually plays 65 games'],
   },
   {
-    id: 'paolo-banchero', nbaId: 1631094, name: 'Paolo Banchero', nickname: 'P5',
+    id: 'paolo-banchero', nbaId: 1631094, name: 'Paolo Banchero', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '5',
     eras: ['current'], ovr: 88, tier: 'A',
@@ -656,7 +656,7 @@ export const PLAYERS = [
     clues: ['Surprise 2022 #1 overall pick who dropped 30+ in his playoff debut', 'Sweats through an entire jersey in the first quarter', '6\'10" Duke forward who picked Team USA over Italy'],
   },
   {
-    id: 'lamelo-ball', nbaId: 1630163, name: 'LaMelo Ball', nickname: 'Melo',
+    id: 'lamelo-ball', nbaId: 1630163, name: 'LaMelo Ball', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'CHA', teamName: 'Hornets',
     teamColor: '#1D1160', secondaryColor: '#00788C', jersey: '1',
     eras: ['current'], ovr: 86, tier: 'A',
@@ -665,7 +665,7 @@ export const PLAYERS = [
     clues: ['Scored 92 points in a high school game after cherry-picking all night', 'Played pro basketball in Lithuania AND Australia before the NBA', 'Most famous youngest brother in hoops with flashy full-court dimes'],
   },
   {
-    id: 'cade-cunningham', nbaId: 1630595, name: 'Cade Cunningham', nickname: 'Motor Cade',
+    id: 'cade-cunningham', nbaId: 1630595, name: 'Cade Cunningham', nickname: 'MotorCade',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG', 'SF'], team: 'DET', teamName: 'Pistons',
     teamColor: '#C8102E', secondaryColor: '#1D42BA', jersey: '2',
     eras: ['current'], ovr: 88, tier: 'A',
@@ -683,7 +683,7 @@ export const PLAYERS = [
     clues: ['Youngest MVP in NBA history at age 22', 'Two-handed rim-rocking dunks for his hometown franchise', 'Every hooper sheds a tear thinking about his knees and his 50-point night'],
   },
   {
-    id: 'blake-griffin', nbaId: 201933, name: 'Blake Griffin', nickname: 'BG32',
+    id: 'blake-griffin', nbaId: 201933, name: 'Blake Griffin', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF'], team: 'LAC', teamName: 'Clippers',
     teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '32',
     eras: ['2010s'], ovr: 86, tier: 'A',
@@ -746,7 +746,7 @@ export const PLAYERS = [
     clues: ['Turns into prime Michael Jordan specifically against the Boston Celtics', 'Throw-in piece in the Brandon Jennings trade', 'Dropped 40 in a Finals game next to Giannis'],
   },
   {
-    id: 'jrue-holiday', nbaId: 201950, name: 'Jrue Holiday', nickname: 'Jruelock',
+    id: 'jrue-holiday', nbaId: 201950, name: 'Jrue Holiday', nickname: 'The Jruth',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'BOS', teamName: 'Celtics',
     teamColor: '#007A33', secondaryColor: '#BA9653', jersey: '4',
     eras: ['2010s', 'current'], ovr: 86, tier: 'A',
@@ -800,7 +800,7 @@ export const PLAYERS = [
     clues: ['Spin-move specialist who went from G-League to NBA champ in 3 years', 'Didn\'t start playing organized basketball until age 17', 'Original "Spicy" Cameroonian wing drafted 27th overall'],
   },
   {
-    id: 'rudy-gobert', nbaId: 203497, name: 'Rudy Gobert', nickname: 'Stifle Tower',
+    id: 'rudy-gobert', nbaId: 203497, name: 'Rudy Gobert', nickname: 'The Stifle Tower',
     primaryPos: 'C', eligiblePos: ['C'], team: 'MIN', teamName: 'Timberwolves',
     teamColor: '#0C2340', secondaryColor: '#78BE20', jersey: '27',
     eras: ['2010s', 'current'], ovr: 86, tier: 'A',
@@ -809,7 +809,7 @@ export const PLAYERS = [
     clues: ['Infamously touched all the microphones right before the 2020 shutdown', 'Tied for the most Defensive Player of the Year trophies ever (4)', 'Hit a stunning turnaround fadeaway over Nikola Jokic in Game 7'],
   },
   {
-    id: 'evan-mobley', nbaId: 1630596, name: 'Evan Mobley', nickname: 'Slim',
+    id: 'evan-mobley', nbaId: 1630596, name: 'Evan Mobley', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '4',
     eras: ['current'], ovr: 87, tier: 'A',
@@ -847,7 +847,7 @@ export const PLAYERS = [
     clues: ['People in Minnesota literally get his full name tattooed on their arms', '2024 Sixth Man of the Year who went undrafted', 'Two words: the only acceptable caption on Wolves Twitter'],
   },
   {
-    id: 'austin-reaves', nbaId: 1630559, name: 'Austin Reaves', nickname: 'AR15',
+    id: 'austin-reaves', nbaId: 1630559, name: 'Austin Reaves', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '15',
     eras: ['current'], ovr: 83, tier: 'B',
@@ -856,7 +856,7 @@ export const PLAYERS = [
     clues: ['Undrafted guard from rural Arkansas who told teams not to draft him', 'Lakers fans scream "HIM!" every time he hits an and-1', 'Loves golf almost as much as drawing sneaky pump-fake fouls'],
   },
   {
-    id: 'aaron-gordon', nbaId: 203932, name: 'Aaron Gordon', nickname: 'AG',
+    id: 'aaron-gordon', nbaId: 203932, name: 'Aaron Gordon', nickname: 'Mr. Nugget',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF', 'C'], team: 'DEN', teamName: 'Nuggets',
     teamColor: '#0E2240', secondaryColor: '#FEC524', jersey: '32',
     eras: ['2010s', 'current'], ovr: 83, tier: 'B',
@@ -883,7 +883,7 @@ export const PLAYERS = [
     clues: ['All-time leader in 4-point plays (over 50!)', 'Shake-and-bake behind-the-back layup inventor', 'Three-time Sixth Man of the Year who dropped 51 at age 39'],
   },
   {
-    id: 'ron-artest', nbaId: 1897, name: 'Metta World Peace', nickname: 'Ron Artest',
+    id: 'ron-artest', nbaId: 1897, name: 'Metta World Peace', nickname: "The Panda's Friend",
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '37',
     eras: ['2000s', '2010s'], ovr: 83, tier: 'B',
@@ -928,7 +928,7 @@ export const PLAYERS = [
     clues: ['Made 3 total threes in his first 8 seasons, then became a sniper', 'Owns a house right outside Disney World because he loves theme parks', 'Twin brother famously fights every NBA mascot on sight'],
   },
   {
-    id: 'og-anunoby', nbaId: 1628384, name: 'OG Anunoby', nickname: 'OG',
+    id: 'og-anunoby', nbaId: 1628384, name: 'OG Anunoby', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF', 'SG'], team: 'NYK', teamName: 'Knicks',
     teamColor: '#006BB6', secondaryColor: '#F58426', jersey: '8',
     eras: ['current'], ovr: 84, tier: 'B',
@@ -937,7 +937,7 @@ export const PLAYERS = [
     clues: ['Once told Serge Ibaka "I put you on scarves"', 'Never smiles, clamps every superstar wing, shoots corner threes', 'Signed a $212M contract with New York'],
   },
   {
-    id: 'josh-hart', nbaId: 1628404, name: 'Josh Hart', nickname: 'Hart Attack',
+    id: 'josh-hart', nbaId: 1628404, name: 'Josh Hart', nickname: 'Josh Barkley',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG', 'PF'], team: 'NYK', teamName: 'Knicks',
     teamColor: '#006BB6', secondaryColor: '#F58426', jersey: '3',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -955,7 +955,7 @@ export const PLAYERS = [
     clues: ['More championship rings than Michael Jordan (7!)', 'Role player who won titles with Houston, the Lakers, AND the Spurs', 'Broke Sacramento\'s heart with a miracle Game 4 tip-out buzzer beater'],
   },
   {
-    id: 'tony-allen', nbaId: 2754, name: 'Tony Allen', nickname: 'Grindfather',
+    id: 'tony-allen', nbaId: 2754, name: 'Tony Allen', nickname: 'The Grindfather',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '9',
     eras: ['2000s', '2010s'], ovr: 80, tier: 'B',
@@ -1038,7 +1038,7 @@ export const PLAYERS = [
     clues: ['"I\'m closer to LeBron than you are to me"', 'Red-haired Boston bench legend with a Finals ring', '2008 Finals MVP in the hearts of Celtics fans everywhere'],
   },
   {
-    id: 'muggsy-bogues', nbaId: 177, name: 'Muggsy Bogues', nickname: 'Muggsy',
+    id: 'muggsy-bogues', nbaId: 177, name: 'Muggsy Bogues', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'CHA', teamName: 'Hornets',
     teamColor: '#1D1160', secondaryColor: '#00788C', jersey: '1',
     eras: ['legends'], ovr: 79, tier: 'C',
@@ -1047,7 +1047,7 @@ export const PLAYERS = [
     clues: ['Shortest player in NBA history — still blocked 39 shots!', 'Got his powers stolen by the Monstars in Space Jam', 'Stood next to 7\'7" teammate Manute Bol for the most iconic NBA photo'],
   },
   {
-    id: 'boban-marjanovic', nbaId: 1626246, name: 'Boban Marjanovic', nickname: 'Boban',
+    id: 'boban-marjanovic', nbaId: 1626246, name: 'Boban Marjanovic', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'DAL', teamName: 'Mavericks',
     teamColor: '#00538C', secondaryColor: '#B8C4CA', jersey: '51',
     eras: ['2010s', 'current'], ovr: 76, tier: 'C',
@@ -1056,7 +1056,7 @@ export const PLAYERS = [
     clues: ['Literally fought John Wick in a library', 'Intentionally missed a free throw so Clippers fans could get free chicken', 'Highest career PER relative to fan love in human history'],
   },
   {
-    id: 'bol-bol', nbaId: 1629626, name: 'Bol Bol', nickname: 'Slim Bol',
+    id: 'bol-bol', nbaId: 1629626, name: 'Bol Bol', nickname: '',
     primaryPos: 'C', eligiblePos: ['C', 'PF', 'SF'], team: 'PHX', teamName: 'Suns',
     teamColor: '#1D1160', secondaryColor: '#E56020', jersey: '11',
     eras: ['current'], ovr: 76, tier: 'C',
@@ -1074,7 +1074,7 @@ export const PLAYERS = [
     clues: ['60th and final pick in the draft who finished Top 5 in MVP voting', 'Dropped 53 points in a playoff game right after a family tragedy', 'Still waiting on someone to back up the Brinks truck'],
   },
   {
-    id: 'kwame-brown', nbaId: 2198, name: 'Kwame Brown', nickname: 'Bust #1',
+    id: 'kwame-brown', nbaId: 2198, name: 'Kwame Brown', nickname: '',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'WAS', teamName: 'Wizards',
     teamColor: '#002B5C', secondaryColor: '#E31837', jersey: '5',
     eras: ['2000s'], ovr: 74, tier: 'C',
@@ -1137,7 +1137,7 @@ export const PLAYERS = [
     clues: ['Slept on Landry Fields\' couch before having the most magical 2 weeks in MSG history', 'Harvard grad who waved off Kobe to drop 38 on the Lakers', 'Also owns an NBA championship ring from Toronto'],
   },
   {
-    id: 'brandon-ingram', nbaId: 1627742, name: 'Brandon Ingram', nickname: 'Slim Reefer',
+    id: 'brandon-ingram', nbaId: 1627742, name: 'Brandon Ingram', nickname: 'Sleepy Reaper',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG', 'PF'], team: 'TOR', teamName: 'Raptors',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '14',
     eras: ['current'], ovr: 85, tier: 'A',
@@ -1146,7 +1146,7 @@ export const PLAYERS = [
     clues: ['2016 #2 overall pick who always looks half-asleep before dropping 30', 'Discount Kevin Durant silhouette with a silky mid-range pull-up', 'Main centerpiece in the Anthony Davis Lakers blockbuster'],
   },
   {
-    id: 'franz-wagner', nbaId: 1630532, name: 'Franz Wagner', nickname: 'OnlyFranz',
+    id: 'franz-wagner', nbaId: 1630532, name: 'Franz Wagner', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF', 'SG'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '22',
     eras: ['current'], ovr: 87, tier: 'A',
@@ -1155,7 +1155,7 @@ export const PLAYERS = [
     clues: ['6\'10" German wing with a Euro-step that confuses every defender', 'Won the 2023 FIBA World Cup playing with his older brother Mo', 'Slashed his way to a $224 million rookie extension in Orlando'],
   },
   {
-    id: 'chet-holmgren', nbaId: 1631096, name: 'Chet Holmgren', nickname: 'Abe Lincoln',
+    id: 'chet-holmgren', nbaId: 1631096, name: 'Chet Holmgren', nickname: 'Cheddar',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'OKC', teamName: 'Thunder',
     teamColor: '#007AC1', secondaryColor: '#EF3B24', jersey: '7',
     eras: ['current'], ovr: 87, tier: 'A',
@@ -1182,7 +1182,7 @@ export const PLAYERS = [
     clues: ['Only point guard to win DPOY until Marcus Smart 26 years later', 'Never stopped talking trash for a single second of a 48-minute game', 'Finally got his ring chasing with the 2006 Miami Heat'],
   },
   {
-    id: 'dominique-wilkins', nbaId: 1122, name: 'Dominique Wilkins', nickname: 'Human Highlight Film',
+    id: 'dominique-wilkins', nbaId: 1122, name: 'Dominique Wilkins', nickname: 'The Human Highlight Film',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'ATL', teamName: 'Hawks',
     teamColor: '#E03A3E', secondaryColor: '#C1D32F', jersey: '21',
     eras: ['legends'], ovr: 90, tier: 'A',
@@ -1191,7 +1191,7 @@ export const PLAYERS = [
     clues: ['Two-time Dunk Contest champ robbed against MJ in Chicago in 1988', 'Scored 26,668 points and tore his Achilles — came back averaging 30', 'Iconic windmill dunks for the Atlanta Hawks'],
   },
   {
-    id: 'patrick-ewing', nbaId: 121, name: 'Patrick Ewing', nickname: 'Big Pat',
+    id: 'patrick-ewing', nbaId: 121, name: 'Patrick Ewing', nickname: 'Hoya Destroya',
     primaryPos: 'C', eligiblePos: ['C'], team: 'NYK', teamName: 'Knicks',
     teamColor: '#006BB6', secondaryColor: '#F58426', jersey: '33',
     eras: ['legends'], ovr: 91, tier: 'A',
@@ -1200,7 +1200,7 @@ export const PLAYERS = [
     clues: ['The famous "frozen envelope" 1985 #1 overall draft pick', 'Sweated through enough towels to fill a kiddie pool', 'King of 1990s New York Knicks heartbreak'],
   },
   {
-    id: 'grant-hill', nbaId: 255, name: 'Grant Hill', nickname: 'G-Hill',
+    id: 'grant-hill', nbaId: 255, name: 'Grant Hill', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG', 'PF'], team: 'DET', teamName: 'Pistons',
     teamColor: '#C8102E', secondaryColor: '#1D42BA', jersey: '33',
     eras: ['legends', '2000s'], ovr: 89, tier: 'A',
@@ -1254,7 +1254,7 @@ export const PLAYERS = [
     clues: ['Santa Clara sleeper with a massive 7\'2" wingspan', 'Do-it-all Thunder wing who can play PG all the way to small-ball C', 'Got the nickname to avoid confusion with another rookie teammate named Jaylin'],
   },
   {
-    id: 'darius-garland', nbaId: 1629636, name: 'Darius Garland', nickname: 'DG',
+    id: 'darius-garland', nbaId: 1629636, name: 'Darius Garland', nickname: 'DG the PG',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '10',
     eras: ['current'], ovr: 86, tier: 'A',
@@ -1263,7 +1263,7 @@ export const PLAYERS = [
     clues: ['Only played 5 college games at Vanderbilt before going #5 overall', 'Bounced back from a broken jaw to become an All-Star floor general', 'Silky shiftiness pairing with Donovan Mitchell in Cleveland'],
   },
   {
-    id: 'alperen-sengun', nbaId: 1630578, name: 'Alperen Sengun', nickname: 'Baby Jokic',
+    id: 'alperen-sengun', nbaId: 1630578, name: 'Alperen Sengun', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'HOU', teamName: 'Rockets',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '28',
     eras: ['current'], ovr: 86, tier: 'A',
@@ -1281,7 +1281,7 @@ export const PLAYERS = [
     clues: ['Always smiling at 1000 watts while blowing past defenders', '2024 Most Improved Player dropped 50 and a 4-point play against NY', '21st overall steal out of Kentucky'],
   },
   {
-    id: 'scottie-barnes', nbaId: 1630567, name: 'Scottie Barnes', nickname: 'Scottie B',
+    id: 'scottie-barnes', nbaId: 1630567, name: 'Scottie Barnes', nickname: 'Scottie 2 Hottie',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF', 'PG'], team: 'TOR', teamName: 'Raptors',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '4',
     eras: ['current'], ovr: 88, tier: 'A',
@@ -1290,7 +1290,7 @@ export const PLAYERS = [
     clues: ['2022 Rookie of the Year who surprised fans when taken over Jalen Suggs', 'All-Defensive wing with goofy energy and no-look passes for Toronto', 'Swiss-army knife forward who can defend every spot'],
   },
   {
-    id: 'jalen-johnson', nbaId: 1630552, name: 'Jalen Johnson', nickname: 'JJ',
+    id: 'jalen-johnson', nbaId: 1630552, name: 'Jalen Johnson', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'ATL', teamName: 'Hawks',
     teamColor: '#E03A3E', secondaryColor: '#C1D32F', jersey: '1',
     eras: ['current'], ovr: 85, tier: 'A',
@@ -1299,7 +1299,7 @@ export const PLAYERS = [
     clues: ['Left Duke early and blossomed into an athletic triple-double threat in Atlanta', 'Runs the break like a freight train catching Trae Young lobs', '20th pick breakout star putting up 19/10/5'],
   },
   {
-    id: 'desmond-bane', nbaId: 1630217, name: 'Desmond Bane', nickname: 'T-Rex',
+    id: 'desmond-bane', nbaId: 1630217, name: 'Desmond Bane', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '22',
     eras: ['current'], ovr: 85, tier: 'A',
@@ -1335,7 +1335,7 @@ export const PLAYERS = [
     clues: ['Won DPOY in 2013 WITHOUT making First Team All-Defense', 'Drank an entire bottle of wine on a Toronto championship parade bus', 'Traded for his own older brother back in 2008'],
   },
   {
-    id: 'joakim-noah', nbaId: 201149, name: 'Joakim Noah', nickname: 'Stikiti',
+    id: 'joakim-noah', nbaId: 201149, name: 'Joakim Noah', nickname: 'Sticks',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'CHI', teamName: 'Bulls',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '13',
     eras: ['2010s'], ovr: 84, tier: 'B',
@@ -1353,7 +1353,7 @@ export const PLAYERS = [
     clues: ['Every home fan screamed "NOOO!" whenever he stepped behind the 3-point line', 'Once saved Houston\'s season raining 3s against the Clippers', '2005 Slam Dunk Contest winner straight out of high school'],
   },
   {
-    id: 'monta-ellis', nbaId: 101145, name: 'Monta Ellis', nickname: 'Mississippi Bullet',
+    id: 'monta-ellis', nbaId: 101145, name: 'Monta Ellis', nickname: 'The Mississippi Bullet',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'GSW', teamName: 'Warriors',
     teamColor: '#1D428A', secondaryColor: '#FFC72C', jersey: '8',
     eras: ['2000s', '2010s'], ovr: 81, tier: 'B',
@@ -1389,7 +1389,7 @@ export const PLAYERS = [
     clues: ['Won 3 NBA titles with 3 different franchises (Spurs, Raptors, Lakers)', 'Either shoots 7/8 from deep or builds a brick house', 'Famous for his awkward transition defense chase-down strips'],
   },
   {
-    id: 'tyrone-lue', nbaId: 1731, name: 'Tyronn Lue', nickname: 'T-Lue',
+    id: 'tyrone-lue', nbaId: 1731, name: 'Tyronn Lue', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '10',
     eras: ['2000s'], ovr: 75, tier: 'C',
@@ -1425,7 +1425,7 @@ export const PLAYERS = [
     clues: ['Played pro baseball for the Blue Jays before becoming a Celtics pest', 'As a GM he famously fleeced Brooklyn in an all-time draft haul', 'Hit clutch threes next to Larry Bird and got into fights with everyone'],
   },
   {
-    id: 'roy-hibbert', nbaId: 201579, name: 'Roy Hibbert', nickname: 'HibbertCoin',
+    id: 'roy-hibbert', nbaId: 201579, name: 'Roy Hibbert', nickname: 'Big Dawg',
     primaryPos: 'C', eligiblePos: ['C'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '55',
     eras: ['2010s'], ovr: 78, tier: 'C',
@@ -1434,7 +1434,7 @@ export const PLAYERS = [
     clues: ['Made 2 All-Star games, then vanished overnight when small-ball took over', 'Pioneered the "verticality" rule against Miami Heat LeBron', 'Infamously logged 0 points and 0 rebounds in a playoff game'],
   },
   {
-    id: 'smush-parker', nbaId: 2478, name: 'Smush Parker', nickname: 'Smush',
+    id: 'smush-parker', nbaId: 2478, name: 'Smush Parker', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '1',
     eras: ['2000s'], ovr: 74, tier: 'C',
@@ -1443,7 +1443,7 @@ export const PLAYERS = [
     clues: ['Kobe Bryant said "he shouldn\'t have been in the NBA, he was too cheap to pay for"', 'Combined with Kobe for 94 points in a game (he scored 13)', 'Ultimate blind-draft jump scare at point guard'],
   },
   {
-    id: 'derek-fisher', nbaId: 965, name: 'Derek Fisher', nickname: 'Fish',
+    id: 'derek-fisher', nbaId: 965, name: 'Derek Fisher', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '2',
     eras: ['2000s', '2010s'], ovr: 80, tier: 'B',
@@ -1452,7 +1452,7 @@ export const PLAYERS = [
     clues: ['Hit the legendary 0.4-second catch-and-shoot winner in San Antonio', 'Owns 5 championship rings playing alongside Kobe Bryant', 'Lefty point guard who also got into a famous fight with Matt Barnes'],
   },
   {
-    id: 'spud-webb', nbaId: 892, name: 'Spud Webb', nickname: 'Spud',
+    id: 'spud-webb', nbaId: 892, name: 'Spud Webb', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'ATL', teamName: 'Hawks',
     teamColor: '#E03A3E', secondaryColor: '#C1D32F', jersey: '4',
     eras: ['legends'], ovr: 78, tier: 'C',
@@ -1571,7 +1571,7 @@ export const PLAYERS = [
     clues: ['Led Portland to its only title in 1977 while winning Finals MVP', 'Won MVP despite playing just 58 games in 1977-78', 'Grateful Dead superfan and legendary broadcaster who also won 6th Man with Boston'],
   },
   {
-    id: 'chris-mullin', nbaId: 904, name: 'Chris Mullin', nickname: 'Mully',
+    id: 'chris-mullin', nbaId: 904, name: 'Chris Mullin', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'GSW', teamName: 'Warriors',
     teamColor: '#1D428A', secondaryColor: '#FFC72C', jersey: '17',
     eras: ['legends', '2000s'], ovr: 89, tier: 'A',
@@ -1589,7 +1589,7 @@ export const PLAYERS = [
     clues: ['Infamously pointed at Alton Lister after one of the nastiest dunks ever', 'The other half of Seattle\'s iconic Lob City duo with Gary Payton', 'Drafted 17th overall without ever playing a college basketball game'],
   },
   {
-    id: 'detlef-schrempf', nbaId: 96, name: 'Detlef Schrempf', nickname: 'Det',
+    id: 'detlef-schrempf', nbaId: 96, name: 'Detlef Schrempf', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'SEA', teamName: 'SuperSonics',
     teamColor: '#00653A', secondaryColor: '#FFC200', jersey: '11',
     eras: ['legends', '2000s'], ovr: 86, tier: 'A',
@@ -1607,7 +1607,7 @@ export const PLAYERS = [
     clues: ['Won the very first two Defensive Player of the Year awards ever given', 'Michael Jordan called him the toughest defender he faced early in his career', 'Five-time All-Star guard who anchored 1980s Milwaukee'],
   },
   {
-    id: 'alex-english', nbaId: 76673, name: 'Alex English', nickname: 'Flick',
+    id: 'alex-english', nbaId: 76673, name: 'Alex English', nickname: 'The Blade',
     primaryPos: 'SF', eligiblePos: ['SF'], team: 'DEN', teamName: 'Nuggets',
     teamColor: '#0E2240', secondaryColor: '#FEC524', jersey: '2',
     eras: ['legends'], ovr: 90, tier: 'A',
@@ -1616,7 +1616,7 @@ export const PLAYERS = [
     clues: ['Scored more total points in the entire 1980s than any other NBA player', 'Smooth rainbow-jerseyed Denver forward who made 8 straight All-Star games', 'Drafted 23rd overall out of South Carolina'],
   },
   {
-    id: 'mark-price', nbaId: 899, name: 'Mark Price', nickname: 'Price',
+    id: 'mark-price', nbaId: 899, name: 'Mark Price', nickname: 'OK Kid',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '25',
     eras: ['legends'], ovr: 88, tier: 'A',
@@ -1625,7 +1625,7 @@ export const PLAYERS = [
     clues: ['Pioneered splitting the double-team off pick-and-rolls', 'Member of the 50-40-90 club with 90.4% career free throws', 'All-NBA First Team guard in Cleveland alongside Brad Daugherty'],
   },
   {
-    id: 'kevin-johnson', nbaId: 134, name: 'Kevin Johnson', nickname: 'KJ',
+    id: 'kevin-johnson', nbaId: 134, name: 'Kevin Johnson', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'PHX', teamName: 'Suns',
     teamColor: '#1D1160', secondaryColor: '#E56020', jersey: '7',
     eras: ['legends'], ovr: 89, tier: 'A',
@@ -1643,7 +1643,7 @@ export const PLAYERS = [
     clues: ['Suns fans booed when he was drafted 14th, then fell in love with him', 'Played alongside Barkley on the 1993 Finals team and launched deep 3s', 'Hard-nosed wing nicknamed after his booming dunks'],
   },
   {
-    id: 'joe-dumars', nbaId: 246, name: 'Joe Dumars', nickname: 'Joe D',
+    id: 'joe-dumars', nbaId: 246, name: 'Joe Dumars', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'DET', teamName: 'Pistons',
     teamColor: '#C8102E', secondaryColor: '#1D42BA', jersey: '4',
     eras: ['legends'], ovr: 90, tier: 'A',
@@ -1652,7 +1652,7 @@ export const PLAYERS = [
     clues: ['1989 Finals MVP who later built the 2004 Pistons champion as GM', 'Quiet gentleman on a team nicknamed the Bad Boys', 'First player to win the NBA Sportsmanship Award (now named after him)'],
   },
   {
-    id: 'mitch-richmond', nbaId: 782, name: 'Mitch Richmond', nickname: 'Rock',
+    id: 'mitch-richmond', nbaId: 782, name: 'Mitch Richmond', nickname: 'The Rock',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '2',
     eras: ['legends', '2000s'], ovr: 89, tier: 'A',
@@ -1670,7 +1670,7 @@ export const PLAYERS = [
     clues: ['Famous for calling a timeout his team didn\'t have in the 1993 NCAA title game', 'Point-forward centerpiece of Sacramento\'s magical 2002 team', 'Part of the Fab Five at Michigan and drafted 1st overall'],
   },
   {
-    id: 'peja-stojakovic', nbaId: 978, name: 'Peja Stojakovic', nickname: 'Peja',
+    id: 'peja-stojakovic', nbaId: 978, name: 'Peja Stojakovic', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '16',
     eras: ['2000s', '2010s'], ovr: 87, tier: 'A',
@@ -1679,7 +1679,7 @@ export const PLAYERS = [
     clues: ['Serbian sniper who won two straight 3-Point Contests', 'Finished 4th in MVP voting in 2004 with Sacramento', 'Helped sweep the Lakers in 2011 on his way to a ring with Dallas'],
   },
   {
-    id: 'mike-bibby', nbaId: 1710, name: 'Mike Bibby', nickname: 'Bibby',
+    id: 'mike-bibby', nbaId: 1710, name: 'Mike Bibby', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '10',
     eras: ['2000s'], ovr: 84, tier: 'B',
@@ -1688,7 +1688,7 @@ export const PLAYERS = [
     clues: ['Cold-blooded guard whose nose got elbowed by Kobe in Game 6 of 2002', 'Never made an All-Star game despite 14 seasons and a 21 PPG year', 'Transformed into a viral super-jacked coach after retiring'],
   },
   {
-    id: 'vlade-divac', nbaId: 124, name: 'Vlade Divac', nickname: 'Vlade',
+    id: 'vlade-divac', nbaId: 124, name: 'Vlade Divac', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '21',
     eras: ['legends', '2000s'], ovr: 84, tier: 'B',
@@ -1697,7 +1697,7 @@ export const PLAYERS = [
     clues: ['Traded by the Lakers on draft night 1996 for a teenager from Lower Merion', 'Elite passing European big man who tapped a rebound right to Robert Horry', 'Later ran Sacramento\'s front office during the 2018 draft'],
   },
   {
-    id: 'drazen-petrovic', nbaId: 77847, name: 'Drazen Petrovic', nickname: 'Mozart',
+    id: 'drazen-petrovic', nbaId: 77847, name: 'Drazen Petrovic', nickname: 'The Mozart of Basketball',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'NJN', teamName: 'Nets (NJ)',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '3',
     eras: ['legends'], ovr: 88, tier: 'A',
@@ -1751,7 +1751,7 @@ export const PLAYERS = [
     clues: ['Lifted his jersey after dunking on Andrei Kirilenko during "We Believe"', 'Led the 8-seed upset over 67-win Dallas in 2007', 'Powerful bearded point guard out of UCLA'],
   },
   {
-    id: 'kemba-walker', nbaId: 202689, name: 'Kemba Walker', nickname: 'Cardiac',
+    id: 'kemba-walker', nbaId: 202689, name: 'Kemba Walker', nickname: 'Cardiac Kemba',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'CHA', teamName: 'Hornets',
     teamColor: '#1D1160', secondaryColor: '#00788C', jersey: '15',
     eras: ['2010s', 'current'], ovr: 87, tier: 'A',
@@ -1769,7 +1769,7 @@ export const PLAYERS = [
     clues: ['Inventor of the deadly "UTEP Two-Step" crossover', 'The "T" in Golden State\'s Run TMC before teaming up with Zo in Miami', 'Hall of Fame point guard whose son also became a sharp-shooting NBA wing'],
   },
   {
-    id: 'udonis-haslem', nbaId: 2617, name: 'Udonis Haslem', nickname: 'UD',
+    id: 'udonis-haslem', nbaId: 2617, name: 'Udonis Haslem', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'MIA', teamName: 'Heat',
     teamColor: '#98002E', secondaryColor: '#F9A01B', jersey: '40',
     eras: ['2000s', '2010s', 'current'], ovr: 76, tier: 'C',
@@ -1787,7 +1787,7 @@ export const PLAYERS = [
     clues: ['Snarled at the camera in the 2020 bubble after dropping 37 against Boston', 'Won 2022 Sixth Man of the Year in Miami', 'Kentucky guard famous for his bold tunnel fits and deep pull-up 3s'],
   },
   {
-    id: 'duncan-robinson', nbaId: 1629130, name: 'Duncan Robinson', nickname: 'D-Bo',
+    id: 'duncan-robinson', nbaId: 1629130, name: 'Duncan Robinson', nickname: 'Jimmy Neutron',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'MIA', teamName: 'Heat',
     teamColor: '#98002E', secondaryColor: '#F9A01B', jersey: '55',
     eras: ['current'], ovr: 78, tier: 'B',
@@ -1805,7 +1805,7 @@ export const PLAYERS = [
     clues: ['Kobe called him the toughest player in the West to guard', 'Led a legendary 23-point 4th quarter comeback vs Dallas in the 2011 playoffs on bad knees', 'Beloved Portland guard whose career was cut tragically short'],
   },
   {
-    id: 'lamarcus-aldridge', nbaId: 200746, name: 'LaMarcus Aldridge', nickname: 'LA',
+    id: 'lamarcus-aldridge', nbaId: 200746, name: 'LaMarcus Aldridge', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'POR', teamName: 'Trail Blazers',
     teamColor: '#E03A3E', secondaryColor: '#111111', jersey: '12',
     eras: ['2000s', '2010s'], ovr: 88, tier: 'A',
@@ -1814,7 +1814,7 @@ export const PLAYERS = [
     clues: ['Turnaround baseline fadeaway jumper was nearly unblockable', 'Dropped back-to-back 40+ point playoff games in Houston in 2014', 'Seven-time All-Star big who split his prime between Portland and San Antonio'],
   },
   {
-    id: 'anfernee-simons', nbaId: 1629014, name: 'Anfernee Simons', nickname: 'Ant',
+    id: 'anfernee-simons', nbaId: 1629014, name: 'Anfernee Simons', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'POR', teamName: 'Trail Blazers',
     teamColor: '#E03A3E', secondaryColor: '#111111', jersey: '1',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -1823,7 +1823,7 @@ export const PLAYERS = [
     clues: ['Named after Penny Hardaway and won the 2021 Dunk Contest', 'Drafted 24th overall straight out of IMG Academy post-grad', 'Microwave Portland scorer stepping into Dame\'s shoes'],
   },
   {
-    id: 'shaedon-sharpe', nbaId: 1631101, name: 'Shaedon Sharpe', nickname: 'Shae',
+    id: 'shaedon-sharpe', nbaId: 1631101, name: 'Shaedon Sharpe', nickname: 'The Abnormality',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'POR', teamName: 'Trail Blazers',
     teamColor: '#E03A3E', secondaryColor: '#111111', jersey: '17',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -1832,7 +1832,7 @@ export const PLAYERS = [
     clues: ['Drafted 7th overall out of Kentucky without playing a single college game', 'Canadian high-flyer with one of the highest verticals in the league', 'Young Portland guard known for effortless head-at-the-rim dunks'],
   },
   {
-    id: 'cj-mccollum', nbaId: 203468, name: 'CJ McCollum', nickname: 'CJ',
+    id: 'cj-mccollum', nbaId: 203468, name: 'CJ McCollum', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'NOP', teamName: 'Pelicans',
     teamColor: '#0C2340', secondaryColor: '#C8102E', jersey: '3',
     eras: ['2010s', 'current'], ovr: 84, tier: 'B',
@@ -1841,7 +1841,7 @@ export const PLAYERS = [
     clues: ['Upset Duke in March Madness with Lehigh before winning 2016 Most Improved', 'Served as president of the NBA Players Association', 'Silky midrange shooter who starred alongside Dame before New Orleans'],
   },
   {
-    id: 'herb-jones', nbaId: 1630529, name: 'Herbert Jones', nickname: 'Herb',
+    id: 'herb-jones', nbaId: 1630529, name: 'Herbert Jones', nickname: 'Not On Herb',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF', 'SG'], team: 'NOP', teamName: 'Pelicans',
     teamColor: '#0C2340', secondaryColor: '#C8102E', jersey: '2',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -1859,7 +1859,7 @@ export const PLAYERS = [
     clues: ['6\'8" wing who shot 50-40-90 in college and launches from the logo', 'Combines elite bounce dunks with 40% three-point shooting in New Orleans', 'Known for his iconic headband and rapid breakout wing scoring'],
   },
   {
-    id: 'brandon-miller', nbaId: 1641706, name: 'Brandon Miller', nickname: 'B-Mill',
+    id: 'brandon-miller', nbaId: 1641706, name: 'Brandon Miller', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'CHA', teamName: 'Hornets',
     teamColor: '#1D1160', secondaryColor: '#00788C', jersey: '24',
     eras: ['current'], ovr: 83, tier: 'B',
@@ -1904,7 +1904,7 @@ export const PLAYERS = [
     clues: ['Never made an All-Star team yet dropped 50 twice in the 2020 Bubble', 'Hit two game-winners against the Lakers in the 2024 playoffs', 'Canadian sharpshooter who formed a lethal two-man game with Jokic'],
   },
   {
-    id: 'michael-porter-jr', nbaId: 1629008, name: 'Michael Porter Jr.', nickname: 'MPJ',
+    id: 'michael-porter-jr', nbaId: 1629008, name: 'Michael Porter Jr.', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'DEN', teamName: 'Nuggets',
     teamColor: '#0E2240', secondaryColor: '#FEC524', jersey: '1',
     eras: ['current'], ovr: 83, tier: 'B',
@@ -1913,7 +1913,7 @@ export const PLAYERS = [
     clues: ['6\'10" human flame-thrower who slid to #14 after back surgeries', 'Famously reluctant to pass, earning the meme "The Possession Ends Here"', 'Won a ring in 2023 as Denver\'s towering floor-spacer'],
   },
   {
-    id: 'jaren-jackson-jr', nbaId: 1628991, name: 'Jaren Jackson Jr.', nickname: 'JJJ',
+    id: 'jaren-jackson-jr', nbaId: 1628991, name: 'Jaren Jackson Jr.', nickname: 'The Block Panther',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '13',
     eras: ['current'], ovr: 87, tier: 'A',
@@ -1922,7 +1922,7 @@ export const PLAYERS = [
     clues: ['Won 2023 Defensive Player of the Year while battling relentless foul trouble', 'Unicorn 6\'10" shot-blocker who also drains threes', 'Memphis star known as "Block Panther"'],
   },
   {
-    id: 'mike-conley', nbaId: 201144, name: 'Mike Conley', nickname: 'Captain Clutch',
+    id: 'mike-conley', nbaId: 201144, name: 'Mike Conley', nickname: 'Money Mike',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '10',
     eras: ['2000s', '2010s', 'current'], ovr: 84, tier: 'B',
@@ -1940,7 +1940,7 @@ export const PLAYERS = [
     clues: ['Bully-ball lefty who carried 8-seed Memphis past the #1 Spurs in 2011', 'Had zero vertical leap yet dominated the paint with footwork and strength', 'Iconic partner of Marc Gasol in the Grit-and-Grind era'],
   },
   {
-    id: 'rudy-gay', nbaId: 200752, name: 'Rudy Gay', nickname: 'RG',
+    id: 'rudy-gay', nbaId: 200752, name: 'Rudy Gay', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '22',
     eras: ['2000s', '2010s'], ovr: 83, tier: 'B',
@@ -1949,7 +1949,7 @@ export const PLAYERS = [
     clues: ['Star of the viral fan video screaming "NO! NOT THIS GUY!"', '2K legend known for athletic slams and late-clock game winners', 'Averaged 20+ PPG in Memphis without ever making an All-Star game'],
   },
   {
-    id: 'kevin-love', nbaId: 201567, name: 'Kevin Love', nickname: 'K-Love',
+    id: 'kevin-love', nbaId: 201567, name: 'Kevin Love', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '0',
     eras: ['2000s', '2010s', 'current'], ovr: 88, tier: 'A',
@@ -1985,7 +1985,7 @@ export const PLAYERS = [
     clues: ['Drafted one pick ahead of Chris Paul in 2005 — fans debated who was better for years', 'Deadly crossover guard who averaged 20 & 10 in Utah', 'Starred alongside Carlos Boozer under coach Jerry Sloan'],
   },
   {
-    id: 'carlos-boozer', nbaId: 2430, name: 'Carlos Boozer', nickname: 'Booz',
+    id: 'carlos-boozer', nbaId: 2430, name: 'Carlos Boozer', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'UTA', teamName: 'Jazz',
     teamColor: '#002B5C', secondaryColor: '#F9A01B', jersey: '5',
     eras: ['2000s', '2010s'], ovr: 85, tier: 'B',
@@ -2003,7 +2003,7 @@ export const PLAYERS = [
     clues: ['First Turkish player ever named an NBA All-Star', 'Trailblazing stretch-5 who shot 38% from deep with Utah', 'Won a championship ring as a young backup on the 2004 Pistons'],
   },
   {
-    id: 'mark-eaton', nbaId: 76632, name: 'Mark Eaton', nickname: 'Eaton',
+    id: 'mark-eaton', nbaId: 76632, name: 'Mark Eaton', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'UTA', teamName: 'Jazz',
     teamColor: '#002B5C', secondaryColor: '#F9A01B', jersey: '53',
     eras: ['legends'], ovr: 83, tier: 'B',
@@ -2021,7 +2021,7 @@ export const PLAYERS = [
     clues: ['Literally traded for a Xerox copy machine on draft night 2003', 'Shot 49.2% from three in his 2015 All-Star season with Atlanta', 'Actor Ashton Kutcher lookalike who hit 2,450 career triples'],
   },
   {
-    id: 'jj-redick', nbaId: 200755, name: 'JJ Redick', nickname: 'JJ',
+    id: 'jj-redick', nbaId: 200755, name: 'JJ Redick', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG'], team: 'LAC', teamName: 'Clippers',
     teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '4',
     eras: ['2000s', '2010s'], ovr: 81, tier: 'B',
@@ -2057,7 +2057,7 @@ export const PLAYERS = [
     clues: ['First guard since Gary Payton in 1996 to win Defensive Player of the Year', 'Heart and soul of Boston for nine seasons before being traded for Porzingis', 'Known equally for game-winning charges and wild heat-check threes'],
   },
   {
-    id: 'payton-pritchard', nbaId: 1630202, name: 'Payton Pritchard', nickname: 'FastPP',
+    id: 'payton-pritchard', nbaId: 1630202, name: 'Payton Pritchard', nickname: 'Fast PP',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'BOS', teamName: 'Celtics',
     teamColor: '#007A33', secondaryColor: '#BA9653', jersey: '11',
     eras: ['current'], ovr: 80, tier: 'B',
@@ -2084,7 +2084,7 @@ export const PLAYERS = [
     clues: ['Infamously turned down $21M saying "I got my family to feed"', 'Sparked the 8-seed Knicks\' miracle run to the 1999 Finals', 'Cornrows and furious two-hand dunks defined his intense style'],
   },
   {
-    id: 'john-starks', nbaId: 317, name: 'John Starks', nickname: 'Starks',
+    id: 'john-starks', nbaId: 317, name: 'John Starks', nickname: 'Starsky',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'NYK', teamName: 'Knicks',
     teamColor: '#006BB6', secondaryColor: '#F58426', jersey: '3',
     eras: ['legends'], ovr: 83, tier: 'B',
@@ -2093,7 +2093,7 @@ export const PLAYERS = [
     clues: ['Bagged groceries at Safeway before posterizing Michael Jordan and Horace Grant ("The Dunk")', 'Shot an infamous 2-for-18 in Game 7 of the 1994 Finals', '1997 Sixth Man of the Year and beloved gritty Knicks guard'],
   },
   {
-    id: 'bruce-bowen', nbaId: 1477, name: 'Bruce Bowen', nickname: 'Bowen',
+    id: 'bruce-bowen', nbaId: 1477, name: 'Bruce Bowen', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'SAS', teamName: 'Spurs',
     teamColor: '#C4CED4', secondaryColor: '#111111', jersey: '12',
     eras: ['2000s'], ovr: 81, tier: 'B',
@@ -2102,7 +2102,7 @@ export const PLAYERS = [
     clues: ['Somehow shot a higher % from 3-point range than from the free throw line in 2002-03', 'Made 8 All-Defensive teams guarding Kobe, LeBron, and Vince', 'Once kicked Wally Szczerbiak right in the face mid-contest'],
   },
   {
-    id: 'dejounte-murray', nbaId: 1627749, name: 'Dejounte Murray', nickname: 'DJ',
+    id: 'dejounte-murray', nbaId: 1627749, name: 'Dejounte Murray', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'NOP', teamName: 'Pelicans',
     teamColor: '#0C2340', secondaryColor: '#C8102E', jersey: '5',
     eras: ['2010s', 'current'], ovr: 84, tier: 'B',
@@ -2111,7 +2111,7 @@ export const PLAYERS = [
     clues: ['Youngest guard ever named to an All-Defensive team (at age 21 in San Antonio)', 'Averaged 21-9-8 in his 2022 All-Star breakthrough year', 'Drafted 29th overall out of Washington'],
   },
   {
-    id: 'devin-vassell', nbaId: 1630170, name: 'Devin Vassell', nickname: 'Dev',
+    id: 'devin-vassell', nbaId: 1630170, name: 'Devin Vassell', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'SAS', teamName: 'Spurs',
     teamColor: '#C4CED4', secondaryColor: '#111111', jersey: '24',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -2129,7 +2129,7 @@ export const PLAYERS = [
     clues: ['Undrafted guard whose newborn son sparked an insane 2019 Finals shooting streak', '"Bet On Yourself" became his trademark mantra en route to a $130M deal', 'Made an All-Star team with Toronto before leading young Houston'],
   },
   {
-    id: 'norman-powell', nbaId: 1626181, name: 'Norman Powell', nickname: 'Stormin Norman',
+    id: 'norman-powell', nbaId: 1626181, name: 'Norman Powell', nickname: "Stormin' Norman",
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'LAC', teamName: 'Clippers',
     teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '24',
     eras: ['2010s', 'current'], ovr: 83, tier: 'B',
@@ -2138,7 +2138,7 @@ export const PLAYERS = [
     clues: ['2nd round pick who dropped 20+ PPG after Paul George left LA', 'Won a ring with Toronto in 2019 and loves torching Milwaukee', 'Called "addition by subtraction" before exploding as a starter'],
   },
   {
-    id: 'ivica-zubac', nbaId: 1627826, name: 'Ivica Zubac', nickname: 'Zu',
+    id: 'ivica-zubac', nbaId: 1627826, name: 'Ivica Zubac', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'LAC', teamName: 'Clippers',
     teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '40',
     eras: ['2010s', 'current'], ovr: 82, tier: 'B',
@@ -2147,7 +2147,7 @@ export const PLAYERS = [
     clues: ['Traded across the hall from the Lakers to the Clippers for Mike Muscala', 'Croatian 7-footer who quietly blossomed into a double-double anchor', 'Famous for his soft touch hook shots off Harden lobs'],
   },
   {
-    id: 'elton-brand', nbaId: 1882, name: 'Elton Brand', nickname: 'EB',
+    id: 'elton-brand', nbaId: 1882, name: 'Elton Brand', nickname: 'Old School Chevy',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'LAC', teamName: 'Clippers',
     teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '42',
     eras: ['2000s', '2010s'], ovr: 86, tier: 'A',
@@ -2156,7 +2156,7 @@ export const PLAYERS = [
     clues: ['1999 #1 overall pick who shared Co-Rookie of the Year with Steve Francis', 'Dropped 25 & 10 in 2006 to carry the Clippers to Game 7 of Round 2', 'Later became General Manager of the Philadelphia 76ers'],
   },
   {
-    id: 'deandre-jordan', nbaId: 201599, name: 'DeAndre Jordan', nickname: 'DJ',
+    id: 'deandre-jordan', nbaId: 201599, name: 'DeAndre Jordan', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'LAC', teamName: 'Clippers',
     teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '6',
     eras: ['2010s', 'current'], ovr: 84, tier: 'B',
@@ -2165,7 +2165,7 @@ export const PLAYERS = [
     clues: ['Made All-NBA First Team while averaging 12 points and leading the league in FG%', 'Infamously had Clippers teammates barricade his house to cancel a Dallas move', 'Posterized Brandon Knight so badly it spawned a million RIP memes'],
   },
   {
-    id: 'jermaine-oneal', nbaId: 979, name: "Jermaine O'Neal", nickname: 'JO',
+    id: 'jermaine-oneal', nbaId: 979, name: "Jermaine O'Neal", nickname: 'The Kid',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '7',
     eras: ['2000s', '2010s'], ovr: 87, tier: 'A',
@@ -2174,7 +2174,7 @@ export const PLAYERS = [
     clues: ['Finished 3rd in MVP voting in 2004 after leaving Portland\'s bench', 'Six-time All-Star big who anchored Indiana alongside Reggie and Ron Artest', 'Was the youngest player ever to play in an NBA game when debuted in 1996'],
   },
   {
-    id: 'myles-turner', nbaId: 1626167, name: 'Myles Turner', nickname: 'Turner',
+    id: 'myles-turner', nbaId: 1626167, name: 'Myles Turner', nickname: 'Samurai Myles',
     primaryPos: 'C', eligiblePos: ['C'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '33',
     eras: ['2010s', 'current'], ovr: 83, tier: 'B',
@@ -2201,7 +2201,7 @@ export const PLAYERS = [
     clues: ['Averaged 30+ PPG in back-to-back Washington seasons', 'Owner of the rarest modern contract perk: a full no-trade clause', 'Formed an electric backcourt with John Wall for seven years'],
   },
   {
-    id: 'antawn-jamison', nbaId: 1712, name: 'Antawn Jamison', nickname: 'Tawn',
+    id: 'antawn-jamison', nbaId: 1712, name: 'Antawn Jamison', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'WAS', teamName: 'Wizards',
     teamColor: '#002B5C', secondaryColor: '#E31837', jersey: '4',
     eras: ['2000s', '2010s'], ovr: 84, tier: 'B',
@@ -2210,7 +2210,7 @@ export const PLAYERS = [
     clues: ['Traded on draft night 1998 for his UNC best friend Vince Carter', 'Scored 20,000+ career points with awkward flip-shots in the lane', 'Dropped back-to-back 51-point games with Golden State'],
   },
   {
-    id: 'wes-unseld', nbaId: 78392, name: 'Wes Unseld', nickname: 'Wes',
+    id: 'wes-unseld', nbaId: 78392, name: 'Wes Unseld', nickname: 'The Wide U',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'WAS', teamName: 'Wizards',
     teamColor: '#002B5C', secondaryColor: '#E31837', jersey: '41',
     eras: ['legends'], ovr: 91, tier: 'A',
@@ -2228,7 +2228,7 @@ export const PLAYERS = [
     clues: ['Refused to play in Vancouver after being drafted #2 overall in 1999', 'Electrifying Rockets guard who jumped over half the court in the 2000 Dunk Contest', 'Shared Co-Rookie of the Year with Elton Brand'],
   },
   {
-    id: 'amen-thompson', nbaId: 1641708, name: 'Amen Thompson', nickname: 'Amen',
+    id: 'amen-thompson', nbaId: 1641708, name: 'Amen Thompson', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PG', 'SG', 'PF'], team: 'HOU', teamName: 'Rockets',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '1',
     eras: ['current'], ovr: 83, tier: 'B',
@@ -2237,7 +2237,7 @@ export const PLAYERS = [
     clues: ['Went #4 overall out of Overtime Elite one pick ahead of his twin brother', 'Freakish 6\'7" athlete who guards 1 through 5 in Houston', 'Plays like a wing-sized point guard slashing to the rim'],
   },
   {
-    id: 'jalen-green', nbaId: 1630224, name: 'Jalen Green', nickname: 'JG',
+    id: 'jalen-green', nbaId: 1630224, name: 'Jalen Green', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG'], team: 'HOU', teamName: 'Rockets',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '4',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -2264,7 +2264,7 @@ export const PLAYERS = [
     clues: ['Won 2003 Rookie of the Year straight out of high school ahead of Yao Ming', 'Averaged 37 PPG against prime Tim Duncan in the 2005 West Finals', 'Steve Nash\'s thunderous pick-and-roll partner who punched a fire extinguisher in NY'],
   },
   {
-    id: 'tyson-chandler', nbaId: 2199, name: 'Tyson Chandler', nickname: 'Tyson',
+    id: 'tyson-chandler', nbaId: 2199, name: 'Tyson Chandler', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'DAL', teamName: 'Mavericks',
     teamColor: '#00538C', secondaryColor: '#B8C4CA', jersey: '6',
     eras: ['2000s', '2010s'], ovr: 84, tier: 'B',
@@ -2273,7 +2273,7 @@ export const PLAYERS = [
     clues: ['Defensive anchor behind Dirk\'s unforgettable 2011 championship run', 'Won DPOY the very next season after Dallas let him walk to New York', 'Drafted 2nd overall straight out of high school'],
   },
   {
-    id: 'michael-finley', nbaId: 714, name: 'Michael Finley', nickname: 'Fin',
+    id: 'michael-finley', nbaId: 714, name: 'Michael Finley', nickname: 'Fin Dawg',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'DAL', teamName: 'Mavericks',
     teamColor: '#00538C', secondaryColor: '#B8C4CA', jersey: '4',
     eras: ['legends', '2000s'], ovr: 85, tier: 'B',
@@ -2282,7 +2282,7 @@ export const PLAYERS = [
     clues: ['Part of Dallas\' "Big Three" alongside Dirk and Steve Nash', 'Led the NBA in minutes per game in back-to-back seasons', 'Won his ring after signing with rival San Antonio in 2007'],
   },
   {
-    id: 'dereck-lively-ii', nbaId: 1641726, name: 'Dereck Lively II', nickname: 'D-Live',
+    id: 'dereck-lively-ii', nbaId: 1641726, name: 'Dereck Lively II', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'DAL', teamName: 'Mavericks',
     teamColor: '#00538C', secondaryColor: '#B8C4CA', jersey: '2',
     eras: ['current'], ovr: 80, tier: 'B',
@@ -2300,7 +2300,7 @@ export const PLAYERS = [
     clues: ['Never stopped running off pin-down screens while wearing a clear face mask', 'Led the 2004 Pistons in scoring during their Finals upset over LA', 'Drafted 7th out of UConn and wore cornrows before his iconic mask'],
   },
   {
-    id: 'tayshaun-prince', nbaId: 2419, name: 'Tayshaun Prince', nickname: 'Prince',
+    id: 'tayshaun-prince', nbaId: 2419, name: 'Tayshaun Prince', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF'], team: 'DET', teamName: 'Pistons',
     teamColor: '#C8102E', secondaryColor: '#1D42BA', jersey: '22',
     eras: ['2000s', '2010s'], ovr: 83, tier: 'B',
@@ -2336,7 +2336,7 @@ export const PLAYERS = [
     clues: ['2000 #1 overall pick catching thunderous lobs from Jason Kidd in New Jersey', 'Famous lip tattoo and fearless trash talker whose son plays in the league', 'Played in back-to-back Finals in 2002 and 2003'],
   },
   {
-    id: 'cam-thomas', nbaId: 1630560, name: 'Cam Thomas', nickname: 'CT',
+    id: 'cam-thomas', nbaId: 1630560, name: 'Cam Thomas', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG'], team: 'BKN', teamName: 'Nets',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '24',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -2345,7 +2345,7 @@ export const PLAYERS = [
     clues: ['Famously said "Ain\'t nothing funny" after dropping three straight 40-point games at 21', 'Pure walking bucket born in Yokosuka, Japan', 'Late first-round pick out of LSU running Brooklyn\'s offense'],
   },
   {
-    id: 'nic-claxton', nbaId: 1629651, name: 'Nic Claxton', nickname: 'Clax',
+    id: 'nic-claxton', nbaId: 1629651, name: 'Nic Claxton', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'BKN', teamName: 'Nets',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '33',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -2354,7 +2354,7 @@ export const PLAYERS = [
     clues: ['Switchable lefty center who protects the rim and guards on the perimeter in Brooklyn', 'Second-round pick out of Georgia who led the league in FG% in 2023', 'Struggles mightily at the free throw line'],
   },
   {
-    id: 'dangelo-russell', nbaId: 1626156, name: "D'Angelo Russell", nickname: 'DLo',
+    id: 'dangelo-russell', nbaId: 1626156, name: "D'Angelo Russell", nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'BKN', teamName: 'Nets',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '1',
     eras: ['2010s', 'current'], ovr: 81, tier: 'B',
@@ -2363,7 +2363,7 @@ export const PLAYERS = [
     clues: ['Celebrates clutch shots by pointing at his forearm ("Ice in my veins")', 'Made an All-Star game carrying Brooklyn in 2019', 'Drafted 2nd overall by the Lakers right before Kobe\'s farewell tour'],
   },
   {
-    id: 'hedo-turkoglu', nbaId: 2045, name: 'Hedo Turkoglu', nickname: 'Ball',
+    id: 'hedo-turkoglu', nbaId: 2045, name: 'Hedo Turkoglu', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '15',
     eras: ['2000s', '2010s'], ovr: 83, tier: 'B',
@@ -2381,7 +2381,7 @@ export const PLAYERS = [
     clues: ['High-school slip to #32 who famously cried in the green room in 1998', 'Pioneering stretch-4 on Orlando\'s 2009 Finals squad', 'Signed a $118M deal and later won a ring with Miami in 2013'],
   },
   {
-    id: 'jameer-nelson', nbaId: 2749, name: 'Jameer Nelson', nickname: 'Crib Midget',
+    id: 'jameer-nelson', nbaId: 2749, name: 'Jameer Nelson', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '14',
     eras: ['2000s', '2010s'], ovr: 82, tier: 'B',
@@ -2390,7 +2390,7 @@ export const PLAYERS = [
     clues: ['St. Joseph\'s college player of the year who made the 2009 All-Star team', 'Returned from shoulder surgery in the 2009 Finals for Orlando', 'Stocky 6\'0" floor general who fed Dwight Howard'],
   },
   {
-    id: 'jalen-suggs', nbaId: 1630591, name: 'Jalen Suggs', nickname: 'Suggs',
+    id: 'jalen-suggs', nbaId: 1630591, name: 'Jalen Suggs', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '4',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -2408,7 +2408,7 @@ export const PLAYERS = [
     clues: ['Slovenian EuroBasket MVP who mentored teenage Luka Doncic', 'Exploded for 23 points in the 4th quarter against San Antonio in 2010', 'Led Miami in scoring heading into the 2020 Bubble Finals'],
   },
   {
-    id: 'nikola-vucevic', nbaId: 202696, name: 'Nikola Vucevic', nickname: 'Vooch',
+    id: 'nikola-vucevic', nbaId: 202696, name: 'Nikola Vucevic', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '9',
     eras: ['2010s', 'current'], ovr: 84, tier: 'B',
@@ -2417,7 +2417,7 @@ export const PLAYERS = [
     clues: ['Montenegrin double-double machine traded to Chicago for Franz Wagner\'s pick', 'Two-time All-Star center with silky pick-and-pop shooting', 'Drafted 16th overall by Philadelphia before starring in Orlando'],
   },
   {
-    id: 'boris-diaw', nbaId: 2564, name: 'Boris Diaw', nickname: 'Babac',
+    id: 'boris-diaw', nbaId: 2564, name: 'Boris Diaw', nickname: 'French Magician',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF', 'C'], team: 'SAS', teamName: 'Spurs',
     teamColor: '#C4CED4', secondaryColor: '#111111', jersey: '33',
     eras: ['2000s', '2010s'], ovr: 81, tier: 'B',
@@ -2435,7 +2435,7 @@ export const PLAYERS = [
     clues: ['Won 2007 Sixth Man of the Year blazing downcourt for Phoenix', 'Famously shouted "We gonna be championship!" with the 2015 Warriors', 'Lightning-fast Brazilian guard'],
   },
   {
-    id: 'deni-avdija', nbaId: 1630166, name: 'Deni Avdija', nickname: 'Deni',
+    id: 'deni-avdija', nbaId: 1630166, name: 'Deni Avdija', nickname: 'Turbo',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'POR', teamName: 'Trail Blazers',
     teamColor: '#E03A3E', secondaryColor: '#111111', jersey: '8',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -2444,7 +2444,7 @@ export const PLAYERS = [
     clues: ['6\'9" Israeli point-forward drafted 9th overall by Washington in 2020', 'Broke out as a fast-break slasher before being traded to Portland', 'Known for versatile defense and tough downhill drives'],
   },
   {
-    id: 'josh-giddey', nbaId: 1630581, name: 'Josh Giddey', nickname: 'Giddey',
+    id: 'josh-giddey', nbaId: 1630581, name: 'Josh Giddey', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG', 'SF'], team: 'CHI', teamName: 'Bulls',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '3',
     eras: ['current'], ovr: 80, tier: 'B',
@@ -2453,7 +2453,7 @@ export const PLAYERS = [
     clues: ['Youngest player in NBA history to record a triple-double', 'Traded straight-up from OKC to Chicago for Alex Caruso', '6\'8" Australian inbound-pass wizard'],
   },
   {
-    id: 'rj-barrett', nbaId: 1629628, name: 'RJ Barrett', nickname: 'StarJ',
+    id: 'rj-barrett', nbaId: 1629628, name: 'RJ Barrett', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'TOR', teamName: 'Raptors',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '9',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -2462,7 +2462,7 @@ export const PLAYERS = [
     clues: ['2019 #3 pick out of Duke who was traded home to Toronto for OG Anunoby', 'Godson of two-time MVP Steve Nash', 'Strong lefty slasher who shines playing for Team Canada'],
   },
   {
-    id: 'coby-white', nbaId: 1629632, name: 'Coby White', nickname: 'Coby',
+    id: 'coby-white', nbaId: 1629632, name: 'Coby White', nickname: 'Sub-Zero',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'CHI', teamName: 'Bulls',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '0',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -2480,7 +2480,7 @@ export const PLAYERS = [
     clues: ['EuroLeague champion and Serbian Olympic medalist sharpshooter', 'Not related to Bojan — though fans confuse them every season', 'Key sixth-man sniper during Atlanta\'s 2021 East Finals run'],
   },
   {
-    id: 'keegan-murray', nbaId: 1631099, name: 'Keegan Murray', nickname: 'Keegan',
+    id: 'keegan-murray', nbaId: 1631099, name: 'Keegan Murray', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '13',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -2489,7 +2489,7 @@ export const PLAYERS = [
     clues: ['Broke the NBA rookie record for 3-pointers made (206)', 'Has an identical twin brother Kris playing in Portland', 'Sacramento crowd chants his first name back and forth after every bucket'],
   },
   {
-    id: 'malik-monk', nbaId: 1628370, name: 'Malik Monk', nickname: 'Monk',
+    id: 'malik-monk', nbaId: 1628370, name: 'Malik Monk', nickname: 'The Microwave',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '0',
     eras: ['2010s', 'current'], ovr: 82, tier: 'B',
@@ -2498,7 +2498,7 @@ export const PLAYERS = [
     clues: ['Microwave sixth man who scored 45 against the Clippers in double OT', 'Dropped 47 points against North Carolina as a Kentucky freshman', 'Reunited with college buddy De\'Aaron Fox to help Light the Beam'],
   },
   {
-    id: 'michael-redd', nbaId: 2072, name: 'Michael Redd', nickname: 'Redd',
+    id: 'michael-redd', nbaId: 2072, name: 'Michael Redd', nickname: 'Silky',
     primaryPos: 'SG', eligiblePos: ['SG'], team: 'MIL', teamName: 'Bucks',
     teamColor: '#00471B', secondaryColor: '#EEE1C6', jersey: '22',
     eras: ['2000s'], ovr: 86, tier: 'A',
@@ -2507,7 +2507,7 @@ export const PLAYERS = [
     clues: ['Second-round #43 pick who won 2008 Olympic gold on the Redeem Team', 'Lefty sniper who dropped 57 points for Milwaukee in 2006', 'Made All-NBA Third Team during his 26.7 PPG prime'],
   },
   {
-    id: 'ob-toppin', nbaId: 1630167, name: 'Obi Toppin', nickname: 'Obi',
+    id: 'ob-toppin', nbaId: 1630167, name: 'Obi Toppin', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '1',
     eras: ['current'], ovr: 79, tier: 'B',
@@ -2516,7 +2516,7 @@ export const PLAYERS = [
     clues: ['Won the 2022 Slam Dunk Contest while playing for New York', 'Dayton National College Player of the Year who became a bouncy pacer in Indy', 'Between-the-legs transition dunks are his nightly trademark'],
   },
   {
-    id: 'gerald-green', nbaId: 101123, name: 'Gerald Green', nickname: 'Cupcake',
+    id: 'gerald-green', nbaId: 101123, name: 'Gerald Green', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'HOU', teamName: 'Rockets',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '14',
     eras: ['2000s', '2010s'], ovr: 78, tier: 'C',
@@ -2534,7 +2534,7 @@ export const PLAYERS = [
     clues: ['Beat Aaron Gordon in the controversial 2020 Slam Dunk Contest', 'Undrafted high-flyer who guarded top wings on Dallas\' 2024 Finals run', 'Nickname describes his insane vertical elevation'],
   },
   {
-    id: 'rui-hachimura', nbaId: 1629060, name: 'Rui Hachimura', nickname: 'Rui',
+    id: 'rui-hachimura', nbaId: 1629060, name: 'Rui Hachimura', nickname: 'Black Samurai',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '28',
     eras: ['current'], ovr: 80, tier: 'B',
@@ -2543,7 +2543,7 @@ export const PLAYERS = [
     clues: ['First Japanese-born player ever drafted in the first round (9th overall)', 'Gonzaga standout traded to Los Angeles for Kendrick Nunn', 'Powerful midrange scorer alongside LeBron and AD'],
   },
   {
-    id: 'byron-scott', nbaId: 2, name: 'Byron Scott', nickname: 'B-Scott',
+    id: 'byron-scott', nbaId: 2, name: 'Byron Scott', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '4',
     eras: ['legends'], ovr: 84, tier: 'B',
@@ -2561,7 +2561,7 @@ export const PLAYERS = [
     clues: ['Won 1987 Defensive Player of the Year coming OFF THE BENCH', 'Larry Bird called him the best defender he ever faced', '5-time Showtime champion famous for "Coop-a-Loop" alley-oops and knee-high socks'],
   },
   {
-    id: 'raja-bell', nbaId: 1952, name: 'Raja Bell', nickname: 'Raja',
+    id: 'raja-bell', nbaId: 1952, name: 'Raja Bell', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'PHX', teamName: 'Suns',
     teamColor: '#1D1160', secondaryColor: '#E56020', jersey: '19',
     eras: ['2000s', '2010s'], ovr: 79, tier: 'B',
@@ -2579,7 +2579,7 @@ export const PLAYERS = [
     clues: ['Moves like he is playing in underwater quicksand yet still confuses defenders', '6\'9" UCLA point forward nicknamed for his unhurried pace', 'High-IQ glue guy who played for San Antonio, Memphis, and Minnesota'],
   },
   {
-    id: 'jose-alvarado', nbaId: 1630631, name: 'Jose Alvarado', nickname: 'Grand Theft',
+    id: 'jose-alvarado', nbaId: 1630631, name: 'Jose Alvarado', nickname: 'Grand Theft Alvarado',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'NOP', teamName: 'Pelicans',
     teamColor: '#0C2340', secondaryColor: '#C8102E', jersey: '15',
     eras: ['current'], ovr: 78, tier: 'C',
@@ -2597,7 +2597,7 @@ export const PLAYERS = [
     clues: ['Almost became a Warriors video coordinator before earning a roster spot and a 2022 ring', '6\'2" guard who dunks like a power forward', 'Son of a Hall of Fame Seattle lockdown defender'],
   },
   {
-    id: 'tj-mcconnell', nbaId: 204456, name: 'T.J. McConnell', nickname: 'TJ',
+    id: 'tj-mcconnell', nbaId: 204456, name: 'T.J. McConnell', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '9',
     eras: ['2010s', 'current'], ovr: 79, tier: 'B',
@@ -2615,7 +2615,7 @@ export const PLAYERS = [
     clues: ['Drafted by the Baltimore Orioles as a 96-mph pitcher before choosing hoops', 'Recorded a wild 44-inch max vertical at the draft combine', 'Key role player on Milwaukee\'s 2021 championship run'],
   },
   {
-    id: 'bobby-portis', nbaId: 1626171, name: 'Bobby Portis', nickname: 'Crazy Eyes',
+    id: 'bobby-portis', nbaId: 1626171, name: 'Bobby Portis', nickname: 'The Mayor of Milwaukee',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'MIL', teamName: 'Bucks',
     teamColor: '#00471B', secondaryColor: '#EEE1C6', jersey: '9',
     eras: ['2010s', 'current'], ovr: 81, tier: 'B',
@@ -2642,7 +2642,7 @@ export const PLAYERS = [
     clues: ['Kobe himself dubbed this ginger sandwich-hunting sharpshooter a "Mamba"', 'Shot 45.7% from deep in 2010-11 to lead the league', 'Won two rings in San Antonio wearing New Balance sneakers'],
   },
   {
-    id: 'hasheem-thabeet', nbaId: 201934, name: 'Hasheem Thabeet', nickname: 'Thabeet',
+    id: 'hasheem-thabeet', nbaId: 201934, name: 'Hasheem Thabeet', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '32',
     eras: ['2000s', '2010s'], ovr: 74, tier: 'C',
@@ -2651,7 +2651,7 @@ export const PLAYERS = [
     clues: ['Drafted #2 overall in 2009 right ahead of James Harden AND Stephen Curry', '7\'3" Tanzanian center out of UConn who averaged 2.2 PPG', 'One of the most infamous draft-night whiffs in basketball history'],
   },
   {
-    id: 'darko-milicic', nbaId: 2545, name: 'Darko Milicic', nickname: 'Darko',
+    id: 'darko-milicic', nbaId: 2545, name: 'Darko Milicic', nickname: '',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'DET', teamName: 'Pistons',
     teamColor: '#C8102E', secondaryColor: '#1D42BA', jersey: '31',
     eras: ['2000s', '2010s'], ovr: 74, tier: 'C',
@@ -2660,7 +2660,7 @@ export const PLAYERS = [
     clues: ['Somehow won a championship ring BEFORE LeBron, Wade, Melo, or Bosh', 'Picked #2 overall in the legendary 2003 draft class', 'Later traded the hardwood for apple farming and kickboxing in Serbia'],
   },
   {
-    id: 'anthony-bennett', nbaId: 203461, name: 'Anthony Bennett', nickname: 'AB',
+    id: 'anthony-bennett', nbaId: 203461, name: 'Anthony Bennett', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '15',
     eras: ['2010s'], ovr: 74, tier: 'C',
@@ -2669,7 +2669,7 @@ export const PLAYERS = [
     clues: ['Shocked the entire ESPN broadcast panel when called #1 overall in 2013', 'First Canadian player ever selected 1st overall — went 0-for-15 to start his career', 'Played just 151 NBA games across four teams'],
   },
   {
-    id: 'greg-oden', nbaId: 201141, name: 'Greg Oden', nickname: 'GO',
+    id: 'greg-oden', nbaId: 201141, name: 'Greg Oden', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'POR', teamName: 'Trail Blazers',
     teamColor: '#E03A3E', secondaryColor: '#111111', jersey: '52',
     eras: ['2000s', '2010s'], ovr: 76, tier: 'C',
@@ -2687,7 +2687,7 @@ export const PLAYERS = [
     clues: ['Four-time NBA rebounding champion who might be the best rebounder of his era', 'Two-time All-Star in Detroit who famously wore heavy shoulder hair', 'Missed a putback and rebounded his own misses so much it became a meme'],
   },
   {
-    id: 'hassan-whiteside', nbaId: 202355, name: 'Hassan Whiteside', nickname: 'Blockside',
+    id: 'hassan-whiteside', nbaId: 202355, name: 'Hassan Whiteside', nickname: 'Blocktopus',
     primaryPos: 'C', eligiblePos: ['C'], team: 'MIA', teamName: 'Heat',
     teamColor: '#98002E', secondaryColor: '#F9A01B', jersey: '21',
     eras: ['2010s'], ovr: 81, tier: 'B',
@@ -2705,7 +2705,7 @@ export const PLAYERS = [
     clues: ['Dreadlocked energy beast who won Team USA gold in 2014', 'Morehead State product who thrived on pure hustle and offensive boards', 'Short peak in Denver before the league moved to 3-point spacing'],
   },
   {
-    id: 'kentavious-caldwell-pope', nbaId: 203484, name: 'Kentavious Caldwell-Pope', nickname: 'KCP',
+    id: 'kentavious-caldwell-pope', nbaId: 203484, name: 'Kentavious Caldwell-Pope', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '3',
     eras: ['2010s', 'current'], ovr: 80, tier: 'B',
@@ -2714,7 +2714,7 @@ export const PLAYERS = [
     clues: ['Prototype 3-and-D guard who won rings in both LA (2020) and Denver (2023)', 'Jokic joked he got his nickname from a "manna from heaven" quote', 'Long-named guard everyone just calls by his three initials'],
   },
   {
-    id: 'kevin-martin', nbaId: 2755, name: 'Kevin Martin', nickname: 'K-Mart',
+    id: 'kevin-martin', nbaId: 2755, name: 'Kevin Martin', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG'], team: 'SAC', teamName: 'Kings',
     teamColor: '#5A2D81', secondaryColor: '#63727A', jersey: '23',
     eras: ['2000s', '2010s'], ovr: 83, tier: 'B',
@@ -2768,7 +2768,7 @@ export const PLAYERS = [
     clues: ['When asked why he shot so many threes, replied "Because there are no fours!"', 'Famous for his hilarious shoulder shimmy celebration', 'Won a ring with Miami in 2006 after three All-Star years in Boston'],
   },
   {
-    id: 'paul-millsap', nbaId: 200794, name: 'Paul Millsap', nickname: 'Sap',
+    id: 'paul-millsap', nbaId: 200794, name: 'Paul Millsap', nickname: 'The Anchorman',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF', 'C'], team: 'ATL', teamName: 'Hawks',
     teamColor: '#E03A3E', secondaryColor: '#C1D32F', jersey: '4',
     eras: ['2000s', '2010s'], ovr: 86, tier: 'A',
@@ -2777,7 +2777,7 @@ export const PLAYERS = [
     clues: ['Hit 3 three-pointers in 28 seconds to stun LeBron\'s Miami Heat (Miracle in Miami)', 'Four-time All-Star drafted 47th overall out of Louisiana Tech', 'Anchor of the 60-win 2015 Atlanta Hawks'],
   },
   {
-    id: 'jeff-teague', nbaId: 201952, name: 'Jeff Teague', nickname: 'Teague',
+    id: 'jeff-teague', nbaId: 201952, name: 'Jeff Teague', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'ATL', teamName: 'Hawks',
     teamColor: '#E03A3E', secondaryColor: '#C1D32F', jersey: '0',
     eras: ['2010s'], ovr: 82, tier: 'B',
@@ -2786,7 +2786,7 @@ export const PLAYERS = [
     clues: ['Now one of the funniest storytellers on basketball podcasts (Club 520)', '2015 All-Star point guard who later got a ring riding the 2021 Bucks bench', 'Self-deprecating Wake Forest guard'],
   },
   {
-    id: 'spencer-dinwiddie', nbaId: 203915, name: 'Spencer Dinwiddie', nickname: 'Mayor',
+    id: 'spencer-dinwiddie', nbaId: 203915, name: 'Spencer Dinwiddie', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'BKN', teamName: 'Nets',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '26',
     eras: ['2010s', 'current'], ovr: 79, tier: 'B',
@@ -2795,7 +2795,7 @@ export const PLAYERS = [
     clues: ['Tried to turn his own NBA contract into a crypto investment token', '6\'5" guard who had two separate stints running Brooklyn\'s backcourt', 'Scored 20+ PPG in 2019-20 filling in for injured Kyrie'],
   },
   {
-    id: 'corey-brewer', nbaId: 201147, name: 'Corey Brewer', nickname: 'Brewer',
+    id: 'corey-brewer', nbaId: 201147, name: 'Corey Brewer', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'MIN', teamName: 'Timberwolves',
     teamColor: '#0C2340', secondaryColor: '#78BE20', jersey: '13',
     eras: ['2000s', '2010s'], ovr: 77, tier: 'C',
@@ -2804,7 +2804,7 @@ export const PLAYERS = [
     clues: ['Randomly dropped a legendary 51-POINT game on pure fast-break layups', 'Won back-to-back NCAA titles at Florida with Joakim Noah and Al Horford', 'Earned a ring in 2011 with Dallas despite a 48-minute grin'],
   },
   {
-    id: 'mo-williams', nbaId: 2590, name: 'Mo Williams', nickname: 'Mo',
+    id: 'mo-williams', nbaId: 2590, name: 'Mo Williams', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '2',
     eras: ['2000s', '2010s'], ovr: 82, tier: 'B',
@@ -2840,7 +2840,7 @@ export const PLAYERS = [
     clues: ['Literally hospitalized with dehydration after chasing Steph Curry around in the 2015 Finals', 'Undrafted Australian cult hero nicknamed "Outback Jesus"', 'Won a ring with Cleveland in 2016 and launched a weird lob-runner floater'],
   },
   {
-    id: 'tristan-thompson', nbaId: 202684, name: 'Tristan Thompson', nickname: 'TT',
+    id: 'tristan-thompson', nbaId: 202684, name: 'Tristan Thompson', nickname: '',
     primaryPos: 'C', eligiblePos: ['C', 'PF'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '13',
     eras: ['2010s', 'current'], ovr: 79, tier: 'C',
@@ -2849,7 +2849,7 @@ export const PLAYERS = [
     clues: ['Infamously declared "The East still runs through Cleveland" after LeBron left', 'Switched shooting hands from left to right mid-NBA career', 'Elite offensive rebounder during the 2016 Finals comeback'],
   },
   {
-    id: 'danny-granger', nbaId: 101122, name: 'Danny Granger', nickname: 'DG',
+    id: 'danny-granger', nbaId: 101122, name: 'Danny Granger', nickname: 'The Gift',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '33',
     eras: ['2000s', '2010s'], ovr: 85, tier: 'B',
@@ -2894,7 +2894,7 @@ export const PLAYERS = [
     clues: ['Co-hosts "All the Smoke" with Matt Barnes', 'Key starter on BOTH the 2003 Spurs champs AND the 2007 "We Believe" Warriors', 'Always claimed he had "never been scared in his life"'],
   },
   {
-    id: 'matt-barnes', nbaId: 2440, name: 'Matt Barnes', nickname: 'Barnes',
+    id: 'matt-barnes', nbaId: 2440, name: 'Matt Barnes', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'LAC', teamName: 'Clippers',
     teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '22',
     eras: ['2000s', '2010s'], ovr: 79, tier: 'B',
@@ -2912,7 +2912,7 @@ export const PLAYERS = [
     clues: ['Rainbow mohawk and full-body tattoos made him an iconic energy backup on the Heatles', 'Flapped his arms like wings after every massive block', 'Undrafted big who somehow played in China before winning a 2013 ring'],
   },
   {
-    id: 'andrew-bynum', nbaId: 101115, name: 'Andrew Bynum', nickname: 'A-Bynum',
+    id: 'andrew-bynum', nbaId: 101115, name: 'Andrew Bynum', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '17',
     eras: ['2000s', '2010s'], ovr: 85, tier: 'B',
@@ -2921,7 +2921,7 @@ export const PLAYERS = [
     clues: ['Youngest player ever to appear in an NBA game (18 years, 6 days)', 'Infamously injured his knee bowling right after being traded to Philly', 'Two-time Lakers champion who grabbed 30 rebounds in one game'],
   },
   {
-    id: 'rick-fox', nbaId: 296, name: 'Rick Fox', nickname: 'Fox',
+    id: 'rick-fox', nbaId: 296, name: 'Rick Fox', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'SG'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '17',
     eras: ['legends', '2000s'], ovr: 79, tier: 'B',
@@ -2957,7 +2957,7 @@ export const PLAYERS = [
     clues: ['Won the 1973 MVP for Boston despite averaging just 20 PPG on pure hustle', 'Once briefly took a sabbatical mid-career to drive a taxi cab', 'Undersized 6\'9" fiery center who won two rings in the 1970s'],
   },
   {
-    id: 'isaiah-rider', nbaId: 731, name: 'Isaiah Rider', nickname: 'J.R.',
+    id: 'isaiah-rider', nbaId: 731, name: 'Isaiah Rider', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'MIN', teamName: 'Timberwolves',
     teamColor: '#0C2340', secondaryColor: '#78BE20', jersey: '34',
     eras: ['legends', '2000s'], ovr: 82, tier: 'B',
@@ -2975,7 +2975,7 @@ export const PLAYERS = [
     clues: ['Famously shot free throws from 17 feet back instead of the line', 'Pre-Kobe Lakers fan favorite who chanted "1-2-3 Cancun!"', 'Electric lefty point guard drafted 37th overall'],
   },
   {
-    id: 'eddie-jones', nbaId: 224, name: 'Eddie Jones', nickname: 'EJ',
+    id: 'eddie-jones', nbaId: 224, name: 'Eddie Jones', nickname: 'Steady Eddie',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'LAL', teamName: 'Lakers',
     teamColor: '#552583', secondaryColor: '#FDB927', jersey: '6',
     eras: ['legends', '2000s'], ovr: 85, tier: 'B',
@@ -2993,7 +2993,7 @@ export const PLAYERS = [
     clues: ['Held the painful record of 830 career NBA games without a single playoff appearance until 2006', '2000 Olympic gold medalist who averaged 20+ PPG for Vancouver and Atlanta', 'Now serves as President of the NBA G League'],
   },
   {
-    id: 'david-west', nbaId: 2561, name: 'David West', nickname: 'D-West',
+    id: 'david-west', nbaId: 2561, name: 'David West', nickname: 'The 17-Foot Assassin',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'NOP', teamName: 'Pelicans',
     teamColor: '#0C2340', secondaryColor: '#C8102E', jersey: '30',
     eras: ['2000s', '2010s'], ovr: 85, tier: 'B',
@@ -3011,7 +3011,7 @@ export const PLAYERS = [
     clues: ['One of the funniest quote machines in NBA history with an unforgettable raspy voice', 'Drafted #2 overall in 2010 out of Ohio State', 'Once compared himself to Jesus while playing in Boston'],
   },
   {
-    id: 'andre-miller', nbaId: 1889, name: 'Andre Miller', nickname: 'Professor',
+    id: 'andre-miller', nbaId: 1889, name: 'Andre Miller', nickname: 'The Professor',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'DEN', teamName: 'Nuggets',
     teamColor: '#0E2240', secondaryColor: '#FEC524', jersey: '24',
     eras: ['2000s', '2010s'], ovr: 83, tier: 'B',
@@ -3029,7 +3029,7 @@ export const PLAYERS = [
     clues: ['Threw the single greatest elbow pass in Rising Stars history', 'Made Sacramento Kings games must-watch TV in 1999 before winning a ring in Miami', 'Mixtape streetball flair earned him the sweetest nickname of the 2000s'],
   },
   {
-    id: 'bonzi-wells', nbaId: 1719, name: 'Bonzi Wells', nickname: 'Bonzi',
+    id: 'bonzi-wells', nbaId: 1719, name: 'Bonzi Wells', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'POR', teamName: 'Trail Blazers',
     teamColor: '#E03A3E', secondaryColor: '#111111', jersey: '6',
     eras: ['2000s'], ovr: 81, tier: 'B',
@@ -3047,7 +3047,7 @@ export const PLAYERS = [
     clues: ['AND1 Mixtape streetball godfather who actually started in the 2009 NBA Finals', 'Named after the famous nursery rhyme move he invented at Rucker Park', 'Key starter on Houston\'s 22-game winning streak'],
   },
   {
-    id: 'mike-miller', nbaId: 2034, name: 'Mike Miller', nickname: 'Let It Fly',
+    id: 'mike-miller', nbaId: 2034, name: 'Mike Miller', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'MIA', teamName: 'Heat',
     teamColor: '#98002E', secondaryColor: '#F9A01B', jersey: '13',
     eras: ['2000s', '2010s'], ovr: 81, tier: 'B',
@@ -3056,7 +3056,7 @@ export const PLAYERS = [
     clues: ['Hit a dagger 3-pointer in the 2013 NBA Finals wearing only ONE shoe', 'Won 2001 Rookie of the Year and 2006 Sixth Man of the Year', 'Hit 7 threes in the clinching Game 5 of the 2012 Finals'],
   },
   {
-    id: 'channing-frye', nbaId: 101112, name: 'Channing Frye', nickname: 'Frye',
+    id: 'channing-frye', nbaId: 101112, name: 'Channing Frye', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'CLE', teamName: 'Cavaliers',
     teamColor: '#860038', secondaryColor: '#FDBB30', jersey: '8',
     eras: ['2000s', '2010s'], ovr: 79, tier: 'B',
@@ -3065,7 +3065,7 @@ export const PLAYERS = [
     clues: ['Beloved Road Trippin\' podcast co-host with Richard Jefferson', '6\'11" stretch big who won the 2016 ring shooting 56% from 3 in the playoffs', 'Drafted 8th overall by the Knicks out of Arizona'],
   },
   {
-    id: 'richard-jefferson', nbaId: 2210, name: 'Richard Jefferson', nickname: 'RJ',
+    id: 'richard-jefferson', nbaId: 2210, name: 'Richard Jefferson', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'NJN', teamName: 'Nets (NJ)',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '24',
     eras: ['2000s', '2010s'], ovr: 84, tier: 'B',
@@ -3092,7 +3092,7 @@ export const PLAYERS = [
     clues: ['Most hated player of the 1980s — pioneers the stretch-5 AND hard playoff fouls', 'Drafted 65th overall, won 2 rings with the Bad Boys and 3 as a WNBA coach', 'Four-time All-Star who led the NBA in rebounding in 1986'],
   },
   {
-    id: 'jonathan-kuminga', nbaId: 1630228, name: 'Jonathan Kuminga', nickname: 'JK',
+    id: 'jonathan-kuminga', nbaId: 1630228, name: 'Jonathan Kuminga', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'GSW', teamName: 'Warriors',
     teamColor: '#1D428A', secondaryColor: '#FFC72C', jersey: '00',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -3101,7 +3101,7 @@ export const PLAYERS = [
     clues: ['Congolese athletic freak who won a championship ring as a 19-year-old rookie in 2022', 'Drafted 7th overall from the G League Ignite', 'Explosive rim-attacker for Golden State'],
   },
   {
-    id: 'immanuel-quickley', nbaId: 1630193, name: 'Immanuel Quickley', nickname: 'IQ',
+    id: 'immanuel-quickley', nbaId: 1630193, name: 'Immanuel Quickley', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'TOR', teamName: 'Raptors',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '5',
     eras: ['current'], ovr: 82, tier: 'B',
@@ -3110,7 +3110,7 @@ export const PLAYERS = [
     clues: ['Known for his signature skipping celebration and deadly running floater', 'Traded from New York to Toronto in the OG Anunoby deal', 'Finished runner-up for 2023 Sixth Man of the Year'],
   },
   {
-    id: 'jakob-poeltl', nbaId: 1627751, name: 'Jakob Poeltl', nickname: 'Yak',
+    id: 'jakob-poeltl', nbaId: 1627751, name: 'Jakob Poeltl', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'TOR', teamName: 'Raptors',
     teamColor: '#CE1141', secondaryColor: '#111111', jersey: '19',
     eras: ['2010s', 'current'], ovr: 81, tier: 'B',
@@ -3119,7 +3119,7 @@ export const PLAYERS = [
     clues: ['First Austrian player ever selected in the NBA Draft (9th overall)', 'Part of the 2018 Kawhi Leonard trade, then traded back to Toronto years later', 'Fundamental paint anchor with a soft righty push shot'],
   },
   {
-    id: 'clint-capela', nbaId: 203991, name: 'Clint Capela', nickname: 'Swiss Roll',
+    id: 'clint-capela', nbaId: 203991, name: 'Clint Capela', nickname: 'The Swiss Bank',
     primaryPos: 'C', eligiblePos: ['C'], team: 'ATL', teamName: 'Hawks',
     teamColor: '#E03A3E', secondaryColor: '#C1D32F', jersey: '15',
     eras: ['2010s', 'current'], ovr: 82, tier: 'B',
@@ -3128,7 +3128,7 @@ export const PLAYERS = [
     clues: ['Swiss rim-runner who led the entire league in rebounds in 2021', 'Caught endless lobs from both James Harden AND Trae Young', 'Drafted 25th overall in 2014'],
   },
   {
-    id: 'cam-johnson', nbaId: 1629661, name: 'Cameron Johnson', nickname: 'Cam',
+    id: 'cam-johnson', nbaId: 1629661, name: 'Cameron Johnson', nickname: '',
     primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'BKN', teamName: 'Nets',
     teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '2',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -3137,7 +3137,7 @@ export const PLAYERS = [
     clues: ['Famous draft-night surprise pick at #11 by Phoenix who shut critics up fast', 'Included in the Kevin Durant blockbuster trade to Brooklyn', 'High-release 6\'8" sharpshooter out of UNC'],
   },
   {
-    id: 'bismack-biyombo', nbaId: 202687, name: 'Bismack Biyombo', nickname: 'Bizzy',
+    id: 'bismack-biyombo', nbaId: 202687, name: 'Bismack Biyombo', nickname: '',
     primaryPos: 'C', eligiblePos: ['C'], team: 'CHA', teamName: 'Hornets',
     teamColor: '#1D1160', secondaryColor: '#00788C', jersey: '18',
     eras: ['2010s', 'current'], ovr: 76, tier: 'C',
@@ -3164,7 +3164,7 @@ export const PLAYERS = [
     clues: ['Almost beat Minnesota playing 3-ON-5 in college at Alabama', 'Dropped 42 points on the KD/Kyrie/Harden Nets Big Three', 'Relentless intense guard drafted 8th overall by Cleveland'],
   },
   {
-    id: 'walker-kessler', nbaId: 1631117, name: 'Walker Kessler', nickname: 'Sheriff',
+    id: 'walker-kessler', nbaId: 1631117, name: 'Walker Kessler', nickname: 'The Sheriff',
     primaryPos: 'C', eligiblePos: ['C'], team: 'UTA', teamName: 'Jazz',
     teamColor: '#002B5C', secondaryColor: '#F9A01B', jersey: '24',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -3173,7 +3173,7 @@ export const PLAYERS = [
     clues: ['7-foot shot-blocking eraser acquired by Utah in the Rudy Gobert haul', 'Averaged over 2.3 blocks right away as a rookie out of Auburn', 'Dominates the paint without drifting outside the arc'],
   },
   {
-    id: 'santi-aldama', nbaId: 1630583, name: 'Santi Aldama', nickname: 'Santi',
+    id: 'santi-aldama', nbaId: 1630583, name: 'Santi Aldama', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'C', 'SF'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '7',
     eras: ['current'], ovr: 79, tier: 'B',
@@ -3182,7 +3182,7 @@ export const PLAYERS = [
     clues: ['Spanish 7-footer drafted 30th out of Loyola Maryland who shines for Team Spain', 'Smooth stretch big off Memphis\' bench', 'Son of a former Spanish Olympic basketball player'],
   },
   {
-    id: 'gg-jackson', nbaId: 1641713, name: 'GG Jackson', nickname: 'GG',
+    id: 'gg-jackson', nbaId: 1641713, name: 'GG Jackson', nickname: '',
     primaryPos: 'PF', eligiblePos: ['PF', 'SF'], team: 'MEM', teamName: 'Grizzlies',
     teamColor: '#5D76A9', secondaryColor: '#12173F', jersey: '45',
     eras: ['current'], ovr: 78, tier: 'B',
@@ -3200,7 +3200,7 @@ export const PLAYERS = [
     clues: ['Led the entire league in charges drawn as a fearless rookie', 'Santa Clara guard drafted 19th by Golden State', 'Lefty connector known for rebounding way above his size'],
   },
   {
-    id: 'andrew-nembhard', nbaId: 1629614, name: 'Andrew Nembhard', nickname: 'Nemby',
+    id: 'andrew-nembhard', nbaId: 1629614, name: 'Andrew Nembhard', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '2',
     eras: ['current'], ovr: 80, tier: 'B',
@@ -3209,7 +3209,7 @@ export const PLAYERS = [
     clues: ['Hit a cold-blooded step-back 3 at the buzzer vs LeBron AND a miracle 3 vs Boston in the 2024 playoffs', 'Canadian #31 pick out of Gonzaga running alongside Haliburton', 'Rises dramatically when the bright lights turn on in May'],
   },
   {
-    id: 'benedict-mathurin', nbaId: 1631097, name: 'Bennedict Mathurin', nickname: 'Benn',
+    id: 'benedict-mathurin', nbaId: 1631097, name: 'Bennedict Mathurin', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'IND', teamName: 'Pacers',
     teamColor: '#002D62', secondaryColor: '#FDBB30', jersey: '00',
     eras: ['current'], ovr: 81, tier: 'B',
@@ -3218,7 +3218,7 @@ export const PLAYERS = [
     clues: ['Before even playing a game, told LeBron "he\'s going to have to show me he\'s better than me"', 'Confident Montreal wing drafted #6 overall by Indiana', 'Fearless downhill slasher who draws tons of free throws'],
   },
   {
-    id: 'isaiah-joe', nbaId: 1630198, name: 'Isaiah Joe', nickname: 'Zai',
+    id: 'isaiah-joe', nbaId: 1630198, name: 'Isaiah Joe', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG'], team: 'OKC', teamName: 'Thunder',
     teamColor: '#007AC1', secondaryColor: '#EF3B24', jersey: '11',
     eras: ['current'], ovr: 79, tier: 'B',
@@ -3227,7 +3227,7 @@ export const PLAYERS = [
     clues: ['Waived by Philadelphia before becoming a deadly 41% sniper for the Thunder', 'Drafted 49th overall out of Arkansas', 'Best contract bargain shooter on a young contender'],
   },
   {
-    id: 'tre-mann', nbaId: 1630544, name: 'Tre Mann', nickname: 'Tre',
+    id: 'tre-mann', nbaId: 1630544, name: 'Tre Mann', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG', 'SG'], team: 'CHA', teamName: 'Hornets',
     teamColor: '#1D1160', secondaryColor: '#00788C', jersey: '23',
     eras: ['current'], ovr: 78, tier: 'B',
@@ -3236,7 +3236,7 @@ export const PLAYERS = [
     clues: ['Known for ankle-breaking space-creating step-backs in Charlotte', 'Drafted 18th overall by OKC out of Florida before being traded to the Hornets', 'Stylish sixth-man bucket getter'],
   },
   {
-    id: 'jonas-valanciunas', nbaId: 202685, name: 'Jonas Valanciunas', nickname: 'JV',
+    id: 'jonas-valanciunas', nbaId: 202685, name: 'Jonas Valanciunas', nickname: 'Big Science',
     primaryPos: 'C', eligiblePos: ['C'], team: 'WAS', teamName: 'Wizards',
     teamColor: '#002B5C', secondaryColor: '#E31837', jersey: '17',
     eras: ['2010s', 'current'], ovr: 81, tier: 'B',
@@ -3245,7 +3245,7 @@ export const PLAYERS = [
     clues: ['Lithuanian Travis Kelce lookalike who lives off deadly pump-fakes in the post', 'Picked #5 overall in 2011 by Toronto', 'Consistent double-double big who also stepped out to shoot threes'],
   },
   {
-    id: 'jordan-clarkson', nbaId: 203903, name: 'Jordan Clarkson', nickname: 'JC',
+    id: 'jordan-clarkson', nbaId: 203903, name: 'Jordan Clarkson', nickname: '',
     primaryPos: 'SG', eligiblePos: ['SG', 'PG'], team: 'UTA', teamName: 'Jazz',
     teamColor: '#002B5C', secondaryColor: '#F9A01B', jersey: '00',
     eras: ['2010s', 'current'], ovr: 81, tier: 'B',
@@ -3254,7 +3254,7 @@ export const PLAYERS = [
     clues: ['Won 2021 Sixth Man of the Year and dropped 34 in a single quarter for Gilas Pilipinas', 'Second-round pick #46 who famously squared up ready to fight everyone in a viral meme', 'Fearless green-light microwave scorer in Utah'],
   },
   {
-    id: 'markelle-fultz', nbaId: 1628365, name: 'Markelle Fultz', nickname: 'Kelle',
+    id: 'markelle-fultz', nbaId: 1628365, name: 'Markelle Fultz', nickname: '',
     primaryPos: 'PG', eligiblePos: ['PG'], team: 'ORL', teamName: 'Magic',
     teamColor: '#0077C0', secondaryColor: '#111111', jersey: '20',
     eras: ['2010s', 'current'], ovr: 78, tier: 'C',

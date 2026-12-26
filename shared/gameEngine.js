@@ -882,6 +882,131 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
   return next;
 }
 
+export function optimizeRosterMinutes(roster, { injuriesEnabled = false } = {}) {
+  const n = Array.isArray(roster) ? roster.length : 0;
+  if (n <= 0) return [];
+  const defaults = getDefaultMinutes(n);
+
+  const info = roster.map((slot, idx) => {
+    const p = slot?.pick?.player || null;
+    const ovr = p ? Number(p.ovr ?? 80) : 0;
+    const risk = p ? getPlayerInjuryRisk(p) : 2;
+    const isFragile = Boolean(injuriesEnabled && risk >= 4);
+    return {
+      idx,
+      hasPlayer: Boolean(p),
+      isBench: Boolean(slot?.isBench || idx >= 5),
+      ovr,
+      effOvr: ovr - (isFragile ? 2 : 0),
+      isFragile,
+    };
+  });
+
+  if (n <= 5) {
+    const ranked = [...info].filter((x) => x.hasPlayer).sort((a, b) => b.effOvr - a.effOvr || b.ovr - a.ovr);
+    const out = new Array(n).fill(38);
+    const targets = [40, 40, 38, 38, 36];
+    ranked.forEach((item, rank) => {
+      const cap = item.isFragile ? 38 : 41;
+      out[item.idx] = Math.min(cap, targets[rank] ?? 36);
+    });
+    return out;
+  }
+
+  // 6–10 man rosters: smart starter/bench rotation summing to exact 240
+  const caps = info.map((x) => {
+    if (!x.hasPlayer) return x.isBench ? 24 : 38;
+    if (!x.isBench) return x.isFragile ? 38 : 40;
+    return x.isFragile ? 30 : 34;
+  });
+
+  const mins = info.map((x, idx) => {
+    if (!x.hasPlayer) return x.isBench ? Math.min(14, defaults[idx] ?? 14) : 36;
+    if (!x.isBench) {
+      const base = x.ovr >= 93 ? 40 : x.ovr >= 89 ? 38 : x.ovr >= 85 ? 36 : x.ovr >= 80 ? 33 : 28;
+      return Math.min(caps[idx], base);
+    }
+    const base = x.ovr >= 88 ? 28 : x.ovr >= 84 ? 24 : x.ovr >= 80 ? 18 : x.ovr >= 76 ? 10 : 4;
+    return Math.min(caps[idx], base);
+  });
+
+  // DNP-CD weak bench players (< 75 OVR) when the rest of the roster can carry 240 comfortably
+  if (n >= 7) {
+    const weakBench = info
+      .filter((x) => x.isBench && x.hasPlayer && x.ovr < 75)
+      .sort((a, b) => a.ovr - b.ovr);
+    const activeCaps = [...caps];
+    for (const wb of weakBench) {
+      const otherCapSum = activeCaps.reduce((s, c, i) => (i === wb.idx ? s : s + c), 0);
+      if (otherCapSum >= 240) {
+        mins[wb.idx] = 0;
+        activeCaps[wb.idx] = 0;
+      }
+    }
+  }
+
+  const addOrder = [...info].sort((a, b) => b.effOvr - a.effOvr || b.ovr - a.ovr);
+  const subOrder = [...info].sort((a, b) => {
+    if (a.isBench !== b.isBench) return a.isBench ? -1 : 1;
+    return a.ovr - b.ovr || a.effOvr - b.effOvr;
+  });
+
+  let total = mins.reduce((s, v) => s + v, 0);
+  let guard = 0;
+  while (total < 240 && guard < 800) {
+    guard += 1;
+    let changed = false;
+    // Pass 1: honor durability caps (40/38 starters, 34/30 bench)
+    for (const item of addOrder) {
+      if (total >= 240) break;
+      if (mins[item.idx] < caps[item.idx] && !(n >= 7 && item.isBench && item.hasPlayer && item.ovr < 75 && mins[item.idx] === 0)) {
+        mins[item.idx] += 1;
+        total += 1;
+        changed = true;
+      }
+    }
+    if (changed) continue;
+    // Pass 2: relax up to 48 only if still short of 240
+    for (const item of addOrder) {
+      if (total >= 240) break;
+      const hardCap = item.isFragile ? 41 : 48;
+      if (mins[item.idx] < hardCap) {
+        mins[item.idx] += 1;
+        total += 1;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  while (total > 240 && guard < 1600) {
+    guard += 1;
+    let changed = false;
+    for (const item of subOrder) {
+      if (total <= 240) break;
+      const floor = item.isBench ? 0 : 20;
+      if (mins[item.idx] > floor) {
+        mins[item.idx] -= 1;
+        total -= 1;
+        changed = true;
+      }
+    }
+    if (!changed) {
+      for (const item of subOrder) {
+        if (total <= 240) break;
+        if (mins[item.idx] > 0) {
+          mins[item.idx] -= 1;
+          total -= 1;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+
+  return normalizeMinutesArray(mins, n);
+}
+
 export function getMaxLegalBid(manager, budgetRule = 'shorts-zero') {
   const open = countOpenSlots(manager.roster);
   if (open <= 0) return 0;

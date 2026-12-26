@@ -28,6 +28,7 @@ import {
   getMaxLegalBid,
   evaluateSlotFit,
   optimizeRosterPositions,
+  optimizeRosterMinutes,
   calculateTeamMetrics,
   computeDraftAwards,
   gradePickValue,
@@ -1868,14 +1869,34 @@ export class RoomManager {
     return { error: 'Unknown power-up.' };
   }
 
-  autoOptimizeRoster(room, socketId, managerId) {
+  autoOptimizeRoster(room, socketId, managerId, scope = 'lineup') {
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr) return { error: 'Manager not found.' };
     if (!this.canControlManager(room, socketId, mgr)) {
       return { error: 'You can only optimize your own roster.' };
     }
-    mgr.roster = optimizeRosterPositions(mgr.roster, room.settings.oopPenaltyEnabled);
-    mgr.manualLineup = true;
+    const cleanScope = ['lineup', 'minutes', 'both'].includes(scope) ? scope : 'lineup';
+    if (cleanScope === 'minutes' && room.settings.minutesAllocationEnabled === false) {
+      return { error: 'Minutes allocation is disabled in this room.' };
+    }
+    const doLineup = cleanScope === 'lineup' || cleanScope === 'both';
+    const doMinutes =
+      (cleanScope === 'minutes' || cleanScope === 'both') &&
+      room.settings.minutesAllocationEnabled !== false;
+
+    if (doLineup) {
+      mgr.roster = optimizeRosterPositions(mgr.roster, room.settings.oopPenaltyEnabled);
+      mgr.manualLineup = true;
+    }
+    if (doMinutes) {
+      const autoMins = optimizeRosterMinutes(mgr.roster, {
+        injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+      });
+      mgr.roster.forEach((slot, idx) => {
+        slot.minutes = autoMins[idx];
+      });
+    }
+
     if (room.phase === 'prep') {
       mgr.prepReady = false;
     } else if (room.phase === 'showdown') {
@@ -1885,9 +1906,20 @@ export class RoomManager {
       });
       this.recordSessionResult(room);
     }
-    this.addFeed(room, `${mgr.name} auto-optimized their lineup!`, 'emerald');
+
+    const msg =
+      doLineup && doMinutes
+        ? `${mgr.name} auto-set their lineup & rotation minutes!`
+        : doMinutes
+        ? `${mgr.name} auto-set their rotation minutes!`
+        : `${mgr.name} auto-set their lineup!`;
+    this.addFeed(room, msg, 'emerald');
     this.emit(room);
-    return { ok: true };
+    return {
+      ok: true,
+      scope: cleanScope,
+      minutes: mgr.roster.map((s) => s.minutes),
+    };
   }
 
   setRosterMinutes(room, socketId, managerId, minutesBySlot) {

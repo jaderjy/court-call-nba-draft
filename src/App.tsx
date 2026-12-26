@@ -40,6 +40,49 @@ function LazyFallback() {
 
 type SoloView = 'home' | 'deep-cut' | 'daily-cap' | 'match-recap' | 'privacy' | 'terms';
 
+const ACTIVE_ROOM_KEY = 'hd_active_room_v1';
+
+interface ActiveRoomSession {
+  code: string;
+  name: string;
+  clientToken?: string;
+  playStyle: 'online' | 'local';
+}
+
+function readActiveSession(): ActiveRoomSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(ACTIVE_ROOM_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<ActiveRoomSession>;
+      if (parsed?.code) {
+        const cleanCode = String(parsed.code).toUpperCase().trim();
+        const savedTok = localStorage.getItem(`cc_tok_${cleanCode}`) || undefined;
+        return {
+          code: cleanCode,
+          name: String(parsed.name || localStorage.getItem('cc_name') || 'Hooper'),
+          clientToken: parsed.clientToken || savedTok,
+          playStyle: parsed.playStyle === 'local' ? 'local' : 'online',
+        };
+      }
+    }
+    const urlCode = new URLSearchParams(window.location.search).get('room');
+    if (urlCode) {
+      const cleanCode = urlCode.toUpperCase().trim();
+      const savedTok = localStorage.getItem(`cc_tok_${cleanCode}`);
+      if (savedTok) {
+        return {
+          code: cleanCode,
+          name: localStorage.getItem('cc_name') || 'Hooper',
+          clientToken: savedTok,
+          playStyle: 'online',
+        };
+      }
+    }
+  } catch {}
+  return null;
+}
+
 function getInitialMatchId(): string | null {
   if (typeof window === 'undefined') return null;
   const m = window.location.pathname.match(/^\/match\/([A-Za-z0-9]+)$/);
@@ -69,6 +112,44 @@ export default function App() {
   const [logExpanded, setLogExpanded] = useState(false);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [quickMatchMode, setQuickMatchMode] = useState<'open-auction' | 'blind-clue' | null>(null);
+  const [rejoining, setRejoining] = useState(false);
+
+  const activeSessionRef = useRef<ActiveRoomSession | null>(null);
+  const hasConnectedOnceRef = useRef(false);
+
+  const saveActiveSession = (session: ActiveRoomSession) => {
+    const cleanCode = session.code.toUpperCase().trim();
+    const next: ActiveRoomSession = {
+      code: cleanCode,
+      name: session.name,
+      clientToken: session.clientToken || localStorage.getItem(`cc_tok_${cleanCode}`) || undefined,
+      playStyle: session.playStyle,
+    };
+    activeSessionRef.current = next;
+    try {
+      sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(next));
+      if (next.clientToken) {
+        localStorage.setItem(`cc_tok_${cleanCode}`, next.clientToken);
+      }
+      const nextUrl = `/?room=${encodeURIComponent(cleanCode)}`;
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {}
+  };
+
+  const clearActiveSession = () => {
+    activeSessionRef.current = null;
+    try {
+      sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+      if (window.location.search.includes('room=')) {
+        const params = new URLSearchParams(window.location.search);
+        params.delete('room');
+        const qs = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      }
+    } catch {}
+  };
 
   useEffect(() => {
     if (!room || room.phase !== 'showdown') {
@@ -171,19 +252,88 @@ export default function App() {
 
     const handleQueueMatched = (payload: { code: string; clientToken?: string | null; state: RoomState }) => {
       setQuickMatchMode(null);
-      if (payload.clientToken) localStorage.setItem(`cc_tok_${payload.code}`, payload.clientToken);
+      saveActiveSession({
+        code: payload.code,
+        name: localStorage.getItem('cc_name') || 'Hooper',
+        clientToken: payload.clientToken || undefined,
+        playStyle: 'online',
+      });
       setRoom(payload.state);
       showToast(`Matched! Entering 1v1 room ${payload.code}`, 'emerald');
     };
 
+    const handleConnect = () => {
+      if (!hasConnectedOnceRef.current) {
+        hasConnectedOnceRef.current = true;
+        return;
+      }
+      const sess = activeSessionRef.current;
+      if (!sess) return;
+      emitAck<{ code: string; clientToken?: string; state: RoomState }>('room:join', {
+        code: sess.code,
+        name: sess.name,
+        clientToken: sess.clientToken,
+      }).then((res) => {
+        if (res.ok && res.state) {
+          saveActiveSession({
+            code: res.code,
+            name: sess.name,
+            clientToken: res.clientToken || sess.clientToken,
+            playStyle: res.state.playStyle,
+          });
+          setRoom(res.state);
+        } else {
+          clearActiveSession();
+          setRoom(null);
+          showToast('Previous room expired — start a new one!', 'gold');
+        }
+      });
+    };
+
+    if (socket.connected) hasConnectedOnceRef.current = true;
+    socket.on('connect', handleConnect);
     socket.on('room:state', handleState);
     socket.on('room:reaction', handleReaction);
     socket.on('queue:matched', handleQueueMatched);
 
     return () => {
+      socket.off('connect', handleConnect);
       socket.off('room:state', handleState);
       socket.off('room:reaction', handleReaction);
       socket.off('queue:matched', handleQueueMatched);
+    };
+  }, []);
+
+  // Auto-rejoin active room after a page reload
+  useEffect(() => {
+    if (getInitialSoloView() !== 'home') return;
+    const saved = readActiveSession();
+    if (!saved) return;
+    let cancelled = false;
+    activeSessionRef.current = saved;
+    setRejoining(true);
+    emitAck<{ code: string; clientToken?: string; state: RoomState }>('room:join', {
+      code: saved.code,
+      name: saved.name,
+      clientToken: saved.clientToken,
+    }).then((res) => {
+      if (cancelled) return;
+      setRejoining(false);
+      if (res.ok && res.state) {
+        saveActiveSession({
+          code: res.code,
+          name: saved.name,
+          clientToken: res.clientToken || saved.clientToken,
+          playStyle: res.state.playStyle,
+        });
+        setRoom(res.state);
+      } else {
+        clearActiveSession();
+        showToast('Previous room expired — start a new one!', 'gold');
+      }
+    });
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -206,7 +356,12 @@ export default function App() {
       setError(res.error || 'Could not create room.');
       return;
     }
-    if (res.clientToken) localStorage.setItem(`cc_tok_${res.code}`, res.clientToken);
+    saveActiveSession({
+      code: res.code,
+      name,
+      clientToken: res.clientToken || undefined,
+      playStyle: 'online',
+    });
     setRoom(res.state);
   };
 
@@ -223,6 +378,12 @@ export default function App() {
       setError(res.error || 'Could not start local party.');
       return;
     }
+    saveActiveSession({
+      code: res.code,
+      name,
+      clientToken: res.clientToken || undefined,
+      playStyle: 'local',
+    });
     setRoom(res.state);
   };
 
@@ -241,7 +402,12 @@ export default function App() {
       setError(res.error || 'Could not join room.');
       return;
     }
-    if (res.clientToken) localStorage.setItem(`cc_tok_${res.code}`, res.clientToken);
+    saveActiveSession({
+      code: res.code,
+      name,
+      clientToken: res.clientToken || clientToken,
+      playStyle: res.state.playStyle,
+    });
     setRoom(res.state);
   };
 
@@ -263,7 +429,7 @@ export default function App() {
 
   const handleFindMatch = async (name: string, mode: 'open-auction' | 'blind-clue') => {
     setError(null);
-    const res = await emitAck<{ queued?: boolean; matched?: boolean; code?: string; state?: RoomState }>('queue:join', {
+    const res = await emitAck<{ queued?: boolean; matched?: boolean; code?: string; clientToken?: string | null; state?: RoomState }>('queue:join', {
       name,
       mode,
     });
@@ -271,8 +437,14 @@ export default function App() {
       setError(res.error || 'Could not join 1v1 queue.');
       return;
     }
-    if (res.matched && res.state) {
+    if (res.matched && res.state && res.code) {
       setQuickMatchMode(null);
+      saveActiveSession({
+        code: res.code,
+        name,
+        clientToken: res.clientToken || undefined,
+        playStyle: 'online',
+      });
       setRoom(res.state);
     } else if (res.queued) {
       setQuickMatchMode(mode);
@@ -286,6 +458,7 @@ export default function App() {
   };
 
   const handleLeave = async () => {
+    clearActiveSession();
     if (quickMatchMode) {
       setQuickMatchMode(null);
       await emitAck('queue:leave');
@@ -341,7 +514,15 @@ export default function App() {
       )}
 
       {/* Phase Router */}
-      {!room && soloView === 'home' && (
+      {!room && rejoining && (
+        <div className="flex min-h-[50vh] items-center justify-center p-8">
+          <div className="border-2 border-[#0E0E0E] bg-[#FACC15] px-5 py-3 font-mono-num text-xs font-bold uppercase text-[#0E0E0E] shadow-[4px_4px_0_#0E0E0E]">
+            Reconnecting to room {activeSessionRef.current?.code || ''}...
+          </div>
+        </div>
+      )}
+
+      {!room && !rejoining && soloView === 'home' && (
         <>
           <HomeScreen
             onCreateOnline={handleCreateOnline}

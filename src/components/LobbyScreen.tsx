@@ -35,6 +35,11 @@ import {
   RoomSettings,
   RoomState,
 } from '../types';
+import {
+  getMaxRosterSizeForRoom,
+  getMinBudgetForSettings,
+  getMinPoolSizeForDraft,
+} from '../../shared/roomConstraints.js';
 import { useStreamerMode } from '../utils/avatarPrefs';
 
 interface LobbyScreenProps {
@@ -91,6 +96,15 @@ export function LobbyScreen({
     room.playStyle === 'online' && s.hostMode === 'custom-host' && supportsCustomHost
       ? room.managers.filter((m) => !m.isHostSeat || m.isBot).length
       : room.managers.length;
+
+  const effDrafters = Math.max(2, activeDrafterCount);
+  const maxRosterSize = getMaxRosterSizeForRoom(s.mode, effDrafters, {
+    salaryCapExclusive: Boolean(s.salaryCapExclusive),
+  });
+  const minBudget = getMinBudgetForSettings(s.mode, s.rosterSize, s.budgetRule);
+  const minPoolNeeded = getMinPoolSizeForDraft(s.mode, effDrafters, s.rosterSize, {
+    salaryCapExclusive: Boolean(s.salaryCapExclusive),
+  });
 
   const canStart = isHost && activeDrafterCount >= 2;
   const isRemoteOrigin = !['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -244,25 +258,48 @@ export function LobbyScreen({
           <section className="grid gap-4 sm:grid-cols-2">
             {/* Roster Size */}
             <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
-              <h2 className="mb-3 font-display text-xl font-bold uppercase text-[#0E0E0E]">
-                2. Roster Size (5–10)
+              <h2 className="mb-1 font-display text-xl font-bold uppercase text-[#0E0E0E]">
+                2. Roster Size (5–{maxRosterSize})
               </h2>
-              <div className="grid grid-cols-3 gap-2">
+              {maxRosterSize < 10 && (
+                <p className="mb-2.5 text-[11px] font-medium text-[#52525B]">
+                  {s.mode === 'salary-cap'
+                    ? s.salaryCapExclusive
+                      ? `Exclusive Salary Cap supports 5–${maxRosterSize}P for ${effDrafters} managers`
+                      : `Salary Cap supports 5–${maxRosterSize} players`
+                    : `Capped at ${maxRosterSize}P for ${effDrafters} managers so pools stay balanced`}
+                </p>
+              )}
+              <div className={`grid grid-cols-3 gap-2 ${maxRosterSize < 10 ? '' : 'mt-2'}`}>
                 {([5, 6, 7, 8, 9, 10] as const).map((val) => {
                   const bench = val - 5;
                   const sub = bench === 0 ? 'Starting 5' : `5 + ${bench} Bench`;
+                  const blocked = val > maxRosterSize;
                   return (
                     <button
                       key={val}
-                      disabled={!isHost}
+                      disabled={!isHost || blocked}
+                      title={
+                        blocked
+                          ? s.mode === 'salary-cap'
+                            ? `Max ${maxRosterSize}P in this Salary Cap setup`
+                            : `Max ${maxRosterSize}P with ${effDrafters} managers`
+                          : undefined
+                      }
                       onClick={() => onUpdateSettings({ rosterSize: val })}
                       className={`rounded-none border-2 p-2.5 text-left transition ${
-                        s.rosterSize === val
+                        blocked
+                          ? 'cursor-not-allowed border-[#0E0E0E] bg-[#E7E0D0] opacity-35'
+                          : s.rosterSize === val
                           ? 'border-[#0E0E0E] bg-[#FEF08A]'
                           : 'border-[#0E0E0E] bg-[#FAF7F0] hover:border-[#0E0E0E]'
                       }`}
                     >
-                      <div className="font-display text-lg font-bold uppercase leading-tight text-[#0E0E0E]">
+                      <div
+                        className={`font-display text-lg font-bold uppercase leading-tight text-[#0E0E0E] ${
+                          blocked ? 'line-through' : ''
+                        }`}
+                      >
                         {val} Players
                       </div>
                       <div className="text-[10px] font-medium text-[#52525B]">{sub}</div>
@@ -306,19 +343,47 @@ export function LobbyScreen({
                 {(Object.keys(POOL_LABELS) as PoolPreset[]).map((key) => {
                   const info = POOL_LABELS[key];
                   const active = s.poolPreset === key;
+                  const count = room.poolCounts?.[key];
+                  const poolTooSmall = count !== undefined && minPoolNeeded > 0 && count < minPoolNeeded;
                   return (
                     <button
                       key={key}
-                      disabled={!isHost}
+                      disabled={!isHost || poolTooSmall}
+                      title={
+                        poolTooSmall
+                          ? `Need ${minPoolNeeded}+ players for ${effDrafters} teams × ${s.rosterSize}P (${count} available)`
+                          : undefined
+                      }
                       onClick={() => onUpdateSettings({ poolPreset: key })}
                       className={`rounded-none border-2 p-2.5 text-left transition ${
-                        active
+                        poolTooSmall
+                          ? 'cursor-not-allowed border-[#0E0E0E] bg-[#E7E0D0] text-[#52525B] opacity-40'
+                          : active
                           ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
                           : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#27272A] hover:border-[#0E0E0E]'
                       }`}
                     >
-                      <div className="text-xs font-bold">{info.label}</div>
-                      <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[#52525B]">{info.desc}</div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-xs font-bold">{info.label}</span>
+                        {count !== undefined && (
+                          <span
+                            className={`shrink-0 border border-[#0E0E0E] px-1 font-mono-num text-[9px] font-bold ${
+                              poolTooSmall
+                                ? 'bg-[#FEE2E2] text-[#B91C1C]'
+                                : 'bg-[#FFFFFF] text-[#0E0E0E]'
+                            }`}
+                          >
+                            {count}P
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[#52525B]">
+                        {poolTooSmall ? (
+                          <span className="font-semibold text-[#B91C1C]">Need {minPoolNeeded}+</span>
+                        ) : (
+                          info.desc
+                        )}
+                      </div>
                     </button>
                   );
                 })}
@@ -338,10 +403,10 @@ export function LobbyScreen({
                 const recBudget = s.mode === 'salary-cap' ? s.rosterSize * 3 : 20 + (s.rosterSize - 5) * 2;
                 const presets = Array.from(
                   new Set([
-                    Math.max(10, recBudget - (s.mode === 'salary-cap' ? 3 : 4)),
-                    recBudget,
-                    recBudget + (s.mode === 'salary-cap' ? 3 : 4),
-                    recBudget + (s.mode === 'salary-cap' ? 6 : 8),
+                    Math.max(minBudget, recBudget - (s.mode === 'salary-cap' ? 3 : 4)),
+                    Math.max(minBudget, recBudget),
+                    Math.max(minBudget, recBudget + (s.mode === 'salary-cap' ? 3 : 4)),
+                    Math.max(minBudget, recBudget + (s.mode === 'salary-cap' ? 6 : 8)),
                   ])
                 ).sort((a, b) => a - b);
                 return (
@@ -358,6 +423,9 @@ export function LobbyScreen({
                       <span className="text-[#52525B]">
                         Recommended for {s.rosterSize}P:{' '}
                         <strong className="font-mono-num text-[#15803D]">${recBudget}</strong>
+                        {minBudget > 10 && (
+                          <span className="ml-1.5 text-[10px] text-[#71717A]">(min ${minBudget})</span>
+                        )}
                       </span>
                       {s.startingBudget !== recBudget && isHost && (
                         <button
@@ -371,10 +439,10 @@ export function LobbyScreen({
                     </div>
                     <input
                       type="range"
-                      min={10}
+                      min={minBudget}
                       max={80}
                       disabled={!isHost}
-                      value={s.startingBudget}
+                      value={Math.max(minBudget, s.startingBudget)}
                       onChange={(e) => onUpdateSettings({ startingBudget: Number(e.target.value) })}
                       className="w-full accent-emerald-400"
                     />

@@ -677,8 +677,7 @@ const lb = new LeaderboardStore({ databaseUrl: '' });
 await lb.init();
 assert.equal(lb.storageMode, 'file', 'Unset databaseUrl should use file/memory storageMode');
 const globalSeed = await lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: '', clientId: '' });
-assert.equal(globalSeed.top.length, 6, 'Global board should seed 6 realistic benchmark rows');
-assert(globalSeed.top.every((r) => r.seeded));
+assert.equal(globalSeed.top.length, 0, 'Global board must have ZERO seeded bots');
 
 const emptyGroup = await lb.getBoard({ mode: 'deep-cut', dateKey: testDate, groupCode: 'TESTGRP', clientId: '' });
 assert.equal(emptyGroup.top.length, 0, 'Friends Group board must have ZERO seeded bots');
@@ -727,7 +726,7 @@ const lbPort = lbServer.address().port;
 const getDC = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/deep-cut?dateKey=${testDate}`)).json();
 assert.equal(getDC.ok, true);
 assert.equal(getDC.storage, 'file');
-assert(getDC.totalEntries >= 8, `Expected >= 8 global entries (6 seed + 2 real), got ${getDC.totalEntries}`);
+assert.equal(getDC.totalEntries, 2, `Expected exactly 2 real global entries (zero seeded bots), got ${getDC.totalEntries}`);
 const postDY = await (await fetch(`http://localhost:${lbPort}/api/leaderboard/dynasty`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -1808,6 +1807,79 @@ assert.equal(new Set(b9AllIds).size, 10, 'Exclusive Salary Cap timeout finalize 
 rm.clearTimers(b9Cap);
 
 console.log('✓ Suite 20 passed (all 10 gameplay bug fixes regression-tested).');
+
+console.log('=== 21. No Seeded Bots, Mode/Roster/Pool Guardrails & Reload Reconnects ===');
+// 21a. Zero seeded bots on Global Daily Leaderboard for both deep-cut and dynasty
+const lbClean = new LeaderboardStore({ databaseUrl: '' });
+await lbClean.init();
+const dcClean = await lbClean.getBoard({ mode: 'deep-cut', dateKey: '2098-07-07', groupCode: '', clientId: '' });
+const dyClean = await lbClean.getBoard({ mode: 'dynasty', dateKey: '2098-07-07', groupCode: '', clientId: '' });
+assert.equal(dcClean.top.length, 0, 'Deep Cut global board must have 0 seeded entries');
+assert.equal(dyClean.top.length, 0, 'Dynasty global board must have 0 seeded entries');
+
+// 21b. Mode / Roster / Manager / Pool Guardrails
+const gRoom = rm.createRoom({
+  hostSocketId: 'gH',
+  hostName: 'GuardHost',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 10 },
+});
+assert.equal(gRoom.settings.rosterSize, 10);
+rm.updateSettings(gRoom, 'gH', { mode: 'salary-cap', startingBudget: 10 });
+assert.equal(gRoom.settings.rosterSize, 7, 'Salary Cap must clamp 10P -> 7P');
+assert.equal(gRoom.settings.startingBudget, 21, 'Salary Cap clamp from 10P -> 7P should apply recommended $21');
+rm.updateSettings(gRoom, 'gH', { startingBudget: 10 });
+assert.equal(gRoom.settings.startingBudget, 14, 'Salary Cap 7P budget floor must be $14');
+// Add 5 bots (6 total managers) and enable exclusive salary cap -> clamps to 5P
+for (let i = 0; i < 5; i++) rm.addBot(gRoom, 'gH');
+assert.equal(gRoom.managers.length, 6);
+rm.updateSettings(gRoom, 'gH', { salaryCapExclusive: true });
+assert.equal(gRoom.settings.rosterSize, 5, 'Exclusive Salary Cap with 6 managers must clamp to 5P');
+// Switch back to open-auction with 6 managers & try 7P + dunkers (47 players < ceil(6*7*1.25)=53)
+rm.updateSettings(gRoom, 'gH', { mode: 'open-auction', salaryCapExclusive: false, rosterSize: 7 });
+assert.equal(gRoom.settings.rosterSize, 7);
+const dunkReject = rm.updateSettings(gRoom, 'gH', { poolPreset: 'dunkers' });
+assert(dunkReject.error, '6 managers × 7P must reject dunkers (47 players)');
+assert.equal(gRoom.settings.poolPreset, 'all-time');
+// Reserve-one enforces budget floor >= rosterSize
+rm.updateSettings(gRoom, 'gH', { budgetRule: 'reserve-one', startingBudget: 5 });
+assert(gRoom.settings.startingBudget >= 10, 'startingBudget floor must stay >= 10');
+// Fallback when adding managers makes an existing small pool too small
+const gSmallPool = rm.createRoom({
+  hostSocketId: 'gpH',
+  hostName: 'SmallPool',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 7, poolPreset: 'dunkers' },
+});
+assert.equal(gSmallPool.settings.poolPreset, 'dunkers');
+for (let i = 0; i < 5; i++) rm.addBot(gSmallPool, 'gpH');
+assert.equal(gSmallPool.settings.poolPreset, 'all-time', 'Adding 6th manager with 7P must switch dunkers -> all-time');
+rm.clearTimers(gRoom);
+rm.clearTimers(gSmallPool);
+
+// 21c. Reload reconnects preserve host seat (grace period) & rebind local party sockets
+const rOnline = rm.createRoom({ hostSocketId: 'roH1', hostName: 'HostOne', playStyle: 'online', initialSettings: { mode: 'open-auction' } });
+const roHostTok = rOnline.managers[0].clientToken;
+rm.joinRoom({ code: rOnline.code, socketId: 'roG1', name: 'GuestOne' });
+rm.handleDisconnect('roH1');
+assert.equal(rOnline.hostSocketId, 'roH1', 'Host must stay host during 15s reload grace period');
+const reHost = rm.joinRoom({ code: rOnline.code, socketId: 'roH2', name: 'HostOne', clientToken: roHostTok });
+assert(reHost.reconnected, 'Online host reload must reconnect');
+assert.equal(rOnline.hostSocketId, 'roH2', 'Host socketId must update to reconnected socket');
+assert.equal(rm.getPublicRoomState(rOnline, 'roH2').isHost, true, 'Reconnected host must retain isHost');
+assert.equal(rOnline.hostTransferTimeout, null, 'Grace timer must be cleared after host reconnects');
+rm.clearTimers(rOnline);
+
+const rLocal = rm.createRoom({ hostSocketId: 'rlH1', hostName: 'LocalHost', playStyle: 'local', initialSettings: { mode: 'open-auction' } });
+const rlTok = rLocal.managers[0].clientToken;
+rm.handleDisconnect('rlH1');
+const reLocal = rm.joinRoom({ code: rLocal.code, socketId: 'rlH2', name: 'LocalHost', clientToken: rlTok });
+assert(reLocal.reconnected, 'Local party reload must reconnect');
+assert.equal(rLocal.hostSocketId, 'rlH2');
+assert(rLocal.managers.every((m) => m.socketId === 'rlH2' && m.connected), 'All local party managers must rebind to new host socket');
+assert.equal(rm.startDraft(rLocal, 'rlH2').ok, true, 'Reconnected local host must be able to start draft');
+rm.clearTimers(rLocal);
+console.log('✓ Suite 21 passed (zero seeded bots, mode/roster/pool guardrails, reload reconnects).');
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

@@ -688,6 +688,7 @@ export interface RoomState {
   voteCounts: Record<string, number>;
   totalVotes: number;
   awards: AwardItem[];
+  poolCounts?: Record<PoolPreset, number>;
   availableCatalog?: CatalogItem[];
 }
 
@@ -744,10 +745,10 @@ export const MODE_META: Record<
     accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },
   'salary-cap': {
-    title: '$15 Salary Cap',
+    title: 'Salary Cap Board',
     short: 'Salary Cap',
     badge: 'Cap',
-    desc: 'Build a balanced squad from $5 to $1 rows without going over the cap.',
+    desc: 'Build a 5–7 man squad from $5 to $1 rows under the salary cap.',
     inspiration: 'Tiered board',
     accent: 'border-[#0E0E0E] bg-[#FFFFFF] hover:bg-[#FACC15]',
   },

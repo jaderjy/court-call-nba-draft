@@ -272,7 +272,13 @@ export function DailyLeaderboardPanel({
         <div className="py-6 text-center text-xs text-[#52525B]">Loading...</div>
       ) : data && data.top.length === 0 ? (
         <div className="rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-[4px_4px_0_#0E0E0E]">
-          No scores in <span className="font-mono-num text-[#0E0E0E]">{groupCode}</span> yet today.
+          {scope === 'global' ? (
+            <>No global scores yet today — finish a run to claim #1!</>
+          ) : (
+            <>
+              No scores in <span className="font-mono-num text-[#0E0E0E]">{groupCode}</span> yet today.
+            </>
+          )}
         </div>
       ) : (
         <div className="max-h-72 space-y-1 overflow-y-auto pr-1">

@@ -38,6 +38,27 @@ import {
   resimRemainingSeriesGames,
   simulateShowdown,
 } from '../shared/gameEngine.js';
+import {
+  getMaxRosterSizeForRoom,
+  getMinBudgetForSettings,
+  getMinPoolSizeForDraft,
+} from '../shared/roomConstraints.js';
+
+const ALL_POOL_PRESETS = [
+  'all-time',
+  'current',
+  'legends-90s',
+  '2000s',
+  '2010s',
+  'chaos',
+  'international',
+  'all-defense',
+  'snipers',
+  'dunkers',
+];
+const POOL_COUNTS = Object.fromEntries(
+  ALL_POOL_PRESETS.map((preset) => [preset, getPoolPlayers(preset).length])
+);
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOT_ROSTER = [
@@ -392,6 +413,10 @@ export class RoomManager {
       const last = room.lastActivity || room.updatedAt || room.createdAt || 0;
       if (last < cutoff) {
         this.clearTimers(room);
+        if (room.hostTransferTimeout) {
+          clearTimeout(room.hostTransferTimeout);
+          room.hostTransferTimeout = null;
+        }
         this.rooms.delete(code);
         pruned += 1;
       }
@@ -505,6 +530,42 @@ export class RoomManager {
     room.timers.botTimeouts = [];
   }
 
+  enforceRoomConstraints(room, { announce = true } = {}) {
+    if (!room || !room.settings) return;
+    const activeCount = Math.max(2, this.getActiveDrafters(room).length);
+    const maxRoster = getMaxRosterSizeForRoom(room.settings.mode, activeCount, {
+      salaryCapExclusive: Boolean(room.settings.salaryCapExclusive),
+    });
+    if (room.settings.rosterSize > maxRoster) {
+      room.settings.rosterSize = maxRoster;
+      room.settings.startingBudget = getRecommendedBudget(maxRoster, room.settings.mode);
+      if (announce) {
+        this.addFeed(room, `Roster size adjusted to ${maxRoster}P for this mode & player count.`, 'amber');
+      }
+    }
+    const minBudget = getMinBudgetForSettings(
+      room.settings.mode,
+      room.settings.rosterSize,
+      room.settings.budgetRule
+    );
+    if (room.settings.startingBudget < minBudget) {
+      room.settings.startingBudget = minBudget;
+    }
+    const minPool = getMinPoolSizeForDraft(room.settings.mode, activeCount, room.settings.rosterSize, {
+      salaryCapExclusive: Boolean(room.settings.salaryCapExclusive),
+    });
+    if (minPool > 0 && (POOL_COUNTS[room.settings.poolPreset] || 0) < minPool) {
+      room.settings.poolPreset = 'all-time';
+      if (announce) {
+        this.addFeed(
+          room,
+          `Pool switched to All-Time Mix (need ${minPool}+ players for ${activeCount} teams × ${room.settings.rosterSize}P).`,
+          'amber'
+        );
+      }
+    }
+  }
+
   createRoom({ hostSocketId, hostName, playStyle = 'online', initialSettings = {} }) {
     if (this.rooms.size >= MAX_ROOMS) {
       this.pruneIdleRooms(30 * 60 * 1000);
@@ -523,6 +584,8 @@ export class RoomManager {
       code,
       playStyle: playStyle === 'local' ? 'local' : 'online',
       hostSocketId,
+      hostClientToken: null,
+      hostTransferTimeout: null,
       hostName: (hostName || 'Host').trim().slice(0, 20),
       phase: 'lobby', // 'lobby' | 'drafting' | 'revealing' | 'prep' | 'showdown'
       clockPaused: false,
@@ -573,6 +636,8 @@ export class RoomManager {
       room.managers.push(this.makeManager({ name: hostName?.trim() || 'Player 1', socketId: hostSocketId, isBot: false }));
     }
 
+    room.hostClientToken = room.managers[0]?.clientToken || null;
+    this.enforceRoomConstraints(room, { announce: false });
     this.rooms.set(code, room);
     this.addFeed(room, `Room ${code} opened by ${room.hostName}.`);
     this.emit(room);
@@ -636,11 +701,28 @@ export class RoomManager {
     if (clientToken) {
       const existing = room.managers.find((m) => m.clientToken === clientToken);
       if (existing) {
-        existing.socketId = socketId;
-        existing.connected = true;
-        if (room.hostName === existing.name) room.hostSocketId = socketId;
+        if (room.hostTransferTimeout && (room.playStyle === 'local' || clientToken === room.hostClientToken)) {
+          clearTimeout(room.hostTransferTimeout);
+          room.hostTransferTimeout = null;
+        }
+        if (room.playStyle === 'local') {
+          room.hostSocketId = socketId;
+          for (const m of room.managers) {
+            if (!m.isBot) {
+              m.socketId = socketId;
+              m.connected = true;
+            }
+          }
+        } else {
+          existing.socketId = socketId;
+          existing.connected = true;
+          if (clientToken === room.hostClientToken) {
+            room.hostSocketId = socketId;
+            room.hostName = existing.name;
+          }
+        }
         this.emit(room);
-        return { room, manager: existing, role: 'manager' };
+        return { room, manager: existing, role: 'manager', reconnected: true };
       }
     }
 
@@ -656,6 +738,7 @@ export class RoomManager {
     if (room.phase === 'lobby' && room.playStyle === 'online' && room.managers.length < 6) {
       const mgr = this.makeManager({ name: this.uniqueManagerName(room, cleanName), socketId, isBot: false });
       room.managers.push(mgr);
+      this.enforceRoomConstraints(room);
       this.addFeed(room, `${mgr.name} joined the draft room.`, 'emerald');
       this.emit(room);
       return { room, manager: mgr, role: 'manager' };
@@ -687,14 +770,23 @@ export class RoomManager {
         const remainingHumans = room.managers.filter((m) => !m.isBot);
         if (remainingHumans.length === 0 && room.spectators.length === 0) {
           this.clearTimers(room);
+          if (room.hostTransferTimeout) {
+            clearTimeout(room.hostTransferTimeout);
+            room.hostTransferTimeout = null;
+          }
           this.rooms.delete(room.code);
           return;
         }
         if (room.hostSocketId === socketId) {
+          if (room.hostTransferTimeout) {
+            clearTimeout(room.hostTransferTimeout);
+            room.hostTransferTimeout = null;
+          }
           const next = remainingHumans.find((m) => m.connected && m.socketId) || remainingHumans[0];
           if (next) {
             room.hostSocketId = next.socketId;
             room.hostName = next.name;
+            room.hostClientToken = next.clientToken;
           }
         }
         this.addFeed(room, `${removed.name} left the lobby.`, 'neutral');
@@ -707,10 +799,15 @@ export class RoomManager {
         }
       }
       if (room.hostSocketId === socketId && room.playStyle === 'online') {
+        if (room.hostTransferTimeout) {
+          clearTimeout(room.hostTransferTimeout);
+          room.hostTransferTimeout = null;
+        }
         const next = room.managers.find((m) => m.connected && !m.isBot && m.socketId);
         if (next) {
           room.hostSocketId = next.socketId;
           room.hostName = next.name;
+          room.hostClientToken = next.clientToken;
         }
       }
     }
@@ -734,12 +831,25 @@ export class RoomManager {
       if (room.spectators.length !== prevSpec) changed = true;
 
       if (changed) {
-        // Transfer host if online host disconnected & someone else is still connected in lobby
+        // Grace period (15s) before transferring host on disconnect so page reloads keep host!
         if (room.hostSocketId === socketId && room.playStyle === 'online') {
-          const next = room.managers.find((m) => m.connected && !m.isBot && m.socketId);
-          if (next) {
-            room.hostSocketId = next.socketId;
-            room.hostName = next.name;
+          if (room.hostTransferTimeout) clearTimeout(room.hostTransferTimeout);
+          const disconnectedHostToken = room.hostClientToken;
+          room.hostTransferTimeout = setTimeout(() => {
+            room.hostTransferTimeout = null;
+            if (!this.rooms.has(room.code)) return;
+            const origHost = room.managers.find((m) => !m.isBot && m.clientToken === disconnectedHostToken);
+            if (origHost && origHost.connected) return;
+            const next = room.managers.find((m) => m.connected && !m.isBot && m.socketId);
+            if (next) {
+              room.hostSocketId = next.socketId;
+              room.hostName = next.name;
+              room.hostClientToken = next.clientToken;
+              this.emit(room);
+            }
+          }, 15_000);
+          if (typeof room.hostTransferTimeout.unref === 'function') {
+            room.hostTransferTimeout.unref();
           }
         }
         this.emit(room);
@@ -750,6 +860,10 @@ export class RoomManager {
         room.managers.some((m) => !m.isBot && m.connected) || room.spectators.length > 0;
       if (!anyConnected && Date.now() - room.updatedAt > 20 * 60 * 1000) {
         this.clearTimers(room);
+        if (room.hostTransferTimeout) {
+          clearTimeout(room.hostTransferTimeout);
+          room.hostTransferTimeout = null;
+        }
         this.rooms.delete(room.code);
       }
     }
@@ -772,18 +886,26 @@ export class RoomManager {
       'random-team-snake',
       'deep-cut-duel',
     ];
-    const allowedPools = [
-      'all-time',
-      'current',
-      'legends-90s',
-      '2000s',
-      '2010s',
-      'chaos',
-      'international',
-      'all-defense',
-      'snipers',
-      'dunkers',
-    ];
+    const allowedPools = ALL_POOL_PRESETS;
+
+    if (patch.poolPreset && allowedPools.includes(patch.poolPreset)) {
+      const activeCount = Math.max(2, this.getActiveDrafters(room).length);
+      const nextMode = patch.mode && allowedModes.includes(patch.mode) ? patch.mode : room.settings.mode;
+      const nextExcl =
+        patch.salaryCapExclusive !== undefined
+          ? Boolean(patch.salaryCapExclusive)
+          : Boolean(room.settings.salaryCapExclusive);
+      const maxRoster = getMaxRosterSizeForRoom(nextMode, activeCount, { salaryCapExclusive: nextExcl });
+      const rawRoster = patch.rosterSize !== undefined ? clampRosterSize(patch.rosterSize) : room.settings.rosterSize;
+      const nextRoster = Math.min(rawRoster, maxRoster);
+      const minPool = getMinPoolSizeForDraft(nextMode, activeCount, nextRoster, { salaryCapExclusive: nextExcl });
+      const count = POOL_COUNTS[patch.poolPreset] || 0;
+      if (minPool > 0 && count < minPool) {
+        return {
+          error: `${patch.poolPreset} pool (${count} players) is too small for ${activeCount} teams × ${nextRoster}P — need ${minPool}+.`,
+        };
+      }
+    }
 
     if (patch.mode && allowedModes.includes(patch.mode)) {
       room.settings.mode = patch.mode;
@@ -898,6 +1020,7 @@ export class RoomManager {
           : 'auto';
     }
 
+    this.enforceRoomConstraints(room);
     this.emit(room);
     return { ok: true };
   }
@@ -909,6 +1032,7 @@ export class RoomManager {
     const clean = this.uniqueManagerName(room, name || `Player ${room.managers.length + 1}`);
     const mgr = this.makeManager({ name: clean, socketId, isBot: false });
     room.managers.push(mgr);
+    this.enforceRoomConstraints(room);
     this.emit(room);
     return { ok: true, manager: mgr };
   }
@@ -943,6 +1067,7 @@ export class RoomManager {
       botPersonality: pick.personality,
     });
     room.managers.push(bot);
+    this.enforceRoomConstraints(room);
     this.addFeed(room, `${bot.name} (${pick.personality}) entered the war room.`, 'blue');
     this.emit(room);
     return { ok: true, manager: bot };
@@ -960,6 +1085,7 @@ export class RoomManager {
       return { error: 'Host cannot remove themselves.' };
     }
     room.managers.splice(idx, 1);
+    this.enforceRoomConstraints(room);
     this.emit(room);
     return { ok: true };
   }
@@ -984,6 +1110,7 @@ export class RoomManager {
       return { error: 'Add at least 2 players (or a CPU Bot) to tip off!' };
     }
 
+    this.enforceRoomConstraints(room);
     this.clearTimers(room);
     room.phase = 'drafting';
     room.clockPaused = false;
@@ -4599,6 +4726,7 @@ export class RoomManager {
       awards: room.phase === 'showdown'
         ? computeDraftAwards(room.managers.filter((m) => !m.isHostOnly), room.settings.oopPenaltyEnabled, showRatings)
         : [],
+      poolCounts: room.phase === 'lobby' ? POOL_COUNTS : undefined,
       availableCatalog: isCustomHostViewer
         ? PLAYERS.filter((p) => !room.draftedIds.has(p.id)).map((p) => ({
             id: p.id,

@@ -6,7 +6,7 @@ export function getSocket(): Socket {
   if (!socketInstance) {
     socketInstance = io({
       autoConnect: true,
-      reconnectionAttempts: 8,
+      reconnectionAttempts: 20,
       reconnectionDelay: 600,
     });
   }

@@ -499,7 +499,12 @@ io.on('connection', (socket) => {
             state: myState,
             clientToken: joinRes.manager?.clientToken || null,
           });
-          replyOk(cb, { matched: true, code: room.code, state: myState });
+          replyOk(cb, {
+            matched: true,
+            code: room.code,
+            state: myState,
+            clientToken: joinRes.manager?.clientToken || null,
+          });
           return;
         } catch (err) {
           return replyErr(cb, err?.message || 'Could not start match.');

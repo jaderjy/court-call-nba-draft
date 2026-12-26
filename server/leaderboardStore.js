@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { hashDateSeed, mulberry32 } from '../shared/players.js';
 
 const { Pool } = pg;
 
@@ -12,21 +11,6 @@ const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'leaderboards.json');
 
 export const VALID_LEADERBOARD_MODES = new Set(['deep-cut', 'dynasty']);
-
-const SEED_HANDLES = [
-  'jayden',
-  'mikey23',
-  'tyler_b',
-  'sam.k',
-  'darius',
-  'k_chen',
-  'marcus9',
-  'devon',
-  'nina_h',
-  'chris_p',
-  'trey0',
-  'lucas',
-];
 
 export function sanitizeDateKey(dateKey) {
   const s = String(dateKey || '').trim();
@@ -52,75 +36,11 @@ export function sanitizeClientId(clientId) {
   return clean || `anon_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function formatOdds(mult) {
-  const n = Math.max(1, Math.round(mult));
-  if (n >= 1_000_000_000) return `1 in ${(n / 1_000_000_000).toFixed(2)}B`;
-  if (n >= 1_000_000) return `1 in ${(n / 1_000_000).toFixed(2)}M`;
-  return `1 in ${n.toLocaleString('en-US')}`;
-}
-
 function clampScore(mode, raw) {
   const n = Math.round(Number(raw) || 0);
   if (mode === 'deep-cut') return Math.max(0, Math.min(700, n));
   if (mode === 'dynasty') return Math.max(0, Math.min(99, n));
   return Math.max(0, n);
-}
-
-function buildSeededEntries(mode, dateKey) {
-  const rng = mulberry32(hashDateSeed(`lb-seed:${mode}:${dateKey}`));
-  const pool = [...SEED_HANDLES];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const names = pool.slice(0, 6);
-
-  if (mode === 'deep-cut') {
-    const targets = [
-      { min: 485, max: 545, hits: 7 },
-      { min: 425, max: 478, hits: 7 },
-      { min: 375, max: 420, hits: 6 },
-      { min: 335, max: 372, hits: 6 },
-      { min: 295, max: 332, hits: 5 },
-      { min: 260, max: 292, hits: 5 },
-    ];
-    return targets.map((t, i) => {
-      const score = Math.round(t.min + rng() * (t.max - t.min));
-      const mult = Math.round(Math.pow(10, 2.2 + (score / 545) * 4.2 + rng() * 0.4));
-      return {
-        clientId: `seed_${mode}_${i}`,
-        name: names[i],
-        score,
-        tiebreaker: mult,
-        meta: {
-          hits: t.hits,
-          comboOddsText: formatOdds(mult),
-        },
-        seeded: true,
-        updatedAt: Date.UTC(2026, 0, 1) + i * 1000,
-      };
-    });
-  }
-
-  // dynasty seeded rows (1-6 rings)
-  const ringsList = [6, 5, 4, 3, 2, 1];
-  return ringsList.map((rings, i) => {
-    const lossesInRun = rings * (1 + Math.floor(rng() * 3)) + (1 + Math.floor(rng() * 3));
-    const gameWins = rings * 4 + Math.floor(rng() * 4);
-    const finalOvr = Number((87.5 + rings * 1.15 + rng() * 1.4).toFixed(1));
-    return {
-      clientId: `seed_${mode}_${i}`,
-      name: names[i],
-      score: rings,
-      tiebreaker: gameWins * 1000 + Math.round(finalOvr * 10),
-      meta: {
-        gamesRecord: `${gameWins}-${lossesInRun}`,
-        finalOvr,
-      },
-      seeded: true,
-      updatedAt: Date.UTC(2026, 0, 1) + i * 1000,
-    };
-  });
 }
 
 function sanitizeMeta(mode, rawMeta) {
@@ -271,8 +191,9 @@ export class LeaderboardStore {
     if (!this.data[mode]) this.data[mode] = {};
     if (!this.data[mode][dateKey]) this.data[mode][dateKey] = {};
     if (!Array.isArray(this.data[mode][dateKey][scopeKey])) {
-      this.data[mode][dateKey][scopeKey] =
-        scopeKey === '' ? buildSeededEntries(mode, dateKey) : [];
+      this.data[mode][dateKey][scopeKey] = [];
+    } else {
+      this.data[mode][dateKey][scopeKey] = this.data[mode][dateKey][scopeKey].filter((e) => !e.seeded);
     }
     return this.data[mode][dateKey][scopeKey];
   }
@@ -430,9 +351,6 @@ export class LeaderboardStore {
       updatedAt: Number(r.updated_at || 0),
     }));
 
-    if (scopeKey === '') {
-      return [...buildSeededEntries(mode, dateKey), ...realRows];
-    }
     return realRows;
   }
 

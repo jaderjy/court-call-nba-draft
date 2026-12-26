@@ -1324,7 +1324,7 @@ export function AuctionStage({
                           <div className="flex items-center rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0]">
                             <button
                               type="button"
-                              onClick={() => setBidAmount((prev) => Math.max(nextMinBid, prev - 1))}
+                              onClick={() => setBidAmount((prev) => Math.max(nextMinBid, Math.min(maxAllowed, prev) - 1))}
                               disabled={safeAmt <= nextMinBid}
                               className="px-2.5 py-2 text-sm font-bold text-[#27272A] hover:text-[#0E0E0E] disabled:opacity-30"
                             >
@@ -1343,7 +1343,7 @@ export function AuctionStage({
                             </div>
                             <button
                               type="button"
-                              onClick={() => setBidAmount((prev) => Math.min(maxAllowed, prev + 1))}
+                              onClick={() => setBidAmount((prev) => Math.min(maxAllowed, Math.max(nextMinBid, prev) + 1))}
                               disabled={safeAmt >= maxAllowed}
                               className="px-2.5 py-2 text-sm font-bold text-[#27272A] hover:text-[#0E0E0E] disabled:opacity-30"
                             >
@@ -1351,21 +1351,35 @@ export function AuctionStage({
                             </button>
                           </div>
 
-                          {/* Quick Bump Chips */}
-                          <div className="flex items-center gap-1">
-                            {[
-                              { label: '+2', val: auction.highBid + 2 },
-                              { label: '+5', val: auction.highBid + 5 },
-                              { label: 'Max', val: maxAllowed },
-                            ]
-                              .filter((c) => c.val >= nextMinBid && c.val <= maxAllowed)
-                              .map((c) => (
+                          {/* Quick Bump Chips (stack incrementally on repeated presses) */}
+                          {maxAllowed >= nextMinBid && (
+                            <div className="flex items-center gap-1">
+                              {[
+                                {
+                                  label: '+2',
+                                  onClick: () =>
+                                    setBidAmount((prev) => Math.min(maxAllowed, Math.max(nextMinBid, prev) + 2)),
+                                  active: false,
+                                },
+                                {
+                                  label: '+5',
+                                  onClick: () =>
+                                    setBidAmount((prev) => Math.min(maxAllowed, Math.max(nextMinBid, prev) + 5)),
+                                  active: false,
+                                },
+                                {
+                                  label: 'Max',
+                                  onClick: () => setBidAmount(maxAllowed),
+                                  active: safeAmt === maxAllowed,
+                                },
+                              ].map((c) => (
                                 <button
                                   key={c.label}
                                   type="button"
-                                  onClick={() => setBidAmount(c.val)}
-                                  className={`rounded-none border-2 px-2 py-1.5 font-mono-num text-[11px] font-semibold transition ${
-                                    safeAmt === c.val
+                                  disabled={safeAmt >= maxAllowed || Boolean(room.clockPaused)}
+                                  onClick={c.onClick}
+                                  className={`rounded-none border-2 px-2 py-1.5 font-mono-num text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
+                                    c.active
                                       ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
                                       : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
                                   }`}
@@ -1373,7 +1387,8 @@ export function AuctionStage({
                                   {c.label}
                                 </button>
                               ))}
-                          </div>
+                            </div>
+                          )}
                         </div>
 
                         {/* Primary CTA + Pass */}

@@ -16,7 +16,6 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   const [minutesOpenFor, setMinutesOpenFor] = useState<string | null>(null);
   const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
   const showRatings = room.settings.showRatings !== false;
-  const hidePreShowdownHints = Boolean(room.settings.pureBallKnowledge) && room.phase !== 'showdown';
 
   useEffect(() => {
     setSelected(null);
@@ -385,7 +384,6 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   )}
 
                 {onAutoOptimize &&
-                  !hidePreShowdownHints &&
                   canSwap &&
                   m.roster.filter((s) => s.pick && !s.pick.player.isHidden).length >= 2 &&
                   !m.roster.some((s) => s.pick && s.pick.player.isHidden) && (
@@ -393,9 +391,9 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                       type="button"
                       onClick={() => onAutoOptimize(m.id)}
                       className="flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0]"
-                      title="Auto-arrange players into best natural positions"
+                      title="Auto-set players into best natural positions"
                     >
-                      <Wand2 className="h-3 w-3" /> Auto-Fix
+                      <Wand2 className="h-3 w-3" /> Auto-Set
                     </button>
                   )}
 

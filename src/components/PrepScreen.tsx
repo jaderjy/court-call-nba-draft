@@ -563,13 +563,14 @@ export function PrepScreen({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {canEdit && !isPureMode && (
+                  {canEdit && (
                     <button
                       type="button"
                       onClick={() => onAutoOptimize(m.id)}
-                      className="inline-flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1.5 text-[11px] font-semibold text-[#0E0E0E] transition hover:border-[#0E0E0E]"
+                      title="Auto-set players into best natural positions"
+                      className="inline-flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0]"
                     >
-                      <Wand2 className="h-3 w-3 text-[#FF4D00]" /> Auto-Fix
+                      <Wand2 className="h-3 w-3" /> Auto-Set
                     </button>
                   )}
 

@@ -17,7 +17,11 @@ const SHARE_MODE = process.argv.includes('--share') || process.env.SHARE_TUNNEL 
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '16kb' }));
+const smallJsonParser = express.json({ limit: '16kb' });
+app.use((req, res, next) => {
+  if (req.method === 'POST' && req.path === '/api/match') return next();
+  return smallJsonParser(req, res, next);
+});
 
 // Lightweight in-memory rate limiters
 const lbRateMap = new Map();

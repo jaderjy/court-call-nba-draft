@@ -586,6 +586,9 @@ export default function App() {
           onSetMinutes={(managerId, minutesBySlot) =>
             callAction('roster:setMinutes', { managerId, minutesBySlot })
           }
+          onSetClosingFive={(managerId, slotIndices) =>
+            callAction('roster:setClosingFive', { managerId, slotIndices })
+          }
           onToggleReady={(managerId) => callAction('prep:ready', { managerId })}
           onSetGameplan={(managerId, gameplan: GameplanId) =>
             callAction('team:setGameplan', { managerId, gameplan })

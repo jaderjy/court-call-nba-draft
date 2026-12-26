@@ -16,6 +16,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   const [minutesOpenFor, setMinutesOpenFor] = useState<string | null>(null);
   const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
   const showRatings = room.settings.showRatings !== false;
+  const hidePreShowdownHints = Boolean(room.settings.pureBallKnowledge) && room.phase !== 'showdown';
 
   useEffect(() => {
     setSelected(null);
@@ -218,6 +219,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                       <span className="truncate text-xs font-bold text-[#0E0E0E] sm:text-sm">
                         {slot.pick!.player.name}
                       </span>
+                      {slot.pick!.player.seasonLabel && (
+                        <span className="shrink-0 border border-[#0E0E0E] bg-[#FACC15] px-1 py-0 font-mono-num text-[8px] font-bold uppercase text-[#0E0E0E]">
+                          {slot.pick!.player.seasonLabel}
+                        </span>
+                      )}
                       {fit && fit.penalty < 0 && (
                         <span
                           className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#FEF08A] px-1 py-0.5 text-[9px] font-extrabold text-[#0E0E0E]"
@@ -320,6 +326,24 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                       • Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
                     </span>
                   )}
+                  {m.metrics?.benchSynergy && m.metrics.benchSynergy.label !== 'No Bench' && m.metrics.benchSynergy.label !== 'Incomplete' && (
+                    <span
+                      title={`Bench: ${m.metrics.benchSynergy.label}${
+                        m.metrics.benchSynergy.badges.length > 0
+                          ? ` (${m.metrics.benchSynergy.badges.map((b) => `${b.label} ${b.delta > 0 ? `+${b.delta.toFixed(1)}` : b.delta.toFixed(1)}`).join(', ')})`
+                          : ''
+                      }`}
+                      className={
+                        m.metrics.benchSynergy.bonus > 0
+                          ? 'text-[#15803D]'
+                          : m.metrics.benchSynergy.bonus < 0
+                          ? 'text-[#B91C1C]'
+                          : 'text-[#52525B]'
+                      }
+                    >
+                      • Bench {m.metrics.benchSynergy.bonus > 0 ? `+${m.metrics.benchSynergy.bonus.toFixed(1)}` : m.metrics.benchSynergy.bonus.toFixed(1)}
+                    </span>
+                  )}
                   {m.passedCurrent && room.auction?.status === 'open' && (
                     <span className="text-[#B91C1C]">• Passed</span>
                   )}
@@ -361,6 +385,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   )}
 
                 {onAutoOptimize &&
+                  !hidePreShowdownHints &&
                   canSwap &&
                   m.roster.filter((s) => s.pick && !s.pick.player.isHidden).length >= 2 &&
                   !m.roster.some((s) => s.pick && s.pick.player.isHidden) && (

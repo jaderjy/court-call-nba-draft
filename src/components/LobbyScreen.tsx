@@ -584,6 +584,63 @@ export function LobbyScreen({
                 </button>
               )}
 
+              {/* Pure Ball Knowledge Mode */}
+              <button
+                disabled={!isHost}
+                onClick={() => onUpdateSettings({ pureBallKnowledge: !s.pureBallKnowledge })}
+                className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition sm:col-span-2 ${
+                  s.pureBallKnowledge
+                    ? 'border-[#0E0E0E] bg-[#0E0E0E] text-[#F2EDE2]'
+                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#0E0E0E]'
+                }`}
+              >
+                <div>
+                  <div className={`flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider ${s.pureBallKnowledge ? 'text-[#FACC15]' : 'text-[#0E0E0E]'}`}>
+                    <EyeOff className="h-4 w-4" />
+                    Pure Ball Knowledge Mode
+                  </div>
+                  <p className={`mt-1 text-[11px] leading-snug ${s.pureBallKnowledge ? 'text-[#D4CFC4]' : 'text-[#52525B]'}`}>
+                    Hides OVR, Tiers, Stats, Archetypes &amp; live Team OVR during draft &amp; prep — judge players and build your lineup strictly off hoops IQ!
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                    s.pureBallKnowledge ? 'bg-[#FACC15] text-[#0E0E0E]' : 'bg-[#E7E0D0] text-[#52525B]'
+                  }`}
+                >
+                  {s.pureBallKnowledge ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Peak vs. Washed Season Cards */}
+              {s.poolPreset !== 'current' && (
+                <button
+                  disabled={!isHost}
+                  onClick={() => onUpdateSettings({ seasonVariantsEnabled: !s.seasonVariantsEnabled })}
+                  className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
+                    s.seasonVariantsEnabled
+                      ? 'border-[#0E0E0E] bg-[#FEF08A]'
+                      : 'border-[#0E0E0E] bg-[#FAF7F0]'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                      Peak vs. Washed Season Cards
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#27272A]">
+                      Mixes exact years (e.g. 2016–17 OKC vs. 2021–22 LAL Westbrook) &amp; low-PPG glue sleepers!
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                      s.seasonVariantsEnabled ? 'bg-[#0E0E0E] text-[#FACC15]' : 'bg-[#E7E0D0] text-[#52525B]'
+                    }`}
+                  >
+                    {s.seasonVariantsEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              )}
+
               {/* Show Tiers & OVR */}
               <button
                 disabled={!isHost}

@@ -409,6 +409,14 @@ io.on('connection', (socket) => {
     replyOk(cb, { minutes: res.minutes });
   });
 
+  socket.on('roster:setClosingFive', ({ managerId, slotIndices } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.setClosingFive(room, socket.id, managerId, slotIndices);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, { closingSlots: res.closingSlots });
+  });
+
   socket.on('prep:ready', ({ managerId } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');

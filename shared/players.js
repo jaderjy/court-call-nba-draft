@@ -3570,7 +3570,208 @@ export function applyCurrentSeasonProfile(player) {
   };
 }
 
-export function getPoolPlayers(poolPreset = 'all-time') {
+export const SEASON_VARIANT_PLAYERS = [
+  // Peak vs. Washed Trap Pairs
+  {
+    id: 'isaiah-thomas-2017', basePlayerKey: 'isaiah-thomas', seasonLabel: '2016-17 BOS',
+    nbaId: 202738, name: 'Isaiah Thomas', nickname: 'King in the Fourth',
+    primaryPos: 'PG', eligiblePos: ['PG'], team: 'BOS', teamName: 'Boston Celtics',
+    teamColor: '#007A33', secondaryColor: '#BA9653', jersey: '4', eras: ['2010s'],
+    ovr: 90, tier: 'A',
+    stats: { ppg: 28.9, rpg: 2.7, apg: 5.9, rings: 0, allStars: 2, mvps: 0, dpoys: 0, draftYear: 2011, draftPick: 60, height: "5'9\"" },
+    ratings: { offense: 95, defense: 67, playmaking: 84, rebounding: 56, clutch: 96 },
+    clues: ['60th overall pick who averaged 28.9 PPG and owned the 4th quarter in Boston.'],
+  },
+  {
+    id: 'isaiah-thomas-2020', basePlayerKey: 'isaiah-thomas', seasonLabel: '2019-20 WAS',
+    nbaId: 202738, name: 'Isaiah Thomas', nickname: 'Post-Hip IT',
+    primaryPos: 'PG', eligiblePos: ['PG'], team: 'WAS', teamName: 'Washington Wizards',
+    teamColor: '#002B5C', secondaryColor: '#E31837', jersey: '4', eras: ['2010s', '2020s'],
+    ovr: 74, tier: 'C',
+    stats: { ppg: 12.2, rpg: 1.7, apg: 3.7, rings: 0, allStars: 2, mvps: 0, dpoys: 0, draftYear: 2011, draftPick: 60, height: "5'9\"" },
+    ratings: { offense: 78, defense: 63, playmaking: 74, rebounding: 52, clutch: 76 },
+    clues: ['Former 4th-quarter MVP candidate trying to stick in Washington post-injury.'],
+  },
+  {
+    id: 'ben-simmons-2021', basePlayerKey: 'ben-simmons', seasonLabel: '2020-21 PHI',
+    nbaId: 1627732, name: 'Ben Simmons', nickname: 'DPOY Runner-Up',
+    primaryPos: 'PG', eligiblePos: ['PG', 'SF', 'PF'], team: 'PHI', teamName: 'Philadelphia 76ers',
+    teamColor: '#006BB6', secondaryColor: '#ED174C', jersey: '25', eras: ['2010s'],
+    ovr: 88, tier: 'A',
+    stats: { ppg: 14.3, rpg: 7.2, apg: 6.9, rings: 0, allStars: 3, mvps: 0, dpoys: 0, draftYear: 2016, draftPick: 1, height: "6'10\"" },
+    ratings: { offense: 78, defense: 94, playmaking: 90, rebounding: 82, clutch: 68 },
+    clues: ['6-10 point guard who finished 2nd in DPOY voting before the infamous pass.'],
+  },
+  {
+    id: 'ben-simmons-2024', basePlayerKey: 'ben-simmons', seasonLabel: '2023-24 BKN',
+    nbaId: 1627732, name: 'Ben Simmons', nickname: 'Brooklyn Back',
+    primaryPos: 'PG', eligiblePos: ['PG', 'PF', 'C'], team: 'BKN', teamName: 'Brooklyn Nets',
+    teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '10', eras: ['2010s', '2020s'],
+    ovr: 74, tier: 'C',
+    stats: { ppg: 6.1, rpg: 7.9, apg: 5.7, rings: 0, allStars: 3, mvps: 0, dpoys: 0, draftYear: 2016, draftPick: 1, height: "6'10\"" },
+    ratings: { offense: 64, defense: 80, playmaking: 80, rebounding: 80, clutch: 60 },
+    clues: ['Injured former #1 pick playing 15 games in Brooklyn with zero jumpers.'],
+  },
+  {
+    id: 'klay-thompson-2016', basePlayerKey: 'klay-thompson', seasonLabel: '2015-16 GSW',
+    nbaId: 202691, name: 'Klay Thompson', nickname: 'Game 6 Klay',
+    primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'GSW', teamName: 'Golden State Warriors',
+    teamColor: '#1D428A', secondaryColor: '#FFC72C', jersey: '11', eras: ['2010s'],
+    ovr: 91, tier: 'A',
+    stats: { ppg: 22.1, rpg: 3.8, apg: 2.1, rings: 4, allStars: 5, mvps: 0, dpoys: 0, draftYear: 2011, draftPick: 11, height: "6'6\"" },
+    ratings: { offense: 92, defense: 88, playmaking: 72, rebounding: 68, clutch: 94 },
+    clues: ['Peak Splash Brother guarding the opposing #1 guard while firing off screens.'],
+  },
+  {
+    id: 'klay-thompson-2025', basePlayerKey: 'klay-thompson', seasonLabel: '2024-25 DAL',
+    nbaId: 202691, name: 'Klay Thompson', nickname: 'Veteran Sniper',
+    primaryPos: 'SG', eligiblePos: ['SG', 'SF'], team: 'DAL', teamName: 'Dallas Mavericks',
+    teamColor: '#00538C', secondaryColor: '#B8C4CA', jersey: '31', eras: ['2010s', '2020s'],
+    ovr: 79, tier: 'B',
+    stats: { ppg: 14.0, rpg: 3.4, apg: 2.0, rings: 4, allStars: 5, mvps: 0, dpoys: 0, draftYear: 2011, draftPick: 11, height: "6'6\"" },
+    ratings: { offense: 82, defense: 74, playmaking: 68, rebounding: 66, clutch: 78 },
+    clues: ['4-time champ spotting up in Dallas with slower lateral defense.'],
+  },
+  {
+    id: 'russell-westbrook-2017', basePlayerKey: 'russell-westbrook', seasonLabel: '2016-17 OKC',
+    nbaId: 201566, name: 'Russell Westbrook', nickname: 'MVP Brodie',
+    primaryPos: 'PG', eligiblePos: ['PG'], team: 'OKC', teamName: 'Oklahoma City Thunder',
+    teamColor: '#007AC1', secondaryColor: '#EF3B24', jersey: '0', eras: ['2010s'],
+    ovr: 94, tier: 'S',
+    stats: { ppg: 31.6, rpg: 10.7, apg: 10.4, rings: 0, allStars: 9, mvps: 1, dpoys: 0, draftYear: 2008, draftPick: 4, height: "6'4\"" },
+    ratings: { offense: 95, defense: 80, playmaking: 94, rebounding: 86, clutch: 93 },
+    clues: ['Averaged a 31-point triple-double and dragged OKC to the playoffs solo.'],
+  },
+  {
+    id: 'russell-westbrook-2022', basePlayerKey: 'russell-westbrook', seasonLabel: '2021-22 LAL',
+    nbaId: 201566, name: 'Russell Westbrook', nickname: 'Lakers Fit Trap',
+    primaryPos: 'PG', eligiblePos: ['PG'], team: 'LAL', teamName: 'Los Angeles Lakers',
+    teamColor: '#552583', secondaryColor: '#FDB927', jersey: '0', eras: ['2010s', '2020s'],
+    ovr: 77, tier: 'C',
+    stats: { ppg: 18.5, rpg: 7.4, apg: 7.1, rings: 0, allStars: 9, mvps: 1, dpoys: 0, draftYear: 2008, draftPick: 4, height: "6'4\"" },
+    ratings: { offense: 76, defense: 73, playmaking: 82, rebounding: 78, clutch: 68 },
+    clues: ['Famous MVP name whose spacing and turnovers sank a title-or-bust Lakers team.'],
+  },
+  {
+    id: 'carmelo-anthony-2013', basePlayerKey: 'carmelo-anthony', seasonLabel: '2012-13 NYK',
+    nbaId: 2546, name: 'Carmelo Anthony', nickname: 'Scoring Champ Melo',
+    primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'NYK', teamName: 'New York Knicks',
+    teamColor: '#006BB6', secondaryColor: '#F58426', jersey: '7', eras: ['2010s'],
+    ovr: 91, tier: 'A',
+    stats: { ppg: 28.7, rpg: 6.9, apg: 2.6, rings: 0, allStars: 10, mvps: 0, dpoys: 0, draftYear: 2003, draftPick: 3, height: "6'7\"" },
+    ratings: { offense: 94, defense: 76, playmaking: 74, rebounding: 80, clutch: 90 },
+    clues: ['Won the 2013 scoring title leading a 54-win Knicks team from the mid-post.'],
+  },
+  {
+    id: 'carmelo-anthony-2019', basePlayerKey: 'carmelo-anthony', seasonLabel: '2018-19 HOU',
+    nbaId: 2546, name: 'Carmelo Anthony', nickname: '10-Game Rocket',
+    primaryPos: 'PF', eligiblePos: ['SF', 'PF'], team: 'HOU', teamName: 'Houston Rockets',
+    teamColor: '#CE1141', secondaryColor: '#000000', jersey: '7', eras: ['2010s'],
+    ovr: 75, tier: 'C',
+    stats: { ppg: 13.4, rpg: 5.4, apg: 0.5, rings: 0, allStars: 10, mvps: 0, dpoys: 0, draftYear: 2003, draftPick: 3, height: "6'7\"" },
+    ratings: { offense: 76, defense: 68, playmaking: 62, rebounding: 70, clutch: 72 },
+    clues: ['Hall of Fame bucket-getter waived 10 games into a disastrous Houston stint.'],
+  },
+  {
+    id: 'dwight-howard-2011', basePlayerKey: 'dwight-howard', seasonLabel: '2010-11 ORL',
+    nbaId: 2730, name: 'Dwight Howard', nickname: 'Superman DPOY',
+    primaryPos: 'C', eligiblePos: ['C'], team: 'ORL', teamName: 'Orlando Magic',
+    teamColor: '#0077C0', secondaryColor: '#C4CED4', jersey: '12', eras: ['2000s', '2010s'],
+    ovr: 93, tier: 'S',
+    stats: { ppg: 22.9, rpg: 14.1, apg: 1.4, rings: 1, allStars: 8, mvps: 0, dpoys: 3, draftYear: 2004, draftPick: 1, height: "6'10\"" },
+    ratings: { offense: 89, defense: 97, playmaking: 68, rebounding: 96, clutch: 83 },
+    clues: ['3rd straight DPOY, 22.9 PPG, 14.1 RPG — peak paint monster in Orlando.'],
+  },
+  {
+    id: 'dwight-howard-2020', basePlayerKey: 'dwight-howard', seasonLabel: '2019-20 LAL',
+    nbaId: 2730, name: 'Dwight Howard', nickname: 'Bubble Role Big',
+    primaryPos: 'C', eligiblePos: ['C'], team: 'LAL', teamName: 'Los Angeles Lakers',
+    teamColor: '#552583', secondaryColor: '#FDB927', jersey: '39', eras: ['2010s'],
+    ovr: 80, tier: 'B',
+    stats: { ppg: 7.5, rpg: 7.3, apg: 0.7, rings: 1, allStars: 8, mvps: 0, dpoys: 3, draftYear: 2004, draftPick: 1, height: "6'10\"" },
+    ratings: { offense: 74, defense: 84, playmaking: 62, rebounding: 84, clutch: 72 },
+    clues: ['Accepted a veteran backup-C role in the Bubble and helped anchor a title.'],
+  },
+  {
+    id: 'blake-griffin-2014', basePlayerKey: 'blake-griffin', seasonLabel: '2013-14 LAC',
+    nbaId: 201933, name: 'Blake Griffin', nickname: 'MVP Finalist Blake',
+    primaryPos: 'PF', eligiblePos: ['PF'], team: 'LAC', teamName: 'LA Clippers',
+    teamColor: '#C8102E', secondaryColor: '#1D428A', jersey: '32', eras: ['2010s'],
+    ovr: 91, tier: 'A',
+    stats: { ppg: 24.1, rpg: 9.5, apg: 3.9, rings: 0, allStars: 6, mvps: 0, dpoys: 0, draftYear: 2009, draftPick: 1, height: "6'9\"" },
+    ratings: { offense: 92, defense: 78, playmaking: 84, rebounding: 86, clutch: 84 },
+    clues: ['Finished 3rd in MVP voting as a point-forward lob-city freight train.'],
+  },
+  {
+    id: 'blake-griffin-2022', basePlayerKey: 'blake-griffin', seasonLabel: '2021-22 BKN',
+    nbaId: 201933, name: 'Blake Griffin', nickname: 'Grounded Vet',
+    primaryPos: 'PF', eligiblePos: ['PF', 'C'], team: 'BKN', teamName: 'Brooklyn Nets',
+    teamColor: '#111111', secondaryColor: '#FFFFFF', jersey: '2', eras: ['2010s', '2020s'],
+    ovr: 75, tier: 'C',
+    stats: { ppg: 6.4, rpg: 4.1, apg: 1.9, rings: 0, allStars: 6, mvps: 0, dpoys: 0, draftYear: 2009, draftPick: 1, height: "6'9\"" },
+    ratings: { offense: 72, defense: 74, playmaking: 74, rebounding: 70, clutch: 70 },
+    clues: ['Former dunk icon taking charges off the bench in Brooklyn.'],
+  },
+  // Elite Low-PPG Ball-Knower Sleepers
+  {
+    id: 'andrei-kirilenko-2004', basePlayerKey: 'andrei-kirilenko', seasonLabel: '2003-04 UTA',
+    nbaId: 1905, name: 'Andrei Kirilenko', nickname: '5x5 Unicorn AK-47',
+    primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'UTA', teamName: 'Utah Jazz',
+    teamColor: '#002B5C', secondaryColor: '#F9A01B', jersey: '47', eras: ['2000s'],
+    ovr: 89, tier: 'A',
+    stats: { ppg: 16.5, rpg: 8.1, apg: 3.1, rings: 0, allStars: 1, mvps: 0, dpoys: 0, draftYear: 1999, draftPick: 24, height: "6'9\"" },
+    ratings: { offense: 81, defense: 95, playmaking: 82, rebounding: 82, clutch: 80 },
+    clues: ['Stock-stealing, rim-protecting forward who posted multiple 5x5 games in 2004.'],
+  },
+  {
+    id: 'joakim-noah-2014', basePlayerKey: 'joakim-noah', seasonLabel: '2013-14 CHI',
+    nbaId: 201149, name: 'Joakim Noah', nickname: 'Point Center DPOY',
+    primaryPos: 'C', eligiblePos: ['C'], team: 'CHI', teamName: 'Chicago Bulls',
+    teamColor: '#CE1141', secondaryColor: '#000000', jersey: '13', eras: ['2010s'],
+    ovr: 89, tier: 'A',
+    stats: { ppg: 12.6, rpg: 11.3, apg: 5.4, rings: 0, allStars: 2, mvps: 0, dpoys: 1, draftYear: 2007, draftPick: 9, height: "6'11\"" },
+    ratings: { offense: 79, defense: 95, playmaking: 88, rebounding: 91, clutch: 82 },
+    clues: ['1st-Team All-NBA, DPOY, 4th in MVP — ran Chicago offense from the high post.'],
+  },
+  {
+    id: 'shane-battier-2009', basePlayerKey: 'shane-battier', seasonLabel: '2008-09 HOU',
+    nbaId: 2203, name: 'Shane Battier', nickname: 'No-Stats All-Star',
+    primaryPos: 'SF', eligiblePos: ['SF', 'PF'], team: 'HOU', teamName: 'Houston Rockets',
+    teamColor: '#CE1141', secondaryColor: '#000000', jersey: '31', eras: ['2000s', '2010s'],
+    ovr: 85, tier: 'B',
+    stats: { ppg: 7.3, rpg: 4.8, apg: 2.3, rings: 2, allStars: 0, mvps: 0, dpoys: 0, draftYear: 2001, draftPick: 6, height: "6'8\"" },
+    ratings: { offense: 76, defense: 91, playmaking: 78, rebounding: 74, clutch: 84 },
+    clues: ['7.3 PPG wing who shadowed Kobe every possession and hit corner threes.'],
+  },
+  {
+    id: 'tyson-chandler-2011', basePlayerKey: 'tyson-chandler', seasonLabel: '2010-11 DAL',
+    nbaId: 2199, name: 'Tyson Chandler', nickname: 'Title Paint Anchor',
+    primaryPos: 'C', eligiblePos: ['C'], team: 'DAL', teamName: 'Dallas Mavericks',
+    teamColor: '#00538C', secondaryColor: '#B8C4CA', jersey: '6', eras: ['2010s'],
+    ovr: 87, tier: 'A',
+    stats: { ppg: 10.1, rpg: 9.4, apg: 0.4, rings: 1, allStars: 1, mvps: 0, dpoys: 1, draftYear: 2001, draftPick: 2, height: "7'1\"" },
+    ratings: { offense: 78, defense: 93, playmaking: 64, rebounding: 90, clutch: 80 },
+    clues: ['Only 10 PPG, yet completely unlocked Dirk and Dallas championship defense.'],
+  },
+  {
+    id: 'boris-diaw-2014', basePlayerKey: 'boris-diaw', seasonLabel: '2013-14 SAS',
+    nbaId: 2564, name: 'Boris Diaw', nickname: 'Beautiful Game Glue',
+    primaryPos: 'PF', eligiblePos: ['PF', 'C', 'SF'], team: 'SAS', teamName: 'San Antonio Spurs',
+    teamColor: '#000000', secondaryColor: '#C4CED4', jersey: '33', eras: ['2010s'],
+    ovr: 85, tier: 'B',
+    stats: { ppg: 9.1, rpg: 4.1, apg: 2.8, rings: 1, allStars: 0, mvps: 0, dpoys: 0, draftYear: 2003, draftPick: 21, height: "6'8\"" },
+    ratings: { offense: 81, defense: 83, playmaking: 88, rebounding: 74, clutch: 84 },
+    clues: ['9 PPG connector big who guarded LeBron and shredded Miami with extra passes.'],
+  },
+];
+
+export function getPlayerBaseKey(player) {
+  if (!player) return '';
+  return player.basePlayerKey || player.id || '';
+}
+
+export function getPoolPlayers(poolPreset = 'all-time', options = {}) {
+  const seasonVariantsEnabled = Boolean(options?.seasonVariantsEnabled);
   let base;
   switch (poolPreset) {
     case 'current':
@@ -3611,6 +3812,33 @@ export function getPoolPlayers(poolPreset = 'all-time') {
     default:
       base = [...PLAYERS];
       break;
+  }
+
+  // Blend in specific Peak vs. Washed & low-PPG sleeper season cards for ball-knowledge drafts
+  if (seasonVariantsEnabled && poolPreset !== 'current') {
+    const allowedPresets = new Set(['all-time', 'chaos', '2000s', '2010s', 'all-defense', 'legends-90s']);
+    if (allowedPresets.has(poolPreset)) {
+      const variantsForPool = SEASON_VARIANT_PLAYERS.filter((v) => {
+        if (poolPreset === 'all-time' || poolPreset === 'chaos') return true;
+        if (poolPreset === 'all-defense') return (v.ratings?.defense ?? 0) >= 85;
+        if (poolPreset === '2000s') return v.eras.includes('2000s');
+        if (poolPreset === '2010s') return v.eras.includes('2010s');
+        if (poolPreset === 'legends-90s') return v.eras.includes('legends');
+        return false;
+      });
+      // Replace base card of the same person with ONE random pick from its variants+base so duplicates never flood the pool
+      const variantGroups = new Map();
+      for (const v of variantsForPool) {
+        const list = variantGroups.get(v.basePlayerKey) || [];
+        list.push(v);
+        variantGroups.set(v.basePlayerKey, list);
+      }
+      base = base.filter((p) => !variantGroups.has(getPlayerBaseKey(p)));
+      for (const [, list] of variantGroups.entries()) {
+        const chosen = list[Math.floor(Math.random() * list.length)];
+        base.push(chosen);
+      }
+    }
   }
 
   // Fallback safeguard if a niche filter ever runs short

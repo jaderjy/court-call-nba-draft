@@ -306,6 +306,11 @@ export function PlayerCard({
             <span className="rounded border-2 border-[#0E0E0E] bg-[#FFFFFF] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#0E0E0E]">
               {(player.eligiblePos || [player.primaryPos]).join(' / ')}
             </span>
+            {player.seasonLabel && (
+              <span className="border-2 border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]">
+                {player.seasonLabel}
+              </span>
+            )}
             {!hideRatings && player.tier && (
               <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase ${tierColor}`}>
                 Tier {player.tier}

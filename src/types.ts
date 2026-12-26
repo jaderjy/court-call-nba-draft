@@ -95,6 +95,8 @@ export interface PublicPlayer {
   ovr?: number;
   tier?: 'S' | 'A' | 'B' | 'C';
   statsSeason?: string;
+  seasonLabel?: string;
+  basePlayerKey?: string;
   injuryRisk?: number;
   archetype?: string;
   stats?: PlayerStats;
@@ -150,6 +152,16 @@ export interface TeamSynergy {
   archetypes: StarterArchetype[];
 }
 
+export interface BenchSynergy {
+  bonus: number;
+  label: string;
+  badges: SynergyBadge[];
+  hasBackupBig: boolean;
+  hasCreator: boolean;
+  hasDefSub: boolean;
+  hasSpacerSub: boolean;
+}
+
 export interface TeamMetrics {
   teamOvr: number;
   starterOvr: number;
@@ -165,6 +177,7 @@ export interface TeamMetrics {
   chemistry: number;
   hasBench: boolean;
   synergy?: TeamSynergy;
+  benchSynergy?: BenchSynergy;
 }
 
 export interface ManagerState {
@@ -187,6 +200,7 @@ export interface ManagerState {
   hasLockedCap: boolean;
   prepReady?: boolean;
   gameplan?: GameplanId;
+  closingSlots?: number[];
   roster: RosterSlot[];
   metrics: TeamMetrics | null;
 }
@@ -206,6 +220,8 @@ export interface RoomSettings {
   powerUpsEnabled: boolean;
   packageDealsEnabled: boolean;
   salaryCapExclusive?: boolean;
+  pureBallKnowledge?: boolean;
+  seasonVariantsEnabled?: boolean;
   showRatings: boolean;
   showStats: boolean;
   seriesLength: SeriesLength;
@@ -605,6 +621,7 @@ export interface SimSeries {
   seriesScore: string;
   games: SimGame[];
   matchupEdges?: string[];
+  takeaways?: string[];
   mvp: SimMvp | null;
 }
 

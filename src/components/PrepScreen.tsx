@@ -26,6 +26,7 @@ interface PrepScreenProps {
   onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
   onAutoOptimize: (managerId: string) => void;
   onSetMinutes: (managerId: string, minutesBySlot: number[]) => void;
+  onSetClosingFive: (managerId: string, slotIndices: number[]) => void;
   onToggleReady: (managerId: string) => void;
   onSetGameplan: (managerId: string, gameplan: GameplanId) => void;
   onProposeTrade: (payload: {
@@ -58,6 +59,7 @@ export function PrepScreen({
   onSwapSlots,
   onAutoOptimize,
   onSetMinutes,
+  onSetClosingFive,
   onToggleReady,
   onSetGameplan,
   onProposeTrade,
@@ -65,12 +67,14 @@ export function PrepScreen({
 }: PrepScreenProps) {
   const drafters = room.managers.filter((m) => !m.isHostOnly);
   const showRatings = room.settings.showRatings !== false;
+  const isPureMode = Boolean(room.settings.pureBallKnowledge);
   const injuriesEnabled = Boolean(room.settings.injuriesEnabled);
   const minutesEnabled = room.settings.minutesAllocationEnabled !== false;
 
   const [selected, setSelected] = useState<{ managerId: string; slotIndex: number } | null>(null);
   const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
   const [dirtyMinutes, setDirtyMinutes] = useState<Record<string, boolean>>({});
+  const [draftClosing, setDraftClosing] = useState<Record<string, number[]>>({});
   const [tradeOpen, setTradeOpen] = useState(false);
   const defaultMyMgr =
     room.playStyle === 'online'
@@ -515,9 +519,9 @@ export function PrepScreen({
                       )}
                     </div>
                   )}
-                  {m.metrics?.synergy && m.metrics.synergy.label !== 'Incomplete' && m.metrics.synergy.badges.length > 0 && (
+                  {!isPureMode && m.metrics?.synergy && m.metrics.synergy.label !== 'Incomplete' && m.metrics.synergy.badges.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {m.metrics.synergy.badges.slice(0, 3).map((bg) => (
+                      {m.metrics.synergy.badges.slice(0, 4).map((bg) => (
                         <span
                           key={bg.label}
                           className={`rounded border-2 px-1.5 py-px text-[10px] font-medium ${
@@ -531,10 +535,27 @@ export function PrepScreen({
                       ))}
                     </div>
                   )}
+                  {!isPureMode && m.metrics?.benchSynergy && m.metrics.benchSynergy.badges.length > 0 && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <span className="font-mono-num text-[9px] font-bold uppercase text-[#52525B]">Bench:</span>
+                      {m.metrics.benchSynergy.badges.slice(0, 3).map((bg) => (
+                        <span
+                          key={`b_${bg.label}`}
+                          className={`rounded border px-1.5 py-px text-[9px] font-bold ${
+                            bg.tone === 'emerald'
+                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                              : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                          }`}
+                        >
+                          {bg.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {canEdit && (
+                  {canEdit && !isPureMode && (
                     <button
                       type="button"
                       onClick={() => onAutoOptimize(m.id)}
@@ -658,6 +679,21 @@ export function PrepScreen({
                 </div>
               )}
 
+              {/* Closing 5 Crunch-Time Selector Hint (6–10 man rosters) */}
+              {hasBench && (() => {
+                const curClosing = draftClosing[m.id] || m.closingSlots || [0, 1, 2, 3, 4];
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#FEF08A] px-4 py-1.5 text-[10px] font-bold uppercase text-[#0E0E0E]">
+                    <span>
+                      Closing 5 ({curClosing.length}/5): tap <span className="border border-[#0E0E0E] bg-[#0E0E0E] px-1 text-[#FACC15]">CL5</span> to sub crunch-time closers
+                    </span>
+                    {curClosing.some((idx) => idx >= 5) && (
+                      <span className="text-[#15803D]">Sub closer active</span>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Slot & Minutes Rows */}
               <div className="divide-y divide-[#0E0E0E] p-2">
                 {m.roster.map((slot) => {
@@ -669,6 +705,21 @@ export function PrepScreen({
                     selected?.managerId === m.id && selected.slotIndex === slot.slotIndex;
                   const fit = slot.fit;
                   const riskBadge = getRiskBadge(player?.injuryRisk);
+                  const curClosing = draftClosing[m.id] || m.closingSlots || [0, 1, 2, 3, 4];
+                  const isClosing = curClosing.includes(slot.slotIndex);
+
+                  const toggleClosingSlot = () => {
+                    if (!canEdit || !hasBench) return;
+                    let next = [...curClosing];
+                    if (isClosing) {
+                      next = next.filter((i) => i !== slot.slotIndex);
+                      setDraftClosing((prev) => ({ ...prev, [m.id]: next }));
+                    } else if (next.length < 5) {
+                      next = [...next, slot.slotIndex].sort((a, b) => a - b);
+                      setDraftClosing((prev) => ({ ...prev, [m.id]: next }));
+                      onSetClosingFive(m.id, next);
+                    }
+                  };
 
                   return (
                     <div
@@ -704,6 +755,11 @@ export function PrepScreen({
                                 <span className="truncate text-xs font-bold text-[#0E0E0E] sm:text-sm">
                                   {player.name}
                                 </span>
+                                {player.seasonLabel && (
+                                  <span className="border border-[#0E0E0E] bg-[#FACC15] px-1 py-0 font-mono-num text-[9px] font-bold uppercase text-[#0E0E0E]">
+                                    {player.seasonLabel}
+                                  </span>
+                                )}
                                 {showRatings && player.ovr !== undefined && (
                                   <span className="font-mono-num text-[11px] font-bold text-[#0E0E0E]">
                                     {player.ovr}
@@ -736,6 +792,29 @@ export function PrepScreen({
                           <span className="text-xs text-[#52525B]">Empty slot</span>
                         )}
                       </button>
+
+                      {/* Closing 5 Toggle Chip (6–10 man rosters) */}
+                      {hasBench && player && (
+                        <button
+                          type="button"
+                          disabled={!canEdit || (!isClosing && curClosing.length >= 5)}
+                          onClick={toggleClosingSlot}
+                          title={
+                            isClosing
+                              ? 'In Closing 5 — click to open a closing spot'
+                              : curClosing.length >= 5
+                              ? 'Remove a starter from Closing 5 first'
+                              : 'Sub into Closing 5 crunch-time lineup'
+                          }
+                          className={`shrink-0 border-2 border-[#0E0E0E] px-1.5 py-1 font-mono-num text-[9px] font-bold uppercase transition ${
+                            isClosing
+                              ? 'bg-[#0E0E0E] text-[#FACC15]'
+                              : 'bg-[#FFFFFF] text-[#52525B] hover:bg-[#FACC15] hover:text-[#0E0E0E]'
+                          } disabled:cursor-default disabled:opacity-45`}
+                        >
+                          CL5
+                        </button>
+                      )}
 
                       {/* Inline Minutes Slider */}
                       {minutesEnabled && (

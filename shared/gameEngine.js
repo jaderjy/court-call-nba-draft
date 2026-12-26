@@ -125,16 +125,310 @@ export function getPlayerArchetype(player) {
   };
 }
 
+const HELIOCENTRIC_IDS = new Set([
+  'luka-doncic',
+  'james-harden',
+  'russell-westbrook',
+  'russell-westbrook-2017',
+  'russell-westbrook-2022',
+  'trae-young',
+  'carmelo-anthony',
+  'carmelo-anthony-2013',
+  'kobe-bryant',
+  'allen-iverson',
+  'tracy-mcgrady',
+  'lebron-james',
+  'michael-jordan',
+  'damian-lillard',
+  'kyrie-irving',
+  'ja-morant',
+  'devin-booker',
+  'shai-gilgeous-alexander',
+  'isaiah-thomas',
+  'isaiah-thomas-2017',
+]);
+
+const ELITE_GLUE_IDS = new Set([
+  'derrick-white',
+  'alex-caruso',
+  'og-anunoby',
+  'herb-jones',
+  'mikal-bridges',
+  'shane-battier',
+  'shane-battier-2009',
+  'bruce-bowen',
+  'andrei-kirilenko',
+  'andrei-kirilenko-2004',
+  'boris-diaw',
+  'boris-diaw-2014',
+  'draymond-green',
+  'dennis-rodman',
+  'tyson-chandler',
+  'tyson-chandler-2011',
+  'rudy-gobert',
+  'jrue-holiday',
+  'brook-lopez',
+  'al-horford',
+  'aaron-gordon',
+  'marcus-smart',
+  'lu-dort',
+  'andre-iguodala',
+  'klay-thompson',
+  'klay-thompson-2016',
+  'joakim-noah',
+  'joakim-noah-2014',
+  'jaden-mcdaniels',
+  'josh-hart',
+]);
+
+const PLAYOFF_RISER_IDS = new Set([
+  'kawhi-leonard',
+  'jimmy-butler',
+  'nikola-jokic',
+  'lebron-james',
+  'michael-jordan',
+  'kobe-bryant',
+  'shaquille-oneal',
+  'hakeem-olajuwon',
+  'tim-duncan',
+  'stephen-curry',
+  'kevin-durant',
+  'jamal-murray',
+  'rajon-rondo',
+  'andre-iguodala',
+  'robert-horry',
+  'giannis-antetokounmpo',
+  'draymond-green',
+  'jrue-holiday',
+  'derrick-white',
+  'klay-thompson-2016',
+  'tyson-chandler-2011',
+  'boris-diaw-2014',
+  'dirk-nowitzki',
+]);
+
+const PLAYOFF_EXPOSED_IDS = new Set([
+  'isaiah-thomas',
+  'isaiah-thomas-2017',
+  'isaiah-thomas-2020',
+  'trae-young',
+  'lou-williams',
+  'carmelo-anthony-2019',
+  'russell-westbrook-2022',
+  'ben-simmons-2024',
+  'jordan-poole',
+  'zach-lavine',
+]);
+
+export function getPlayerBallProfile(player) {
+  const id = player?.id || '';
+  const baseKey = player?.basePlayerKey || id;
+  const pos = player?.primaryPos || 'SF';
+  const off = player?.ratings?.offense ?? 75;
+  const def = player?.ratings?.defense ?? 75;
+  const ply = player?.ratings?.playmaking ?? 70;
+  const ppg = player?.stats?.ppg ?? 12;
+  const apg = player?.stats?.apg ?? 2.5;
+  const { tags } = getPlayerArchetype(player);
+
+  let usageTier = 'secondary';
+  if (
+    HELIOCENTRIC_IDS.has(id) ||
+    (!ELITE_GLUE_IDS.has(id) && ((ppg >= 25 && apg >= 5.5) || (off >= 93 && ply >= 85)))
+  ) {
+    usageTier = 'heliocentric';
+  } else if (
+    ELITE_GLUE_IDS.has(id) ||
+    ELITE_GLUE_IDS.has(baseKey) ||
+    (ppg <= 16.5 && (def >= 82 || ply >= 80 || tags.isSpacer))
+  ) {
+    usageTier = 'low-usage';
+  }
+
+  let offBallValue = 62;
+  if (tags.isSpacer) offBallValue += 18;
+  if (ELITE_GLUE_IDS.has(id) || ELITE_GLUE_IDS.has(baseKey)) offBallValue += 10;
+  if (tags.isStretchBig || (pos === 'C' && def >= 84)) offBallValue += 8;
+  if (usageTier === 'heliocentric' && tags.isNonShooter) offBallValue -= 18;
+  else if (usageTier === 'heliocentric' && !tags.isSpacer) offBallValue -= 10;
+  offBallValue = Math.max(25, Math.min(100, Math.round(offBallValue)));
+
+  const isWeakLink = pos === 'C' ? def < 80 : def < 78;
+  const isPlayoffRiser = PLAYOFF_RISER_IDS.has(id) || PLAYOFF_RISER_IDS.has(baseKey);
+  const isPlayoffExposed = PLAYOFF_EXPOSED_IDS.has(id) || (!isPlayoffRiser && isWeakLink && off >= 82 && def <= 73);
+
+  return {
+    usageTier,
+    offBallValue,
+    isWeakLink,
+    isPlayoffRiser,
+    isPlayoffExposed,
+  };
+}
+
+export function evaluateBenchUnit(roster, _oopPenaltyEnabled = true) {
+  const benchSlots = (roster || []).filter((s) => s.isBench);
+  if (benchSlots.length === 0) {
+    return {
+      bonus: 0,
+      label: 'No Bench',
+      badges: [],
+      hasBackupBig: false,
+      hasCreator: false,
+      hasDefSub: false,
+      hasSpacerSub: false,
+    };
+  }
+  const benchPlayers = benchSlots.filter((s) => s.pick?.player && s.pick.revealed !== false).map((s) => s.pick.player);
+  if (benchPlayers.length === 0) {
+    return {
+      bonus: 0,
+      label: 'Incomplete',
+      badges: [],
+      hasBackupBig: false,
+      hasCreator: false,
+      hasDefSub: false,
+      hasSpacerSub: false,
+    };
+  }
+
+  let hasCreator = false;
+  let hasBackupBig = false;
+  let hasDefSub = false;
+  let hasSpacerSub = false;
+  let hasPerimeter = false;
+  let hasFrontcourt = false;
+
+  for (const p of benchPlayers) {
+    const { tags } = getPlayerArchetype(p);
+    const bp = getPlayerBallProfile(p);
+    const elig = Array.isArray(p.eligiblePos) && p.eligiblePos.length > 0 ? p.eligiblePos : [p.primaryPos];
+    if ((p.ratings?.offense ?? 0) >= 86 || (p.ratings?.playmaking ?? 0) >= 82 || tags.isPrimaryCreator) hasCreator = true;
+    if ((elig.includes('C') || elig.includes('PF')) && ((p.ratings?.rebounding ?? 0) >= 78 || (p.ratings?.defense ?? 0) >= 80)) {
+      hasBackupBig = true;
+    }
+    if ((p.ratings?.defense ?? 0) >= 85) hasDefSub = true;
+    if (tags.isSpacer && bp.offBallValue >= 78) hasSpacerSub = true;
+    if (elig.some((pos) => pos === 'PG' || pos === 'SG' || pos === 'SF')) hasPerimeter = true;
+    if (elig.some((pos) => pos === 'PF' || pos === 'C')) hasFrontcourt = true;
+  }
+
+  const badges = [];
+  if (hasCreator) badges.push({ label: '6th Man Spark', tone: 'emerald', delta: 1.1 });
+  else badges.push({ label: 'Bench Scoring Drought', tone: 'rose', delta: -0.9 });
+
+  if (hasBackupBig) badges.push({ label: 'Backup Big Cover', tone: 'emerald', delta: 0.8 });
+  else badges.push({ label: 'No Backup Big', tone: 'rose', delta: -1.0 });
+
+  if (hasDefSub) badges.push({ label: 'Defensive Sub', tone: 'emerald', delta: 0.7 });
+  if (hasSpacerSub) badges.push({ label: 'Spacing Spark', tone: 'emerald', delta: 0.6 });
+  if (hasPerimeter && hasFrontcourt) badges.push({ label: 'Balanced Depth', tone: 'emerald', delta: 0.5 });
+
+  const rawBonus = badges.reduce((sum, b) => sum + b.delta, 0);
+  const bonus = Number(Math.max(-2.2, Math.min(2.8, rawBonus)).toFixed(1));
+  badges.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+  const label =
+    bonus >= 2.0 ? 'Elite Bench' : bonus >= 0.8 ? 'Deep Bench' : bonus > -0.6 ? 'Average Bench' : 'Thin Bench';
+
+  return { bonus, label, badges, hasBackupBig, hasCreator, hasDefSub, hasSpacerSub };
+}
+
+export function getDefaultClosingSlots(roster) {
+  const len = Math.max(0, (roster || []).length);
+  const count = Math.min(5, len);
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(i);
+  return out;
+}
+
+export function normalizeClosingSlots(closingSlots, rosterLength = 5) {
+  const len = Math.max(5, Math.round(Number(rosterLength) || 5));
+  if (!Array.isArray(closingSlots)) return [0, 1, 2, 3, 4];
+  const unique = [];
+  for (const raw of closingSlots) {
+    const idx = Math.floor(Number(raw));
+    if (Number.isInteger(idx) && idx >= 0 && idx < len && !unique.includes(idx)) {
+      unique.push(idx);
+    }
+    if (unique.length === 5) break;
+  }
+  if (unique.length !== 5) return [0, 1, 2, 3, 4];
+  return unique.sort((a, b) => a - b);
+}
+
+export function evaluateClosingFive(roster, closingSlots = null, oopPenaltyEnabled = true) {
+  const normalized = normalizeClosingSlots(closingSlots, (roster || []).length);
+  const closingPlayers = normalized
+    .map((idx) => roster?.[idx]?.pick?.player || null)
+    .filter(Boolean);
+  const starterPlayers = (roster || [])
+    .slice(0, 5)
+    .map((s) => s?.pick?.player || null)
+    .filter(Boolean);
+
+  if (closingPlayers.length === 0) {
+    return { slots: normalized, avgClutch: 75, avgDefense: 75, weakLinks: 0, crunchBonus: 0, subbedClosers: [] };
+  }
+
+  const avgOf = (list, key) =>
+    list.length ? list.reduce((s, p) => s + (p.ratings?.[key] ?? 75), 0) / list.length : 75;
+  const weakCount = (list) => list.filter((p) => getPlayerBallProfile(p).isWeakLink).length;
+
+  const avgClutch = Math.round(avgOf(closingPlayers, 'clutch'));
+  const avgDefense = Math.round(avgOf(closingPlayers, 'defense'));
+  const weakLinks = weakCount(closingPlayers);
+
+  const startDef = avgOf(starterPlayers, 'defense');
+  const startWeak = weakCount(starterPlayers);
+  const subbedSlots = normalized.filter((idx) => idx >= 5);
+  const subbedClosers = subbedSlots
+    .map((idx) => roster?.[idx]?.pick?.player?.name)
+    .filter(Boolean);
+
+  let crunchBonus = 0;
+  if (subbedSlots.length > 0) {
+    const defGain = (avgOf(closingPlayers, 'defense') - startDef) * 0.14;
+    const weakGain = (startWeak - weakLinks) * 0.65;
+    const clutchGain = (avgOf(closingPlayers, 'clutch') - avgOf(starterPlayers, 'clutch')) * 0.08;
+    crunchBonus += defGain + weakGain + clutchGain;
+    // Extra reward for bringing in a true defensive stopper (85+ def) or spacer in crunch time
+    const subStoppers = subbedSlots.filter((idx) => (roster?.[idx]?.pick?.player?.ratings?.defense ?? 0) >= 85).length;
+    crunchBonus += subStoppers * 0.45;
+  }
+
+  // Evaluate small pseudo-roster synergy bonus delta
+  const closingRoster = normalized.map((idx) => ({
+    ...(roster?.[idx] || {}),
+    isBench: false,
+  }));
+  const closingSyn = evaluateTeamSynergy(closingRoster, oopPenaltyEnabled);
+  crunchBonus += closingSyn.bonus * 0.25;
+  if (weakLinks === 0 && closingPlayers.length === 5) crunchBonus += 0.45;
+
+  return {
+    slots: normalized,
+    avgClutch,
+    avgDefense,
+    weakLinks,
+    crunchBonus: Number(Math.max(-2.0, Math.min(2.2, crunchBonus)).toFixed(2)),
+    subbedClosers,
+  };
+}
+
 export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
   const starters = roster.filter((s) => !s.isBench && s.pick?.player && s.pick.revealed !== false);
   const analyzed = starters.map((s) => {
     const info = getPlayerArchetype(s.pick.player);
+    const ball = getPlayerBallProfile(s.pick.player);
     return {
       slotType: s.slotType,
       playerId: s.pick.player.id,
       name: s.pick.player.name,
+      defense: s.pick.player.ratings?.defense ?? 75,
       archetype: info.archetype,
       tags: info.tags,
+      ball,
     };
   });
 
@@ -159,6 +453,10 @@ export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
   let slashers = 0;
   let ballDominant = 0;
   let stretchBigs = 0;
+  let heliocentricCount = 0;
+  let offBallHighCount = 0;
+  let weakLinks = 0;
+  let weakCenterNoHelp = false;
 
   for (const a of analyzed) {
     if (a.tags.isSpacer) spacers += 1;
@@ -170,6 +468,14 @@ export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
     if (a.tags.isSlasher) slashers += 1;
     if (a.tags.isBallDominant) ballDominant += 1;
     if (a.tags.isStretchBig) stretchBigs += 1;
+    if (a.ball.usageTier === 'heliocentric') heliocentricCount += 1;
+    if (a.ball.usageTier === 'low-usage' || a.ball.offBallValue >= 78) offBallHighCount += 1;
+    if (a.ball.isWeakLink) weakLinks += 1;
+  }
+
+  const cStarter = analyzed.find((a) => a.slotType === 'C');
+  if (cStarter && cStarter.defense < 80 && rimProtectors === 0) {
+    weakCenterNoHelp = true;
   }
 
   const badges = [];
@@ -192,6 +498,13 @@ export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
   if (primaryCreators >= 1 && ballDominant <= 2) {
     badges.push({ label: 'Balanced Playmaking', tone: 'emerald', delta: 0.7 });
   }
+  // Real basketball ball-knowledge synergy checks
+  if (n >= 4 && primaryCreators >= 1 && heliocentricCount <= 2 && offBallHighCount >= 3) {
+    badges.push({ label: 'Off-Ball Harmony', tone: 'emerald', delta: 1.5 });
+  }
+  if (n === 5 && weakLinks === 0 && analyzed.every((a) => a.defense >= 82)) {
+    badges.push({ label: 'Switchable 1–5', tone: 'emerald', delta: 1.4 });
+  }
 
   // Negative clashes (when lineup is mostly set)
   if (n >= 4) {
@@ -201,10 +514,22 @@ export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
       badges.push({ label: 'Cramped Paint', tone: 'rose', delta: -0.9 });
     }
 
-    if (ballDominant >= 4) {
+    if (heliocentricCount >= 4) {
+      badges.push({ label: 'Only One Basketball', tone: 'rose', delta: -2.2 });
+    } else if (heliocentricCount === 3) {
+      badges.push({ label: 'Only One Basketball', tone: 'rose', delta: -1.1 });
+    } else if (ballDominant >= 4) {
       badges.push({ label: 'Ball-Dominant Clash', tone: 'rose', delta: -1.4 });
     } else if (ballDominant === 3 && spacers <= 2) {
       badges.push({ label: 'Ball-Dominant Clash', tone: 'rose', delta: -0.8 });
+    }
+
+    if (weakLinks >= 3) {
+      badges.push({ label: 'Hunted in PnR', tone: 'rose', delta: -2.3 });
+    } else if (weakLinks === 2) {
+      badges.push({ label: 'Hunted in PnR', tone: 'rose', delta: -1.4 });
+    } else if (weakCenterNoHelp) {
+      badges.push({ label: 'Hunted in PnR', tone: 'rose', delta: -1.2 });
     }
 
     if (n === 5 && playmakers === 0) {
@@ -216,7 +541,7 @@ export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
   }
 
   const rawBonus = badges.reduce((sum, b) => sum + b.delta, 0);
-  const bonus = Number(Math.max(-3.5, Math.min(3.5, rawBonus)).toFixed(1));
+  const bonus = Number(Math.max(-4.5, Math.min(4.5, rawBonus)).toFixed(1));
   badges.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 
   const label =
@@ -658,8 +983,9 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
   const rebounding = avgStatWeighted('rebounding', baseDetails);
   const clutch = avgStatWeighted('clutch', baseDetails);
 
-  // Archetype-based team synergy folded into chemistry & team OVR
+  // Archetype-based team synergy + strategic bench unit folded into chemistry & team OVR
   const synergy = evaluateTeamSynergy(roster, oopPenaltyEnabled);
+  const benchSynergy = evaluateBenchUnit(roster, oopPenaltyEnabled);
   const baseChem =
     playmaking * 0.35 +
     defense * 0.35 +
@@ -672,6 +998,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
     // Minute-weighted rotation OVR directly reflects playoff minutes allocation!
     rawTeamOvr = allDetails.reduce((a, x) => a + x.effOvr * x.mins, 0) / allMinSum;
     benchBonus = filledBench.length > 0 ? Number(((benchOvr - 80) * (benchMinSum / Math.max(1, allMinSum)) * 0.5).toFixed(2)) : 0;
+    rawTeamOvr += benchSynergy.bonus * 0.55;
   } else {
     // 5-man rotation: if starters are rested below 200 total min, blend mild replacement impact (76 OVR)
     rawTeamOvr = starterOvr;
@@ -698,6 +1025,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
     chemistry,
     hasBench: benchSlots.length > 0,
     synergy,
+    benchSynergy,
   };
 }
 
@@ -1392,7 +1720,7 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
         jersey: ft.jersey || '0',
         type: 'foul',
         points: 0,
-        text: `FOUL TROUBLE: ${ft.playerName} picks up his 4th personal foul in ${ft.quarter || 'Q3'} and heads to the bench.`,
+        text: ft.note || `FOUL TROUBLE: ${ft.playerName} picks up his 4th personal foul in ${ft.quarter || 'Q3'} and heads to the bench.`,
         scoreA: refPlay.scoreA,
         scoreB: refPlay.scoreB,
       });
@@ -1880,7 +2208,7 @@ function applyGameplanToMetrics(metrics, gameplanId) {
   };
 }
 
-function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null } = {}) {
+function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null, playoffSeries = false } = {}) {
   const prepA = prepareGameTeamWithInjuries(teamA, injuryStateA, gameNum, oopPenaltyEnabled, injuriesEnabled);
   const prepB = prepareGameTeamWithInjuries(teamB, injuryStateB, gameNum, oopPenaltyEnabled, injuriesEnabled);
   const effA = {
@@ -1894,14 +2222,50 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   const gameInjuries = [...prepA.injuries, ...prepB.injuries];
 
   const matchup = computeMatchupAdjustments(effA, effB, oopPenaltyEnabled);
+  const benchSynA = effA.metrics.benchSynergy?.bonus || 0;
+  const benchSynB = effB.metrics.benchSynergy?.bonus || 0;
+  const closingA = evaluateClosingFive(effA.roster, teamA.closingSlots, oopPenaltyEnabled);
+  const closingB = evaluateClosingFive(effB.roster, teamB.closingSlots, oopPenaltyEnabled);
+
+  // Playoff pedigree bonus in longer series (Bo5/Bo7)
+  const playoffEdge = (team) => {
+    const active = (team.roster || []).filter((s) => s.pick?.player && !s.injured);
+    let delta = 0;
+    for (const s of active) {
+      const bp = getPlayerBallProfile(s.pick.player);
+      const weight = s.isBench ? 0.5 : 1.0;
+      if (bp.isPlayoffRiser) delta += 0.35 * weight;
+      if (bp.isPlayoffExposed) delta -= 0.35 * weight;
+    }
+    return Math.max(-1.5, Math.min(1.5, delta));
+  };
+  const pedA = gameNum > 0 && playoffSeries ? playoffEdge(effA) : 0;
+  const pedB = gameNum > 0 && playoffSeries ? playoffEdge(effB) : 0;
+
   const ratingA = effA.metrics.teamOvr;
   const ratingB = effB.metrics.teamOvr;
   const diff = ratingA - ratingB;
 
-  let baseA = 108 + (effA.metrics.offense - 84) * 0.55 - (effB.metrics.defense - 82) * 0.32 + diff * 0.7 + matchup.deltaA;
-  let baseB = 108 + (effB.metrics.offense - 84) * 0.55 - (effA.metrics.defense - 82) * 0.32 - diff * 0.7 + matchup.deltaB;
+  let baseA =
+    108 +
+    (effA.metrics.offense - 84) * 0.55 -
+    (effB.metrics.defense - 82) * 0.32 +
+    diff * 0.7 +
+    matchup.deltaA +
+    (benchSynA - benchSynB) * 0.65 +
+    (closingA.crunchBonus - closingB.crunchBonus) * 0.45 +
+    pedA;
+  let baseB =
+    108 +
+    (effB.metrics.offense - 84) * 0.55 -
+    (effA.metrics.defense - 82) * 0.32 -
+    diff * 0.7 +
+    matchup.deltaB +
+    (benchSynB - benchSynA) * 0.65 +
+    (closingB.crunchBonus - closingA.crunchBonus) * 0.45 +
+    pedB;
 
-  // Occasional Q3 foul trouble against elite offenses
+  // Occasional Q3 foul trouble against elite offenses — cushioned by natural backup subs!
   const foulTroubleEvents = [];
   const checkFoulTrouble = (defTeam, offTeam) => {
     if ((offTeam.metrics.offense ?? 0) < 91 || Math.random() >= 0.14) return null;
@@ -1911,27 +2275,45 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     if (candidates.length === 0) return null;
     const slot = candidates[Math.floor(Math.random() * candidates.length)];
     const p = slot.pick.player;
+    let penalty = 1.2;
+    let note = `FOUL TROUBLE: ${p.name} picks up his 4th personal foul in Q3 and heads to the bench.`;
+    if ((defTeam.roster || []).length > 5) {
+      const backup = (defTeam.roster || []).find(
+        (b) => b.isBench && b.pick?.player && !b.injured && evaluateSlotFit(b.pick.player, slot.slotType, true).fit === 'natural'
+      );
+      if (backup?.pick?.player) {
+        penalty = 0.5;
+        note = `FOUL TROUBLE: ${p.name} gets his 4th foul in Q3 — Backup ${slot.slotType} ${backup.pick.player.name} checks in cleanly!`;
+      } else {
+        penalty = 1.8;
+        note = `FOUL TROUBLE: ${p.name} gets his 4th foul in Q3 — No natural backup ${slot.slotType} on the bench, small-ball scramble!`;
+      }
+    }
     return {
-      id: `g${gameNum}_foul_${p.id}_${Math.random().toString(36).slice(2, 6)}`,
-      quarter: 'Q3',
-      teamId: defTeam.id,
-      teamName: defTeam.name,
-      playerId: p.id,
-      playerName: p.name,
-      nbaId: p.nbaId ?? null,
-      teamColor: p.teamColor || '#F59E0B',
-      jersey: p.jersey || '0',
+      penalty,
+      event: {
+        id: `g${gameNum}_foul_${p.id}_${Math.random().toString(36).slice(2, 6)}`,
+        quarter: 'Q3',
+        teamId: defTeam.id,
+        teamName: defTeam.name,
+        playerId: p.id,
+        playerName: p.name,
+        nbaId: p.nbaId ?? null,
+        teamColor: p.teamColor || '#F59E0B',
+        jersey: p.jersey || '0',
+        note,
+      },
     };
   };
   const ftA = checkFoulTrouble(effA, effB);
   if (ftA) {
-    baseA -= 1.2;
-    foulTroubleEvents.push(ftA);
+    baseA -= ftA.penalty;
+    foulTroubleEvents.push(ftA.event);
   }
   const ftB = checkFoulTrouble(effB, effA);
   if (ftB) {
-    baseB -= 1.2;
-    foulTroubleEvents.push(ftB);
+    baseB -= ftB.penalty;
+    foulTroubleEvents.push(ftB.event);
   }
 
   // Clutch edge for close games
@@ -1941,7 +2323,11 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   let overtime = false;
   if (scoreA === scoreB) {
     overtime = true;
-    const clutchEdge = (effA.metrics.clutch - effB.metrics.clutch) * 0.25 + randRange(-5, 5);
+    const clutchEdge =
+      (closingA.avgClutch - closingB.avgClutch) * 0.25 +
+      (closingA.avgDefense - closingB.avgDefense) * 0.14 +
+      (closingA.crunchBonus - closingB.crunchBonus) * 0.8 +
+      randRange(-5, 5);
     if (clutchEdge >= 0) scoreA += Math.round(randRange(2, 7));
     else scoreB += Math.round(randRange(2, 7));
   }
@@ -1960,12 +2346,12 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
 
   const boxScoreA = generateTeamBoxScore(effA, scoreA);
   const boxScoreB = generateTeamBoxScore(effB, scoreB);
-  const applyFoulMinutes = (boxRows, ftEv) => {
-    if (!ftEv) return;
-    const fouled = boxRows.find((r) => r.playerId === ftEv.playerId && r.min >= 8);
+  const applyFoulMinutes = (boxRows, ftResult) => {
+    if (!ftResult?.event) return;
+    const fouled = boxRows.find((r) => r.playerId === ftResult.event.playerId && r.min >= 8);
     if (!fouled) return;
     fouled.min -= 4;
-    const helper = boxRows.find((r) => r.playerId !== ftEv.playerId && r.min > 0 && r.min <= 44);
+    const helper = boxRows.find((r) => r.playerId !== ftResult.event.playerId && r.min > 0 && r.min <= 44);
     if (helper) helper.min += 4;
   };
   applyFoulMinutes(boxScoreA, ftA);
@@ -2005,6 +2391,66 @@ function getSeriesFormatLabel(bestOf) {
   return `Best of ${bestOf}`;
 }
 
+export function buildSeriesTakeaways(teamA, teamB, seriesResult, oopPenaltyEnabled = true) {
+  const winner = seriesResult.winnerId === teamA.id ? teamA : teamB;
+  const loser = seriesResult.winnerId === teamA.id ? teamB : teamA;
+  const wMet = winner.metrics || calculateTeamMetrics(winner.roster, oopPenaltyEnabled);
+  const lMet = loser.metrics || calculateTeamMetrics(loser.roster, oopPenaltyEnabled);
+  const notes = [];
+
+  // 1. Usage / Off-ball harmony vs ball dominance
+  const wHarmony = wMet.synergy?.badges?.find((b) => b.label === 'Off-Ball Harmony');
+  const lIso = lMet.synergy?.badges?.find((b) => b.label === 'Only One Basketball');
+  if (lIso) {
+    notes.push(`Usage Clash: ${loser.name} stalled with too many high-usage scorers fighting for one basketball.`);
+  } else if (wHarmony) {
+    notes.push(`Off-Ball Harmony: ${winner.name} paired clear primary creation with elite low-usage connectors and shooters.`);
+  }
+
+  // 2. Weak-link PnR defense vs switchability
+  const lHunted = lMet.synergy?.badges?.find((b) => b.label === 'Hunted in PnR');
+  const wSwitch = wMet.synergy?.badges?.find((b) => b.label === 'Switchable 1–5');
+  if (lHunted) {
+    const weakNames = (loser.roster || [])
+      .filter((s) => !s.isBench && s.pick?.player && getPlayerBallProfile(s.pick.player).isWeakLink)
+      .map((s) => s.pick.player.name.split(' ').slice(-1)[0])
+      .slice(0, 2);
+    const listText = weakNames.length > 0 ? ` (${weakNames.join(', ')})` : '';
+    notes.push(`Targeted Defense: ${loser.name}'s weak links${listText} got hunted in pick-and-roll all series.`);
+  } else if (wSwitch) {
+    notes.push(`No Weak Links: ${winner.name} fielded a switchable 1–5 defense with nowhere for ${loser.name} to hide.`);
+  }
+
+  // 3. Matchup edge
+  const edges = seriesResult.matchupEdges || [];
+  if (edges.length > 0) {
+    notes.push(edges[0]);
+  }
+
+  // 4. Bench & Closing 5 impact
+  const wBench = wMet.benchSynergy;
+  const lBench = lMet.benchSynergy;
+  if (wBench && lBench && (wBench.bonus - lBench.bonus) >= 0.8) {
+    const topBadge = wBench.badges.find((b) => b.tone === 'emerald')?.label || wBench.label;
+    notes.push(`Second-Unit Edge: ${winner.name}'s bench (${topBadge}) outclassed ${loser.name}'s reserves.`);
+  } else if (lBench?.badges?.some((b) => b.label === 'No Backup Big')) {
+    notes.push(`Bench Hole: ${loser.name} had no natural backup big to stabilize non-starter minutes.`);
+  }
+
+  const wClose = evaluateClosingFive(winner.roster, winner.closingSlots, oopPenaltyEnabled);
+  if (wClose.subbedClosers.length > 0) {
+    notes.push(`Closing 5 Sub: ${winner.name} brought ${wClose.subbedClosers.join(', ')} in to close crunch time.`);
+  }
+
+  // Fallback if teams are very evenly constructed
+  if (notes.length < 2) {
+    notes.push(
+      `Team Construction: ${winner.name} held the edge in chemistry (${wMet.chemistry} vs ${lMet.chemistry}) and roster balance.`
+    );
+  }
+  return notes.slice(0, 4);
+}
+
 function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = true, injuriesEnabled = false } = {}) {
   const validBestOf = [1, 3, 5, 7].includes(Number(bestOf)) ? Number(bestOf) : 7;
   const winsNeeded = Math.ceil(validBestOf / 2);
@@ -2021,6 +2467,7 @@ function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = tr
       injuriesEnabled,
       injuryStateA,
       injuryStateB,
+      playoffSeries: validBestOf >= 5,
     });
     games.push(res);
     if (res.injuries?.length) allInjuries.push(...res.injuries);
@@ -2036,7 +2483,7 @@ function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = tr
       : `${Math.max(winsA, winsB)}-${Math.min(winsA, winsB)}`;
 
   const matchupEdges = computeMatchupAdjustments(teamA, teamB, oopPenaltyEnabled).matchupEdges;
-  return {
+  const result = {
     type: 'series',
     bestOf: validBestOf,
     formatLabel: getSeriesFormatLabel(validBestOf),
@@ -2053,6 +2500,8 @@ function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = tr
     matchupEdges,
     mvp: pickSeriesMvp(winner.roster),
   };
+  result.takeaways = buildSeriesTakeaways(teamA, teamB, result, oopPenaltyEnabled);
+  return result;
 }
 
 export function resimRemainingSeriesGames(
@@ -2071,6 +2520,7 @@ export function resimRemainingSeriesGames(
     id: managerA.id,
     name: managerA.name,
     roster: managerA.roster,
+    closingSlots: managerA.closingSlots,
     gameplan: managerA.gameplan || 'balanced',
     metrics: calculateTeamMetrics(managerA.roster, oopPenaltyEnabled),
   };
@@ -2078,6 +2528,7 @@ export function resimRemainingSeriesGames(
     id: managerB.id,
     name: managerB.name,
     roster: managerB.roster,
+    closingSlots: managerB.closingSlots,
     gameplan: managerB.gameplan || 'balanced',
     metrics: calculateTeamMetrics(managerB.roster, oopPenaltyEnabled),
   };
@@ -2101,6 +2552,7 @@ export function resimRemainingSeriesGames(
       injuriesEnabled,
       injuryStateA,
       injuryStateB,
+      playoffSeries: bestOf >= 5,
     });
     nextGames.push(res);
     if (res.injuries?.length) allInjuries.push(...res.injuries);
@@ -2116,6 +2568,19 @@ export function resimRemainingSeriesGames(
       ? `${Math.max(nextGames[0].scoreA, nextGames[0].scoreB)}-${Math.min(nextGames[0].scoreA, nextGames[0].scoreB)}`
       : `${Math.max(winsA, winsB)}-${Math.min(winsA, winsB)}`;
   const mvp = pickSeriesMvp(winner.roster);
+  const nextSeries = {
+    ...sim.series,
+    winsA,
+    winsB,
+    winnerId: winner.id,
+    winnerName: winner.name,
+    loserName: loser.name,
+    seriesScore,
+    games: nextGames,
+    injuries: allInjuries,
+    mvp,
+  };
+  nextSeries.takeaways = buildSeriesTakeaways(teamA, teamB, nextSeries, oopPenaltyEnabled);
 
   return {
     ...sim,
@@ -2123,18 +2588,7 @@ export function resimRemainingSeriesGames(
     championId: winner.id,
     championName: winner.name,
     mvp,
-    series: {
-      ...sim.series,
-      winsA,
-      winsB,
-      winnerId: winner.id,
-      winnerName: winner.name,
-      loserName: loser.name,
-      seriesScore,
-      games: nextGames,
-      injuries: allInjuries,
-      mvp,
-    },
+    series: nextSeries,
   };
 }
 
@@ -2146,6 +2600,7 @@ export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLengt
     id: m.id,
     name: m.name,
     roster: m.roster,
+    closingSlots: m.closingSlots,
     gameplan: m.gameplan || 'balanced',
     metrics: calculateTeamMetrics(m.roster, oopPenaltyEnabled),
   }));

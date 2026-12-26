@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { io as ioClient } from 'socket.io-client';
-import { PLAYERS, getPoolPlayers, getPlayerInjuryRisk, buildSalaryCapBoard, buildDailySalaryCapBoard } from '../shared/players.js';
+import { PLAYERS, SEASON_VARIANT_PLAYERS, getPoolPlayers, getPlayerBaseKey, getPlayerInjuryRisk, buildSalaryCapBoard, buildDailySalaryCapBoard } from '../shared/players.js';
 import {
   ALL_NBA_DIRECTORY,
   searchAllPlayers,
@@ -33,6 +33,8 @@ import {
   calculateTeamMetrics,
   getPlayerArchetype,
   evaluateTeamSynergy,
+  evaluateBenchUnit,
+  evaluateClosingFive,
   computeMatchupAdjustments,
   GAMEPLANS,
   resimRemainingSeriesGames,
@@ -1616,6 +1618,86 @@ const s18Voted = await lgStore.voteMatchRecap(s18Saved.id, 'tester_1', 's18B');
 assert.equal(s18Voted.totalVotes, 1);
 assert.equal(s18Voted.voteCounts.s18B, 1);
 console.log(`✓ 18f. Match Recap save/fetch/vote verified (${s18Saved.id}).`);
+
+console.log('=== 19. Pure Ball Knowledge, Season Variants, Usage/Weak-Link Physics, Bench Units & Closing 5 ===');
+// 19a. Season variants present & zero duplicate basePlayerKey inside getPoolPlayers
+const s19Pool = getPoolPlayers('all-time', { seasonVariantsEnabled: true });
+const s19VariantsFound = s19Pool.filter((p) => Boolean(p.seasonLabel));
+assert(s19VariantsFound.length >= 10, `Expected >= 10 season variant cards, got ${s19VariantsFound.length}`);
+const s19SeenBase = new Set();
+for (const p of s19Pool) {
+  const bk = getPlayerBaseKey(p);
+  assert(!s19SeenBase.has(bk), `Duplicate basePlayerKey ${bk} in season-variants pool!`);
+  s19SeenBase.add(bk);
+}
+assert(SEASON_VARIANT_PLAYERS.some((v) => v.id === 'russell-westbrook-2022' && v.ovr <= 78));
+assert(SEASON_VARIANT_PLAYERS.some((v) => v.id === 'andrei-kirilenko-2004' && v.ovr >= 88));
+console.log(`✓ 19a. Season Variants verified (${s19VariantsFound.length} exact-season cards, 0 duplicate base players).`);
+
+// 19b. Pure Ball Knowledge hides OVR, Tier, Stats, Archetype & live Team OVR during draft/prep, keeps seasonLabel, reveals in showdown
+const s19Pure = rm.createRoom({
+  hostSocketId: 's19H',
+  hostName: 'ScoutA',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', poolPreset: 'all-time', rosterSize: 7, startingBudget: 24 },
+});
+rm.joinRoom({ code: s19Pure.code, socketId: 's19G', name: 'ScoutB' });
+rm.updateSettings(s19Pure, 's19H', { pureBallKnowledge: true });
+assert.equal(s19Pure.settings.pureBallKnowledge, true);
+assert.equal(s19Pure.settings.showRatings, false);
+assert.equal(s19Pure.settings.showStats, false);
+assert.equal(s19Pure.settings.seasonVariantsEnabled, true);
+rm.startDraft(s19Pure, 's19H');
+const s19VarCard = SEASON_VARIANT_PLAYERS.find((v) => v.id === 'russell-westbrook-2022');
+s19Pure.auction.player = s19VarCard;
+const s19DraftPub = rm.getPublicRoomState(s19Pure, 's19H');
+assert.equal(s19DraftPub.auction.player.ovr, undefined, 'Pure mode must hide OVR');
+assert.equal(s19DraftPub.auction.player.tier, undefined, 'Pure mode must hide tier');
+assert.equal(s19DraftPub.auction.player.stats, undefined, 'Pure mode must hide stats');
+assert.equal(s19DraftPub.auction.player.archetype, undefined, 'Pure mode must hide archetype');
+assert.equal(s19DraftPub.auction.player.seasonLabel, '2021-22 LAL', 'Pure mode must KEEP seasonLabel');
+assert.equal(s19DraftPub.managers[0].metrics, null, 'Pure mode must hide live Team OVR during draft');
+
+// Fill rosters & verify prep hides metrics while showdown reveals metrics + takeaways!
+const s19M1 = s19Pure.managers[0];
+const s19M2 = s19Pure.managers[1];
+const smart7 = ['derrick-white', 'klay-thompson', 'og-anunoby', 'kawhi-leonard', 'brook-lopez', 'shane-battier', 'tyson-chandler'];
+const clunky7 = ['luka-doncic', 'james-harden', 'trae-young', 'carmelo-anthony', 'isaiah-thomas', 'damian-lillard', 'kyrie-irving'];
+smart7.forEach((id, i) => { s19M1.roster[i].pick = { pickId: `s19a_${i}`, player: byId.get(id), pricePaid: 3, revealed: true }; });
+clunky7.forEach((id, i) => { s19M2.roster[i].pick = { pickId: `s19b_${i}`, player: byId.get(id), pricePaid: 3, revealed: true }; });
+s19Pure.phase = 'prep';
+const s19PrepPub = rm.getPublicRoomState(s19Pure, 's19H');
+assert.equal(s19PrepPub.managers[0].metrics, null, 'Pure mode must hide Team OVR in prep too');
+
+// Set Closing 5 (swap bench defender Tyson Chandler [6] in for Klay [1])
+const s19ClRes = rm.setClosingFive(s19Pure, 's19H', s19M1.id, [0, 2, 3, 4, 6]);
+assert(s19ClRes.ok, `setClosingFive failed: ${JSON.stringify(s19ClRes)}`);
+assert.deepEqual(s19M1.closingSlots, [0, 2, 3, 4, 6]);
+
+rm.enterShowdownPhase(s19Pure);
+const s19ShowPub = rm.getPublicRoomState(s19Pure, 's19H');
+assert(s19ShowPub.managers[0].metrics && s19ShowPub.managers[0].metrics.teamOvr > 0, 'Showdown must reveal final metrics');
+assert(Array.isArray(s19ShowPub.simulation.series.takeaways) && s19ShowPub.simulation.series.takeaways.length >= 2, 'Showdown must include plain-English takeaways');
+rm.clearTimers(s19Pure);
+console.log(`✓ 19b. Pure Ball Knowledge, Closing 5 & Showdown Takeaways verified (${s19ShowPub.simulation.series.takeaways[0]}).`);
+
+// 19c. Usage/Off-Ball Harmony & Weak-Link Defense Hunting + Bench Unit Synergy
+const smartSyn = evaluateTeamSynergy(s19M1.roster, true);
+const clunkySyn = evaluateTeamSynergy(s19M2.roster, true);
+assert(smartSyn.bonus > clunkySyn.bonus, `Smart roster (${smartSyn.bonus}) must out-synergize clunky iso roster (${clunkySyn.bonus})`);
+assert(smartSyn.badges.some((b) => b.label === 'Switchable 1–5'), `Expected Switchable 1–5, got ${JSON.stringify(smartSyn.badges)}`);
+assert(clunkySyn.badges.some((b) => b.label === 'Only One Basketball'), `Expected Only One Basketball, got ${JSON.stringify(clunkySyn.badges)}`);
+assert(clunkySyn.badges.some((b) => b.label === 'Hunted in PnR'), `Expected Hunted in PnR, got ${JSON.stringify(clunkySyn.badges)}`);
+
+const smartBench = evaluateBenchUnit(s19M1.roster, true);
+const guardBench = evaluateBenchUnit(s19M2.roster, true);
+assert(smartBench.bonus > guardBench.bonus, `Balanced bench (${smartBench.bonus}) must beat all-guard bench (${guardBench.bonus})`);
+assert(smartBench.hasBackupBig === true && guardBench.hasBackupBig === false);
+assert(guardBench.badges.some((b) => b.label === 'No Backup Big'));
+
+const s19CloseEval = evaluateClosingFive(s19M1.roster, [0, 2, 3, 4, 6], true);
+assert(s19CloseEval.subbedClosers.includes('Tyson Chandler'));
+console.log(`✓ 19c. Ball-Knowledge Physics verified (Smart ${smartSyn.bonus}/Bench ${smartBench.bonus} vs Clunky ${clunkySyn.bonus}/Bench ${guardBench.bonus}).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

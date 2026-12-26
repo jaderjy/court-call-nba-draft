@@ -75,6 +75,7 @@ interface MatchRecapData {
       loserName: string;
       seriesScore: string;
       matchupEdges?: string[];
+      takeaways?: string[];
       games: RecapGame[];
     };
     awards?: { id: string; title: string; managerName: string; playerName: string; detail: string }[];
@@ -270,6 +271,23 @@ export function MatchRecapPage({
                 {edge}
               </span>
             ))}
+          </div>
+        )}
+
+        {/* Scouting Report: Why They Won */}
+        {p.series.takeaways && p.series.takeaways.length > 0 && (
+          <div className="mt-4 border-2 border-[#0E0E0E] bg-[#FEF08A] p-4">
+            <div className="mb-2 inline-block border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-0.5 font-mono-num text-[10px] font-bold uppercase tracking-[0.2em] text-[#FACC15]">
+              Scouting Report: Why They Won
+            </div>
+            <ul className="space-y-1.5 text-xs font-semibold text-[#0E0E0E] sm:text-sm">
+              {p.series.takeaways.map((note, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="mt-1 h-2 w-2 shrink-0 border border-[#0E0E0E] bg-[#FF4D00]" />
+                  <span>{note}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </section>

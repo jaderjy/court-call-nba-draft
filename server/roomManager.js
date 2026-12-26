@@ -7,7 +7,7 @@
 //   - random-team-snake (Random NBA team wheel + snake draft)
 
 import { randomUUID } from 'node:crypto';
-import { PLAYERS, getPoolPlayers, buildSalaryCapBoard, getPlayerById, getTeamInfo, getPlayerInjuryRisk, shuffle } from '../shared/players.js';
+import { PLAYERS, getPoolPlayers, getPlayerBaseKey, buildSalaryCapBoard, getPlayerById, getTeamInfo, getPlayerInjuryRisk, shuffle } from '../shared/players.js';
 import {
   ALL_NBA_DIRECTORY,
   getDeepCutRoundPrompts,
@@ -33,6 +33,7 @@ import {
   gradePickValue,
   getPlayerArchetype,
   evaluateTeamSynergy,
+  normalizeClosingSlots,
   GAMEPLANS,
   resimRemainingSeriesGames,
   simulateShowdown,
@@ -62,6 +63,8 @@ export const DEFAULT_SETTINGS = {
   powerUpsEnabled: false, // 1-per-game Re-Spin / Freeze / Blind Swap power-ups
   packageDealsEnabled: false, // Occasional 2-player Star + Trap bundles
   salaryCapExclusive: false, // When true, Salary Cap runs as a live exclusive snake draft
+  pureBallKnowledge: false, // Hides OVR, Tiers, Stats, Archetypes & live Team OVR during draft/prep
+  seasonVariantsEnabled: false, // Mixes Peak vs. Washed season cards & low-PPG sleepers
   showRatings: true, // Toggle Tier badges & OVR ratings visibility
   showStats: true, // Toggle player PPG/RPG/APG/accolades visibility
   seriesLength: 7, // 1 | 3 | 5 | 7
@@ -315,17 +318,18 @@ function stripPlayerRatings(player, showRatings = true, showStats = true) {
   return out;
 }
 
-function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, showRatings = true, showStats = true, cluesShown = 1, customClue = null, mode = 'open-auction' } = {}) {
+function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, hideArchetype = false, showRatings = true, showStats = true, cluesShown = 1, customClue = null, mode = 'open-auction' } = {}) {
   if (!player) return null;
   if (!hideIdentity) {
     const base = {
       ...player,
       isHidden: false,
       injuryRisk: getPlayerInjuryRisk(player),
-      archetype: getPlayerArchetype(player).archetype,
+      ...(hideArchetype ? {} : { archetype: getPlayerArchetype(player).archetype }),
       displayClues: customClue ? [customClue] : player.clues.slice(0, Math.max(1, cluesShown)),
       totalClues: customClue ? 1 : player.clues.length,
     };
+    if (hideArchetype && 'archetype' in base) delete base.archetype;
     return stripPlayerRatings(base, showRatings && !hideOvr, showStats);
   }
 
@@ -520,6 +524,7 @@ export class RoomManager {
       deck: [],
       poolPlayers: [],
       draftedIds: new Set(),
+      draftedBaseKeys: new Set(),
       roundNumber: 0,
       spinNonce: 0,
       leftoverTurnCursor: 0,
@@ -586,6 +591,7 @@ export class RoomManager {
       capLocked: false,
       prepReady: false,
       gameplan: 'balanced',
+      closingSlots: [0, 1, 2, 3, 4],
     };
   }
 
@@ -848,6 +854,23 @@ export class RoomManager {
     if (patch.salaryCapExclusive !== undefined) {
       room.settings.salaryCapExclusive = Boolean(patch.salaryCapExclusive);
     }
+    if (patch.seasonVariantsEnabled !== undefined) {
+      room.settings.seasonVariantsEnabled = Boolean(patch.seasonVariantsEnabled);
+    }
+    if (patch.pureBallKnowledge !== undefined) {
+      const pure = Boolean(patch.pureBallKnowledge);
+      room.settings.pureBallKnowledge = pure;
+      if (pure) {
+        room.settings.showRatings = false;
+        room.settings.showStats = false;
+        if (room.settings.poolPreset !== 'current') {
+          room.settings.seasonVariantsEnabled = true;
+        }
+      } else {
+        room.settings.showRatings = true;
+        room.settings.showStats = true;
+      }
+    }
     if (patch.showRatings !== undefined) {
       room.settings.showRatings = Boolean(patch.showRatings);
     }
@@ -961,7 +984,10 @@ export class RoomManager {
     room.leftoverTurnCursor = 0;
     room.turnStartCursor = 0;
     room.draftedIds = new Set();
-    room.poolPlayers = getPoolPlayers(room.settings.poolPreset);
+    room.draftedBaseKeys = new Set();
+    room.poolPlayers = getPoolPlayers(room.settings.poolPreset, {
+      seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
+    });
     room.deck = buildBalancedDraftDeck(
       room.poolPlayers,
       activeDrafters.length,
@@ -996,6 +1022,7 @@ export class RoomManager {
       m.capPicks = [];
       m.capLocked = false;
       m.prepReady = false;
+      m.closingSlots = [0, 1, 2, 3, 4];
       m.isHostOnly =
         room.playStyle === 'online' &&
         room.settings.hostMode === 'custom-host' &&
@@ -1055,12 +1082,15 @@ export class RoomManager {
   drawNextDeckPlayer(room) {
     while (room.deck.length > 0) {
       const candidate = room.deck.pop();
-      if (!room.draftedIds.has(candidate.id)) {
+      const baseKey = getPlayerBaseKey(candidate);
+      if (!room.draftedIds.has(candidate.id) && !room.draftedBaseKeys?.has(baseKey)) {
         return candidate;
       }
     }
     // Safety fallback: pull an undrafted player from global pool
-    const extras = shuffle(PLAYERS.filter((p) => !room.draftedIds.has(p.id)));
+    const extras = shuffle(
+      PLAYERS.filter((p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p)))
+    );
     return extras[0] || PLAYERS[0];
   }
 
@@ -1072,6 +1102,8 @@ export class RoomManager {
     { source = 'auction', customClue = null, cluesShown = 1, forcedBy = null, forcedCost = 0, preferredSlotIndex = null } = {}
   ) {
     room.draftedIds.add(player.id);
+    if (!room.draftedBaseKeys) room.draftedBaseKeys = new Set();
+    room.draftedBaseKeys.add(getPlayerBaseKey(player));
     const blindEnd = isBlindLikeMode(room.settings.mode) && room.settings.blindRevealTiming === 'end';
     let slotIdx = -1;
     if (
@@ -4041,6 +4073,36 @@ export class RoomManager {
     return { ok: true, accepted: true };
   }
 
+  setClosingFive(room, socketId, managerId, slotIndices) {
+    if (room.phase !== 'prep' && room.phase !== 'showdown') {
+      return { error: 'Closing 5 can be set in Pre-Game Prep or Showdown.' };
+    }
+    const mgr = room.managers.find((m) => m.id === managerId && !m.isHostOnly);
+    if (!mgr) return { error: 'Manager not found.' };
+    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+      return { error: 'You can only set your own Closing 5.' };
+    }
+    if (!mgr.roster || mgr.roster.length <= 5) {
+      return { error: 'Closing 5 swaps apply to 6–10 player rosters.' };
+    }
+    const normalized = normalizeClosingSlots(slotIndices, mgr.roster.length);
+    mgr.closingSlots = normalized;
+    mgr.manualLineup = true;
+    if (room.phase === 'prep') {
+      mgr.prepReady = false;
+      this.addFeed(room, `${mgr.name} updated their Closing 5 crunch-time lineup.`, 'blue');
+    } else if (room.phase === 'showdown') {
+      const active = room.managers.filter((m) => !m.isHostOnly);
+      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+        injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+      });
+      this.recordSessionResult(room);
+      this.addFeed(room, `${mgr.name} updated their Closing 5 — series re-simulated.`, 'amber');
+    }
+    this.emit(room);
+    return { ok: true, closingSlots: normalized };
+  }
+
   setGameplan(room, socketId, { managerId, gameplan, completedGames } = {}) {
     const plan = GAMEPLANS[gameplan];
     if (!plan) return { error: 'Invalid gameplan.' };
@@ -4117,6 +4179,7 @@ export class RoomManager {
       m.capLocked = false;
       m.prepReady = false;
       m.gameplan = 'balanced';
+      m.closingSlots = [0, 1, 2, 3, 4];
       m.isHostOnly = false;
     }
     if (!silent) {
@@ -4147,15 +4210,19 @@ export class RoomManager {
       room.playStyle === 'online' &&
       supportsCustomHost(room.settings.mode);
     const isSealed = room.settings.mode === 'sealed-bid';
-    const showRatings = room.settings.showRatings !== false;
-    const showStats = room.settings.showStats !== false;
+    const isPure = Boolean(room.settings.pureBallKnowledge);
+    const hidePreShowdownHints = isPure && room.phase !== 'showdown';
+    const showRatings = hidePreShowdownHints ? false : room.settings.showRatings !== false;
+    const showStats = hidePreShowdownHints ? false : room.settings.showStats !== false;
 
     const managers = room.managers.map((m, idx) => {
       const canSeeSecrets = isCustomHostViewer || room.phase === 'prep' || room.phase === 'showdown';
       const roster = m.roster.map((slot) => {
         if (!slot.pick) return { ...slot, pick: null };
         const hidePick = !slot.pick.revealed && !canSeeSecrets;
-        const fit = !hidePick ? evaluateSlotFit(slot.pick.player, slot.slotType, room.settings.oopPenaltyEnabled) : null;
+        const fit = !hidePick && !hidePreShowdownHints
+          ? evaluateSlotFit(slot.pick.player, slot.slotType, room.settings.oopPenaltyEnabled)
+          : null;
         return {
           ...slot,
           fit,
@@ -4169,6 +4236,7 @@ export class RoomManager {
             forcedCost: slot.pick.forcedCost || 0,
             player: sanitizePlayerPublic(slot.pick.player, {
               hideIdentity: hidePick,
+              hideArchetype: hidePreShowdownHints,
               showRatings,
               showStats,
               cluesShown: slot.pick.cluesShown || 1,
@@ -4180,6 +4248,7 @@ export class RoomManager {
       });
 
       const showMetrics =
+        !hidePreShowdownHints &&
         room.settings.mode !== 'deep-cut-duel' &&
         (room.phase === 'prep' || room.phase === 'showdown' || (!isBlindLikeMode(room.settings.mode) && room.phase !== 'lobby'));
       const metrics = showMetrics ? calculateTeamMetrics(m.roster, room.settings.oopPenaltyEnabled) : null;
@@ -4204,6 +4273,7 @@ export class RoomManager {
         hasLockedCap: Boolean(m.capLocked),
         prepReady: Boolean(m.prepReady),
         gameplan: m.gameplan || 'balanced',
+        closingSlots: normalizeClosingSlots(m.closingSlots, m.roster.length),
         roster,
         metrics,
       };
@@ -4251,6 +4321,7 @@ export class RoomManager {
           )
             ? sanitizePlayerPublic(room.auction.player, {
                 hideIdentity: hideCurrent,
+                hideArchetype: hidePreShowdownHints,
                 showRatings,
                 showStats,
                 cluesShown: room.auction.cluesShown,
@@ -4263,6 +4334,7 @@ export class RoomManager {
           ? room.auction.packagePlayers.map((pp) =>
               sanitizePlayerPublic(pp, {
                 hideIdentity: hideCurrent,
+                hideArchetype: hidePreShowdownHints,
                 showRatings,
                 showStats,
                 cluesShown: room.auction.cluesShown,

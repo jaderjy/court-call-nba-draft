@@ -160,6 +160,7 @@ export function ShowdownScreen({
           loserName: sim.series.loserName,
           seriesScore: sim.series.seriesScore,
           matchupEdges: sim.series.matchupEdges || [],
+          takeaways: sim.series.takeaways || [],
           games: (sim.series.games || []).map(stripGame),
         },
         standings: sim.standings,
@@ -803,7 +804,23 @@ export function ShowdownScreen({
 
             {/* Post-Game Rematch / Return to Lobby Bar */}
             {seriesFinished && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-4 py-3 text-[#F2EDE2]">
+              <>
+                {sim.series.takeaways && sim.series.takeaways.length > 0 && (
+                  <div className="mt-4 border-2 border-[#0E0E0E] bg-[#FEF08A] p-4 shadow-[4px_4px_0_#0E0E0E]">
+                    <div className="mb-2 inline-block border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-0.5 font-mono-num text-[10px] font-bold uppercase tracking-[0.2em] text-[#FACC15]">
+                      Scouting Report: Why They Won
+                    </div>
+                    <ul className="space-y-1.5 text-xs font-semibold text-[#0E0E0E] sm:text-sm">
+                      {sim.series.takeaways.map((note, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="mt-1 h-2 w-2 shrink-0 border border-[#0E0E0E] bg-[#FF4D00]" />
+                          <span>{note}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-4 py-3 text-[#F2EDE2]">
                 <div className="font-mono-num text-xs font-bold uppercase">
                   {room.isHost
                     ? 'Series Complete — run it back or tweak rules:'
@@ -826,6 +843,7 @@ export function ShowdownScreen({
                   </div>
                 )}
               </div>
+              </>
             )}
 
             {/* Live Quarter-by-Quarter Box + Momentum Lead Meter + Top Scorers */}

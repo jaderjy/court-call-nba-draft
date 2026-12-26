@@ -682,6 +682,9 @@ export class LeaderboardStore {
           matchupEdges: Array.isArray(raw.series.matchupEdges)
             ? raw.series.matchupEdges.slice(0, 4).map((e) => String(e || '').slice(0, 100))
             : [],
+          takeaways: Array.isArray(raw.series.takeaways)
+            ? raw.series.takeaways.slice(0, 5).map((e) => String(e || '').slice(0, 180))
+            : [],
           games: Array.isArray(raw.series.games) ? raw.series.games.slice(0, 7).map(sanitizeGame) : [],
         }
       : null;

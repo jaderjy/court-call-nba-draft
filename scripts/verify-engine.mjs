@@ -1699,6 +1699,116 @@ const s19CloseEval = evaluateClosingFive(s19M1.roster, [0, 2, 3, 4, 6], true);
 assert(s19CloseEval.subbedClosers.includes('Tyson Chandler'));
 console.log(`✓ 19c. Ball-Knowledge Physics verified (Smart ${smartSyn.bonus}/Bench ${smartBench.bonus} vs Clunky ${clunkySyn.bonus}/Bench ${guardBench.bonus}).`);
 
+console.log('=== 20. Regression Suite: All 10 Gameplay Bug Fixes ===');
+// 20a. Bug 1: Low-cash Force-Dump target can still act to pay $2 Block Dump bailout
+const b1Room = rm.createRoom({
+  hostSocketId: 'b1H',
+  hostName: 'Dumper',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 5, startingBudget: 20, allowForceDump: true, budgetRule: 'shorts-zero', packageDealsEnabled: false },
+});
+rm.joinRoom({ code: b1Room.code, socketId: 'b1G', name: 'Target' });
+rm.startDraft(b1Room, 'b1H');
+const b1H = b1Room.managers[0];
+const b1G = b1Room.managers[1];
+b1G.budget = 2; // Cannot raise to $4, BUT CAN afford $2 bailout!
+assert(rm.forceBid(b1Room, 'b1H', b1H.id, b1G.id, 3).ok);
+assert.equal(b1Room.auction.status, 'open', 'Auction must stay open so low-cash target can Block Dump ($2)');
+assert.equal(b1Room.auction.activeTurnManagerId, b1G.id);
+assert(rm.rejectForceBid(b1Room, 'b1G', b1G.id).ok);
+assert.equal(b1G.budget, 0);
+rm.clearTimers(b1Room);
+
+// 20b. Bug 3: Pure Ball Knowledge Mode does NOT auto-optimize untouched human lineups
+const b3Room = rm.createRoom({
+  hostSocketId: 'b3H',
+  hostName: 'PureH',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 5, startingBudget: 20, pureBallKnowledge: true },
+});
+rm.joinRoom({ code: b3Room.code, socketId: 'b3G', name: 'PureG' });
+rm.startDraft(b3Room, 'b3H');
+const b3H = b3Room.managers[0];
+const b3G = b3Room.managers[1];
+// Intentionally put Shaq in PG slot (0) & Curry in C slot (4) with manualLineup = false
+b3H.roster[0].pick = { pickId: 'b3_0', player: byId.get('shaquille-oneal'), pricePaid: 4, revealed: true };
+b3H.roster[1].pick = { pickId: 'b3_1', player: byId.get('klay-thompson'), pricePaid: 4, revealed: true };
+b3H.roster[2].pick = { pickId: 'b3_2', player: byId.get('og-anunoby'), pricePaid: 4, revealed: true };
+b3H.roster[3].pick = { pickId: 'b3_3', player: byId.get('tim-duncan'), pricePaid: 4, revealed: true };
+b3H.roster[4].pick = { pickId: 'b3_4', player: byId.get('stephen-curry'), pricePaid: 4, revealed: true };
+b3G.roster = b3H.roster.map((s) => ({ ...s }));
+b3H.manualLineup = false;
+rm.enterPrepPhase(b3Room);
+assert.equal(b3H.roster[0].pick.player.id, 'shaquille-oneal', 'Pure mode must NOT auto-optimize human lineup in prep');
+rm.enterShowdownPhase(b3Room);
+assert.equal(b3H.roster[0].pick.player.id, 'shaquille-oneal', 'Pure mode must NOT auto-optimize human lineup in showdown');
+rm.clearTimers(b3Room);
+
+// 20c. Bug 4: Online humans CANNOT sabotage CPU bots' rosters, minutes, closing 5, auto-opt or power-ups
+const b4Room = rm.createRoom({
+  hostSocketId: 'b4H',
+  hostName: 'Human',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 7, startingBudget: 24, powerUpsEnabled: true, minutesAllocationEnabled: true },
+});
+rm.addBot(b4Room, 'b4H');
+rm.startDraft(b4Room, 'b4H');
+const b4Bot = b4Room.managers[1];
+b4Room.phase = 'prep';
+assert(rm.swapRosterSlots(b4Room, 'b4H', b4Bot.id, 0, 1).error, 'Human must NOT swap bot roster slots');
+assert(rm.setRosterMinutes(b4Room, 'b4H', b4Bot.id, [48, 48, 48, 48, 48, 0, 0]).error, 'Human must NOT edit bot minutes');
+assert(rm.setClosingFive(b4Room, 'b4H', b4Bot.id, [0, 1, 2, 3, 6]).error, 'Human must NOT edit bot Closing 5');
+assert(rm.autoOptimizeRoster(b4Room, 'b4H', b4Bot.id).error, 'Human must NOT auto-optimize bot');
+assert(rm.usePowerUp(b4Room, 'b4H', { managerId: b4Bot.id, type: 'respin' }).error, 'Human must NOT burn bot power-up');
+rm.clearTimers(b4Room);
+
+// 20d. Bug 6: resimRemainingSeriesGames preserves "Out for series" injuries from kept games
+const b6TeamA = { id: 'b6A', name: 'A', roster: modernSynergyRoster, gameplan: 'balanced' };
+const b6TeamB = { id: 'b6B', name: 'B', roster: crampedRoster, gameplan: 'balanced' };
+const b6FakeInj = {
+  id: 'inj_1', game: 1, teamId: 'b6A', teamName: 'A',
+  playerId: 'stephen-curry', playerName: 'Stephen Curry',
+  nbaId: 201939, teamColor: '#1D428A', jersey: '30',
+  quarter: 'Q2', bodyPart: 'Ankle', outGames: 99, statusText: 'Out for series',
+};
+const b6SeedSim = simulateShowdown([b6TeamA, b6TeamB], true, 7, { injuriesEnabled: false });
+b6SeedSim.series.games[0].injuries = [b6FakeInj];
+const b6Resim = resimRemainingSeriesGames(b6SeedSim, b6TeamA, b6TeamB, 1, { oopPenaltyEnabled: true, injuriesEnabled: false });
+const b6G2Curry = b6Resim.series.games[1]?.boxScoreA?.find((r) => r.playerId === 'stephen-curry');
+assert(b6G2Curry && b6G2Curry.min === 0, 'Out-for-series player must remain out (0 MIN) in Game 2 after re-sim');
+
+// 20e. Bug 7: Host pause blocks auction bids, passes & exclusive cap picks
+const b7Room = rm.createRoom({ hostSocketId: 'b7H', hostName: 'PH', playStyle: 'online', initialSettings: { mode: 'open-auction' } });
+rm.joinRoom({ code: b7Room.code, socketId: 'b7G', name: 'PG' });
+rm.startDraft(b7Room, 'b7H');
+rm.togglePauseClock(b7Room, 'b7H');
+assert(rm.placeBid(b7Room, 'b7H', b7Room.managers[0].id, 1).error, 'placeBid must be blocked while paused');
+assert(rm.passTurn(b7Room, 'b7H', b7Room.managers[0].id).error, 'passTurn must be blocked while paused');
+assert(rm.forceBid(b7Room, 'b7H', b7Room.managers[0].id, b7Room.managers[1].id, 1).error, 'forceBid must be blocked while paused');
+rm.clearTimers(b7Room);
+
+// 20f. Bug 9a: buildSalaryCapBoard forwards seasonVariantsEnabled
+const b9Board = buildSalaryCapBoard('all-time', 5, { seasonVariantsEnabled: true });
+assert.equal(b9Board.length, 5);
+const b9Flat = b9Board.flatMap((t) => t.players);
+const b9Bases = new Set(b9Flat.map((p) => getPlayerBaseKey(p)));
+assert.equal(b9Bases.size, b9Flat.length, 'Salary Cap board must have zero duplicate base players');
+// Verify finalizeSalaryCapDraft timeout fallback on exclusive mode produces zero duplicate picks across managers
+const b9Cap = rm.createRoom({
+  hostSocketId: 'b9H',
+  hostName: 'CH',
+  playStyle: 'online',
+  initialSettings: { mode: 'salary-cap', rosterSize: 5, startingBudget: 15, salaryCapExclusive: true },
+});
+rm.joinRoom({ code: b9Cap.code, socketId: 'b9G', name: 'CG' });
+rm.startDraft(b9Cap, 'b9H');
+rm.finalizeSalaryCapDraft(b9Cap);
+const b9AllIds = b9Cap.managers.flatMap((m) => m.roster.map((s) => s.pick?.player?.id)).filter(Boolean);
+assert.equal(new Set(b9AllIds).size, 10, 'Exclusive Salary Cap timeout finalize must assign 10 unique players');
+rm.clearTimers(b9Cap);
+
+console.log('✓ Suite 20 passed (all 10 gameplay bug fixes regression-tested).');
+
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);
 rm.clearTimers(roomObj);

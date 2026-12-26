@@ -2538,10 +2538,27 @@ export function resimRemainingSeriesGames(
   const allInjuries = [];
   const injuryStateA = new Map();
   const injuryStateB = new Map();
-  for (const g of keptGames) {
+  for (let i = 0; i < keptGames.length; i++) {
+    const g = keptGames[i];
+    const gamesAfter = keptGames.length - 1 - i;
     if (g.winnerId === teamA.id) winsA += 1;
     else winsB += 1;
-    if (g.injuries?.length) allInjuries.push(...g.injuries);
+    if (Array.isArray(g.injuries) && g.injuries.length > 0) {
+      allInjuries.push(...g.injuries);
+      for (const inj of g.injuries) {
+        if (!inj?.playerId || !inj.outGames) continue;
+        const targetMap = inj.teamId === teamA.id ? injuryStateA : injuryStateB;
+        if (inj.outGames >= 99) {
+          targetMap.set(inj.playerId, { outGames: 99, bodyPart: inj.bodyPart, statusText: inj.statusText });
+        } else if (inj.outGames > gamesAfter) {
+          targetMap.set(inj.playerId, {
+            outGames: inj.outGames - gamesAfter,
+            bodyPart: inj.bodyPart,
+            statusText: inj.statusText,
+          });
+        }
+      }
+    }
   }
 
   const nextGames = [...keptGames];

@@ -296,6 +296,7 @@ export function AuctionStage({
     const isLocked = Boolean(activeMgr?.hasLockedCap);
 
     const togglePick = (pid: string, cost: number) => {
+      if (room.clockPaused) return;
       if (isExclusive) {
         if (!activeMgr || !isMyExclusiveTurn || claimedBy[pid] || cost > exclusiveMaxAffordable) return;
         onPickExclusiveCap(activeMgr.id, pid);
@@ -401,8 +402,8 @@ export function AuctionStage({
                   const claim = isExclusive ? claimedBy[p.id] : undefined;
                   const picked = isExclusive ? Boolean(claim) : selectedIds.includes(p.id);
                   const disabled = isExclusive
-                    ? Boolean(claim) || !isMyExclusiveTurn || tier.cost > exclusiveMaxAffordable
-                    : isLocked || (!picked && (selectedIds.length >= need || spent + tier.cost > salaryCap.cap));
+                    ? Boolean(room.clockPaused) || Boolean(claim) || !isMyExclusiveTurn || tier.cost > exclusiveMaxAffordable
+                    : Boolean(room.clockPaused) || isLocked || (!picked && (selectedIds.length >= need || spent + tier.cost > salaryCap.cap));
                   return (
                     <button
                       key={p.id}
@@ -1069,6 +1070,7 @@ export function AuctionStage({
           );
           const canSubmitBid = Boolean(
             deskMgr &&
+              !room.clockPaused &&
               !isWaitingOnline &&
               !isFrozen &&
               !needsTwoBlocked &&
@@ -1077,6 +1079,7 @@ export function AuctionStage({
           );
           const showAcceptBanner = Boolean(
             deskMgr &&
+              !room.clockPaused &&
               auction.status === 'open' &&
               !isWaitingOnline &&
               auction.uncontestedAcceptorId === deskMgr.id &&
@@ -1099,10 +1102,10 @@ export function AuctionStage({
               ? Math.max(0, deskMgr.budget - deskMgr.openSlots)
               : deskMgr.budget
             : 0;
-          const canBlockForce = Boolean(beingTargeted && deskMgr && bailoutCost <= maxBailoutSpend && !isWaitingOnline);
+          const canBlockForce = Boolean(beingTargeted && deskMgr && bailoutCost <= maxBailoutSpend && !room.clockPaused);
 
           shortcutRef.current = {
-            enabled: Boolean(deskMgr && auction.status === 'open' && !isWaitingOnline && !isFrozen && !showAcceptBanner),
+            enabled: Boolean(deskMgr && !room.clockPaused && auction.status === 'open' && !isWaitingOnline && !isFrozen && !showAcceptBanner),
             minBid: nextMinBid,
             maxAllowed: Math.max(nextMinBid, maxAllowed),
             canSubmit: canSubmitBid,
@@ -1390,7 +1393,7 @@ export function AuctionStage({
                           </button>
                           <button
                             type="button"
-                            disabled={auction.highBidderId === deskMgr.id}
+                            disabled={Boolean(room.clockPaused) || auction.highBidderId === deskMgr.id}
                             onClick={() => onPass(deskMgr.id)}
                             className="flex items-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#0E0E0E] transition hover:bg-[#DC2626] hover:text-white disabled:opacity-35"
                           >

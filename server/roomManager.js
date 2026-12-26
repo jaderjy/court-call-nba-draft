@@ -432,6 +432,14 @@ export class RoomManager {
     room.timers.botTimeouts.push(t);
   }
 
+  canControlManager(room, socketId, mgr) {
+    if (!mgr) return false;
+    if (socketId === null || socketId === undefined) return true; // internal server / bot call
+    if (mgr.isBot) return false; // no human socket may tamper with a CPU bot
+    if (room.playStyle === 'online') return mgr.socketId === socketId;
+    return socketId === room.hostSocketId;
+  }
+
   togglePauseClock(room, socketId) {
     if (socketId !== room.hostSocketId) return { error: 'Only the host can pause or resume the clock.' };
     if (room.phase !== 'drafting') return { error: 'Clock pause is only available during the draft.' };
@@ -1314,7 +1322,9 @@ export class RoomManager {
     if (exclusive) {
       const totalPicks = activeDrafters.length * room.settings.rosterSize;
       const perTier = Math.max(5, Math.ceil((totalPicks + 5) / 5));
-      const tiers = buildSalaryCapBoard(room.settings.poolPreset, perTier);
+      const tiers = buildSalaryCapBoard(room.settings.poolPreset, perTier, {
+        seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
+      });
       const turnOrder = [];
       for (let r = 0; r < room.settings.rosterSize; r++) {
         const roundList = r % 2 === 0 ? activeDrafters : [...activeDrafters].reverse();
@@ -1370,7 +1380,9 @@ export class RoomManager {
       return;
     }
 
-    const tiers = buildSalaryCapBoard(room.settings.poolPreset);
+    const tiers = buildSalaryCapBoard(room.settings.poolPreset, 5, {
+      seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
+    });
     room.salaryCap = {
       cap,
       tiers,
@@ -1447,6 +1459,9 @@ export class RoomManager {
   }
 
   pickExclusiveSalaryCapPlayer(room, socketId, { managerId, playerId, isAuto = false } = {}) {
+    if (!isAuto && room.clockPaused) {
+      return { error: 'Draft clock is paused by the host.' };
+    }
     const sc = room.salaryCap;
     if (room.phase !== 'drafting' || !sc || !sc.exclusive || sc.status !== 'building') {
       return { error: 'Exclusive salary cap draft is not active.' };
@@ -1598,10 +1613,24 @@ export class RoomManager {
     }
 
     for (const m of room.managers.filter((x) => !x.isHostOnly)) {
-      const ids =
-        m.capLocked && m.capPicks.length === room.settings.rosterSize
-          ? m.capPicks
-          : this.pickSmartSalaryCapSquad(room.salaryCap.tiers, room.settings.rosterSize, room.salaryCap.cap);
+      let ids;
+      if (room.salaryCap.exclusive) {
+        ids = Array.isArray(m.capPicks) ? [...m.capPicks] : [];
+        while (ids.length < room.settings.rosterSize) {
+          const autoId = this.pickBestExclusiveCapPlayerId(room, m);
+          if (!autoId) break;
+          const entry = boardMap.get(autoId);
+          room.salaryCap.claimedBy[autoId] = { managerId: m.id, managerName: m.name, cost: entry?.cost || 0 };
+          ids.push(autoId);
+          m.capPicks = ids;
+          m.budget = Math.max(0, m.budget - (entry?.cost || 0));
+        }
+      } else {
+        ids =
+          m.capLocked && m.capPicks.length === room.settings.rosterSize
+            ? m.capPicks
+            : this.pickSmartSalaryCapSquad(room.salaryCap.tiers, room.settings.rosterSize, room.salaryCap.cap);
+      }
       m.roster = createEmptyRoster(room.settings.rosterSize, room.settings.positionMode);
       let spent = 0;
       for (const pid of ids) {
@@ -1623,7 +1652,9 @@ export class RoomManager {
         }
       }
       m.budget = Math.max(0, room.salaryCap.cap - spent);
-      m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
+      if (m.isBot || !room.settings.pureBallKnowledge) {
+        m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
+      }
     }
 
     room.salaryCap = null;
@@ -1635,7 +1666,7 @@ export class RoomManager {
     if (!room.settings.powerUpsEnabled) return { error: 'Power-Ups are disabled in this room.' };
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr || mgr.isHostOnly) return { error: 'Invalid manager.' };
-    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+    if (!this.canControlManager(room, socketId, mgr)) {
       return { error: 'You can only use your own power-up.' };
     }
     if (mgr.powerUpUsed) return { error: 'You already used your 1-per-game power-up!' };
@@ -1713,12 +1744,14 @@ export class RoomManager {
   autoOptimizeRoster(room, socketId, managerId) {
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr) return { error: 'Manager not found.' };
-    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+    if (!this.canControlManager(room, socketId, mgr)) {
       return { error: 'You can only optimize your own roster.' };
     }
     mgr.roster = optimizeRosterPositions(mgr.roster, room.settings.oopPenaltyEnabled);
     mgr.manualLineup = true;
-    if (room.phase === 'showdown') {
+    if (room.phase === 'prep') {
+      mgr.prepReady = false;
+    } else if (room.phase === 'showdown') {
       const active = room.managers.filter((m) => !m.isHostOnly);
       room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
         injuriesEnabled: Boolean(room.settings.injuriesEnabled),
@@ -1736,7 +1769,7 @@ export class RoomManager {
     }
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr) return { error: 'Manager not found.' };
-    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+    if (!this.canControlManager(room, socketId, mgr)) {
       return { error: 'You can only set minutes for your own team.' };
     }
     if (!Array.isArray(mgr.roster) || mgr.roster.length === 0) {
@@ -1746,6 +1779,9 @@ export class RoomManager {
     mgr.roster.forEach((slot, idx) => {
       slot.minutes = normalized[idx];
     });
+    if (room.phase === 'prep') {
+      mgr.prepReady = false;
+    }
 
     if (room.phase === 'showdown') {
       const active = room.managers.filter((m) => !m.isHostOnly);
@@ -2100,7 +2136,7 @@ export class RoomManager {
     room.currentReveal = null;
     const active = room.managers.filter((m) => !m.isHostOnly);
     for (const m of active) {
-      if (m.isBot || !m.manualLineup) {
+      if (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge)) {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
       m.prepReady = Boolean(m.isBot);
@@ -2142,7 +2178,7 @@ export class RoomManager {
     // Auto-optimize bots and untouched human lineups; respect manual slot choices!
     const active = room.managers.filter((m) => !m.isHostOnly);
     for (const m of active) {
-      if (m.isBot || !m.manualLineup) {
+      if (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge)) {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
     }
@@ -2178,12 +2214,18 @@ export class RoomManager {
     let isPackageDeal = false;
 
     if (shouldPackage) {
-      const poolUndrafted = (room.poolPlayers || PLAYERS).filter((p) => !room.draftedIds.has(p.id));
+      const poolUndrafted = (room.poolPlayers || PLAYERS).filter(
+        (p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p))
+      );
       const stars = shuffle(poolUndrafted.filter((p) => p.tier === 'S' || p.tier === 'A'));
       const traps = shuffle(poolUndrafted.filter((p) => p.tier === 'C' || p.tier === 'B'));
-      if (stars.length > 0 && traps.length > 0 && stars[0].id !== traps[0].id) {
+      const trapPick =
+        stars.length > 0
+          ? traps.find((t) => t.id !== stars[0].id && getPlayerBaseKey(t) !== getPlayerBaseKey(stars[0]))
+          : null;
+      if (stars.length > 0 && trapPick) {
         player = stars[0];
-        packagePlayers = [stars[0], traps[0]];
+        packagePlayers = [stars[0], trapPick];
         isPackageDeal = true;
       }
     }
@@ -2272,7 +2314,12 @@ export class RoomManager {
             !o.isHostOnly &&
             countOpenSlots(o.roster) >= (room.auction.isPackageDeal ? 2 : 1)
         );
-      return canTake || hasForceOpp;
+      const bailoutCost = this.getForceBailoutCost(room.auction.highBid);
+      const canBlockForce =
+        room.auction.bidIntent === 'force' &&
+        room.auction.forceTargetId === m.id &&
+        maxForce >= bailoutCost;
+      return canTake || hasForceOpp || canBlockForce;
     }
     return true;
   }
@@ -2454,6 +2501,9 @@ export class RoomManager {
   }
 
   placeBid(room, socketId, managerId, amount, slotIndex = null) {
+    if (room.clockPaused) {
+      return { error: 'Draft clock is paused by the host.' };
+    }
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
       return { error: 'Bidding is not currently open.' };
     }
@@ -2523,6 +2573,9 @@ export class RoomManager {
 
   // Pay cash to FORCE/DUMP the player onto an opponent's open roster slot!
   forceBid(room, socketId, managerId, targetManagerId, amount) {
+    if (room.clockPaused) {
+      return { error: 'Draft clock is paused by the host.' };
+    }
     if (!room.settings.allowForceDump) {
       return { error: 'Pay-to-Force is disabled in this room.' };
     }
@@ -2607,6 +2660,9 @@ export class RoomManager {
   }
 
   rejectForceBid(room, socketId, managerId) {
+    if (room.clockPaused) {
+      return { error: 'Draft clock is paused by the host.' };
+    }
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
       return { error: 'Bidding is not currently open.' };
     }
@@ -2666,6 +2722,9 @@ export class RoomManager {
   }
 
   passTurn(room, socketId, managerId) {
+    if (room.clockPaused) {
+      return { error: 'Draft clock is paused by the host.' };
+    }
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
       return { error: 'Cannot pass right now.' };
     }
@@ -2690,6 +2749,9 @@ export class RoomManager {
   }
 
   acceptUncontested(room, socketId, managerId, slotIndex = null) {
+    if (room.clockPaused) {
+      return { error: 'Draft clock is paused by the host.' };
+    }
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'open') {
       return { error: 'Nothing to accept right now.' };
     }
@@ -2932,6 +2994,9 @@ export class RoomManager {
   }
 
   submitSealedBid(room, socketId, managerId, amount, slotIndex = null) {
+    if (room.clockPaused) {
+      return { error: 'Draft clock is paused by the host.' };
+    }
     if (room.phase !== 'drafting' || !room.auction || room.auction.status !== 'sealed-open') {
       return { error: 'Sealed bidding is not open.' };
     }
@@ -3271,6 +3336,10 @@ export class RoomManager {
       const maxLegal = getMaxLegalBid(bot, room.settings.budgetRule);
 
       // In Open Auction, bots sometimes pay $1-$3 to FORCE trap/low-tier players onto an opponent!
+      const maxForce =
+        room.settings.budgetRule === 'reserve-one'
+          ? Math.max(0, bot.budget - countOpenSlots(bot.roster))
+          : Math.max(0, bot.budget);
       if (
         !room.auction.isPackageDeal &&
         room.settings.allowForceDump &&
@@ -3278,7 +3347,7 @@ export class RoomManager {
         player &&
         player.tier === 'C' &&
         nextBid <= 3 &&
-        nextBid <= maxLegal &&
+        nextBid <= maxForce &&
         Math.random() < 0.45
       ) {
         const opps = this.getRemainingDrafters(room).filter(
@@ -3289,8 +3358,8 @@ export class RoomManager {
         );
         if (opps.length > 0) {
           const target = opps[Math.floor(Math.random() * opps.length)];
-          this.forceBid(room, null, bot.id, target.id, nextBid);
-          return;
+          const fRes = this.forceBid(room, null, bot.id, target.id, nextBid);
+          if (fRes?.ok) return;
         }
       }
 
@@ -3677,6 +3746,7 @@ export class RoomManager {
 
     room.timers.clockInterval = setInterval(() => {
       if (!room.deepCut || room.deepCut.status !== 'round-reveal') return;
+      if (room.clockPaused) return;
       room.deepCut.timeLeft = Math.max(0, room.deepCut.timeLeft - 1);
       if (room.deepCut.timeLeft <= 0) {
         this.advanceDeepCutRound(room, room.hostSocketId, true);
@@ -3775,7 +3845,7 @@ export class RoomManager {
   swapRosterSlots(room, socketId, managerId, idxA, idxB) {
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr) return { error: 'Manager not found.' };
-    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+    if (!this.canControlManager(room, socketId, mgr)) {
       return { error: 'You can only rearrange your own roster.' };
     }
     const a = Number(idxA);
@@ -3788,6 +3858,9 @@ export class RoomManager {
     mgr.roster[a].pick = mgr.roster[b].pick;
     mgr.roster[b].pick = temp;
     mgr.manualLineup = true;
+    if (room.phase === 'prep') {
+      mgr.prepReady = false;
+    }
 
     // Keep revealQueue synchronized if unrevealed blind picks moved slots
     if (Array.isArray(room.revealQueue) && room.revealQueue.length > 0) {
@@ -4079,7 +4152,7 @@ export class RoomManager {
     }
     const mgr = room.managers.find((m) => m.id === managerId && !m.isHostOnly);
     if (!mgr) return { error: 'Manager not found.' };
-    if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
+    if (!this.canControlManager(room, socketId, mgr)) {
       return { error: 'You can only set your own Closing 5.' };
     }
     if (!mgr.roster || mgr.roster.length <= 5) {
@@ -4137,6 +4210,7 @@ export class RoomManager {
             injuriesEnabled: Boolean(room.settings.injuriesEnabled),
           }
         );
+        this.recordSessionResult(room);
         this.addFeed(room, `${mgr.name} adjusted gameplan to ${plan.label} for remaining games.`, 'gold');
         this.emit(room);
         return { ok: true, adjustedSeries: true, gameplan: plan.id };

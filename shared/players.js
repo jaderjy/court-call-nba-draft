@@ -3931,8 +3931,8 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn, allowGlobalFallbac
 }
 
 // Build a position-balanced 5xN ($5/$4/$3/$2/$1 × PG/SG/SF/PF/C...) Salary Cap Builder board.
-export function buildSalaryCapBoard(poolPreset = 'all-time', perTier = 5) {
-  const pool = getPoolPlayers(poolPreset);
+export function buildSalaryCapBoard(poolPreset = 'all-time', perTier = 5, options = {}) {
+  const pool = getPoolPlayers(poolPreset, options);
   return buildPositionBalancedCapBoard(pool, shuffle, poolPreset !== 'current', perTier);
 }
 

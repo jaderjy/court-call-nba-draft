@@ -460,12 +460,26 @@ export function ShowdownScreen({
       }
     }
 
+    const progressFrac = plays.length > 0 ? Math.min(1, revealedPlays.length / plays.length) : 1;
+    const elapsedGameMin = Math.round((activeGame?.overtime ? 53 : 48) * progressFrac);
     const liveBoxA: BoxScoreRow[] = isDone
       ? activeGame?.boxScoreA || []
-      : Array.from(liveMapA.values());
+      : Array.from(liveMapA.values()).map((r) => ({
+          ...r,
+          min:
+            r.min === 0
+              ? 0
+              : Math.min(r.min ?? elapsedGameMin, Math.max(revealedPlays.length > 0 ? 1 : 0, Math.round(elapsedGameMin * (r.isBench ? 0.65 : 0.92)))),
+        }));
     const liveBoxB: BoxScoreRow[] = isDone
       ? activeGame?.boxScoreB || []
-      : Array.from(liveMapB.values());
+      : Array.from(liveMapB.values()).map((r) => ({
+          ...r,
+          min:
+            r.min === 0
+              ? 0
+              : Math.min(r.min ?? elapsedGameMin, Math.max(revealedPlays.length > 0 ? 1 : 0, Math.round(elapsedGameMin * (r.isBench ? 0.65 : 0.92)))),
+        }));
 
     const topA = [...liveBoxA]
       .filter((r) => r.pts > 0)

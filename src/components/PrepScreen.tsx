@@ -91,7 +91,8 @@ export function PrepScreen({
     setSelected(null);
     setDraftMinutes({});
     setDirtyMinutes({});
-  }, [room.code]);
+    setDraftClosing({});
+  }, [room.code, room.phase]);
 
   const defaultForRoster = (size: number) => {
     switch (size) {
@@ -215,6 +216,13 @@ export function PrepScreen({
   const handleReadyClick = (m: ManagerState) => {
     if (minutesEnabled && dirtyMinutes[m.id] && !m.prepReady) {
       commitMinutes(m, getActiveMinutes(m));
+    }
+    if (draftClosing[m.id] && draftClosing[m.id].length !== 5) {
+      setDraftClosing((prev) => {
+        const next = { ...prev };
+        delete next[m.id];
+        return next;
+      });
     }
     onToggleReady(m.id);
   };
@@ -686,6 +694,9 @@ export function PrepScreen({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#FEF08A] px-4 py-1.5 text-[10px] font-bold uppercase text-[#0E0E0E]">
                     <span>
                       Closing 5 ({curClosing.length}/5): tap <span className="border border-[#0E0E0E] bg-[#0E0E0E] px-1 text-[#FACC15]">CL5</span> to sub crunch-time closers
+                      {curClosing.length < 5 && (
+                        <span className="ml-2 text-[#B91C1C]">• Pick {5 - curClosing.length} more to save</span>
+                      )}
                     </span>
                     {curClosing.some((idx) => idx >= 5) && (
                       <span className="text-[#15803D]">Sub closer active</span>

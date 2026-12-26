@@ -9,7 +9,7 @@ export function hashDateSeed(str: string): number;
 export function mulberry32(seed: number): () => number;
 export function seededShuffle<T>(list: T[], rng: () => number): T[];
 export function getPlayerBaseKey(player: any): string;
-export function buildSalaryCapBoard(poolPreset?: string, perTier?: number): any[];
+export function buildSalaryCapBoard(poolPreset?: string, perTier?: number, options?: { seasonVariantsEnabled?: boolean }): any[];
 export function buildDailySalaryCapBoard(dateKey?: string): any[];
 export function getPoolPlayers(poolPreset?: string, options?: { seasonVariantsEnabled?: boolean }): any[];
 export function getPlayerById(id: string): any | null;

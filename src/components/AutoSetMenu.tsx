@@ -10,6 +10,7 @@ interface AutoSetMenuProps {
 
 export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMenuProps) {
   const [open, setOpen] = useState(false);
+  const [alignLeft, setAlignLeft] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,6 +31,15 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
     };
   }, [open]);
 
+  const handleToggle = () => {
+    if (!open && rootRef.current) {
+      const rect = rootRef.current.getBoundingClientRect();
+      // If right-aligning a 215px menu would overflow the left viewport edge, anchor left-0 instead.
+      setAlignLeft(rect.right < 230);
+    }
+    setOpen((v) => !v);
+  };
+
   const handlePick = (scope: AutoSetScope) => {
     setOpen(false);
     onSelect(scope);
@@ -46,7 +56,7 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={handleToggle}
         title="Auto-set lineup, minutes, or both"
         className={`inline-flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0] ${btnCls}`}
       >
@@ -58,7 +68,7 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-1.5 min-w-[215px] divide-y-2 divide-[#0E0E0E] rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] shadow-[4px_4px_0_#0E0E0E]"
+          className={`absolute ${alignLeft ? 'left-0' : 'right-0'} z-30 mt-1.5 min-w-[215px] divide-y-2 divide-[#0E0E0E] rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] shadow-[4px_4px_0_#0E0E0E]`}
         >
           <button
             type="button"

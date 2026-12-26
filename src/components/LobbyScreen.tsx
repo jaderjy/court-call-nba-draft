@@ -463,6 +463,35 @@ export function LobbyScreen({
                 </div>
               )}
 
+              {/* Exclusive-Pick Snake Salary Cap Toggle */}
+              {s.mode === 'salary-cap' && (
+                <button
+                  disabled={!isHost}
+                  onClick={() => onUpdateSettings({ salaryCapExclusive: !s.salaryCapExclusive })}
+                  className={`flex items-start justify-between gap-3 rounded-none border-2 p-4 text-left transition ${
+                    s.salaryCapExclusive
+                      ? 'border-[#0E0E0E] bg-[#FEF08A]'
+                      : 'border-[#0E0E0E] bg-[#FAF7F0]'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
+                      Exclusive-Pick Snake Draft
+                    </div>
+                    <p className="mt-1 text-[11px] leading-snug text-[#27272A]">
+                      Take turns drafting off the shared board — once picked, nobody else can take that player!
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
+                      s.salaryCapExclusive ? 'bg-[#0E0E0E] text-[#FACC15]' : 'bg-[#E7E0D0] text-[#52525B]'
+                    }`}
+                  >
+                    {s.salaryCapExclusive ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              )}
+
               {/* NEW: Pay to Give Opponent the Player */}
               {isAuctionStyle && (
                 <button

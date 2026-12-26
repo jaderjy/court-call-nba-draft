@@ -10,6 +10,7 @@ import {
   DEEP_CUT_PROMPTS,
   getDeepCutRoundPrompts,
   computePlayerRarity,
+  getRarestValidPlayer,
   evaluateDeepCutAnswer,
   simulateDailyCapSeason,
   buildGauntletBosses,
@@ -32,6 +33,7 @@ import {
   calculateTeamMetrics,
   getPlayerArchetype,
   evaluateTeamSynergy,
+  computeMatchupAdjustments,
   GAMEPLANS,
   resimRemainingSeriesGames,
   simulateShowdown,
@@ -1448,6 +1450,172 @@ assert.equal(lgRows[0].titles, 2);
 assert.equal(lgRows[0].draftsPlayed, 2);
 assert.equal(lgRows[0].bestOvr, 94.0);
 console.log('✓ Suite 17 passed (archetype tags, local naming, trades, gameplans + mid-series re-sim, persistent league standings).');
+
+console.log('=== 18. 1-to-1 Play-by-Play, Matchup Physics, Pool Counter, Bailout, Pause, Exclusive Cap, Rarest Deep Cut & Match Recaps ===');
+// 18a. 1-to-1 Unified Play-by-Play & Box Score exact invariant across 10 games
+const s18Sim = simulateShowdown([
+  { id: 's18A', name: 'Modern5', roster: modernSynergyRoster, gameplan: 'balanced' },
+  { id: 's18B', name: 'Cramped5', roster: crampedRoster, gameplan: 'balanced' },
+], true, 7, { injuriesEnabled: false });
+for (const gm of s18Sim.series.games) {
+  const plays = gm.plays || [];
+  assert(plays.length > 0 && plays.length <= 200, `Expected reasonable play count, got ${plays.length}`);
+  const lastPl = plays[plays.length - 1];
+  assert.equal(lastPl.scoreA, gm.scoreA, `Final play scoreA mismatch: ${lastPl.scoreA} !== ${gm.scoreA}`);
+  assert.equal(lastPl.scoreB, gm.scoreB, `Final play scoreB mismatch: ${lastPl.scoreB} !== ${gm.scoreB}`);
+
+  const accum = (rows, teamId, side) => {
+    const map = new Map(rows.map((r) => [r.playerId, { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0 }]));
+    for (const pl of plays) {
+      if (pl.teamId === teamId && pl.playerId && map.has(pl.playerId)) {
+        const cur = map.get(pl.playerId);
+        if (pl.points > 0) cur.pts += pl.points;
+        cur.fgm += pl.fgDelta || 0;
+        cur.fga += pl.fgaDelta || 0;
+        cur.tpm += pl.tpDelta || 0;
+        cur.tpa += pl.tpaDelta || 0;
+        cur.stl += pl.stlDelta || 0;
+        cur.blk += pl.blkDelta || 0;
+      }
+      if (pl.teamId === teamId && pl.assistPlayerId && map.has(pl.assistPlayerId)) {
+        map.get(pl.assistPlayerId).ast += 1;
+      }
+      for (const d of pl.boxDeltas || []) {
+        if (d.side !== side || !map.has(d.playerId)) continue;
+        const cur = map.get(d.playerId);
+        for (const k of ['reb', 'stl', 'blk', 'ast', 'fga', 'tpa']) {
+          if (d[k]) cur[k] += d[k];
+        }
+      }
+    }
+    for (const r of rows) {
+      const got = map.get(r.playerId);
+      for (const k of ['pts', 'reb', 'ast', 'stl', 'blk', 'fgm', 'fga', 'tpm', 'tpa']) {
+        assert.equal(got[k], r[k], `Game ${gm.game} ${r.name} ${k}: play sum ${got[k]} !== box ${r[k]}`);
+      }
+    }
+  };
+  accum(gm.boxScoreA, 's18A', 'A');
+  accum(gm.boxScoreB, 's18B', 'B');
+}
+console.log('✓ 18a. 1-to-1 Play-by-Play === Box Score exact match across every player & stat column.');
+
+// 18b. Matchup physics edges (dominant C vs OOP small C + rim protector vs cramped paint)
+const s18BigRoster = createEmptyRoster(5, 'strict');
+[byId.get('stephen-curry'), byId.get('klay-thompson'), byId.get('kawhi-leonard'), byId.get('draymond-green'), byId.get('shaquille-oneal')].forEach((p, i) => {
+  s18BigRoster[i].pick = { pickId: `s18big_${i}`, player: p, pricePaid: 4, revealed: true };
+});
+const s18SmallRoster = createEmptyRoster(5, 'strict');
+[byId.get('trae-young'), byId.get('damian-lillard'), byId.get('devin-booker'), byId.get('russell-westbrook'), byId.get('stephen-curry')].forEach((p, i) => {
+  s18SmallRoster[i].pick = { pickId: `s18sm_${i}`, player: p, pricePaid: 4, revealed: true };
+});
+const s18Matchup = computeMatchupAdjustments(
+  { id: 'mb', name: 'Bigs', roster: s18BigRoster },
+  { id: 'ms', name: 'Smalls', roster: s18SmallRoster },
+  true
+);
+assert(s18Matchup.deltaA > 0, `Expected positive matchup edge for dominant C team, got ${JSON.stringify(s18Matchup)}`);
+assert(s18Matchup.matchupEdges.some((e) => e.includes('Paint Mismatch')), `Expected Paint Mismatch note, got ${JSON.stringify(s18Matchup.matchupEdges)}`);
+console.log(`✓ 18b. Matchup physics verified (+${s18Matchup.deltaA}, notes: ${s18Matchup.matchupEdges.join(' | ')}).`);
+
+// 18c. Remaining Pool Counter (spoiler-safe aggregate counts) + Host Pause/Resume + Force-Dump Bailout
+const s18Room = rm.createRoom({
+  hostSocketId: 's18H',
+  hostName: 'Host18',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', poolPreset: 'current', rosterSize: 5, startingBudget: 20, allowForceDump: true, packageDealsEnabled: false },
+});
+rm.joinRoom({ code: s18Room.code, socketId: 's18G', name: 'Guest18' });
+rm.startDraft(s18Room, 's18H');
+const s18Pub = rm.getPublicRoomState(s18Room, 's18H');
+assert(s18Pub.auction.poolSummary && s18Pub.auction.poolSummary.lotsLeft > 0, 'poolSummary must be present on open auction');
+assert(typeof s18Pub.auction.poolSummary.centersLeft === 'number', 'poolSummary must include centersLeft');
+assert.equal(Object.keys(s18Pub.auction.poolSummary).sort().join(','), 'centersLeft,guardsLeft,lotsLeft,starsLeft,wingsLeft', 'poolSummary must never leak player names/ids');
+
+// Non-host cannot pause
+const s18BadPause = rm.togglePauseClock(s18Room, 's18G');
+assert(s18BadPause.error, 'Non-host must not be able to pause clock');
+const s18Pause = rm.togglePauseClock(s18Room, 's18H');
+assert.equal(s18Pause.clockPaused, true);
+assert.equal(rm.getPublicRoomState(s18Room, 's18G').clockPaused, true);
+const s18Resume = rm.togglePauseClock(s18Room, 's18H');
+assert.equal(s18Resume.clockPaused, false);
+
+// Force-Dump Bailout: Host forces $2 onto Guest -> Guest blocks for $1 bailout!
+const s18H = s18Room.managers[0];
+const s18G = s18Room.managers[1];
+const s18ForceRes = rm.forceBid(s18Room, 's18H', s18H.id, s18G.id, 2);
+assert(s18ForceRes.ok, `forceBid failed: ${JSON.stringify(s18ForceRes)}`);
+assert.equal(rm.getPublicRoomState(s18Room, 's18G').auction.forceBailoutCost, 1);
+const bailRes = rm.rejectForceBid(s18Room, 's18G', s18G.id);
+assert(bailRes.ok && bailRes.cost === 1, `rejectForceBid failed: ${JSON.stringify(bailRes)}`);
+assert.equal(s18G.budget, 19, 'Guest budget must drop by $1 bailout fee');
+assert.equal(s18Room.auction.status, 'sold', 'Lot must end immediately as waived');
+rm.clearTimers(s18Room);
+console.log('✓ 18c. Pool Summary, Host Pause/Resume & Force-Dump Bailout ($1/$2) verified.');
+
+// 18d. Exclusive-Pick Salary Cap snake draft
+const s18Cap = rm.createRoom({
+  hostSocketId: 's18CapH',
+  hostName: 'CapHost',
+  playStyle: 'online',
+  initialSettings: { mode: 'salary-cap', rosterSize: 5, startingBudget: 15, salaryCapExclusive: true },
+});
+rm.joinRoom({ code: s18Cap.code, socketId: 's18CapG', name: 'CapGuest' });
+rm.startDraft(s18Cap, 's18CapH');
+assert.equal(s18Cap.salaryCap.exclusive, true);
+assert.equal(s18Cap.salaryCap.turnOrder.length, 10);
+const capP1 = s18Cap.salaryCap.tiers[4].players[0]; // $1 player (always legal)
+const capP2 = s18Cap.salaryCap.tiers[4].players[1];
+const capPick1 = rm.pickExclusiveSalaryCapPlayer(s18Cap, 's18CapH', { managerId: s18Cap.managers[0].id, playerId: capP1.id });
+assert(capPick1.ok);
+const capDup = rm.pickExclusiveSalaryCapPlayer(s18Cap, 's18CapG', { managerId: s18Cap.managers[1].id, playerId: capP1.id });
+assert(capDup.error, 'Exclusive cap must block duplicate player claim');
+const capPick2 = rm.pickExclusiveSalaryCapPlayer(s18Cap, 's18CapG', { managerId: s18Cap.managers[1].id, playerId: capP2.id });
+assert(capPick2.ok);
+// Finish remaining 8 picks cleanly using pickBestExclusiveCapPlayerId
+for (let i = 0; i < 8; i++) {
+  const turn = s18Cap.salaryCap.turnOrder[s18Cap.salaryCap.pickIndex];
+  const turnMgr = s18Cap.managers.find((m) => m.id === turn.managerId);
+  const autoId = rm.pickBestExclusiveCapPlayerId(s18Cap, turnMgr);
+  const sock = turnMgr.socketId;
+  assert(rm.pickExclusiveSalaryCapPlayer(s18Cap, sock, { managerId: turnMgr.id, playerId: autoId }).ok);
+}
+assert.equal(s18Cap.phase, 'prep', 'Exclusive salary cap must finish into prep phase');
+rm.clearTimers(s18Cap);
+console.log('✓ 18d. Exclusive-Pick Salary Cap snake draft verified (no duplicates, clean finish).');
+
+// 18e. Deep Cut 7 Rarest Possible Answer helper
+const s18Rarest = getRarestValidPlayer(DEEP_CUT_PROMPTS[0]);
+assert(s18Rarest.rarestAnswer && s18Rarest.rarestAnswer.name, 'getRarestValidPlayer must return rarestAnswer');
+assert(typeof s18Rarest.rarestAnswer.statSummary === 'string' && s18Rarest.rarestAnswer.statSummary.length > 0);
+assert(s18Rarest.rarestAnswer.multiplier >= 15, `Expected high multiplier rarest answer, got ${s18Rarest.rarestAnswer.multiplier}`);
+console.log(`✓ 18e. Rarest Possible Answer verified (${s18Rarest.rarestAnswer.name}, ${s18Rarest.rarestAnswer.multiplier}x, ${s18Rarest.rarestAnswer.statSummary}).`);
+
+// 18f. Shareable Match Recap persistence + community vote (file fallback)
+const s18Saved = await lgStore.saveMatchRecap({
+  mode: 'open-auction',
+  poolPreset: 'all-time',
+  seriesLength: 7,
+  formatLabel: 'Best of 7',
+  championId: 's18A',
+  championName: 'Modern5',
+  mvp: s18Sim.mvp,
+  teams: [
+    { id: 's18A', name: 'Modern5', budget: 0, metrics: calculateTeamMetrics(modernSynergyRoster, true), roster: [] },
+    { id: 's18B', name: 'Cramped5', budget: 1, metrics: calculateTeamMetrics(crampedRoster, true), roster: [] },
+  ],
+  series: { ...s18Sim.series, games: s18Sim.series.games.map(({ plays, ...rest }) => rest) },
+  standings: s18Sim.standings,
+  awards: [],
+});
+assert(s18Saved && /^M[A-Z0-9]{7}$/.test(s18Saved.id), `Invalid match recap id: ${s18Saved?.id}`);
+const s18Fetched = await lgStore.getMatchRecap(s18Saved.id);
+assert.equal(s18Fetched.payload.championName, 'Modern5');
+const s18Voted = await lgStore.voteMatchRecap(s18Saved.id, 'tester_1', 's18B');
+assert.equal(s18Voted.totalVotes, 1);
+assert.equal(s18Voted.voteCounts.s18B, 1);
+console.log(`✓ 18f. Match Recap save/fetch/vote verified (${s18Saved.id}).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

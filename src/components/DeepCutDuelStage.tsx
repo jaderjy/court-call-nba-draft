@@ -401,16 +401,32 @@ export function DeepCutDuelStage({
             </div>
 
             {dc.lastRoundReveal.bestDeepCut && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3.5 py-2 text-xs">
-                <span className="text-[#52525B]">
-                  Rarer option:{' '}
-                  <strong className="text-[#0E0E0E]">{dc.lastRoundReveal.bestDeepCut.name}</strong>{' '}
-                  ({dc.lastRoundReveal.bestDeepCut.team}, {dc.lastRoundReveal.bestDeepCut.pos}
-                  {dc.lastRoundReveal.bestDeepCut.years ? `, ${dc.lastRoundReveal.bestDeepCut.years}` : ''})
-                </span>
-                <span className="font-mono-num font-semibold text-[#0E0E0E]">
-                  {dc.lastRoundReveal.bestDeepCut.points} pts ({dc.lastRoundReveal.bestDeepCut.multiplier}x)
-                </span>
+              <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+                      Rarest Possible Answer
+                    </div>
+                    <div className="font-display text-base uppercase text-[#0E0E0E]">
+                      {dc.lastRoundReveal.bestDeepCut.name}{' '}
+                      <span className="font-sans text-[11px] font-semibold normal-case text-[#27272A]">
+                        ({dc.lastRoundReveal.bestDeepCut.team}, {dc.lastRoundReveal.bestDeepCut.pos}
+                        {dc.lastRoundReveal.bestDeepCut.years ? `, ${dc.lastRoundReveal.bestDeepCut.years}` : ''})
+                      </span>
+                    </div>
+                    {dc.lastRoundReveal.bestDeepCut.statSummary && (
+                      <div className="font-mono-num text-[10px] text-[#27272A]">
+                        {dc.lastRoundReveal.bestDeepCut.statSummary}
+                      </div>
+                    )}
+                  </div>
+                  <div className="border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-1 text-right font-mono-num text-[#FACC15]">
+                    <div className="text-xs font-bold">{dc.lastRoundReveal.bestDeepCut.multiplier}x</div>
+                    <div className="text-[9px] text-[#F2EDE2]">
+                      {dc.lastRoundReveal.bestDeepCut.points} pts • ~{dc.lastRoundReveal.bestDeepCut.pickPct}%
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -481,10 +497,18 @@ export function DeepCutDuelStage({
               </div>
               {Array.from({ length: dc.totalRounds }).map((_, rIdx) => {
                 const title = dc.standings[0]?.history?.[rIdx]?.promptTitle || `Prompt ${rIdx + 1}`;
+                const rarest = dc.roundRarestAnswers?.[rIdx] || null;
                 return (
                   <div key={rIdx} className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
-                    <div className="mb-1.5 text-xs font-semibold text-[#27272A]">
-                      {rIdx + 1}. {title}
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#27272A]">
+                        {rIdx + 1}. {title}
+                      </span>
+                      {rarest && (
+                        <span className="font-mono-num text-[10px] font-bold text-[#52525B]">
+                          Rarest: <span className="text-[#0E0E0E]">{rarest.name}</span> ({rarest.multiplier}x)
+                        </span>
+                      )}
                     </div>
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {dc.standings.map((st) => {

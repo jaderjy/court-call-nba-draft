@@ -207,6 +207,15 @@ export class LeaderboardStore {
         );
       `);
 
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS match_recaps (
+          id TEXT PRIMARY KEY,
+          payload JSONB NOT NULL,
+          votes JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at BIGINT NOT NULL
+        );
+      `);
+
       this.pool = pool;
       this.storageMode = 'postgres';
       console.log('LeaderboardStore connected to Postgres.');
@@ -567,5 +576,247 @@ export class LeaderboardStore {
     }
     this._save();
     return this.getLeagueStandings(code);
+  }
+
+  _makeMatchId() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let id = 'M';
+    for (let i = 0; i < 7; i++) {
+      id += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return id;
+  }
+
+  _sanitizeRecapPayload(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const teams = Array.isArray(raw.teams)
+      ? raw.teams.slice(0, 6).map((t) => ({
+          id: String(t?.id || '').slice(0, 40),
+          name: sanitizeName(t?.name),
+          budget: Math.max(0, Math.min(200, Math.round(Number(t?.budget) || 0))),
+          metrics: t?.metrics && typeof t.metrics === 'object'
+            ? {
+                teamOvr: Number(t.metrics.teamOvr || 0),
+                offense: Number(t.metrics.offense || 0),
+                defense: Number(t.metrics.defense || 0),
+                playmaking: Number(t.metrics.playmaking || 0),
+                rebounding: Number(t.metrics.rebounding || 0),
+                clutch: Number(t.metrics.clutch || 0),
+                chemistry: Number(t.metrics.chemistry || 0),
+                synergy: t.metrics.synergy
+                  ? {
+                      bonus: Number(t.metrics.synergy.bonus || 0),
+                      label: String(t.metrics.synergy.label || '').slice(0, 24),
+                      badges: Array.isArray(t.metrics.synergy.badges)
+                        ? t.metrics.synergy.badges.slice(0, 6).map((b) => ({
+                            label: String(b?.label || '').slice(0, 32),
+                            tone: b?.tone === 'rose' ? 'rose' : 'emerald',
+                            delta: Number(b?.delta || 0),
+                          }))
+                        : [],
+                    }
+                  : undefined,
+              }
+            : null,
+          roster: Array.isArray(t?.roster)
+            ? t.roster.slice(0, 10).map((s) => ({
+                slotType: String(s?.slotType || '').slice(0, 6),
+                isBench: Boolean(s?.isBench),
+                pricePaid: Math.max(0, Math.round(Number(s?.pricePaid) || 0)),
+                playerName: String(s?.playerName || '').slice(0, 40),
+                nbaId: s?.nbaId ? Number(s.nbaId) : null,
+                teamColor: String(s?.teamColor || '#0E0E0E').slice(0, 16),
+                jersey: String(s?.jersey || '0').slice(0, 4),
+                ovr: s?.ovr !== undefined && s?.ovr !== null ? Number(s.ovr) : null,
+                archetype: s?.archetype ? String(s.archetype).slice(0, 24) : null,
+              }))
+            : [],
+        }))
+      : [];
+
+    if (teams.length < 2) return null;
+
+    const sanitizeGame = (g) => ({
+      game: Number(g?.game || 1),
+      scoreA: Math.round(Number(g?.scoreA || 0)),
+      scoreB: Math.round(Number(g?.scoreB || 0)),
+      winnerId: String(g?.winnerId || '').slice(0, 40),
+      overtime: Boolean(g?.overtime),
+      note: String(g?.note || '').slice(0, 120),
+      matchupEdges: Array.isArray(g?.matchupEdges)
+        ? g.matchupEdges.slice(0, 4).map((e) => String(e || '').slice(0, 100))
+        : [],
+      gameMvp: g?.gameMvp
+        ? {
+            name: String(g.gameMvp.name || '').slice(0, 40),
+            teamName: String(g.gameMvp.teamName || '').slice(0, 24),
+            pts: Number(g.gameMvp.pts || 0),
+            reb: Number(g.gameMvp.reb || 0),
+            ast: Number(g.gameMvp.ast || 0),
+          }
+        : null,
+      boxScoreA: Array.isArray(g?.boxScoreA) ? g.boxScoreA.slice(0, 10) : [],
+      boxScoreB: Array.isArray(g?.boxScoreB) ? g.boxScoreB.slice(0, 10) : [],
+    });
+
+    const series = raw.series && typeof raw.series === 'object'
+      ? {
+          bestOf: Number(raw.series.bestOf || 7),
+          formatLabel: String(raw.series.formatLabel || 'Best of 7').slice(0, 32),
+          teamA: {
+            id: String(raw.series.teamA?.id || '').slice(0, 40),
+            name: sanitizeName(raw.series.teamA?.name),
+            ovr: Number(raw.series.teamA?.ovr || 0),
+          },
+          teamB: {
+            id: String(raw.series.teamB?.id || '').slice(0, 40),
+            name: sanitizeName(raw.series.teamB?.name),
+            ovr: Number(raw.series.teamB?.ovr || 0),
+          },
+          winsA: Number(raw.series.winsA || 0),
+          winsB: Number(raw.series.winsB || 0),
+          winnerId: String(raw.series.winnerId || '').slice(0, 40),
+          winnerName: sanitizeName(raw.series.winnerName),
+          loserName: sanitizeName(raw.series.loserName),
+          seriesScore: String(raw.series.seriesScore || '').slice(0, 16),
+          matchupEdges: Array.isArray(raw.series.matchupEdges)
+            ? raw.series.matchupEdges.slice(0, 4).map((e) => String(e || '').slice(0, 100))
+            : [],
+          games: Array.isArray(raw.series.games) ? raw.series.games.slice(0, 7).map(sanitizeGame) : [],
+        }
+      : null;
+
+    if (!series) return null;
+
+    return {
+      mode: String(raw.mode || 'open-auction').slice(0, 32),
+      poolPreset: String(raw.poolPreset || 'all-time').slice(0, 32),
+      seriesLength: Number(raw.seriesLength || 7),
+      formatLabel: String(raw.formatLabel || series.formatLabel).slice(0, 32),
+      championId: String(raw.championId || series.winnerId).slice(0, 40),
+      championName: sanitizeName(raw.championName || series.winnerName),
+      mvp: raw.mvp
+        ? {
+            name: String(raw.mvp.name || '').slice(0, 40),
+            nbaId: raw.mvp.nbaId ? Number(raw.mvp.nbaId) : null,
+            teamColor: String(raw.mvp.teamColor || '#0E0E0E').slice(0, 16),
+            jersey: String(raw.mvp.jersey || '0').slice(0, 4),
+            statLine: String(raw.mvp.statLine || '').slice(0, 64),
+          }
+        : null,
+      teams,
+      series,
+      standings: Array.isArray(raw.standings) ? raw.standings.slice(0, 6) : [],
+      awards: Array.isArray(raw.awards)
+        ? raw.awards.slice(0, 6).map((a) => ({
+            id: String(a?.id || '').slice(0, 24),
+            title: String(a?.title || '').slice(0, 40),
+            managerName: sanitizeName(a?.managerName),
+            playerName: String(a?.playerName || '').slice(0, 40),
+            detail: String(a?.detail || '').slice(0, 64),
+          }))
+        : [],
+    };
+  }
+
+  _tallyVotes(votesObj = {}) {
+    const counts = {};
+    for (const target of Object.values(votesObj || {})) {
+      const k = String(target || '');
+      if (!k) continue;
+      counts[k] = (counts[k] || 0) + 1;
+    }
+    return { voteCounts: counts, totalVotes: Object.keys(votesObj || {}).length };
+  }
+
+  async saveMatchRecap(rawPayload) {
+    const payload = this._sanitizeRecapPayload(rawPayload);
+    if (!payload) return null;
+    const id = this._makeMatchId();
+    const createdAt = Date.now();
+    const votes = {};
+
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO match_recaps (id, payload, votes, created_at)
+         VALUES ($1, $2::jsonb, $3::jsonb, $4)`,
+        [id, JSON.stringify(payload), JSON.stringify(votes), createdAt]
+      );
+      return { id, payload, createdAt, ...this._tallyVotes(votes) };
+    }
+
+    if (!this.data.__matchRecaps || typeof this.data.__matchRecaps !== 'object') {
+      this.data.__matchRecaps = {};
+    }
+    this.data.__matchRecaps[id] = { id, payload, votes, createdAt };
+    const keys = Object.keys(this.data.__matchRecaps);
+    if (keys.length > 200) {
+      keys
+        .sort((a, b) => (this.data.__matchRecaps[a].createdAt || 0) - (this.data.__matchRecaps[b].createdAt || 0))
+        .slice(0, keys.length - 200)
+        .forEach((oldKey) => delete this.data.__matchRecaps[oldKey]);
+    }
+    this._save();
+    return { id, payload, createdAt, ...this._tallyVotes(votes) };
+  }
+
+  async getMatchRecap(rawId) {
+    const id = String(rawId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    if (!id) return null;
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT id, payload, votes, created_at FROM match_recaps WHERE id = $1`,
+        [id]
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      const votes = row.votes && typeof row.votes === 'object' ? row.votes : {};
+      return {
+        id: row.id,
+        payload: row.payload,
+        createdAt: Number(row.created_at || 0),
+        ...this._tallyVotes(votes),
+      };
+    }
+
+    const row = this.data.__matchRecaps?.[id];
+    if (!row) return null;
+    return {
+      id: row.id,
+      payload: row.payload,
+      createdAt: Number(row.createdAt || 0),
+      ...this._tallyVotes(row.votes || {}),
+    };
+  }
+
+  async voteMatchRecap(rawId, rawClientId, rawManagerId) {
+    const id = String(rawId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    const clientId = sanitizeClientId(rawClientId);
+    const managerId = String(rawManagerId || '').slice(0, 40);
+    if (!id || !managerId) return { error: 'Invalid vote.' };
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT payload, votes FROM match_recaps WHERE id = $1`,
+        [id]
+      );
+      const row = res.rows[0];
+      if (!row) return { error: 'Match recap not found.' };
+      const validTeam = Array.isArray(row.payload?.teams) && row.payload.teams.some((t) => t.id === managerId);
+      if (!validTeam) return { error: 'Invalid team.' };
+      const votes = { ...(row.votes && typeof row.votes === 'object' ? row.votes : {}), [clientId]: managerId };
+      await this.pool.query(`UPDATE match_recaps SET votes = $2::jsonb WHERE id = $1`, [id, JSON.stringify(votes)]);
+      return { ...this._tallyVotes(votes), myVote: managerId };
+    }
+
+    const row = this.data.__matchRecaps?.[id];
+    if (!row) return { error: 'Match recap not found.' };
+    const validTeam = Array.isArray(row.payload?.teams) && row.payload.teams.some((t) => t.id === managerId);
+    if (!validTeam) return { error: 'Invalid team.' };
+    if (!row.votes || typeof row.votes !== 'object') row.votes = {};
+    row.votes[clientId] = managerId;
+    this._save();
+    return { ...this._tallyVotes(row.votes), myVote: managerId };
   }
 }

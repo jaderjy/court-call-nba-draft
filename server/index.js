@@ -176,6 +176,53 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
   }
 });
 
+app.post('/api/match', express.json({ limit: '128kb' }), async (req, res) => {
+  try {
+    if (!checkLeaderboardRateLimit(req.ip)) {
+      return res.status(429).json({ ok: false, error: 'Too many requests. Please wait a bit.' });
+    }
+    const saved = await leaderboardStore.saveMatchRecap(req.body);
+    if (!saved) {
+      return res.status(400).json({ ok: false, error: 'Invalid match recap payload.' });
+    }
+    res.json({ ok: true, id: saved.id });
+  } catch (err) {
+    console.error('POST /api/match error:', err?.message || err);
+    res.status(500).json({ ok: false, error: 'Failed to save match recap.' });
+  }
+});
+
+app.get('/api/match/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    if (!id) return res.status(400).json({ ok: false, error: 'Invalid match id.' });
+    const recap = await leaderboardStore.getMatchRecap(id);
+    if (!recap) return res.status(404).json({ ok: false, error: 'Match recap not found.' });
+    res.json({ ok: true, recap });
+  } catch (err) {
+    console.error('GET /api/match error:', err?.message || err);
+    res.status(500).json({ ok: false, error: 'Failed to load match recap.' });
+  }
+});
+
+app.post('/api/match/:id/vote', async (req, res) => {
+  try {
+    if (!checkLeaderboardRateLimit(req.ip)) {
+      return res.status(429).json({ ok: false, error: 'Too many votes. Please wait a bit.' });
+    }
+    const result = await leaderboardStore.voteMatchRecap(
+      req.params.id,
+      req.body?.clientId,
+      req.body?.managerId
+    );
+    if (result.error) return res.status(400).json({ ok: false, error: result.error });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('POST /api/match/vote error:', err?.message || err);
+    res.status(500).json({ ok: false, error: 'Failed to record vote.' });
+  }
+});
+
 // Serve production Vite build when available
 if (fs.existsSync(DIST)) {
   app.use(express.static(DIST));
@@ -320,6 +367,22 @@ io.on('connection', (socket) => {
     const res = roomManager.forceBid(room, socket.id, managerId, targetManagerId, amount);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
+  });
+
+  socket.on('auction:rejectForce', ({ managerId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.rejectForceBid(room, socket.id, managerId);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, { cost: res.cost });
+  });
+
+  socket.on('room:togglePause', (_payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.togglePauseClock(room, socket.id);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, { clockPaused: res.clockPaused });
   });
 
   socket.on('auction:pass', ({ managerId } = {}, cb) => {
@@ -487,6 +550,14 @@ io.on('connection', (socket) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
     const res = roomManager.submitSalaryCapSquad(room, socket.id, payload);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb);
+  });
+
+  socket.on('cap:pickExclusive', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.pickExclusiveSalaryCapPlayer(room, socket.id, payload);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });

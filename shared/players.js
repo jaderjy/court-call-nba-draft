@@ -3625,7 +3625,7 @@ export function getPoolPlayers(poolPreset = 'all-time') {
 
 const POS_ORDER = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-function buildPositionBalancedCapBoard(sourcePool, shuffleFn, allowGlobalFallback = true) {
+function buildPositionBalancedCapBoard(sourcePool, shuffleFn, allowGlobalFallback = true, perTier = 5) {
   const used = new Set();
   const sortedSource = [...sourcePool].sort((a, b) => b.ovr - a.ovr);
   const sortedAll = allowGlobalFallback ? [...PLAYERS].sort((a, b) => b.ovr - a.ovr) : sortedSource;
@@ -3638,10 +3638,12 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn, allowGlobalFallbac
   };
   const targetOvr = { 5: 95, 4: 89, 3: 85, 2: 81, 1: 76 };
 
+  const count = Math.max(5, Math.min(12, Math.round(Number(perTier) || 5)));
   const tiers = [];
   for (const cost of [5, 4, 3, 2, 1]) {
     const rowPlayers = [];
-    for (const pos of POS_ORDER) {
+    for (let i = 0; i < count; i++) {
+      const pos = POS_ORDER[i % POS_ORDER.length];
       const inRangePrimary = shuffleFn(
         sourcePool.filter((p) => !used.has(p.id) && p.primaryPos === pos && ranges[cost](p))
       );
@@ -3700,10 +3702,10 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn, allowGlobalFallbac
   return tiers;
 }
 
-// Build a position-balanced 5x5 ($5/$4/$3/$2/$1 × PG/SG/SF/PF/C) Salary Cap Builder board.
-export function buildSalaryCapBoard(poolPreset = 'all-time') {
+// Build a position-balanced 5xN ($5/$4/$3/$2/$1 × PG/SG/SF/PF/C...) Salary Cap Builder board.
+export function buildSalaryCapBoard(poolPreset = 'all-time', perTier = 5) {
   const pool = getPoolPlayers(poolPreset);
-  return buildPositionBalancedCapBoard(pool, shuffle, poolPreset !== 'current');
+  return buildPositionBalancedCapBoard(pool, shuffle, poolPreset !== 'current', perTier);
 }
 
 export function hashDateSeed(str) {

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
+  Check,
   Crown,
   Download,
   FastForward,
@@ -7,6 +8,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Share2,
   SkipForward,
   ThumbsUp,
   Trophy,
@@ -80,6 +82,105 @@ export function ShowdownScreen({
   const [gameEndedPause, setGameEndedPause] = useState(false);
   const [seriesFinished, setSeriesFinished] = useState(false);
   const [feedTab, setFeedTab] = useState<'pbp' | 'box'>('pbp');
+  const [sharing, setSharing] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  // Desktop keyboard shortcuts: Space (Play/Pause), 1/2/4/8 (Speed)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if (e.code === 'Space' && !seriesFinished && !gameEndedPause) {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      } else if (e.key === '1') setSpeed(1);
+      else if (e.key === '2') setSpeed(2);
+      else if (e.key === '4') setSpeed(4);
+      else if (e.key === '8') setSpeed(8);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [seriesFinished, gameEndedPause]);
+
+  const handleShareRecap = async () => {
+    if (!sim || sharing) return;
+    setSharing(true);
+    try {
+      const stripGame = (g: any) => ({
+        game: g.game,
+        scoreA: g.scoreA,
+        scoreB: g.scoreB,
+        winnerId: g.winnerId,
+        overtime: g.overtime,
+        note: g.note,
+        matchupEdges: g.matchupEdges || [],
+        gameMvp: g.gameMvp || null,
+        boxScoreA: g.boxScoreA || [],
+        boxScoreB: g.boxScoreB || [],
+      });
+      const payload = {
+        mode: room.settings.mode,
+        poolPreset: room.settings.poolPreset,
+        seriesLength: sim.seriesLength,
+        formatLabel: sim.formatLabel,
+        championId: sim.championId,
+        championName: sim.championName,
+        mvp: sim.mvp,
+        teams: drafters.map((m) => ({
+          id: m.id,
+          name: m.name,
+          budget: m.budget,
+          metrics: m.metrics,
+          roster: m.roster
+            .filter((s) => s.pick?.player)
+            .map((s) => ({
+              slotType: s.slotType,
+              isBench: s.isBench,
+              pricePaid: s.pick!.pricePaid,
+              playerName: s.pick!.player.name || '',
+              nbaId: s.pick!.player.nbaId ?? null,
+              teamColor: s.pick!.player.teamColor || '#0E0E0E',
+              jersey: s.pick!.player.jersey || '0',
+              ovr: showRatings ? s.pick!.player.ovr ?? null : null,
+              archetype: s.pick!.player.archetype || null,
+            })),
+        })),
+        series: {
+          bestOf: sim.series.bestOf,
+          formatLabel: sim.series.formatLabel,
+          teamA: sim.series.teamA,
+          teamB: sim.series.teamB,
+          winsA: sim.series.winsA,
+          winsB: sim.series.winsB,
+          winnerId: sim.series.winnerId,
+          winnerName: sim.series.winnerName,
+          loserName: sim.series.loserName,
+          seriesScore: sim.series.seriesScore,
+          matchupEdges: sim.series.matchupEdges || [],
+          games: (sim.series.games || []).map(stripGame),
+        },
+        standings: sim.standings,
+        awards: room.awards,
+      };
+      const res = await fetch('/api/match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.id) {
+        const url = `${window.location.origin}/match/${data.id}`;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2600);
+      }
+    } finally {
+      setSharing(false);
+    }
+  };
 
   // Reset to live play-by-play whenever a new simulation runs
   useEffect(() => {
@@ -287,14 +388,24 @@ export function ShowdownScreen({
     [plays, playIdx, seriesFinished]
   );
 
-  // Spoiler-free live Quarter-by-Quarter Box, Scoring Run & Top Scorers
+  // Spoiler-free live Quarter-by-Quarter Box, Scoring Run & 1-to-1 Unified Live Box Score
   const liveBroadcast = useMemo(() => {
     const qLabels = activeGame?.overtime ? ['Q1', 'Q2', 'Q3', 'Q4', 'OT'] : ['Q1', 'Q2', 'Q3', 'Q4'];
     const qA: Record<string, number> = { Q1: 0, Q2: 0, Q3: 0, Q4: 0, OT: 0 };
     const qB: Record<string, number> = { Q1: 0, Q2: 0, Q3: 0, Q4: 0, OT: 0 };
-    const ptsA = new Map<string, number>();
-    const ptsB = new Map<string, number>();
 
+    const makeZeroMap = (rows: BoxScoreRow[] = []) => {
+      const m = new Map<string, BoxScoreRow>();
+      for (const r of rows) {
+        m.set(r.playerId, { ...r, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0 });
+      }
+      return m;
+    };
+
+    const liveMapA = makeZeroMap(activeGame?.boxScoreA || []);
+    const liveMapB = makeZeroMap(activeGame?.boxScoreB || []);
+
+    const isDone = seriesFinished || gameEndedPause;
     let pA = 0;
     let pB = 0;
     let runTeam: 'A' | 'B' | null = null;
@@ -307,21 +418,67 @@ export function ShowdownScreen({
       pB = pl.scoreB;
       if (dA > 0) {
         qA[pl.quarter] = (qA[pl.quarter] || 0) + dA;
-        if (pl.playerName) ptsA.set(pl.playerName, (ptsA.get(pl.playerName) || 0) + dA);
         if (runTeam === 'A') runPts += dA;
         else { runTeam = 'A'; runPts = dA; }
       } else if (dB > 0) {
         qB[pl.quarter] = (qB[pl.quarter] || 0) + dB;
-        if (pl.playerName) ptsB.set(pl.playerName, (ptsB.get(pl.playerName) || 0) + dB);
         if (runTeam === 'B') runPts += dB;
         else { runTeam = 'B'; runPts = dB; }
       }
+
+      if (!isDone) {
+        const isTeamA = pl.teamId === activeTeamA.id;
+        const ownMap = isTeamA ? liveMapA : liveMapB;
+        const row = pl.playerId ? ownMap.get(pl.playerId) : undefined;
+        if (row) {
+          if (pl.points > 0) row.pts += pl.points;
+          if (pl.fgDelta) row.fgm += pl.fgDelta;
+          if (pl.fgaDelta) row.fga += pl.fgaDelta;
+          if (pl.tpDelta) row.tpm += pl.tpDelta;
+          if (pl.tpaDelta) row.tpa += pl.tpaDelta;
+          if (pl.stlDelta) row.stl += pl.stlDelta;
+          if (pl.blkDelta) row.blk += pl.blkDelta;
+        }
+        if (pl.assistPlayerId) {
+          const passer = ownMap.get(pl.assistPlayerId);
+          if (passer) passer.ast += 1;
+        }
+        if (Array.isArray(pl.boxDeltas)) {
+          for (const d of pl.boxDeltas) {
+            const targetMap = d.side === 'A' ? liveMapA : liveMapB;
+            const tr = targetMap.get(d.playerId);
+            if (!tr) continue;
+            if (d.reb) tr.reb += d.reb;
+            if (d.stl) tr.stl += d.stl;
+            if (d.blk) tr.blk += d.blk;
+            if (d.ast) tr.ast += d.ast;
+            if (d.fga) tr.fga += d.fga;
+            if (d.tpa) tr.tpa += d.tpa;
+          }
+        }
+      }
     }
 
-    const topA = Array.from(ptsA.entries()).sort((a, b) => b[1] - a[1]).slice(0, 2);
-    const topB = Array.from(ptsB.entries()).sort((a, b) => b[1] - a[1]).slice(0, 2);
-    return { qLabels, qA, qB, runTeam, runPts, topA, topB };
-  }, [revealedPlays, activeGame?.overtime]);
+    const liveBoxA: BoxScoreRow[] = isDone
+      ? activeGame?.boxScoreA || []
+      : Array.from(liveMapA.values());
+    const liveBoxB: BoxScoreRow[] = isDone
+      ? activeGame?.boxScoreB || []
+      : Array.from(liveMapB.values());
+
+    const topA = [...liveBoxA]
+      .filter((r) => r.pts > 0)
+      .sort((a, b) => b.pts - a.pts || b.ast - a.ast)
+      .slice(0, 2)
+      .map((r): [string, number] => [r.name, r.pts]);
+    const topB = [...liveBoxB]
+      .filter((r) => r.pts > 0)
+      .sort((a, b) => b.pts - a.pts || b.ast - a.ast)
+      .slice(0, 2)
+      .map((r): [string, number] => [r.name, r.pts]);
+
+    return { qLabels, qA, qB, runTeam, runPts, topA, topB, liveBoxA, liveBoxB };
+  }, [revealedPlays, activeGame, activeTeamA.id, seriesFinished, gameEndedPause]);
   const displayScoreA = seriesFinished
     ? games[games.length - 1]?.scoreA ?? 0
     : currentPlay?.scoreA ?? 0;
@@ -458,6 +615,16 @@ export function ShowdownScreen({
                     title="Download shareable PNG matchup card"
                   >
                     <Download className="h-3.5 w-3.5" /> PNG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sharing}
+                    onClick={handleShareRecap}
+                    className="flex items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E] transition hover:bg-[#FACC15] disabled:opacity-50"
+                    title="Save and copy shareable match recap URL"
+                  >
+                    {shareCopied ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Share2 className="h-3.5 w-3.5" />}
+                    {shareCopied ? 'Copied!' : sharing ? 'Saving...' : 'Share Link'}
                   </button>
                   {room.isHost && (
                     <>
@@ -610,6 +777,27 @@ export function ShowdownScreen({
                     {sim.seriesLength === 1 ? 'Skip To Final' : 'Skip to End of Finals'}
                   </button>
                 )}
+                <span className="hidden font-mono-num text-[10px] font-bold uppercase text-[#71717A] sm:inline">
+                  Space: Play • 1/2/4/8: Speed
+                </span>
+              </div>
+            )}
+
+            {/* Matchup Breakdown Notes */}
+            {((activeGame.matchupEdges && activeGame.matchupEdges.length > 0) ||
+              (stage === 'finals' && sim.series.matchupEdges && sim.series.matchupEdges.length > 0)) && (
+              <div className="mt-3 flex flex-wrap gap-1.5 border-t-2 border-[#0E0E0E] pt-2.5">
+                {((activeGame.matchupEdges && activeGame.matchupEdges.length > 0)
+                  ? activeGame.matchupEdges
+                  : sim.series.matchupEdges || []
+                ).map((edge, idx) => (
+                  <span
+                    key={idx}
+                    className="border-2 border-[#0E0E0E] bg-[#FEF08A] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]"
+                  >
+                    {edge}
+                  </span>
+                ))}
               </div>
             )}
 
@@ -813,7 +1001,12 @@ export function ShowdownScreen({
                       {p.type === 'injury' && (
                         <HeartPulse className="mr-1 inline h-3.5 w-3.5 text-[#DC2626]" />
                       )}
-                      {p.type !== 'injury' && (
+                      {p.type === 'foul' && (
+                        <span className="mr-1.5 inline-block border-2 border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#0E0E0E]">
+                          FOUL
+                        </span>
+                      )}
+                      {p.type !== 'injury' && p.type !== 'foul' && (
                         <span
                           className={`mr-1.5 inline-block border-2 border-[#0E0E0E] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase ${
                             p.points === 3
@@ -838,78 +1031,71 @@ export function ShowdownScreen({
               </div>
             )}
 
-            {/* Full Player Box Scores */}
+            {/* Live Unlocked Full Player Box Scores (1-to-1 synced with Play-by-Play!) */}
             {feedTab === 'box' && activeGame && (
-              !seriesFinished && !gameEndedPause ? (
-                <div className="mt-3 flex flex-col items-center justify-center gap-2.5 rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FAF7F0] px-4 py-6 text-center">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-                    Box score unlocks when Game {activeGame.game} finishes
-                  </div>
-                  <button
-                    onClick={handleJumpGame}
-                    className="flex items-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FACC15] px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E] hover:bg-[#FDE047]"
-                  >
-                    <SkipForward className="h-3.5 w-3.5" /> Jump Through Game
-                  </button>
-                </div>
-              ) : (
-                <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                  {([
-                    { id: activeTeamA.id, name: activeTeamA.name, rows: activeGame.boxScoreA || [] },
-                    { id: activeTeamB.id, name: activeTeamB.name, rows: activeGame.boxScoreB || [] },
-                  ] as { id: string; name: string; rows: BoxScoreRow[] }[]).map((tbl) => (
-                    <div key={tbl.id} className="overflow-x-auto rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2.5">
-                      <div className="mb-1.5 font-display text-sm font-bold uppercase text-[#0E0E0E]">
+              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                {([
+                  { id: activeTeamA.id, name: activeTeamA.name, rows: liveBroadcast.liveBoxA },
+                  { id: activeTeamB.id, name: activeTeamB.name, rows: liveBroadcast.liveBoxB },
+                ] as { id: string; name: string; rows: BoxScoreRow[] }[]).map((tbl) => (
+                  <div key={tbl.id} className="overflow-x-auto rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2.5">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="font-display text-sm font-bold uppercase text-[#0E0E0E]">
                         {tbl.name} — {stage === 'regular' ? `Matchup ${gameIdx + 1}` : `Game ${activeGame.game}`} Box Score
-                      </div>
-                      <table className="w-full text-left text-[11px]">
-                        <thead>
-                          <tr className="border-b border-[#0E0E0E] text-[9px] uppercase text-[#52525B]">
-                            <th className="py-1 pr-2">Player</th>
-                            <th className="px-1 text-right">MIN</th>
-                            <th className="px-1 text-right">PTS</th>
-                            <th className="px-1 text-right">REB</th>
-                            <th className="px-1 text-right">AST</th>
-                            <th className="px-1 text-right">STL</th>
-                            <th className="px-1 text-right">BLK</th>
-                            <th className="pl-1 text-right">FG</th>
-                            <th className="pl-1 text-right">3PT</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {tbl.rows.map((r) => (
-                            <tr key={r.playerId} className="border-b border-[#0E0E0E] last:border-0">
-                              <td className="py-1 pr-2 font-semibold text-[#0E0E0E]">
-                                <span className="truncate">{r.name}</span>
-                                {r.isBench && <span className="ml-1 text-[9px] text-[#52525B]">(BN)</span>}
-                                {r.injured && (
-                                  <span
-                                    className="ml-1.5 inline-flex items-center rounded bg-[#FEE2E2] px-1 py-0.5 text-[8px] font-extrabold uppercase text-[#B91C1C]"
-                                    title={r.injuryNote || 'Injured'}
-                                  >
-                                    INJ
-                                  </span>
-                                )}
-                                {r.injured && r.injuryNote && (
-                                  <div className="text-[9px] font-normal text-[#B91C1C]">{r.injuryNote}</div>
-                                )}
-                              </td>
-                              <td className="px-1 text-right font-mono-num text-[#52525B]">{r.min ?? '—'}</td>
-                              <td className="px-1 text-right font-mono-num font-extrabold text-[#0E0E0E]">{r.pts}</td>
-                              <td className="px-1 text-right font-mono-num text-[#27272A]">{r.reb}</td>
-                              <td className="px-1 text-right font-mono-num text-[#27272A]">{r.ast}</td>
-                              <td className="px-1 text-right font-mono-num text-[#52525B]">{r.stl}</td>
-                              <td className="px-1 text-right font-mono-num text-[#52525B]">{r.blk}</td>
-                              <td className="pl-1 text-right font-mono-num text-[#52525B]">{r.fgm}/{r.fga}</td>
-                              <td className="pl-1 text-right font-mono-num text-[#52525B]">{r.tpm}/{r.tpa}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      </span>
+                      {!seriesFinished && !gameEndedPause && (
+                        <span className="border border-[#0E0E0E] bg-[#FEE2E2] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#B91C1C]">
+                          Live
+                        </span>
+                      )}
                     </div>
-                  ))}
-                </div>
-              )
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-[#0E0E0E] text-[9px] uppercase text-[#52525B]">
+                          <th className="py-1 pr-2">Player</th>
+                          <th className="px-1 text-right">MIN</th>
+                          <th className="px-1 text-right">PTS</th>
+                          <th className="px-1 text-right">REB</th>
+                          <th className="px-1 text-right">AST</th>
+                          <th className="px-1 text-right">STL</th>
+                          <th className="px-1 text-right">BLK</th>
+                          <th className="pl-1 text-right">FG</th>
+                          <th className="pl-1 text-right">3PT</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tbl.rows.map((r) => (
+                          <tr key={r.playerId} className="border-b border-[#0E0E0E]/20 last:border-0">
+                            <td className="py-1 pr-2 font-semibold text-[#0E0E0E]">
+                              <span className="truncate">{r.name}</span>
+                              {r.isBench && <span className="ml-1 text-[9px] text-[#52525B]">(BN)</span>}
+                              {r.injured && (seriesFinished || gameEndedPause) && (
+                                <span
+                                  className="ml-1.5 inline-flex items-center rounded bg-[#FEE2E2] px-1 py-0.5 text-[8px] font-extrabold uppercase text-[#B91C1C]"
+                                  title={r.injuryNote || 'Injured'}
+                                >
+                                  INJ
+                                </span>
+                              )}
+                              {r.injured && (seriesFinished || gameEndedPause) && r.injuryNote && (
+                                <div className="text-[9px] font-normal text-[#B91C1C]">{r.injuryNote}</div>
+                              )}
+                            </td>
+                            <td className="px-1 text-right font-mono-num text-[#52525B]">{r.min ?? '—'}</td>
+                            <td className="px-1 text-right font-mono-num font-extrabold text-[#0E0E0E]">{r.pts}</td>
+                            <td className="px-1 text-right font-mono-num text-[#27272A]">{r.reb}</td>
+                            <td className="px-1 text-right font-mono-num text-[#27272A]">{r.ast}</td>
+                            <td className="px-1 text-right font-mono-num text-[#52525B]">{r.stl}</td>
+                            <td className="px-1 text-right font-mono-num text-[#52525B]">{r.blk}</td>
+                            <td className="pl-1 text-right font-mono-num text-[#52525B]">{r.fgm}/{r.fga}</td>
+                            <td className="pl-1 text-right font-mono-num text-[#52525B]">{r.tpm}/{r.tpa}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 

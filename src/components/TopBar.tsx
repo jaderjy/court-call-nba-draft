@@ -6,6 +6,8 @@ import {
   EyeOff,
   Home,
   LayoutGrid,
+  Pause,
+  Play,
   Shirt,
   User,
   Users,
@@ -21,6 +23,7 @@ interface TopBarProps {
   onToggleMute: () => void;
   onLeave: () => void;
   onReturnToLobby?: () => void;
+  onTogglePause?: () => void;
   inSoloView?: boolean;
   soloView?: string;
   onNavigateSolo?: (view: 'home' | 'deep-cut' | 'daily-cap') => void;
@@ -47,6 +50,7 @@ export function TopBar({
   onToggleMute,
   onLeave,
   onReturnToLobby,
+  onTogglePause,
   inSoloView = false,
   soloView = 'home',
   onNavigateSolo,
@@ -144,6 +148,22 @@ export function TopBar({
               ) : (
                 <Copy className="hidden h-3.5 w-3.5 sm:inline" />
               )}
+            </button>
+          )}
+
+          {room && onTogglePause && (
+            <button
+              onClick={onTogglePause}
+              className={`flex h-8 items-center gap-1 border-2 border-[#0E0E0E] px-2 font-mono-num text-[11px] font-bold uppercase shadow-[2px_2px_0_#0E0E0E] transition sm:px-2.5 ${
+                room.clockPaused
+                  ? 'bg-[#FACC15] text-[#0E0E0E] hover:bg-[#FDE047]'
+                  : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FEF08A]'
+              }`}
+              title={room.clockPaused ? 'Resume draft clock' : 'Pause draft clock'}
+              aria-label={room.clockPaused ? 'Resume draft clock' : 'Pause draft clock'}
+            >
+              {room.clockPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{room.clockPaused ? 'Resume' : 'Pause'}</span>
             </button>
           )}
 

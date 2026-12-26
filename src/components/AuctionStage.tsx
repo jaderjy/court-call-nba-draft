@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Flame,
   Gavel,
@@ -6,8 +6,11 @@ import {
   Lightbulb,
   Lock,
   Package,
+  Pause,
+  Play,
   RefreshCw,
   Search,
+  ShieldAlert,
   Shuffle,
   Snowflake,
   Timer,
@@ -21,6 +24,8 @@ interface AuctionStageProps {
   room: RoomState;
   onBid: (managerId: string, amount: number, slotIndex?: number | null) => void;
   onForceBid: (managerId: string, targetManagerId: string, amount: number) => void;
+  onRejectForce: (managerId: string) => void;
+  onTogglePause: () => void;
   onPass: (managerId: string) => void;
   onAcceptFree: (managerId: string, slotIndex?: number | null) => void;
   onBonusClue: () => void;
@@ -28,6 +33,7 @@ interface AuctionStageProps {
   onPickTeamPlayer: (playerId: string, slotIndex?: number | null) => void;
   onUsePowerUp: (payload: { managerId: string; type: 'respin' | 'freeze'; targetManagerId?: string }) => void;
   onSubmitSalaryCap: (managerId: string, playerIds: string[]) => void;
+  onPickExclusiveCap: (managerId: string, playerId: string) => void;
   onSealedBid: (managerId: string, amount: number, slotIndex?: number | null) => void;
   onHostPutPlayer: (payload: { playerId?: string; customName?: string; customPos?: string; customClue?: string }) => void;
   onSpinWheel: (managerId?: string) => void;
@@ -39,6 +45,8 @@ export function AuctionStage({
   room,
   onBid,
   onForceBid,
+  onRejectForce,
+  onTogglePause,
   onPass,
   onAcceptFree,
   onBonusClue,
@@ -46,6 +54,7 @@ export function AuctionStage({
   onPickTeamPlayer,
   onUsePowerUp,
   onSubmitSalaryCap,
+  onPickExclusiveCap,
   onSealedBid,
   onHostPutPlayer,
   onSpinWheel,
@@ -206,23 +215,92 @@ export function AuctionStage({
     );
   };
 
+  // Keep latest keyboard shortcut state in a ref so listeners never see stale closures
+  const shortcutRef = useRef<{
+    enabled: boolean;
+    minBid: number;
+    maxAllowed: number;
+    canSubmit: boolean;
+    canPass: boolean;
+    submit: () => void;
+    pass: () => void;
+  }>({
+    enabled: false,
+    minBid: 1,
+    maxAllowed: 1,
+    canSubmit: false,
+    canPass: false,
+    submit: () => {},
+    pass: () => {},
+  });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      const s = shortcutRef.current;
+      if (!s.enabled) return;
+      if (e.key === '+' || e.key === '=' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setBidAmount((prev) => Math.min(s.maxAllowed, Math.max(s.minBid, prev + 1)));
+      } else if (e.key === '-' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setBidAmount((prev) => Math.max(s.minBid, prev - 1));
+      } else if ((e.key === 'p' || e.key === 'P') && s.canPass) {
+        e.preventDefault();
+        s.pass();
+      } else if (e.key === 'Enter' && tag !== 'BUTTON' && s.canSubmit) {
+        e.preventDefault();
+        s.submit();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   // ===================== SALARY CAP BUILDER MODE =====================
   if (room.settings.mode === 'salary-cap' && salaryCap) {
     const humanDrafters = room.managers.filter((m) => !m.isBot && !m.isHostOnly);
-    const activeMgr =
-      room.playStyle === 'online'
+    const isExclusive = Boolean(salaryCap.exclusive);
+    const claimedBy = salaryCap.claimedBy || {};
+    const turnMgr = isExclusive && salaryCap.currentTurn
+      ? room.managers.find((m) => m.id === salaryCap.currentTurn?.managerId)
+      : undefined;
+    const activeMgr = isExclusive
+      ? room.playStyle === 'online'
         ? myManager
-        : humanDrafters.find((m) => m.id === localCapMgrId) || humanDrafters[0];
+        : turnMgr && !turnMgr.isBot
+        ? turnMgr
+        : humanDrafters[0]
+      : room.playStyle === 'online'
+      ? myManager
+      : humanDrafters.find((m) => m.id === localCapMgrId) || humanDrafters[0];
 
-    const selectedIds = activeMgr ? capSelection[activeMgr.id] || [] : [];
+    const isMyExclusiveTurn = Boolean(isExclusive && turnMgr && activeMgr && turnMgr.id === activeMgr.id && !turnMgr.isBot);
+    const selectedIds = activeMgr ? (capSelection[activeMgr.id] || []) : [];
     const costMap = new Map<string, number>();
     salaryCap.tiers.forEach((t) => t.players.forEach((p) => costMap.set(p.id, t.cost)));
     const spent = selectedIds.reduce((sum, id) => sum + (costMap.get(id) || 0), 0);
-    const remainingCap = salaryCap.cap - spent;
     const need = room.settings.rosterSize;
+    const exclusivePickedCount = isExclusive && activeMgr
+      ? Object.values(claimedBy).filter((c) => c.managerId === activeMgr.id).length
+      : 0;
+    const exclusiveRemainingBudget = isExclusive && activeMgr ? activeMgr.budget : salaryCap.cap - spent;
+    const exclusiveMaxAffordable = isExclusive
+      ? Math.max(0, exclusiveRemainingBudget - Math.max(0, need - exclusivePickedCount - 1))
+      : salaryCap.cap - spent;
+    const remainingCap = isExclusive ? exclusiveRemainingBudget : salaryCap.cap - spent;
     const isLocked = Boolean(activeMgr?.hasLockedCap);
 
     const togglePick = (pid: string, cost: number) => {
+      if (isExclusive) {
+        if (!activeMgr || !isMyExclusiveTurn || claimedBy[pid] || cost > exclusiveMaxAffordable) return;
+        onPickExclusiveCap(activeMgr.id, pid);
+        return;
+      }
       if (!activeMgr || isLocked) return;
       const cur = capSelection[activeMgr.id] || [];
       if (cur.includes(pid)) {
@@ -234,19 +312,44 @@ export function AuctionStage({
 
     return (
       <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 sm:p-5 shadow-[4px_4px_0_#0E0E0E]">
+        {room.clockPaused && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-2 border-[#0E0E0E] bg-[#FACC15] px-3 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]">
+            <span className="flex items-center gap-1.5">
+              <Pause className="h-3.5 w-3.5" /> Clock Paused by Host
+            </span>
+            {room.isHost && (
+              <button
+                type="button"
+                onClick={onTogglePause}
+                className="flex items-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-1 text-[10px] font-bold uppercase text-[#FACC15]"
+              >
+                <Play className="h-3 w-3" /> Resume Clock
+              </button>
+            )}
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#0E0E0E]">
-              <Wallet className="h-3.5 w-3.5" /> Salary Cap Builder • Pick {need} Players
+              <Wallet className="h-3.5 w-3.5" />
+              {isExclusive
+                ? `Exclusive Snake Salary Cap • Pick ${(salaryCap.pickIndex ?? 0) + 1}/${salaryCap.totalPicks ?? need * 2}`
+                : `Salary Cap Builder • Pick ${need} Players`}
             </div>
             <h2 className="font-display text-2xl font-bold uppercase text-[#0E0E0E] sm:text-3xl">
-              Build Under ${salaryCap.cap} Cap
+              {isExclusive
+                ? isMyExclusiveTurn
+                  ? `Your Turn (${activeMgr?.name}) — Claim 1 Player`
+                  : `Waiting on ${turnMgr?.name || 'Next Pick'}...`
+                : `Build Under $${salaryCap.cap} Cap`}
             </h2>
           </div>
           <div className="flex items-center gap-3">
             <div className="rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-3 py-1.5 text-center">
               <div className="font-mono-num text-xl font-extrabold text-[#15803D]">${remainingCap}</div>
-              <div className="text-[9px] font-bold uppercase text-[#15803D]">Left</div>
+              <div className="text-[9px] font-bold uppercase text-[#15803D]">
+                {isExclusive ? `Max $${exclusiveMaxAffordable}` : 'Left'}
+              </div>
             </div>
             <div className="flex items-center gap-1 font-mono-num text-lg font-extrabold text-[#0E0E0E]">
               <Timer className="h-4 w-4" /> {salaryCap.timeLeft}s
@@ -254,8 +357,8 @@ export function AuctionStage({
           </div>
         </div>
 
-        {/* Local Manager Switcher */}
-        {room.playStyle === 'local' && humanDrafters.length > 1 && (
+        {/* Local Manager Switcher (Simultaneous mode only) */}
+        {!isExclusive && room.playStyle === 'local' && humanDrafters.length > 1 && (
           <div className="mb-3 flex flex-wrap gap-1.5">
             {humanDrafters.map((m) => (
               <button
@@ -295,20 +398,30 @@ export function AuctionStage({
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                 {tier.players.map((p) => {
-                  const picked = selectedIds.includes(p.id);
-                  const disabled = isLocked || (!picked && (selectedIds.length >= need || spent + tier.cost > salaryCap.cap));
+                  const claim = isExclusive ? claimedBy[p.id] : undefined;
+                  const picked = isExclusive ? Boolean(claim) : selectedIds.includes(p.id);
+                  const disabled = isExclusive
+                    ? Boolean(claim) || !isMyExclusiveTurn || tier.cost > exclusiveMaxAffordable
+                    : isLocked || (!picked && (selectedIds.length >= need || spent + tier.cost > salaryCap.cap));
                   return (
                     <button
                       key={p.id}
                       type="button"
                       disabled={disabled}
                       onClick={() => togglePick(p.id, tier.cost)}
-                      className={`flex flex-col items-center rounded-none border-2 p-2 text-center transition ${
-                        picked
+                      className={`relative flex flex-col items-center rounded-none border-2 p-2 text-center transition ${
+                        claim
+                          ? 'border-[#0E0E0E] bg-[#E7E0D0] opacity-60'
+                          : picked
                           ? 'border-[#0E0E0E] bg-[#FACC15] ring-1 ring-lime-400'
-                          : 'border-[#0E0E0E] bg-[#FFFFFF] hover:border-[#0E0E0E]'
-                      } disabled:opacity-35`}
+                          : 'border-[#0E0E0E] bg-[#FFFFFF] hover:border-[#0E0E0E] hover:bg-[#FEF08A]'
+                      } disabled:opacity-40`}
                     >
+                      {claim && (
+                        <span className="absolute inset-x-1 top-1 truncate border border-[#0E0E0E] bg-[#0E0E0E] px-1 py-0.5 font-mono-num text-[8px] font-bold uppercase text-[#FACC15]">
+                          {claim.managerName}
+                        </span>
+                      )}
                       <PlayerAvatar player={p} size="sm" />
                       <div className="mt-1 line-clamp-1 text-[11px] font-bold text-[#0E0E0E]">{p.name}</div>
                       <div className="text-[9px] font-semibold text-[#52525B]">
@@ -327,8 +440,8 @@ export function AuctionStage({
           ))}
         </div>
 
-        {/* Lock In Footer */}
-        {activeMgr && (
+        {/* Lock In Footer (Simultaneous mode only) */}
+        {!isExclusive && activeMgr && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
             <div className="text-xs font-bold text-[#27272A]">
               {activeMgr.name}: <span className="text-[#0E0E0E]">{selectedIds.length}/{need}</span> selected •{' '}
@@ -357,10 +470,18 @@ export function AuctionStage({
               <span
                 key={m.id}
                 className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                  m.hasLockedCap ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#E7E0D0] text-[#52525B]'
+                  isExclusive
+                    ? turnMgr?.id === m.id
+                      ? 'border border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
+                      : 'bg-[#E7E0D0] text-[#52525B]'
+                    : m.hasLockedCap
+                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                    : 'bg-[#E7E0D0] text-[#52525B]'
                 }`}
               >
-                {m.name}: {m.hasLockedCap ? 'Locked ✓' : 'Building...'}
+                {isExclusive
+                  ? `${m.name}: $${m.budget} (${Object.values(claimedBy).filter((c) => c.managerId === m.id).length}/${need})`
+                  : `${m.name}: ${m.hasLockedCap ? 'Locked ✓' : 'Building...'}`}
               </span>
             ))}
         </div>
@@ -624,6 +745,44 @@ export function AuctionStage({
       }`}
     >
       {/* Top Status + Shot Clock */}
+      {room.clockPaused && (
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-[#0E0E0E] bg-[#FACC15] px-3 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]">
+          <span className="flex items-center gap-1.5">
+            <Pause className="h-3.5 w-3.5" /> Clock Paused by Host
+          </span>
+          {room.isHost && (
+            <button
+              type="button"
+              onClick={onTogglePause}
+              className="flex items-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-1 text-[10px] font-bold uppercase text-[#FACC15]"
+            >
+              <Play className="h-3 w-3" /> Resume Clock
+            </button>
+          )}
+        </div>
+      )}
+
+      {auction.poolSummary && auction.poolSummary.lotsLeft > 0 && (
+        <div className="mb-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-1.5 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]">
+          <span className="bg-[#0E0E0E] px-1.5 py-0.5 text-[#FACC15]">Pool</span>
+          <span>{auction.poolSummary.lotsLeft} Lots</span>
+          {auction.poolSummary.starsLeft !== null && (
+            <span>• {auction.poolSummary.starsLeft} Stars</span>
+          )}
+          <span
+            className={
+              auction.poolSummary.centersLeft <= 1
+                ? 'border border-[#0E0E0E] bg-[#FEE2E2] px-1 text-[#B91C1C]'
+                : ''
+            }
+          >
+            • {auction.poolSummary.centersLeft} C
+          </span>
+          <span>• {auction.poolSummary.guardsLeft} G</span>
+          <span>• {auction.poolSummary.wingsLeft} F</span>
+        </div>
+      )}
+
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#27272A]">
@@ -934,6 +1093,34 @@ export function AuctionStage({
             }
           };
 
+          const bailoutCost = auction.forceBailoutCost || (auction.highBid <= 2 ? 1 : 2);
+          const maxBailoutSpend = deskMgr
+            ? room.settings.budgetRule === 'reserve-one'
+              ? Math.max(0, deskMgr.budget - deskMgr.openSlots)
+              : deskMgr.budget
+            : 0;
+          const canBlockForce = Boolean(beingTargeted && deskMgr && bailoutCost <= maxBailoutSpend && !isWaitingOnline);
+
+          shortcutRef.current = {
+            enabled: Boolean(deskMgr && auction.status === 'open' && !isWaitingOnline && !isFrozen && !showAcceptBanner),
+            minBid: nextMinBid,
+            maxAllowed: Math.max(nextMinBid, maxAllowed),
+            canSubmit: canSubmitBid,
+            canPass: Boolean(deskMgr && auction.highBidderId !== deskMgr.id),
+            submit: () => {
+              if (!deskMgr || !canSubmitBid) return;
+              if (effectiveTab === 'force' && targetOpp) {
+                onForceBid(deskMgr.id, targetOpp.id, safeAmt);
+              } else {
+                onBid(deskMgr.id, safeAmt, activeSlotVal);
+              }
+            },
+            pass: () => {
+              if (!deskMgr || auction.highBidderId === deskMgr.id) return;
+              onPass(deskMgr.id);
+            },
+          };
+
           return (
             <div className="mt-3 overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0]">
               {/* Price & Active Seat Header */}
@@ -1001,8 +1188,18 @@ export function AuctionStage({
               {auction.status === 'open' && deskMgr && (
                 <div className="space-y-3 p-3.5">
                   {beingTargeted && (
-                    <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FEE2E2] px-3 py-1.5 text-center text-xs font-semibold text-[#B91C1C]">
-                      {auction.highBidderName} is trying to force this player onto your team — bid to deflect or pass.
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FEE2E2] px-3 py-2 text-xs font-semibold text-[#B91C1C]">
+                      <span>
+                        {auction.highBidderName} is trying to force this player onto your team — bid to deflect, pass, or block it!
+                      </span>
+                      <button
+                        type="button"
+                        disabled={!canBlockForce}
+                        onClick={() => deskMgr && onRejectForce(deskMgr.id)}
+                        className="flex items-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase text-[#FACC15] transition hover:bg-[#DC2626] hover:text-white disabled:opacity-40"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" /> Block Dump (${bailoutCost})
+                      </button>
                     </div>
                   )}
 
@@ -1239,6 +1436,13 @@ export function AuctionStage({
                           )}
                         </div>
                       )}
+
+                      <div className="hidden items-center justify-end gap-2 font-mono-num text-[9px] font-bold uppercase text-[#71717A] sm:flex">
+                        <span>Keys:</span>
+                        <span>+/− Bid</span>
+                        <span>• Enter Submit</span>
+                        <span>• P Pass</span>
+                      </div>
                     </>
                   )}
                 </div>

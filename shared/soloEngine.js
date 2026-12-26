@@ -675,23 +675,41 @@ export function computePlayerRarity(player, matchingPlayers) {
   return { points, multiplier, pickPct, rarityTier, rarityTone };
 }
 
-export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
+export function getRarestValidPlayer(prompt) {
   const matchingPlayers = ALL_NBA_DIRECTORY.filter((p) => prompt.matches(p));
+  if (matchingPlayers.length === 0) {
+    return { rarestAnswer: null, topRarest: [], matchCount: 0 };
+  }
   const sortedByRarity = [...matchingPlayers].sort(
     (a, b) => getPopularityWeight(a) - getPopularityWeight(b)
   );
-  // Pick a recognizable-enough deep cut or rarest example
-  const bestCandidate = sortedByRarity[0] || null;
-  const bestDeepCut = bestCandidate
-    ? {
-        id: bestCandidate.id,
-        name: bestCandidate.name,
-        team: bestCandidate.team,
-        pos: bestCandidate.pos,
-        years: bestCandidate.fromYear ? `${bestCandidate.fromYear}–${bestCandidate.toYear || ''}` : '',
-        ...computePlayerRarity(bestCandidate, matchingPlayers),
-      }
-    : null;
+  const formatEntry = (cand) => {
+    const statParts = [];
+    if (cand.ppg !== null && cand.ppg !== undefined) statParts.push(`${cand.ppg} PPG`);
+    if (cand.rpg !== null && cand.rpg !== undefined) statParts.push(`${cand.rpg} RPG`);
+    if (cand.apg !== null && cand.apg !== undefined) statParts.push(`${cand.apg} APG`);
+    const statSummary = statParts.length > 0 ? statParts.join(' • ') : `${cand.team || 'NBA'} • ${cand.pos || '—'}`;
+    return {
+      id: cand.id,
+      name: cand.name,
+      team: cand.team,
+      pos: cand.pos,
+      years: cand.fromYear ? `${cand.fromYear}–${cand.toYear || ''}` : '',
+      statSummary,
+      ...computePlayerRarity(cand, matchingPlayers),
+    };
+  };
+  const topRarest = sortedByRarity.slice(0, 3).map(formatEntry);
+  return {
+    rarestAnswer: topRarest[0] || null,
+    topRarest,
+    matchCount: matchingPlayers.length,
+  };
+}
+
+export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
+  const matchingPlayers = ALL_NBA_DIRECTORY.filter((p) => prompt.matches(p));
+  const { rarestAnswer: bestDeepCut } = getRarestValidPlayer(prompt);
 
   if (!playerId) {
     return {

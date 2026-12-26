@@ -24,6 +24,9 @@ const DeepCutDuelStage = lazy(() =>
 const DailyCapGame = lazy(() =>
   import('./components/DailyCapGame').then((m) => ({ default: m.DailyCapGame }))
 );
+const MatchRecapPage = lazy(() =>
+  import('./components/MatchRecapPage').then((m) => ({ default: m.MatchRecapPage }))
+);
 
 function LazyFallback() {
   return (
@@ -35,7 +38,13 @@ function LazyFallback() {
   );
 }
 
-type SoloView = 'home' | 'deep-cut' | 'daily-cap' | 'privacy' | 'terms';
+type SoloView = 'home' | 'deep-cut' | 'daily-cap' | 'match-recap' | 'privacy' | 'terms';
+
+function getInitialMatchId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = window.location.pathname.match(/^\/match\/([A-Za-z0-9]+)$/);
+  return m ? m[1].toUpperCase() : null;
+}
 
 function getInitialSoloView(): SoloView {
   if (typeof window === 'undefined') return 'home';
@@ -44,12 +53,14 @@ function getInitialSoloView(): SoloView {
   if (p === '/terms') return 'terms';
   if (p === '/deep-cut') return 'deep-cut';
   if (p === '/daily') return 'daily-cap';
+  if (/^\/match\/[A-Za-z0-9]+$/.test(p)) return 'match-recap';
   return 'home';
 }
 
 export default function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
+  const [matchRecapId, setMatchRecapId] = useState<string | null>(() => getInitialMatchId());
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'gold' | 'red' | 'emerald' } | null>(null);
@@ -240,6 +251,7 @@ export default function App() {
       home: '/',
       'deep-cut': '/deep-cut',
       'daily-cap': '/daily',
+      'match-recap': matchRecapId ? `/match/${matchRecapId}` : '/',
       privacy: '/privacy',
       terms: '/terms',
     };
@@ -304,6 +316,7 @@ export default function App() {
         onToggleMute={toggleMute}
         onLeave={handleLeave}
         onReturnToLobby={room && room.phase !== 'lobby' && room.isHost ? () => callAction('room:rematch') : undefined}
+        onTogglePause={room && room.phase === 'drafting' && room.isHost ? () => callAction('room:togglePause') : undefined}
         inSoloView={!room && soloView !== 'home'}
         soloView={soloView}
         onNavigateSolo={navigateSolo}
@@ -381,6 +394,24 @@ export default function App() {
         </>
       )}
 
+      {!room && soloView === 'match-recap' && matchRecapId && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <MatchRecapPage
+              matchId={matchRecapId}
+              onBackHome={() => {
+                setMatchRecapId(null);
+                navigateSolo('home');
+              }}
+            />
+          </Suspense>
+          <LegalFooter
+            onOpenPrivacy={() => navigateSolo('privacy')}
+            onOpenTerms={() => navigateSolo('terms')}
+          />
+        </>
+      )}
+
       {!room && (soloView === 'privacy' || soloView === 'terms') && (
         <LegalPage kind={soloView} onBack={() => navigateSolo('home')} />
       )}
@@ -440,6 +471,10 @@ export default function App() {
                 onForceBid={(managerId, targetManagerId, amount) =>
                   callAction('auction:forceBid', { managerId, targetManagerId, amount })
                 }
+                onRejectForce={(managerId) =>
+                  callAction('auction:rejectForce', { managerId })
+                }
+                onTogglePause={() => callAction('room:togglePause')}
                 onPass={(managerId) => {
                   sfx.pass();
                   callAction('auction:pass', { managerId });
@@ -454,6 +489,9 @@ export default function App() {
                 }
                 onUsePowerUp={(payload) => callAction('powerup:use', payload)}
                 onSubmitSalaryCap={(managerId, playerIds) => callAction('cap:submit', { managerId, playerIds })}
+                onPickExclusiveCap={(managerId, playerId) =>
+                  callAction('cap:pickExclusive', { managerId, playerId })
+                }
                 onSealedBid={(managerId, amount, slotIndex) =>
                   callAction('auction:sealedBid', { managerId, amount, slotIndex })
                 }

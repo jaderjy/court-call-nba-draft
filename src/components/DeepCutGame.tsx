@@ -61,6 +61,8 @@ interface DeepCutResult {
     team: string;
     pos: string;
     years?: string;
+    statSummary?: string;
+    rarityTier?: string;
     points: number;
     multiplier: number;
     pickPct: number;
@@ -650,16 +652,32 @@ export function DeepCutGame({
                 </div>
 
                 {lockedResult.bestDeepCut && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3.5 py-2 text-xs">
-                    <span className="text-[#52525B]">
-                      Rarer option:{' '}
-                      <strong className="text-[#0E0E0E]">{lockedResult.bestDeepCut.name}</strong>{' '}
-                      ({lockedResult.bestDeepCut.team}, {lockedResult.bestDeepCut.pos}
-                      {lockedResult.bestDeepCut.years ? `, ${lockedResult.bestDeepCut.years}` : ''})
-                    </span>
-                    <span className="font-mono-num font-semibold text-[#0E0E0E]">
-                      {lockedResult.bestDeepCut.points} pts ({lockedResult.bestDeepCut.multiplier}x)
-                    </span>
+                  <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-3.5 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+                          Rarest Possible Answer
+                        </div>
+                        <div className="font-display text-base uppercase text-[#0E0E0E]">
+                          {lockedResult.bestDeepCut.name}{' '}
+                          <span className="font-sans text-[11px] font-semibold normal-case text-[#27272A]">
+                            ({lockedResult.bestDeepCut.team}, {lockedResult.bestDeepCut.pos}
+                            {lockedResult.bestDeepCut.years ? `, ${lockedResult.bestDeepCut.years}` : ''})
+                          </span>
+                        </div>
+                        {lockedResult.bestDeepCut.statSummary && (
+                          <div className="font-mono-num text-[10px] text-[#27272A]">
+                            {lockedResult.bestDeepCut.statSummary}
+                          </div>
+                        )}
+                      </div>
+                      <div className="border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-1 text-right font-mono-num text-[#FACC15]">
+                        <div className="text-xs font-bold">{lockedResult.bestDeepCut.multiplier}x</div>
+                        <div className="text-[9px] text-[#F2EDE2]">
+                          {lockedResult.bestDeepCut.points} pts • ~{lockedResult.bestDeepCut.pickPct}%
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -733,8 +751,13 @@ export function DeepCutGame({
                     <div className="truncate font-medium text-[#0E0E0E]">
                       {r.valid
                         ? `${r.player.name} (${r.multiplier}x)`
-                        : `Missed (${r.bestDeepCut?.name || '—'} was rare)`}
+                        : 'Missed'}
                     </div>
+                    {r.bestDeepCut && (
+                      <div className="truncate font-mono-num text-[10px] text-[#52525B]">
+                        Rarest possible: {r.bestDeepCut.name} ({r.bestDeepCut.multiplier}x)
+                      </div>
+                    )}
                   </div>
                   <span className={`shrink-0 rounded-none border-2 px-2 py-0.5 font-mono-num font-bold ${toneClass(r.rarityTone)}`}>
                     {r.valid ? `+${r.points}` : '0'}

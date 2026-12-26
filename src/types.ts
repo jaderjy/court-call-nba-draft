@@ -205,6 +205,7 @@ export interface RoomSettings {
   allowForceDump: boolean;
   powerUpsEnabled: boolean;
   packageDealsEnabled: boolean;
+  salaryCapExclusive?: boolean;
   showRatings: boolean;
   showStats: boolean;
   seriesLength: SeriesLength;
@@ -253,6 +254,7 @@ export interface AuctionState {
   bidIntent: 'take' | 'force';
   forceTargetId: string | null;
   forceTargetName: string | null;
+  forceBailoutCost?: number;
   bidsHistory: BidEvent[];
   cluesShown: number;
   player: PublicPlayer | null;
@@ -272,6 +274,13 @@ export interface AuctionState {
   uncontestedAcceptorId?: string | null;
   mySealedBid: number | null;
   remainingPlayersCount: number;
+  poolSummary?: {
+    lotsLeft: number;
+    starsLeft: number | null;
+    centersLeft: number;
+    guardsLeft: number;
+    wingsLeft: number;
+  } | null;
 }
 
 export interface SalaryCapTier {
@@ -287,6 +296,12 @@ export interface SalaryCapState {
   maxTime: number;
   status: 'building' | 'done';
   myPicks: string[];
+  exclusive?: boolean;
+  pickIndex?: number;
+  totalPicks?: number;
+  currentTurn?: SnakeTurn | null;
+  nextTurns?: SnakeTurn[];
+  claimedBy?: Record<string, { managerId: string; managerName: string; cost: number }>;
 }
 
 export interface SessionLeaderEntry {
@@ -348,6 +363,8 @@ export interface DeepCutDuelReveal {
     team: string;
     pos: string;
     years?: string;
+    statSummary?: string;
+    rarityTier?: string;
     points: number;
     multiplier: number;
     pickPct: number;
@@ -376,6 +393,18 @@ export interface DeepCutDuelState {
   players: DeepCutDuelPlayer[];
   lastRoundReveal: DeepCutDuelReveal | null;
   standings: DeepCutDuelStanding[];
+  roundRarestAnswers?: ({
+    id: string;
+    name: string;
+    team: string;
+    pos: string;
+    years?: string;
+    statSummary?: string;
+    rarityTier?: string;
+    points: number;
+    multiplier: number;
+    pickPct: number;
+  } | null)[];
 }
 
 export interface ReactionEvent {
@@ -457,12 +486,32 @@ export interface PlayEvent {
   clock: string;
   teamId: string;
   teamName: string;
+  playerId?: string;
   playerName: string;
   playerNbaId: number | null;
   teamColor: string;
   jersey: string;
-  type: 'three' | 'dunk' | 'midrange' | 'bench-spark' | 'clutch' | 'injury' | 'buzzer';
+  type: 'three' | 'dunk' | 'midrange' | 'free-throw' | 'stop' | 'bench-spark' | 'clutch' | 'injury' | 'foul' | 'buzzer';
   points: number;
+  shotKind?: '3pt' | '2pt' | 'ft2' | 'ft1' | null;
+  fgDelta?: number;
+  fgaDelta?: number;
+  tpDelta?: number;
+  tpaDelta?: number;
+  stlDelta?: number;
+  blkDelta?: number;
+  assistPlayerId?: string | null;
+  assistPlayerName?: string | null;
+  boxDeltas?: {
+    side: 'A' | 'B';
+    playerId: string;
+    reb?: number;
+    stl?: number;
+    blk?: number;
+    ast?: number;
+    fga?: number;
+    tpa?: number;
+  }[];
   text: string;
   scoreA: number;
   scoreB: number;
@@ -526,6 +575,7 @@ export interface SimGame {
   boxScoreA?: BoxScoreRow[];
   boxScoreB?: BoxScoreRow[];
   injuries?: InjuryEvent[];
+  matchupEdges?: string[];
   teamAId?: string;
   teamAName?: string;
   teamBId?: string;
@@ -554,6 +604,7 @@ export interface SimSeries {
   loserName: string;
   seriesScore: string;
   games: SimGame[];
+  matchupEdges?: string[];
   mvp: SimMvp | null;
 }
 
@@ -599,6 +650,7 @@ export interface RoomState {
   isCustomHostViewer: boolean;
   hostName: string;
   phase: RoomPhase;
+  clockPaused?: boolean;
   settings: RoomSettings;
   roundNumber: number;
   managers: ManagerState[];

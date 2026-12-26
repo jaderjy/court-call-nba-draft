@@ -14,6 +14,11 @@ export function getDailyChallengeNumber(dateKey?: string): number;
 export function parseHeightInches(h?: string): number;
 export function getDeepCutRoundPrompts(opts?: { mode?: string; dateKey?: string; seed?: number | null }): any[];
 export function computePlayerRarity(player: any, matchingPlayers: any[]): any;
+export function getRarestValidPlayer(prompt: any): {
+  rarestAnswer: any | null;
+  topRarest: any[];
+  matchCount: number;
+};
 export function evaluateDeepCutAnswer(prompt: any, playerId: string | null, usedPlayerIds?: string[]): any;
 export function formatRarityOdds(totalMultiplier: number): string;
 export function getDeepCutRank(totalPoints: number, hits: number): { label: string; tone: string };

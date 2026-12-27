@@ -1508,7 +1508,7 @@ export function ShowdownScreen({
                       </div>
                       <div className="text-[11px] text-[#3F3E3A]">
                         {op.managerName} paid <strong>${op.pricePaid}</strong> · Fair ${op.expectedPrice}
-                        {op.diff < 0 ? ` ($${op.diff})` : ''}
+                        {op.diff < 0 ? ` (-$${Math.abs(op.diff)})` : ''}
                       </div>
                     </div>
                   </div>

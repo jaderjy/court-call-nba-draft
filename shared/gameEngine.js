@@ -1307,7 +1307,7 @@ export function computeDraftReview(managers, settings = {}) {
     };
   });
 
-  if (bestSteal && bestSteal.diff < 0) bestSteal = null;
+  if (bestSteal && bestSteal.diff <= 0) bestSteal = null;
   if (worstOverpay && worstOverpay.diff >= 0 && worstOverpay.tag !== 'TRAP PICK!') worstOverpay = null;
 
   return {

@@ -105,12 +105,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   };
 
   const drafters = room.managers.filter((m) => !m.isHostOnly);
-  const gridCols =
-    drafters.length <= 2
-      ? 'md:grid-cols-2'
-      : drafters.length === 3
-      ? 'md:grid-cols-3'
-      : 'md:grid-cols-2 xl:grid-cols-3';
+  const gridCols = compact
+    ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2'
+    : drafters.length <= 2
+    ? 'md:grid-cols-2'
+    : 'md:grid-cols-2 lg:grid-cols-3';
 
   const handleSlotClick = (m: ManagerState, slotIndex: number) => {
     const canSwap = room.playStyle === 'local' || m.isYou;
@@ -129,7 +128,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   };
 
   return (
-    <div className={`grid min-w-0 gap-4 ${gridCols}`}>
+    <div className={`grid min-w-0 ${compact ? 'gap-3' : 'gap-4'} ${gridCols}`}>
       {drafters.map((m) => {
         const starterSlots = m.roster.filter((s) => !s.isBench);
         const benchSlots = m.roster.filter((s) => s.isBench);
@@ -154,13 +153,15 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
               type="button"
               onClick={() => handleSlotClick(m, slot.slotIndex)}
               disabled={!canSwap}
-              className={`group flex w-full items-center gap-2.5 rounded-md border px-2.5 py-2 text-left transition ${
+              className={`group flex w-full items-center rounded-md border text-left transition ${
+                compact ? 'gap-2 px-2 py-1.5' : 'gap-2.5 px-2.5 py-2'
+              } ${
                 isSelected
                   ? 'border-[#141413] bg-[#FFEDD5] ring-1 ring-[#D9480F]'
                   : selected?.managerId === m.id && canSwap
                   ? 'border-dashed border-[#C8C4BA] bg-[#FFEDD5] hover:border-[#F97316]'
                   : isForced
-                  ? 'border-[#141413] bg-[#FEE2E2] hover:border-[#141413]'
+                  ? 'border-[#FCA5A5] bg-[#FEE2E2] hover:border-[#B91C1C]'
                   : isPicked
                   ? 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413]'
                   : 'border-dashed border-[#D6D3CB] bg-[#F4F3EE]'
@@ -168,7 +169,9 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             >
               {/* Position Label */}
               <div
-                className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-md font-display text-xs font-bold uppercase ${
+                className={`flex shrink-0 items-center justify-center rounded-md font-display font-bold uppercase ${
+                  compact ? 'h-7 w-8 text-[11px]' : 'h-8 w-10 text-xs'
+                } ${
                   slot.isBench
                     ? 'bg-[#E8E6DF] text-[#141413] border border-[#D6D3CB]'
                     : 'bg-[#E8E6DF] text-[#27272A]'
@@ -188,14 +191,21 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                 </div>
               ) : isHidden ? (
                 <>
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#D97706]/50 bg-[#FEF3C7] text-[#141413]">
-                    <HelpCircle className="h-4 w-4" />
+                  <div
+                    className={`flex shrink-0 items-center justify-center rounded-md border border-[#D97706]/50 bg-[#FEF3C7] text-[#141413] ${
+                      compact ? 'h-7 w-7' : 'h-8 w-8'
+                    }`}
+                  >
+                    <HelpCircle className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-bold text-[#141413]">
+                    <div className="text-xs font-semibold leading-tight text-[#141413]">
                       Mystery Pick
                     </div>
-                    <div className="truncate text-[10px] text-[#52525B]">
+                    <div
+                      title={slot.pick!.clueShown}
+                      className="line-clamp-2 text-[10px] leading-snug text-[#57534E]"
+                    >
                       {slot.pick!.clueShown}
                     </div>
                   </div>
@@ -216,7 +226,12 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   <PlayerAvatar player={slot.pick!.player} size="xs" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-xs font-bold text-[#141413] sm:text-sm">
+                      <span
+                        title={slot.pick!.player.name}
+                        className={`truncate font-semibold text-[#141413] ${
+                          compact ? 'text-xs' : 'text-xs sm:text-sm'
+                        }`}
+                      >
                         {slot.pick!.player.name}
                       </span>
                       {slot.pick!.player.seasonLabel && (
@@ -272,14 +287,14 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             key={m.id}
             className={`flex min-w-0 flex-col rounded-md border bg-[#FFFFFF] transition ${
               room.auction?.status === 'open' && room.auction.activeTurnManagerId === m.id
-                ? 'border-[#141413] ring-1 ring-[#D9480F]'
+                ? 'border-[#141413] ring-1 ring-[#D9480F]/40'
                 : room.auction?.highBidderId === m.id && room.auction.status === 'open'
                 ? room.auction.bidIntent === 'force'
-                  ? 'border-[#141413] ring-1 ring-rose-500/30'
-                  : 'border-[#141413] ring-1 ring-emerald-500/30'
+                  ? 'border-[#B91C1C] ring-1 ring-[#B91C1C]/20'
+                  : 'border-[#15803D] ring-1 ring-[#15803D]/20'
                 : m.passedCurrent && room.auction?.status === 'open'
-                ? 'border-[#141413] opacity-75'
-                : 'border-[#141413]'
+                ? 'border-[#D6D3CB] opacity-75'
+                : 'border-[#D6D3CB]'
             }`}
           >
             {/* Header */}
@@ -416,7 +431,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             </div>
 
             {/* Slots */}
-            <div className={`space-y-1.5 p-3 ${compact ? '' : 'flex-1'}`}>
+            <div className={`space-y-1.5 ${compact ? 'p-2.5' : 'flex-1 p-3'}`}>
               {starterSlots.map(renderSlot)}
 
               {benchSlots.length > 0 && (

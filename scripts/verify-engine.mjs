@@ -576,7 +576,7 @@ assert(danissWrong.reason && danissWrong.reason.includes('APG') && danissWrong.r
 const undraftedPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'undrafted');
 const danissHit = evaluateDeepCutAnswer(undraftedPrompt, 'nba_1642450', []);
 assert.equal(danissHit.valid, true, 'Daniss Jenkins should match Undrafted Player');
-assert(danissHit.points >= 55, `Expected solid/deep-cut points for Daniss Jenkins, got ${danissHit.points}`);
+assert(danissHit.points >= 50, `Expected solid/deep-cut points for Daniss Jenkins, got ${danissHit.points}`);
 
 // Verify every Deep Cut 7 prompt matches >= 20 players in the 5,200+ directory
 for (const pr of DEEP_CUT_PROMPTS) {

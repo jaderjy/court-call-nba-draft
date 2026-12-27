@@ -16,7 +16,6 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
-  ALL_NBA_DIRECTORY,
   resolveTypedPlayer,
   getTodayDateKey,
   getDailyChallengeNumber,
@@ -231,8 +230,8 @@ export function DeepCutGame({
     if (resolved.status === 'not-found') {
       setFeedback({
         tone: 'amber',
-        title: 'Not found',
-        message: `"${raw}" isn't in the ${ALL_NBA_DIRECTORY.length.toLocaleString('en-US')}-player list. No try used.`,
+        title: 'Player not found',
+        message: `Check the spelling for "${raw}" — no try lost.`,
       });
       return;
     }
@@ -240,8 +239,8 @@ export function DeepCutGame({
     if (resolved.status === 'ambiguous') {
       setFeedback({
         tone: 'amber',
-        title: 'Full name needed',
-        message: `${resolved.count} players share that last name. No try used.`,
+        title: 'Use full name',
+        message: `${resolved.count} players share that last name.`,
       });
       return;
     }
@@ -250,7 +249,7 @@ export function DeepCutGame({
       setFeedback({
         tone: 'amber',
         title: 'Already used',
-        message: `${resolved.player.name} was already submitted. No try used.`,
+        message: `You already picked ${resolved.player.name}.`,
       });
       setQuery('');
       return;
@@ -467,7 +466,7 @@ export function DeepCutGame({
               Shotclock
             </h1>
             <p className="text-xs text-[#52525B]">
-              7 prompts. No autocomplete. Minor typos autocorrect across {ALL_NBA_DIRECTORY.length.toLocaleString('en-US')} players.
+              7 prompts. No autocomplete. Rarer picks score higher.
             </p>
           </div>
 
@@ -586,19 +585,19 @@ export function DeepCutGame({
             <div>
               <div className="font-semibold text-[#141413]">Points (0–700)</div>
               <p className="mt-1">
-                Each hit scores 12–100 pts. Stars score low; obscure role players score high.
+                Each hit scores 10–100 pts. Obscure players score higher than stars.
               </p>
             </div>
             <div>
               <div className="font-semibold text-[#141413]">Combo Odds</div>
               <p className="mt-1">
-                Each hit carries a 1.2x–100x rarity multiplier. All 7 multiply together.
+                Each hit pays 1x–100x odds. All 7 multiply together.
               </p>
             </div>
             <div>
               <div className="font-semibold text-[#141413]">No Dropdown</div>
               <p className="mt-1">
-                Type names directly (small typos autocorrect). Wrong stats cost 1 of 3 tries; unrecognized names do not.
+                Type player names directly — small typos are forgiven. Wrong picks cost 1 of 3 tries.
               </p>
             </div>
           </div>
@@ -701,8 +700,8 @@ export function DeepCutGame({
                   <div
                     className={`flex items-start gap-2 rounded-md border px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
                       feedback.tone === 'red'
-                        ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                        : 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
+                        ? 'border-[#B91C1C]/40 bg-[#FEE2E2] text-[#B91C1C]'
+                        : 'border-[#D97706]/40 bg-[#FEF3C7] text-[#141413]'
                     }`}
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -714,13 +713,13 @@ export function DeepCutGame({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#52525B]">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="whitespace-nowrap">Star 12–37</span>
+                    <span className="whitespace-nowrap">Star 10–39</span>
                     <span className="text-[#A1A1AA]">•</span>
-                    <span className="whitespace-nowrap">Solid 38–61</span>
+                    <span className="whitespace-nowrap">Solid 40–69</span>
                     <span className="text-[#A1A1AA]">•</span>
-                    <span className="whitespace-nowrap">Deep Cut 62–85</span>
+                    <span className="whitespace-nowrap">Deep Cut 70–89</span>
                     <span className="text-[#A1A1AA]">•</span>
-                    <span className="whitespace-nowrap">Mythic 86–100</span>
+                    <span className="whitespace-nowrap">Mythic 90–100</span>
                   </div>
                   <button
                     type="button"
@@ -735,7 +734,7 @@ export function DeepCutGame({
               <div className="animate-card-reveal mt-6 space-y-3">
                 <div
                   className={`rounded-md border p-4 ${toneClass(lockedResult.rarityTone)} ${
-                    lockedResult.valid && lockedResult.points >= 86 ? 'animate-shimmer-mythic' : ''
+                    lockedResult.valid && lockedResult.points >= 90 ? 'animate-shimmer-mythic' : ''
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -782,11 +781,11 @@ export function DeepCutGame({
                         className={`h-full rounded-full transition-all duration-500 ${
                           !lockedResult.valid
                             ? 'bg-[#B91C1C]'
-                            : lockedResult.points >= 86
+                            : lockedResult.points >= 90
                             ? 'bg-[#7C3AED]'
-                            : lockedResult.points >= 62
+                            : lockedResult.points >= 70
                             ? 'bg-[#15803D]'
-                            : lockedResult.points >= 38
+                            : lockedResult.points >= 40
                             ? 'bg-[#141413]'
                             : 'bg-[#D97706]'
                         }`}

@@ -810,8 +810,8 @@ export const MODE_META: Record<
     title: 'Shotclock Duel',
     short: 'Shotclock Duel',
     badge: 'Trivia',
-    desc: 'Race 2–6 players on 7 open-recall prompts. Deeper cuts score higher.',
-    inspiration: '5,200+ players',
+    desc: 'Race 2–6 players on 7 prompts. Rarer picks score higher.',
+    inspiration: 'NBA history',
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
 };

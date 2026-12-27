@@ -348,8 +348,8 @@ export function DeepCutDuelStage({
                   <div
                     className={`flex items-start gap-2 rounded-md border px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
                       feedback.tone === 'red'
-                        ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                        : 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
+                        ? 'border-[#B91C1C]/40 bg-[#FEE2E2] text-[#B91C1C]'
+                        : 'border-[#D97706]/40 bg-[#FEF3C7] text-[#141413]'
                     }`}
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />

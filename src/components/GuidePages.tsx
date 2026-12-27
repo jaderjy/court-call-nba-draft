@@ -78,7 +78,7 @@ export function HowToPlayPage({
               },
               {
                 name: 'Shotclock Duel',
-                desc: 'Head-to-head race on 7 open-recall prompts. Lesser-known correct answers score more points.',
+                desc: 'Head-to-head race on 7 prompts. Lesser-known correct answers score more points.',
               },
             ].map((m) => (
               <div key={m.name} className="grid gap-1 p-3.5 sm:grid-cols-3 sm:gap-4">
@@ -126,7 +126,7 @@ export function HowToPlayPage({
                 Shotclock
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                7 daily prompts across more than 5,200 players with no autocomplete dropdown. Minor typos are forgiven; misses explain why the player fell short. Scoring tiers: Star (12–37), Solid (38–61), Deep Cut (62–85), Mythic (86–100).
+                7 daily prompts across NBA history with no dropdown. Small typos are forgiven, and misses explain why a pick fell short. Tiers: Star (10–39), Solid (40–69), Deep Cut (70–89), Mythic (90–100).
               </p>
             </div>
             <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
@@ -209,7 +209,7 @@ export function AboutPage({ onBack, onOpenContact, onOpenPrivacy }: AboutPagePro
             Games are simulated possession by possession using team ratings, archetype fit, rotation minutes, fatigue, and closing lineups across single games or best-of-3, 5, and 7 series. Play-by-play speed runs from 1x to 8x.
           </p>
           <p>
-            The solo trivia index covers over 5,200 historical and active players, weighted by obscurity so deeper pulls beat obvious superstars.
+            Shotclock covers historical and active NBA players, weighted by rarity so obscure picks beat obvious stars.
           </p>
           <div className="rounded-md border border-[#E6E4DC] bg-[#FAF9F6] p-4">
             <h2 className="text-sm font-semibold text-[#141413]">

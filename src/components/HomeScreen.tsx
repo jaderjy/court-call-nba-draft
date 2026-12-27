@@ -291,7 +291,7 @@ export function HomeScreen({
                   )}
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                  7 open-recall prompts, no autocomplete. Rarer players score higher.
+                  7 prompts, no autocomplete. Rarer picks score higher.
                 </p>
               </div>
               <div className="mt-3 text-xs font-medium text-[#D9480F] group-hover:underline">

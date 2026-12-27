@@ -279,7 +279,7 @@ app.get('/api/og.svg', (req, res) => {
     opts = {
       badge: 'DAILY TRIVIA',
       title: 'SHOTCLOCK',
-      subtitle: '7 open-recall prompts across 5,200+ NBA players. No autocomplete.',
+      subtitle: '7 trivia prompts across NBA history. No autocomplete.',
       footerLeft: 'RARITY MULTIPLIER',
       footerRight: 'DAILY + ENDLESS',
     };
@@ -486,10 +486,10 @@ if (fs.existsSync(DIST)) {
         adsenseClient: runtimeConfig.adsenseClient,
         noscriptHtml: buildNoscriptHtml({
           heading: 'HoopDuel — Live Basketball Drafts & Daily Trivia',
-          lead: 'Play real-time multiplayer NBA auction drafts, Blind Clue drafts, Team Roulette, Shotclock open-recall trivia, and $15 Endless Dynasty right in your browser.',
+          lead: 'Play real-time multiplayer NBA auction drafts, Blind Clue drafts, Team Roulette, Shotclock trivia, and $15 Endless Dynasty right in your browser.',
           bodyParagraphs: [
             'Build 5- to 10-man rosters with archetype synergy, 240-minute rotations, closing fives, and simulated best-of-1, 3, 5, or 7 playoff series.',
-            'Independent fan-built basketball game featuring original custom SVG jerseys by default and over 5,200 historical players for daily trivia.',
+            'Independent fan-built basketball game with original custom portraits and thousands of historical players for daily trivia.',
           ],
         }),
       };
@@ -518,13 +518,13 @@ if (fs.existsSync(DIST)) {
         meta = {
           ...meta,
           title: 'Shotclock — Daily NBA Trivia | HoopDuel',
-          description: '7 open-recall prompts across 5,200+ NBA players. No autocomplete.',
+          description: '7 trivia prompts across NBA history. No autocomplete.',
           imageUrl: `${origin}/api/og.svg?view=shotclock`,
           noscriptHtml: buildNoscriptHtml({
             heading: 'Shotclock — Daily Basketball Trivia',
-            lead: 'Answer 7 daily basketball recall prompts with no autocomplete dropdown across 5,200+ players. Obscure role players multiply your score and rarity odds.',
+            lead: 'Answer 7 daily basketball prompts with no dropdown across NBA history. Obscure role players earn higher points and rarity odds.',
             bodyParagraphs: [
-              'Rarity tiers: Star (12–37 pts), Solid (38–61 pts), Deep Cut (62–85 pts), and Mythic (86–100 pts).',
+              'Rarity tiers: Star (10–39 pts), Solid (40–69 pts), Deep Cut (70–89 pts), and Mythic (90–100 pts).',
             ],
           }),
         };
@@ -548,7 +548,7 @@ if (fs.existsSync(DIST)) {
             heading: 'How to Play HoopDuel',
             lead: 'Learn every multiplayer draft mode (Open Auction, Blind Clue, Mystery Stat Sheet, Sealed-Bid, Team Roulette, Salary Cap Board, Random Team Snake, and Shotclock Duel), plus roster synergy and minute management.',
             bodyParagraphs: [
-              'Shotclock rewards obscure basketball recall across 5,200+ players with no autocomplete. $15 Endless Dynasty challenges you to build a championship five under $15 and earn +$1 per ring.',
+              'Shotclock rewards obscure basketball knowledge across NBA history with no autocomplete. $15 Endless Dynasty challenges you to build a championship five under $15 and earn +$1 per ring.',
             ],
           }),
         };
@@ -556,7 +556,7 @@ if (fs.existsSync(DIST)) {
         meta = {
           ...meta,
           title: 'About HoopDuel — Independent Basketball Draft Game',
-          description: 'Learn how HoopDuel works, our possession simulator, 5,200+ player trivia index, and original SVG jersey visuals.',
+          description: 'Learn how HoopDuel works, our possession simulator, NBA trivia pool, and custom portrait art.',
           noscriptHtml: buildNoscriptHtml({
             heading: 'About HoopDuel',
             lead: 'HoopDuel is an independent fan-built basketball draft and trivia web game designed for fast group-chat debates with no accounts or downloads.',

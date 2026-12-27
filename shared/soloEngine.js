@@ -653,22 +653,22 @@ export function computePlayerRarity(player, matchingPlayers) {
   const logMy = Math.log10(Math.max(1, myWeight));
   const fameFrac = Math.max(0, Math.min(1, (logMy - logMin) / (logMax - logMin)));
 
-  // Intuitive 12–100 integer points (max 700 across 7 prompts)
-  const points = Math.round(12 + Math.pow(1 - fameFrac, 0.72) * 88);
-  // Exponential combo rarity multiplier (1.2x – 100.0x)
-  const multiplier = Number((1.2 + Math.pow(1 - fameFrac, 2.15) * 98.8).toFixed(1));
+  // Clean 10–100 integer points (max 700 across 7 prompts)
+  const points = Math.round(10 + Math.pow(1 - fameFrac, 0.72) * 90);
+  // Exponential combo rarity multiplier (1x – 100x)
+  const multiplier = Number((1 + Math.pow(1 - fameFrac, 2.15) * 99).toFixed(1));
   const pickPct = Number(Math.max(0.1, Math.min(45, (100 / multiplier) * 0.65)).toFixed(1));
 
-  let rarityTier = 'OBVIOUS PICK';
+  let rarityTier = 'STAR';
   let rarityTone = 'amber';
-  if (points >= 86) {
-    rarityTier = 'MYTHIC DEEP CUT';
+  if (points >= 90) {
+    rarityTier = 'MYTHIC';
     rarityTone = 'violet';
-  } else if (points >= 62) {
+  } else if (points >= 70) {
     rarityTier = 'DEEP CUT';
     rarityTone = 'emerald';
-  } else if (points >= 38) {
-    rarityTier = 'SOLID PULL';
+  } else if (points >= 40) {
+    rarityTier = 'SOLID';
     rarityTone = 'sky';
   }
 
@@ -714,7 +714,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
   if (!playerId) {
     return {
       valid: false,
-      reason: 'Time expired — no answer locked in!',
+      reason: 'Time ran out.',
       player: null,
       points: 0,
       multiplier: 0,
@@ -730,7 +730,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
   if (!player) {
     return {
       valid: false,
-      reason: 'Player not found in directory.',
+      reason: 'Player not found.',
       player: null,
       points: 0,
       multiplier: 0,
@@ -745,7 +745,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
   if (usedPlayerIds.includes(player.id)) {
     return {
       valid: false,
-      reason: `You already used ${player.name} in an earlier round!`,
+      reason: `Already picked ${player.name} earlier.`,
       player,
       points: 0,
       multiplier: 0,

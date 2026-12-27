@@ -1075,7 +1075,7 @@ export class RoomManager {
     });
     room.managers.push(bot);
     this.enforceRoomConstraints(room);
-    this.addFeed(room, `${bot.name} (${pick.personality}) entered the war room.`, 'blue');
+    this.addFeed(room, `${bot.name} joined the lobby.`, 'blue');
     this.emit(room);
     return { ok: true, manager: bot };
   }
@@ -1814,7 +1814,7 @@ export class RoomManager {
         return { error: 'Re-Spin can only be used during open bidding.' };
       }
       mgr.powerUpUsed = true;
-      this.addFeed(room, `${mgr.name} burned their RE-SPIN power-up! New player incoming!`, 'gold');
+      this.addFeed(room, `${mgr.name} used Re-Spin.`, 'gold');
       this.clearTimers(room);
       if (room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') {
         this.startNextTeamAuctionRound(room);
@@ -1832,7 +1832,7 @@ export class RoomManager {
       if (!target) return { error: 'Pick a valid opponent to freeze.' };
       mgr.powerUpUsed = true;
       target.frozenUntil = Date.now() + 6000;
-      this.addFeed(room, `${mgr.name} FROZE ${target.name} from bidding for 6 seconds!`, 'blue');
+      this.addFeed(room, `${mgr.name} froze ${target.name} for 6s.`, 'blue');
       this.emit(room);
       setTimeout(() => {
         if (this.rooms.has(room.code) && target.frozenUntil <= Date.now()) {
@@ -1867,7 +1867,7 @@ export class RoomManager {
       }
 
       mgr.powerUpUsed = true;
-      this.addFeed(room, `${mgr.name} used BLIND SWAP with ${target.name}! Chaos!`, 'gold');
+      this.addFeed(room, `${mgr.name} swapped a mystery pick with ${target.name}.`, 'gold');
       this.emit(room);
       return { ok: true };
     }
@@ -2285,7 +2285,7 @@ export class RoomManager {
     if (room.revealQueue.length > 0) {
       room.phase = 'revealing';
       room.currentReveal = null;
-      this.addFeed(room, `DRAFT COMPLETE! Time for the GRAND REVEAL (${room.revealQueue.length} mystery picks)!`, 'gold');
+      this.addFeed(room, `Draft complete — revealing ${room.revealQueue.length} mystery picks.`, 'gold');
       this.emit(room);
     } else {
       this.enterPrepPhase(room);
@@ -2351,7 +2351,7 @@ export class RoomManager {
       injuriesEnabled: Boolean(room.settings.injuriesEnabled),
     });
     this.recordSessionResult(room);
-    this.addFeed(room, `SHOWDOWN LIVE (${room.simulation.formatLabel})! Cast your votes or re-sim.`, 'gold');
+    this.addFeed(room, `Playoffs live (${room.simulation.formatLabel}).`, 'gold');
     this.emit(room);
   }
 
@@ -3571,7 +3571,7 @@ export class RoomManager {
       standings: [],
     };
 
-    this.addFeed(room, `LIVE SHOTCLOCK DUEL started! ${prompts.length} prompts • ${maxTime}s shot clock!`, 'gold');
+    this.addFeed(room, `Shotclock Duel started (${prompts.length} prompts, ${maxTime}s each).`, 'gold');
     this.startDeepCutRound(room, 0);
   }
 
@@ -3693,37 +3693,37 @@ export class RoomManager {
 
     const prompt = dc.prompts[dc.roundIdx];
     const raw = String(rawGuess || '').trim();
-    if (!raw) return { error: 'Type a player name first!', feedbackTone: 'amber', feedbackTitle: 'Empty Guess' };
+    if (!raw) return { error: 'Enter a player name.', feedbackTone: 'amber', feedbackTitle: 'Empty guess' };
 
     const resolved = resolveTypedPlayer(raw, [...score.usedPlayerIds, ...ans.triedWrongIds]);
 
     if (resolved.status === 'not-found') {
       return {
-        error: `Couldn't find "${raw}" in the ${ALL_NBA_DIRECTORY.length.toLocaleString('en-US')}-player database. Check spelling (no try used!).`,
+        error: `No NBA player matched "${raw}" — check the spelling.`,
         feedbackTone: 'amber',
-        feedbackTitle: 'Not Recognized',
+        feedbackTitle: 'Player not found',
       };
     }
 
     if (resolved.status === 'ambiguous') {
       return {
-        error: `There are ${resolved.count} players with that last name — type their full name! (No try used.)`,
+        error: `${resolved.count} players share that last name — enter their full name.`,
         feedbackTone: 'amber',
-        feedbackTitle: 'Full Name Needed',
+        feedbackTitle: 'Use full name',
       };
     }
 
     if (resolved.status === 'duplicate' && resolved.player) {
       return {
-        error: `You already used ${resolved.player.name}. Try someone else! (No try used.)`,
+        error: `You already picked ${resolved.player.name}.`,
         feedbackTone: 'amber',
-        feedbackTitle: 'Already Used',
+        feedbackTitle: 'Already used',
       };
     }
 
     const player = resolved.player;
     if (!player) {
-      return { error: 'Player not found.', feedbackTone: 'amber', feedbackTitle: 'Not Recognized' };
+      return { error: 'Player not found.', feedbackTone: 'amber', feedbackTitle: 'Player not found' };
     }
 
     const evalRes = evaluateDeepCutAnswer(prompt, player.id, score.usedPlayerIds);
@@ -3745,7 +3745,7 @@ export class RoomManager {
       score.hits += 1;
       score.totalMultiplier *= Math.max(1, evalRes.multiplier);
 
-      this.addFeed(room, `🔒 ${mgr.name} locked in a pick!`, 'emerald');
+      this.addFeed(room, `${mgr.name} locked in.`, 'emerald');
 
       if (room.managers.every((m) => dc.roundAnswers[m.id]?.locked)) {
         this.resolveDeepCutRound(room);
@@ -3997,7 +3997,7 @@ export class RoomManager {
     if (winner) {
       this.addFeed(
         room,
-        `🏆 ${winner.name} wins Shotclock Duel (${winner.totalPoints}/700 pts • ${winner.comboOddsText})!`,
+        `🏆 ${winner.name} wins Shotclock Duel (${winner.totalPoints}/700 pts).`,
         'gold'
       );
     }
@@ -4090,7 +4090,7 @@ export class RoomManager {
     };
     room.currentReveal = entry;
     room.revealedHistory.unshift(entry);
-    this.addFeed(room, `REVEALED! ${mgr.name}'s $${slot.pick.pricePaid} pick is ${slot.pick.player.name} (${grade.tag})!`, grade.tone === 'emerald' ? 'emerald' : grade.tone === 'red' ? 'red' : 'gold');
+    this.addFeed(room, `${mgr.name}'s $${slot.pick.pricePaid} pick: ${slot.pick.player.name} (${grade.tag}).`, grade.tone === 'emerald' ? 'emerald' : grade.tone === 'red' ? 'red' : 'gold');
     this.emit(room);
     return { ok: true, entry, remaining: room.revealQueue.length };
   }

@@ -184,7 +184,7 @@ export function LobbyScreen({
                 Shotclock Duel Rules
               </h2>
               <p className="mt-1 text-sm text-[#27272A]">
-                Everyone races the exact same <strong>7 prompts</strong> from all <strong>5,200+ NBA players</strong>. No autocomplete list — pure ball knowledge with fuzzy typo autocorrect! Answers stay hidden until everyone locks in.
+                Everyone answers the same <strong>7 prompts</strong> from NBA history. No dropdown — answers stay hidden until everyone locks in.
               </p>
               <div className="mt-4 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4">
                 <div className="mb-2 flex items-center justify-between">
@@ -753,7 +753,7 @@ export function LobbyScreen({
                     Pure Ball Knowledge Mode
                   </div>
                   <p className={`mt-1 text-[11px] leading-snug ${s.pureBallKnowledge ? 'text-[#D6D3CB]' : 'text-[#52525B]'}`}>
-                    Hides OVR, Tiers, Stats, Archetypes &amp; live Team OVR during draft &amp; prep — judge players and build your lineup strictly off hoops IQ!
+                    Hides OVR, tiers, stats, and archetypes until the draft ends.
                   </p>
                 </div>
                 <span
@@ -781,7 +781,7 @@ export function LobbyScreen({
                       Peak vs. Washed Season Cards
                     </div>
                     <p className="mt-1 text-[11px] text-[#27272A]">
-                      Mixes exact years (e.g. 2016–17 OKC vs. 2021–22 LAL Westbrook) &amp; low-PPG glue sleepers!
+                      Mixes specific seasons (like 2017 OKC vs. 2022 LAL Westbrook).
                     </p>
                   </div>
                   <span
@@ -810,7 +810,7 @@ export function LobbyScreen({
                     Show Tiers &amp; OVR
                   </div>
                   <p className="mt-1 text-[11px] text-[#52525B]">
-                    Turn OFF to hide Tier badges &amp; OVR ratings — judge purely off ball knowledge!
+                    Hide tier badges and OVR ratings during the draft.
                   </p>
                 </div>
                 <span
@@ -838,7 +838,7 @@ export function LobbyScreen({
                     Show Player Stats
                   </div>
                   <p className="mt-1 text-[11px] text-[#52525B]">
-                    Turn OFF to hide PPG, RPG, APG &amp; accolades — draft purely off names!
+                    Hide PPG, RPG, APG, and accolades during the draft.
                   </p>
                 </div>
                 <span

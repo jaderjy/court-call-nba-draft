@@ -505,8 +505,8 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={() => startRun('daily')}
-                  className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                    mode === 'daily' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
+                  className={`flex min-h-[30px] items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
+                    mode === 'daily' ? 'bg-[#FFFFFF] text-[#141413] shadow-xs' : 'text-[#57534E] hover:text-[#141413]'
                   }`}
                 >
                   <Calendar className="h-3 w-3" /> Daily
@@ -517,8 +517,8 @@ export function DeepCutGame({
                     setShowLeaderboard(false);
                     startRun('endless');
                   }}
-                  className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                    mode === 'endless' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
+                  className={`flex min-h-[30px] items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
+                    mode === 'endless' ? 'bg-[#FFFFFF] text-[#141413] shadow-xs' : 'text-[#57534E] hover:text-[#141413]'
                   }`}
                 >
                   <InfinityIcon className="h-3 w-3" /> Endless
@@ -760,7 +760,7 @@ export function DeepCutGame({
                   </div>
 
                   {/* Visual Rarity Meter (Star -> Mythic) */}
-                  <div className="mt-3 pt-2.5 border-t border-[#141413]/10">
+                  <div className="mt-3 border-t border-[#E6E4DC]/80 pt-2.5">
                     <div className="mb-1 flex items-center justify-between font-mono-num text-[10px] font-medium opacity-80">
                       <span>Common</span>
                       <span>

@@ -42,15 +42,15 @@ function getRiskBadge(risk?: number) {
   const r = Math.max(1, Math.min(5, Math.round(Number(risk) || 2)));
   switch (r) {
     case 1:
-      return { label: 'Ironman', cls: 'border-[#141413] bg-[#DCFCE7] text-[#15803D]' };
+      return { label: 'Ironman', cls: 'border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]' };
     case 2:
-      return { label: 'Durable', cls: 'border-[#141413] bg-[#FEF3C7] text-[#141413]' };
+      return { label: 'Durable', cls: 'border-[#D6D3CB] bg-[#F4F3EE] text-[#57534E]' };
     case 3:
-      return { label: 'Moderate', cls: 'border-[#D6D3CB] bg-[#E8E6DF] text-[#27272A]' };
+      return { label: 'Moderate', cls: 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]' };
     case 4:
-      return { label: 'Fragile', cls: 'border-[#141413] bg-[#FEF3C7] text-[#141413]' };
+      return { label: 'Fragile', cls: 'border-[#FDBA74] bg-[#FFEDD5] text-[#C2410C]' };
     default:
-      return { label: 'High Risk', cls: 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]' };
+      return { label: 'High Risk', cls: 'border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C]' };
   }
 }
 
@@ -244,42 +244,17 @@ export function PrepScreen({
       <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#D9480F]">
-                <Clock className="h-3 w-3" />
-                Pre-Game Rotation Check
-              </span>
-              <span className="rounded-full border border-[#D6D3CB] bg-[#F4F3EE] px-2.5 py-0.5 text-[11px] font-medium text-[#27272A]">
-                {formatLabel}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  injuriesEnabled
-                    ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
-                }`}
-              >
-                <HeartPulse className="h-3 w-3" />
-                {injuriesEnabled ? 'Injuries ON' : 'Injuries OFF'}
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  minutesEnabled
-                    ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
-                }`}
-              >
-                <Clock className="h-3 w-3" />
-                {minutesEnabled ? 'Custom Minutes' : 'Auto-Rotation'}
-              </span>
+            <div className="mb-1 font-mono-num text-[11px] font-medium uppercase tracking-wider text-[#57534E]">
+              {formatLabel} · {minutesEnabled ? 'Custom minutes' : 'Auto-rotation'} ·{' '}
+              {injuriesEnabled ? 'Injuries on' : 'Injuries off'}
             </div>
             <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
               {minutesEnabled ? 'Pre-Game Lineup & Minutes' : 'Pre-Game Lineup Check'}
             </h1>
-            <p className="mt-1 text-xs text-[#52525B]">
+            <p className="mt-1 text-xs text-[#57534E]">
               {minutesEnabled
-                ? `Click two slots to swap positions, dial in your playoff rotation minutes (>38m adds fatigue, >42m heavy fatigue${injuriesEnabled ? ' & injury risk' : ''}), then Ready Up.`
-                : 'Click two slots to swap positions (auto-rotation minutes enabled), then Ready Up for tip-off.'}
+                ? `Tap two slots to swap positions, dial in rotation minutes (>38m fatigue, >42m heavy${injuriesEnabled ? ' & injury risk' : ''}), then Ready Up.`
+                : 'Tap two slots to swap positions, then Ready Up for tip-off.'}
             </p>
           </div>
 
@@ -354,7 +329,7 @@ export function PrepScreen({
         const effToSlot = toSlots.find((s) => s.slotIndex === tradeToSlot) || toSlots[0];
 
         return (
-          <div className="border border-[#D6D3CB] bg-[#FFFFFF] p-3.5 shadow-xs">
+          <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-3.5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-mono-num text-xs font-bold uppercase text-[#141413]">
                 <ArrowLeftRight className="h-4 w-4 text-[#D9480F]" />
@@ -363,7 +338,7 @@ export function PrepScreen({
               <button
                 type="button"
                 onClick={() => setTradeOpen((v) => !v)}
-                className="min-h-[36px] border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-1.5 font-mono-num text-[10px] font-bold uppercase text-[#141413] hover:bg-[#FEF3C7]"
+                className="min-h-[36px] rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-1.5 font-mono-num text-[10px] font-semibold uppercase text-[#141413] hover:border-[#141413]"
               >
                 {tradeOpen ? 'Hide' : 'Propose Swap'}
               </button>
@@ -698,7 +673,7 @@ export function PrepScreen({
               {hasBench && (() => {
                 const curClosing = draftClosing[m.id] || m.closingSlots || [0, 1, 2, 3, 4];
                 return (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413] bg-[#FEF3C7] px-4 py-1.5 text-[10px] font-bold uppercase text-[#141413]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E4DC] bg-[#FEF3C7] px-4 py-1.5 text-[10px] font-bold uppercase text-[#141413]">
                     <span>
                       Closing 5 ({curClosing.length}/5): tap <span className="border border-[#141413] bg-[#141413] px-1 text-[#FDE68A]">CL5</span> to sub crunch-time closers
                       {curClosing.length < 5 && (
@@ -892,7 +867,7 @@ export function PrepScreen({
               </div>
 
               {minutesEnabled && hasBench && totalMins !== 240 && canEdit && (
-                <div className="border-t border-[#141413] bg-[#FEF3C7] px-4 py-1.5 text-center text-[10px] text-[#141413]">
+                <div className="border-t border-[#E6E4DC] bg-[#FEF3C7] px-4 py-1.5 text-center text-[10px] text-[#141413]">
                   {m.roster.length}-man rotations auto-balance to 240 minutes when saved.
                 </div>
               )}

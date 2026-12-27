@@ -60,6 +60,7 @@ export function LobbyScreen({
   const [newFriend, setNewFriend] = useState('');
   const [copied, setCopied] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showLeague, setShowLeague] = useState(() => Boolean(room.settings.leagueCode));
   const [streamerMode] = useStreamerMode();
 
   const s = room.settings;
@@ -103,50 +104,33 @@ export function LobbyScreen({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 pb-28 lg:py-6 lg:pb-20">
-      {/* Top Invite Banner */}
-      <div className="mb-6 flex flex-col justify-between gap-4 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 lg:flex-row lg:items-center shadow-xs">
+      {/* Compact single-row Lobby Header */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DFD7] pb-4">
         <div>
-          <div className="mb-1 flex items-center gap-2 text-xs font-medium text-[#52525B]">
-            <Users className="h-3.5 w-3.5 text-[#D9480F]" />
-            {room.playStyle === 'online' ? 'Online Lobby' : 'Local / Vs Bots Lobby'}
-          </div>
-          <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
+          <h1 className="font-display text-2xl font-bold uppercase text-[#141413] sm:text-3xl">
             Draft Lobby
           </h1>
-          <p className="mt-1 text-sm text-[#52525B]">
-            {isHost
-              ? 'Pick a mode, configure rules, and share the link.'
-              : `Waiting for ${room.hostName} to start.`}
+          <p className="text-xs text-[#57534E]">
+            {room.playStyle === 'online' ? 'Online lobby' : 'Local / vs Bots'} ·{' '}
+            {isHost ? 'Pick a mode and rules below.' : `Waiting for ${room.hostName} to start.`}
           </p>
         </div>
 
-        <div className="flex flex-col items-start gap-2 lg:items-end">
-          <div className="flex flex-wrap items-center gap-2.5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2.5">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-[#52525B]">
-                Room Code
-              </div>
-              <div className="font-mono-num text-2xl font-extrabold tracking-[0.25em] text-[#141413]">
-                {streamerMode ? '••••' : room.code}
-              </div>
-            </div>
-            <button
-              onClick={copyLink}
-              className="flex min-h-[38px] items-center gap-1.5 rounded-md bg-[#FEF3C7] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] transition hover:bg-[#FDE68A]"
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? 'Copied!' : 'Copy Invite'}
-            </button>
-          </div>
-          {hasPublicInternetUrl && (
-            <div className="flex max-w-full items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-2.5 py-1 text-[11px] font-medium text-[#15803D]">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#16A34A]" />
-              <span className="truncate">
-                {room.playStyle === 'local' ? 'Spectator link' : 'Invite link'}:{' '}
-                {streamerMode ? `${shareBaseUrl}/?room=••••` : inviteUrl}
-              </span>
-            </div>
-          )}
+        <div className="flex items-center gap-2">
+          <span className="hidden font-mono-num text-xs text-[#57534E] sm:inline">
+            Code:{' '}
+            <strong className="font-semibold tracking-widest text-[#141413]">
+              {streamerMode ? '••••' : room.code}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={copyLink}
+            className="flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Copy className="h-3.5 w-3.5 text-[#57534E]" />}
+            {copied ? 'Copied link' : 'Copy invite link'}
+          </button>
         </div>
       </div>
 
@@ -343,10 +327,10 @@ export function LobbyScreen({
                         <span className="truncate text-xs font-bold">{info.label}</span>
                         {count !== undefined && (
                           <span
-                            className={`shrink-0 border border-[#141413] px-1 font-mono-num text-[9px] font-bold ${
+                            className={`shrink-0 rounded border px-1.5 py-0.5 font-mono-num text-[9px] font-semibold ${
                               poolTooSmall
-                                ? 'bg-[#FEE2E2] text-[#B91C1C]'
-                                : 'bg-[#FFFFFF] text-[#141413]'
+                                ? 'border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C]'
+                                : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#57534E]'
                             }`}
                           >
                             {count}P
@@ -715,7 +699,7 @@ export function LobbyScreen({
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                      s.powerUpsEnabled ? 'bg-sky-400 text-[#141413]' : 'bg-[#E8E6DF] text-[#52525B]'
+                      s.powerUpsEnabled ? 'bg-[#141413] text-white' : 'bg-[#E8E6DF] text-[#52525B]'
                     }`}
                   >
                     {s.powerUpsEnabled ? 'ON' : 'OFF'}
@@ -859,7 +843,7 @@ export function LobbyScreen({
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${
-                    s.showStats !== false ? 'bg-sky-400 text-[#141413]' : 'bg-[#E8E6DF] text-[#52525B]'
+                    s.showStats !== false ? 'bg-[#141413] text-white' : 'bg-[#E8E6DF] text-[#52525B]'
                   }`}
                 >
                   {s.showStats !== false ? 'ON' : 'OFF'}
@@ -1056,7 +1040,7 @@ export function LobbyScreen({
                   {isHost && (room.playStyle === 'local' || m.isBot || !m.isHostSeat) && room.managers.length > 1 && (
                     <button
                       onClick={() => onRemoveManager(m.id)}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#52525B] transition hover:bg-[#FECACA] hover:text-red-400"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#52525B] transition hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
                       title="Remove manager"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -1097,9 +1081,9 @@ export function LobbyScreen({
             {isHost && room.managers.length < 6 && (
               <button
                 onClick={onAddBot}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-[#C8C4BA] bg-[#FEF3C7] py-2.5 text-xs font-bold uppercase tracking-wider text-[#141413] transition hover:border-[#141413] hover:bg-[#FDE68A]"
+                className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FAF9F6] py-2.5 text-xs font-medium text-[#141413] transition hover:border-[#141413] hover:bg-[#F4F3EE]"
               >
-                <Plus className="h-4 w-4" /> Add CPU Bot GM
+                <Plus className="h-3.5 w-3.5" /> Add CPU bot
               </button>
             )}
 
@@ -1125,44 +1109,62 @@ export function LobbyScreen({
               </div>
             )}
 
-            {/* Friend League Code (Persistent in Neon Postgres) */}
-            <div className="mt-4 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3">
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#141413]">
-                  Friend League Code
-                </span>
-                <span className="font-mono-num text-[9px] font-bold uppercase text-[#15803D]">
-                  All-Time DB
-                </span>
-              </div>
-              <input
-                type="text"
-                maxLength={12}
-                disabled={!isHost}
-                value={s.leagueCode || ''}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    leagueCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
-                  })
-                }
-                placeholder="Optional (e.g. SQUAD26)"
-                className="min-h-[38px] w-full rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-2 font-mono-num text-xs font-bold uppercase tracking-widest text-[#141413] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none disabled:opacity-60"
-              />
-              {room.leagueStandings && room.leagueStandings.length > 0 && (
-                <div className="mt-2.5 space-y-1 border-t border-[#141413] pt-2">
-                  <div className="font-mono-num text-[9px] font-bold uppercase text-[#52525B]">
-                    All-Time Standings ({s.leagueCode})
+            {/* Optional Friend League Code (collapsed unless set) */}
+            <div className="mt-4 border-t border-[#E6E4DC] pt-3">
+              {!showLeague && !s.leagueCode ? (
+                <button
+                  type="button"
+                  onClick={() => setShowLeague(true)}
+                  className="text-xs font-medium text-[#57534E] transition hover:text-[#141413]"
+                >
+                  + Friend league code (optional)
+                </button>
+              ) : (
+                <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[#57534E]">
+                      Friend league code
+                    </span>
+                    {!s.leagueCode && (
+                      <button
+                        type="button"
+                        onClick={() => setShowLeague(false)}
+                        className="text-[10px] text-[#64625D] hover:text-[#141413]"
+                      >
+                        Hide
+                      </button>
+                    )}
                   </div>
-                  {room.leagueStandings.slice(0, 6).map((st, idx) => (
-                    <div key={st.playerKey} className="flex items-center justify-between bg-[#FFFFFF] px-2 py-1 text-[11px]">
-                      <span className="font-bold text-[#141413]">
-                        #{idx + 1} {st.name}
-                      </span>
-                      <span className="font-mono-num text-[10px] font-bold text-[#141413]">
-                        {st.titles}W / {st.draftsPlayed}G
-                      </span>
+                  <input
+                    type="text"
+                    maxLength={12}
+                    disabled={!isHost}
+                    value={s.leagueCode || ''}
+                    onChange={(e) =>
+                      onUpdateSettings({
+                        leagueCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+                      })
+                    }
+                    placeholder="Optional (e.g. SQUAD26)"
+                    className="min-h-[36px] w-full rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 font-mono-num text-xs font-semibold uppercase tracking-widest text-[#141413] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#8C887E] focus:border-[#141413] focus:outline-none disabled:opacity-60"
+                  />
+                  {room.leagueStandings && room.leagueStandings.length > 0 && (
+                    <div className="mt-2.5 space-y-1 border-t border-[#E6E4DC] pt-2">
+                      <div className="font-mono-num text-[9px] font-semibold uppercase text-[#57534E]">
+                        Standings ({s.leagueCode})
+                      </div>
+                      {room.leagueStandings.slice(0, 6).map((st, idx) => (
+                        <div key={st.playerKey} className="flex items-center justify-between rounded bg-[#FFFFFF] px-2 py-1 text-[11px]">
+                          <span className="font-medium text-[#141413]">
+                            #{idx + 1} {st.name}
+                          </span>
+                          <span className="font-mono-num text-[10px] text-[#57534E]">
+                            {st.titles}W / {st.draftsPlayed}G
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>

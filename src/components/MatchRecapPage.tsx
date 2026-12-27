@@ -335,7 +335,7 @@ export function MatchRecapPage({
                 <div className="mb-1.5 font-display text-sm uppercase text-[#141413]">{tbl.name}</div>
                 <table className="w-full text-left text-[11px]">
                   <thead>
-                    <tr className="border-b border-[#141413] text-[9px] uppercase text-[#52525B]">
+                    <tr className="border-b border-[#D6D3CB] text-[9px] uppercase text-[#52525B]">
                       <th className="py-1 pr-2">Player</th>
                       <th className="px-1 text-right">MIN</th>
                       <th className="px-1 text-right">PTS</th>
@@ -349,7 +349,7 @@ export function MatchRecapPage({
                   </thead>
                   <tbody>
                     {tbl.rows.map((r) => (
-                      <tr key={r.playerId} className="border-b border-[#141413]/20 last:border-0">
+                      <tr key={r.playerId} className="border-b border-[#E6E4DC] last:border-0">
                         <td className="py-1 pr-2 font-semibold text-[#141413]">{r.name}</td>
                         <td className="px-1 text-right font-mono-num text-[#52525B]">{r.min ?? '—'}</td>
                         <td className="px-1 text-right font-mono-num font-extrabold text-[#141413]">{r.pts}</td>

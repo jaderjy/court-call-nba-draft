@@ -462,7 +462,7 @@ export function AuctionStage({
               <button
                 disabled={selectedIds.length !== need || spent > salaryCap.cap}
                 onClick={() => onSubmitSalaryCap(activeMgr.id, selectedIds)}
-                className="rounded-md bg-[#FEF3C7] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] hover:bg-lime-300 disabled:opacity-35"
+                className="rounded-md bg-[#FEF3C7] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] hover:bg-[#FDE68A] disabled:opacity-35"
               >
                 Lock In Squad ({selectedIds.length}/{need})
               </button>
@@ -949,7 +949,7 @@ export function AuctionStage({
 
               {isPicking && (
                 <div
-                  className={`border-b border-[#141413] px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider ${
+                  className={`border-b border-[#E6E4DC] px-4 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider ${
                     auction.pickForcedByName
                       ? 'bg-[#FEE2E2] text-[#B91C1C]'
                       : 'bg-[#DCFCE7] text-[#15803D]'
@@ -1248,7 +1248,7 @@ export function AuctionStage({
 
               {/* Price & Active Seat Header */}
               <div
-                className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#141413] px-4 py-2.5 ${
+                className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E4DC] px-4 py-2.5 ${
                   isForceActive ? 'bg-[#FEE2E2]' : auction.highBidderId ? 'bg-[#FFFFFF]' : 'bg-[#F4F3EE]'
                 }`}
               >
@@ -1378,14 +1378,14 @@ export function AuctionStage({
                     <>
                       {/* Segmented Intent Tabs (only shown when Force-Dump is available) */}
                       {canForceOption && (
-                        <div className="grid grid-cols-2 gap-1 border border-[#D6D3CB] bg-[#F4F3EE] p-1">
+                        <div className="grid grid-cols-2 gap-1 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-1">
                           <button
                             type="button"
                             onClick={() => setBidIntentTab('take')}
                             className={`min-h-[38px] whitespace-nowrap rounded-md px-2 py-2 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'take'
-                                ? 'bg-[#141413] text-[#FDE68A]'
-                                : 'bg-[#FFFFFF] text-[#141413] hover:bg-[#FEF3C7]'
+                                ? 'bg-[#141413] text-white'
+                                : 'bg-transparent text-[#57534E] hover:text-[#141413]'
                             }`}
                           >
                             Bid to Take
@@ -1396,7 +1396,7 @@ export function AuctionStage({
                             className={`flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-2 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'force'
                                 ? 'bg-[#B91C1C] text-white'
-                                : 'bg-[#FFFFFF] text-[#141413] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
+                                : 'bg-transparent text-[#57534E] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
                             }`}
                           >
                             <Flame className="h-3 w-3 shrink-0" />
@@ -1450,7 +1450,7 @@ export function AuctionStage({
                             >
                               −
                             </button>
-                            <div className="flex items-center border-x border-[#141413] px-2">
+                            <div className="flex items-center border-x border-[#D6D3CB] px-2">
                               <span className="font-mono-num text-xs font-bold text-[#52525B]">$</span>
                               <input
                                 type="number"
@@ -1518,7 +1518,7 @@ export function AuctionStage({
                             disabled={!canSubmitBid}
                             className={`flex-1 rounded-md px-4 py-2.5 font-display text-base font-bold uppercase tracking-wide transition disabled:cursor-not-allowed disabled:opacity-35 ${
                               effectiveTab === 'force'
-                                ? 'bg-rose-600 text-white hover:bg-rose-500'
+                                ? 'bg-[#B91C1C] text-white hover:bg-[#991B1B]'
                                 : 'bg-[#D9480F] text-white hover:bg-[#B83B0B]'
                             }`}
                           >
@@ -1539,14 +1539,14 @@ export function AuctionStage({
 
                       {/* Minimal Inline Slot Row (only for Bid to Take) */}
                       {effectiveTab === 'take' && (
-                        <div className="border-t border-[#141413] pt-2">
+                        <div className="border-t border-[#E6E4DC] pt-2">
                           {renderSlotPicker(deskMgr, activeSlotVal, setActiveSlot, auction.player, true)}
                         </div>
                       )}
 
                       {/* Compact Power-Ups Footer (only when enabled) */}
                       {room.settings.powerUpsEnabled && !deskMgr.powerUpUsed && (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-[#141413] pt-2">
+                        <div className="flex flex-wrap items-center gap-2 border-t border-[#E6E4DC] pt-2">
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                             1x Power-Up
                           </span>

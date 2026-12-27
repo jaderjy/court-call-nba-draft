@@ -509,150 +509,136 @@ export function ShowdownScreen({
 
           {/* Header Bar */}
           <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-            <div>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#141413]">
-                  <Trophy className="h-3.5 w-3.5" />
+            <div className="min-w-0">
+              <div className="mb-1 flex flex-wrap items-center gap-2 font-mono-num text-[11px] font-medium uppercase tracking-wider text-[#57534E]">
+                {!seriesFinished && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#B91C1C] animate-pulse" />
+                )}
+                <span>
                   {sim.format === 'tournament'
-                    ? `Tournament • ${sim.formatLabel} Finals`
+                    ? `Tournament · ${sim.formatLabel} Finals`
                     : sim.seriesLength === 1
-                    ? 'Single Game Showdown'
+                    ? 'Single Game'
                     : `${sim.formatLabel} Series`}
                 </span>
-                {!seriesFinished ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D6D3CB] bg-[#FEE2E2] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-[#B91C1C]">
-                    <span className="h-2 w-2 rounded-full bg-[#B91C1C] animate-pulse" />
-                    {stage === 'regular'
-                      ? `Regular Season • Matchup ${gameIdx + 1}/${regGames.length}`
-                      : `Finals Live • Game ${activeGame.game}`}
-                  </span>
-                ) : (
-                  <span className="rounded-full border border-[#D6D3CB] bg-[#DCFCE7] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-[#15803D]">
-                    Final Result
-                  </span>
-                )}
+                <span>·</span>
+                <span className={!seriesFinished ? 'text-[#B91C1C]' : 'text-[#15803D]'}>
+                  {seriesFinished
+                    ? 'Final'
+                    : stage === 'regular'
+                    ? `Regular Season ${gameIdx + 1}/${regGames.length}`
+                    : `Live Game ${activeGame.game}`}
+                </span>
               </div>
 
               {seriesFinished ? (
                 <>
-                  <h1 className="font-display text-4xl font-bold uppercase text-[#141413] sm:text-6xl">
-                    {sim.championName} <span className="text-[#141413]">Wins It All!</span>
+                  <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
+                    {sim.championName} Wins
                   </h1>
-                  <p className="mt-1 text-sm font-medium text-[#27272A]">
-                    {sim.series.winnerName} beat {sim.series.loserName} ({sim.series.seriesScore}) in the simulated{' '}
-                    {sim.seriesLength === 1 ? 'game' : `${sim.formatLabel} Finals`}.
-                    Vote below if you think a different team is actually better!
+                  <p className="mt-1 text-sm text-[#57534E]">
+                    {sim.series.winnerName} beat {sim.series.loserName} ({sim.series.seriesScore})
+                    {sim.seriesLength === 1 ? '' : ` in the ${sim.formatLabel} Finals`}.
                   </p>
                 </>
               ) : stage === 'regular' ? (
                 <>
-                  <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-5xl">
-                    {activeTeamA.name} <span className="text-[#141413]">vs</span> {activeTeamB.name}
+                  <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
+                    {activeTeamA.name} vs {activeTeamB.name}
                   </h1>
-                  <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-                    Round-Robin Regular Season • Top 2 Advance to {sim.formatLabel} Finals
+                  <p className="mt-1 text-xs text-[#57534E]">
+                    Round-robin · Top 2 advance to {sim.formatLabel} Finals
                   </p>
                 </>
               ) : (
                 <>
-                  <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-5xl">
-                    {sim.series.teamA.name} <span className="text-[#141413]">vs</span> {sim.series.teamB.name}
+                  <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
+                    {sim.series.teamA.name} vs {sim.series.teamB.name}
                   </h1>
-                  <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
+                  <p className="mt-1 text-xs text-[#57534E]">
                     {sim.seriesLength === 1
                       ? 'Winner takes all'
-                      : `Finals Series Score: ${sim.series.teamA.name} ${liveWinsA} — ${liveWinsB} ${sim.series.teamB.name}`}
+                      : `Series: ${sim.series.teamA.name} ${liveWinsA} — ${liveWinsB} ${sim.series.teamB.name}`}
                   </p>
                 </>
               )}
             </div>
 
-            {/* Format Switcher + Finals MVP (only shown when finished so no spoilers!) */}
-            <div className="flex flex-wrap items-center gap-3">
-              {seriesFinished && sim.mvp && (
-                <div className="flex items-center gap-3 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-3 animate-slide-up">
-                  <PlayerAvatar
-                    player={{
-                      id: sim.mvp.playerId,
-                      name: sim.mvp.name,
-                      nbaId: sim.mvp.nbaId,
-                      teamColor: sim.mvp.teamColor,
-                      jersey: sim.mvp.jersey,
-                    }}
-                    size="sm"
-                  />
-                  <div>
-                    <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#141413]">
-                      Finals MVP
+            {/* Post-game MVP + Streamlined Action Bar (hidden during live play to reduce clutter) */}
+            {seriesFinished && (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                {sim.mvp && (
+                  <div className="flex items-center gap-2.5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-2 animate-slide-up">
+                    <PlayerAvatar
+                      player={{
+                        id: sim.mvp.playerId,
+                        name: sim.mvp.name,
+                        nbaId: sim.mvp.nbaId,
+                        teamColor: sim.mvp.teamColor,
+                        jersey: sim.mvp.jersey,
+                      }}
+                      size="sm"
+                    />
+                    <div>
+                      <div className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-[#57534E]">
+                        Finals MVP
+                      </div>
+                      <div className="font-display text-lg font-bold uppercase leading-tight text-[#141413]">
+                        {sim.mvp.name}
+                      </div>
+                      <div className="font-mono-num text-[10px] text-[#57534E]">{sim.mvp.statLine}</div>
                     </div>
-                    <div className="font-display text-xl font-bold uppercase text-[#141413]">
-                      {sim.mvp.name}
-                    </div>
-                    <div className="font-mono-num text-[11px] text-[#27272A]">{sim.mvp.statLine}</div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-col gap-2">
-                {room.isHost && (
-                  <div className="flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-1">
-                    {([
-                      { val: 1 as const, label: '1G' },
-                      { val: 3 as const, label: 'Bo3' },
-                      { val: 5 as const, label: 'Bo5' },
-                      { val: 7 as const, label: 'Bo7' },
-                    ]).map((opt) => (
-                      <button
-                        key={opt.val}
-                        onClick={() => onSimulate(opt.val)}
-                        className={`min-h-[36px] rounded-md px-2.5 py-1.5 text-[11px] font-extrabold uppercase transition ${
-                          (sim.seriesLength || room.settings.seriesLength) === opt.val
-                            ? 'bg-[#FEF3C7] text-[#141413]'
-                            : 'text-[#52525B] hover:text-[#141413]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
                   </div>
                 )}
-                <div className="flex flex-wrap gap-1.5">
+
+                <div className="flex flex-wrap items-center gap-1.5">
                   {room.isHost && (
                     <button
-                      onClick={() => onSimulate(sim.seriesLength)}
-                      className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] transition hover:bg-[#FDE68A]"
+                      onClick={onRematch}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#D9480F] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B83B0B]"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" /> Re-Sim
+                      <RotateCcw className="h-3.5 w-3.5" /> Rematch
                     </button>
                   )}
-                  <button
-                    onClick={() => downloadMatchupCard(room)}
-                    className="flex items-center justify-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0]"
-                    title="Download shareable PNG matchup card"
-                  >
-                    <Download className="h-3.5 w-3.5" /> PNG
-                  </button>
                   <button
                     type="button"
                     disabled={sharing}
                     onClick={handleShareRecap}
-                    className="flex items-center justify-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] transition hover:bg-[#FEF3C7] disabled:opacity-50"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413] disabled:opacity-50"
                     title="Save and copy shareable match recap URL"
                   >
                     {shareCopied ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Share2 className="h-3.5 w-3.5" />}
-                    {shareCopied ? 'Copied!' : sharing ? 'Saving...' : 'Share Link'}
+                    {shareCopied ? 'Copied' : sharing ? 'Saving…' : 'Share'}
+                  </button>
+                  <button
+                    onClick={() => downloadMatchupCard(room)}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
+                    title="Download PNG matchup card"
+                  >
+                    <Download className="h-3.5 w-3.5" /> PNG
                   </button>
                   {room.isHost && (
                     <>
-                      <button
-                        onClick={onRematch}
-                        className="zine-btn flex items-center justify-center gap-1.5 bg-[#D9480F] px-3 py-2 font-mono-num text-[11px] font-bold uppercase text-white"
+                      <select
+                        aria-label="Series format"
+                        value={sim.seriesLength || room.settings.seriesLength}
+                        onChange={(e) => onSimulate(Number(e.target.value) as SeriesLength)}
+                        className="min-h-[36px] rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2 py-1 text-xs font-medium text-[#141413] focus:border-[#141413] focus:outline-none"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" /> Rematch
+                        <option value={1}>1G</option>
+                        <option value={3}>Bo3</option>
+                        <option value={5}>Bo5</option>
+                        <option value={7}>Bo7</option>
+                      </select>
+                      <button
+                        onClick={() => onSimulate(sim.seriesLength)}
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" /> Re-Sim
                       </button>
                       <button
                         onClick={onReturnToLobby}
-                        className="zine-btn flex items-center justify-center gap-1.5 bg-[#FEF3C7] px-3 py-2 font-mono-num text-[11px] font-bold uppercase text-[#141413]"
+                        className="inline-flex min-h-[36px] items-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-2.5 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
                       >
                         Lobby
                       </button>
@@ -660,7 +646,7 @@ export function ShowdownScreen({
                   )}
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Live Broadcast Scorebug + Controls */}
@@ -728,7 +714,7 @@ export function ShowdownScreen({
                   <>
                     <button
                       onClick={() => setIsPlaying((p) => !p)}
-                      className="zine-btn flex items-center gap-1.5 bg-[#FEF3C7] px-4 py-2 font-mono-num text-xs font-bold uppercase text-[#141413]"
+                      className="flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#141413] px-4 py-1.5 text-xs font-medium text-white transition hover:bg-[#292826]"
                     >
                       {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       {isPlaying ? 'Pause' : 'Play'}
@@ -1096,7 +1082,7 @@ export function ShowdownScreen({
                     </div>
                     <table className="w-full text-left text-[11px]">
                       <thead>
-                        <tr className="border-b border-[#141413] text-[9px] uppercase text-[#52525B]">
+                        <tr className="border-b border-[#D6D3CB] text-[9px] uppercase text-[#52525B]">
                           <th className="py-1 pr-2">Player</th>
                           <th className="px-1 text-right">MIN</th>
                           <th className="px-1 text-right">PTS</th>
@@ -1110,7 +1096,7 @@ export function ShowdownScreen({
                       </thead>
                       <tbody>
                         {tbl.rows.map((r) => (
-                          <tr key={r.playerId} className="border-b border-[#141413]/20 last:border-0">
+                          <tr key={r.playerId} className="border-b border-[#E6E4DC] last:border-0">
                             <td className="py-1 pr-2 font-semibold text-[#141413]">
                               <span className="truncate">{r.name}</span>
                               {r.isBench && <span className="ml-1 text-[9px] text-[#52525B]">(BN)</span>}
@@ -1256,7 +1242,7 @@ export function ShowdownScreen({
           <div className="overflow-x-auto rounded-md border border-[#D6D3CB] bg-[#F4F3EE]">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#141413] text-[10px] uppercase tracking-wider text-[#52525B]">
+                <tr className="border-b border-[#D6D3CB] text-[10px] uppercase tracking-wider text-[#52525B]">
                   <th className="px-3 py-2">Seed</th>
                   <th className="px-3 py-2">Team</th>
                   <th className="px-3 py-2 text-right">W-L</th>
@@ -1268,7 +1254,7 @@ export function ShowdownScreen({
                 {liveStandings.map((st, idx) => {
                   const ptDiff = st.pointsFor - (st.pointsAgainst ?? st.pointsFor);
                   return (
-                    <tr key={st.id} className="border-b border-[#141413] last:border-0">
+                    <tr key={st.id} className="border-b border-[#E6E4DC] last:border-0">
                       <td className="px-3 py-2.5 font-mono-num font-bold text-[#52525B]">#{idx + 1}</td>
                       <td className="px-3 py-2.5 font-bold text-[#141413]">
                         {st.name}
@@ -1415,7 +1401,7 @@ export function ShowdownScreen({
                   ))}
                 </div>
                 {met.synergy && met.synergy.label !== 'Incomplete' && (
-                  <div className="mt-3.5 border-t border-[#141413] pt-3">
+                  <div className="mt-3.5 border-t border-[#E6E4DC] pt-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
                         Archetype Synergy • <span className="text-[#141413]">{met.synergy.label}</span>

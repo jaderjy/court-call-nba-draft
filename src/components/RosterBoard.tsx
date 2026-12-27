@@ -136,10 +136,10 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
         const canSwap = (room.playStyle === 'local' || m.isYou) && !m.isBot;
         const budgetClass =
           m.budget === 0
-            ? 'bg-red-500/20 text-red-400 border-red-500/40'
+            ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5]'
             : m.budget <= 4
-            ? 'bg-[#FEF3C7] text-[#141413] border-[#141413]'
-            : 'bg-[#DCFCE7] text-[#15803D] border-[#141413]';
+            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
+            : 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]';
 
         const renderSlot = (slot: ManagerState['roster'][number]) => {
           const isPicked = Boolean(slot.pick);

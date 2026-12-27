@@ -610,8 +610,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => resetRun('daily')}
-                className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                  mode === 'daily' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
+                className={`flex min-h-[30px] items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
+                  mode === 'daily' ? 'bg-[#FFFFFF] text-[#141413] shadow-xs' : 'text-[#57534E] hover:text-[#141413]'
                 }`}
               >
                 <Calendar className="h-3 w-3" /> Daily
@@ -619,8 +619,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => resetRun('random')}
-                className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
-                  mode === 'random' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
+                className={`flex min-h-[30px] items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
+                  mode === 'random' ? 'bg-[#FFFFFF] text-[#141413] shadow-xs' : 'text-[#57534E] hover:text-[#141413]'
                 }`}
               >
                 <InfinityIcon className="h-3 w-3" /> Random

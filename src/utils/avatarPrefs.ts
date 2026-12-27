@@ -7,8 +7,8 @@ const STREAMER_KEY = 'hd_streamer_mode';
 const PREFS_EVENT = 'hoopduel:prefs';
 
 export function getAvatarMode(): AvatarMode {
-  if (typeof window === 'undefined') return 'headshots';
-  return localStorage.getItem(AVATAR_KEY) === 'jerseys' ? 'jerseys' : 'headshots';
+  if (typeof window === 'undefined') return 'jerseys';
+  return localStorage.getItem(AVATAR_KEY) === 'headshots' ? 'headshots' : 'jerseys';
 }
 
 export function setAvatarMode(mode: AvatarMode) {

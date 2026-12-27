@@ -28,6 +28,7 @@ import {
 } from '../../shared/soloEngine.js';
 import { PlayerAvatar } from './PlayerCard';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
+import { AdSlot } from './AdSlot';
 import { downloadDeepCutCard } from '../utils/matchupCard';
 import {
   DeepCutChallenge,
@@ -839,6 +840,8 @@ export function DeepCutGame({
               dateKey={effectiveDateKey}
               mySubmission={myLeaderboardSubmission}
             />
+
+            <AdSlot slotKey="deepCutSummary" />
           </div>
         )}
       </div>

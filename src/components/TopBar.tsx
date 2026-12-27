@@ -26,7 +26,7 @@ interface TopBarProps {
   onTogglePause?: () => void;
   inSoloView?: boolean;
   soloView?: string;
-  onNavigateSolo?: (view: 'home' | 'deep-cut' | 'daily-cap') => void;
+  onNavigateSolo?: (view: 'home' | 'deep-cut' | 'daily-cap' | 'how-to-play') => void;
 }
 
 function HoopLogoMark() {
@@ -96,6 +96,7 @@ export function TopBar({
                 { id: 'home' as const, label: 'Play' },
                 { id: 'deep-cut' as const, label: 'Deep Cut 7' },
                 { id: 'daily-cap' as const, label: '$15 Dynasty' },
+                { id: 'how-to-play' as const, label: 'Guide' },
               ]).map((tab) => {
                 const active = soloView === tab.id;
                 return (

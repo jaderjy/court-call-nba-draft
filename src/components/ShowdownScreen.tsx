@@ -18,6 +18,7 @@ import { AutoSetScope, BoxScoreRow, GameplanId, RoomState, SeriesLength } from '
 import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
+import { AdSlot } from './AdSlot';
 
 const COACHING_PLANS: { id: GameplanId; label: string }[] = [
   { id: 'balanced', label: 'Balanced' },
@@ -1607,6 +1608,8 @@ export function ShowdownScreen({
           onSetMinutes={onSetMinutes}
         />
       </div>
+
+      {seriesFinished && <AdSlot slotKey="showdownBanner" />}
     </div>
   );
 }

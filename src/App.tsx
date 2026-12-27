@@ -27,6 +27,15 @@ const DailyCapGame = lazy(() =>
 const MatchRecapPage = lazy(() =>
   import('./components/MatchRecapPage').then((m) => ({ default: m.MatchRecapPage }))
 );
+const HowToPlayPage = lazy(() =>
+  import('./components/GuidePages').then((m) => ({ default: m.HowToPlayPage }))
+);
+const AboutPage = lazy(() =>
+  import('./components/GuidePages').then((m) => ({ default: m.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import('./components/GuidePages').then((m) => ({ default: m.ContactPage }))
+);
 
 function LazyFallback() {
   return (
@@ -38,7 +47,16 @@ function LazyFallback() {
   );
 }
 
-type SoloView = 'home' | 'deep-cut' | 'daily-cap' | 'match-recap' | 'privacy' | 'terms';
+type SoloView =
+  | 'home'
+  | 'deep-cut'
+  | 'daily-cap'
+  | 'match-recap'
+  | 'how-to-play'
+  | 'about'
+  | 'contact'
+  | 'privacy'
+  | 'terms';
 
 const ACTIVE_ROOM_KEY = 'hd_active_room_v1';
 
@@ -94,6 +112,9 @@ function getInitialSoloView(): SoloView {
   const p = window.location.pathname;
   if (p === '/privacy') return 'privacy';
   if (p === '/terms') return 'terms';
+  if (p === '/how-to-play') return 'how-to-play';
+  if (p === '/about') return 'about';
+  if (p === '/contact') return 'contact';
   if (p === '/deep-cut') return 'deep-cut';
   if (p === '/daily') return 'daily-cap';
   if (/^\/match\/[A-Za-z0-9]+$/.test(p)) return 'match-recap';
@@ -411,6 +432,15 @@ export default function App() {
     setRoom(res.state);
   };
 
+  useEffect(() => {
+    const onPopState = () => {
+      setSoloView(getInitialSoloView());
+      setMatchRecapId(getInitialMatchId());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigateSolo = (view: SoloView) => {
     setSoloView(view);
     const pathMap: Record<SoloView, string> = {
@@ -418,13 +448,27 @@ export default function App() {
       'deep-cut': '/deep-cut',
       'daily-cap': '/daily',
       'match-recap': matchRecapId ? `/match/${matchRecapId}` : '/',
+      'how-to-play': '/how-to-play',
+      about: '/about',
+      contact: '/contact',
       privacy: '/privacy',
       terms: '/terms',
     };
     const nextPath = pathMap[view];
     const currentSearch = window.location.pathname === nextPath ? window.location.search : '';
-    window.history.replaceState({}, '', `${nextPath}${currentSearch}`);
+    const targetUrl = `${nextPath}${currentSearch}`;
+    if (`${window.location.pathname}${window.location.search}` !== targetUrl) {
+      window.history.pushState({}, '', targetUrl);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const footerProps = {
+    onOpenHowToPlay: () => navigateSolo('how-to-play'),
+    onOpenAbout: () => navigateSolo('about'),
+    onOpenContact: () => navigateSolo('contact'),
+    onOpenPrivacy: () => navigateSolo('privacy'),
+    onOpenTerms: () => navigateSolo('terms'),
   };
 
   const handleFindMatch = async (name: string, mode: 'open-auction' | 'blind-clue') => {
@@ -536,10 +580,7 @@ export default function App() {
             error={error}
             busy={busy}
           />
-          <LegalFooter
-            onOpenPrivacy={() => navigateSolo('privacy')}
-            onOpenTerms={() => navigateSolo('terms')}
-          />
+          <LegalFooter {...footerProps} />
         </>
       )}
 
@@ -556,10 +597,7 @@ export default function App() {
               }
             />
           </Suspense>
-          <LegalFooter
-            onOpenPrivacy={() => navigateSolo('privacy')}
-            onOpenTerms={() => navigateSolo('terms')}
-          />
+          <LegalFooter {...footerProps} />
         </>
       )}
 
@@ -568,10 +606,7 @@ export default function App() {
           <Suspense fallback={<LazyFallback />}>
             <DailyCapGame onBackHome={() => navigateSolo('home')} />
           </Suspense>
-          <LegalFooter
-            onOpenPrivacy={() => navigateSolo('privacy')}
-            onOpenTerms={() => navigateSolo('terms')}
-          />
+          <LegalFooter {...footerProps} />
         </>
       )}
 
@@ -586,15 +621,50 @@ export default function App() {
               }}
             />
           </Suspense>
-          <LegalFooter
-            onOpenPrivacy={() => navigateSolo('privacy')}
-            onOpenTerms={() => navigateSolo('terms')}
-          />
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'how-to-play' && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <HowToPlayPage
+              onBack={() => navigateSolo('home')}
+              onOpenDeepCut={() => navigateSolo('deep-cut')}
+              onOpenDailyCap={() => navigateSolo('daily-cap')}
+            />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'about' && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <AboutPage
+              onBack={() => navigateSolo('home')}
+              onOpenContact={() => navigateSolo('contact')}
+              onOpenPrivacy={() => navigateSolo('privacy')}
+            />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'contact' && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <ContactPage onBack={() => navigateSolo('home')} />
+          </Suspense>
+          <LegalFooter {...footerProps} />
         </>
       )}
 
       {!room && (soloView === 'privacy' || soloView === 'terms') && (
-        <LegalPage kind={soloView} onBack={() => navigateSolo('home')} />
+        <>
+          <LegalPage kind={soloView} onBack={() => navigateSolo('home')} />
+          <LegalFooter {...footerProps} />
+        </>
       )}
 
       {room?.phase === 'lobby' && (

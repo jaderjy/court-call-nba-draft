@@ -327,24 +327,141 @@ app.get('/api/og/match/:id.svg', async (req, res) => {
   res.send(buildOgPosterSvg(opts));
 });
 
-function injectMetaTags(html, { title, description, imageUrl, pageUrl }) {
+function getSiteOrigin(req) {
+  const configured = process.env.PUBLIC_URL || activePublicUrl || '';
+  if (configured) return configured.replace(/\/+$/, '');
+  return `${req.protocol}://${req.get('host')}`.replace(/\/+$/, '');
+}
+
+function normalizeAdsenseClient(raw) {
+  const cleaned = String(raw || '').trim();
+  const match = cleaned.match(/^(?:ca-)?pub-(\d+)$/i);
+  if (!match) return null;
+  const pubId = `pub-${match[1]}`;
+  return { client: `ca-${pubId}`, pubId };
+}
+
+function getRuntimePublicConfig() {
+  const adsense = normalizeAdsenseClient(process.env.ADSENSE_PUB_ID);
+  const adSlots = {};
+  if (process.env.ADSENSE_SLOT_HOME) adSlots.homeBanner = String(process.env.ADSENSE_SLOT_HOME).trim();
+  if (process.env.ADSENSE_SLOT_SHOWDOWN) adSlots.showdownBanner = String(process.env.ADSENSE_SLOT_SHOWDOWN).trim();
+  if (process.env.ADSENSE_SLOT_DEEPCUT) adSlots.deepCutSummary = String(process.env.ADSENSE_SLOT_DEEPCUT).trim();
+  if (process.env.ADSENSE_SLOT_DYNASTY) adSlots.dynastySummary = String(process.env.ADSENSE_SLOT_DYNASTY).trim();
+  const contactEmail = process.env.CONTACT_EMAIL ? String(process.env.CONTACT_EMAIL).trim() : undefined;
+  return {
+    adsenseClient: adsense?.client || undefined,
+    adSlots,
+    contactEmail,
+  };
+}
+
+function buildNoscriptHtml({ heading, lead, bodyParagraphs = [] }) {
+  const safeHeading = escapeHtml(heading);
+  const safeLead = escapeHtml(lead);
+  const paragraphs = bodyParagraphs
+    .map((p) => `<p>${escapeHtml(p)}</p>`)
+    .join('\n        ');
+  return `<noscript>
+      <div style="max-width:760px;margin:2rem auto;padding:1.5rem;font-family:sans-serif;line-height:1.55;color:#0E0E0E;border:2px solid #0E0E0E;background:#FAF7F0;">
+        <h1>${safeHeading}</h1>
+        <p>${safeLead}</p>
+        ${paragraphs}
+        <nav aria-label="Site links" style="margin-top:1.25rem;display:flex;flex-wrap:wrap;gap:0.75rem;">
+          <a href="/">Play HoopDuel</a>
+          <a href="/deep-cut">Deep Cut 7</a>
+          <a href="/daily">$15 Endless Dynasty</a>
+          <a href="/how-to-play">How to Play</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Use</a>
+        </nav>
+      </div>
+    </noscript>`;
+}
+
+function injectMetaTags(
+  html,
+  { title, description, imageUrl, pageUrl, canonicalUrl, noscriptHtml, runtimeConfig, adsenseClient }
+) {
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
   const safeImg = escapeHtml(imageUrl);
   const safeUrl = escapeHtml(pageUrl);
+  const safeCanonical = escapeHtml(canonicalUrl || pageUrl);
   let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
   out = out.replace(/<meta\s+name="description"[\s\S]*?\/>/i, `<meta name="description" content="${safeDesc}" />`);
   out = out.replace(/<meta\s+property="og:title"[\s\S]*?\/>/i, `<meta property="og:title" content="${safeTitle}" />`);
   out = out.replace(/<meta\s+property="og:description"[\s\S]*?\/>/i, `<meta property="og:description" content="${safeDesc}" />`);
   out = out.replace(/<meta\s+name="twitter:title"[\s\S]*?\/>/i, `<meta name="twitter:title" content="${safeTitle}" />`);
   out = out.replace(/<meta\s+name="twitter:description"[\s\S]*?\/>/i, `<meta name="twitter:description" content="${safeDesc}" />`);
-  const extra = [
+  const safeConfigJson = JSON.stringify(runtimeConfig || {}).replace(/</g, '\\u003c');
+  const headExtras = [
+    `<link rel="canonical" href="${safeCanonical}" />`,
     `<meta property="og:image" content="${safeImg}" />`,
     `<meta property="og:url" content="${safeUrl}" />`,
     `<meta name="twitter:image" content="${safeImg}" />`,
-  ].join('\n    ');
-  return out.replace('</head>', `    ${extra}\n  </head>`);
+    `<script>window.__HOOPDUEL_CONFIG__=${safeConfigJson};</script>`,
+  ];
+  if (adsenseClient) {
+    const safeClient = escapeHtml(adsenseClient);
+    headExtras.push(
+      `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${safeClient}" crossorigin="anonymous"></script>`
+    );
+  }
+  out = out.replace('</head>', `    ${headExtras.join('\n    ')}\n  </head>`);
+  if (noscriptHtml) {
+    out = out.replace('<div id="root"></div>', `<div id="root"></div>\n    ${noscriptHtml}`);
+  }
+  return out;
 }
+
+app.get('/robots.txt', (req, res) => {
+  const origin = getSiteOrigin(req);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`);
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const origin = getSiteOrigin(req);
+  const urls = [
+    { path: '/', changefreq: 'daily', priority: '1.0' },
+    { path: '/deep-cut', changefreq: 'daily', priority: '0.9' },
+    { path: '/daily', changefreq: 'daily', priority: '0.9' },
+    { path: '/how-to-play', changefreq: 'weekly', priority: '0.8' },
+    { path: '/about', changefreq: 'monthly', priority: '0.6' },
+    { path: '/contact', changefreq: 'monthly', priority: '0.5' },
+    { path: '/privacy', changefreq: 'monthly', priority: '0.4' },
+    { path: '/terms', changefreq: 'monthly', priority: '0.4' },
+  ];
+  const body = urls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${escapeHtml(origin + u.path)}</loc>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+    )
+    .join('\n');
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`);
+});
+
+app.get('/ads.txt', (_req, res) => {
+  if (process.env.ADS_TXT_CONTENT) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(`${String(process.env.ADS_TXT_CONTENT).trim()}\n`);
+  }
+  const adsense = normalizeAdsenseClient(process.env.ADSENSE_PUB_ID);
+  if (!adsense) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.status(404).send('# ads.txt not configured. Set ADSENSE_PUB_ID env var.\n');
+  }
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  return res.send(`google.com, ${adsense.pubId}, DIRECT, f08c47fec0942fa0\n`);
+});
 
 // Serve production Vite build when available (with dynamic server-side Open Graph tags)
 if (fs.existsSync(DIST)) {
@@ -353,14 +470,27 @@ if (fs.existsSync(DIST)) {
   app.use(express.static(DIST, { index: false }));
   app.get('/{*splat}', async (req, res) => {
     try {
-      const origin = `${req.protocol}://${req.get('host')}`;
+      const origin = getSiteOrigin(req);
       const pathname = req.path || '/';
       const pageUrl = `${origin}${req.originalUrl || pathname}`;
+      const runtimeConfig = getRuntimePublicConfig();
+      const canonicalUrl = `${origin}${pathname}`;
       let meta = {
         title: 'HoopDuel — Basketball Drafts & Daily Trivia',
         description: 'Live basketball auction drafts, Deep Cut 7 trivia, and $15 Endless Dynasty. Play solo or with friends in your browser.',
         imageUrl: `${origin}/api/og.svg`,
         pageUrl,
+        canonicalUrl,
+        runtimeConfig,
+        adsenseClient: runtimeConfig.adsenseClient,
+        noscriptHtml: buildNoscriptHtml({
+          heading: 'HoopDuel — Live Basketball Drafts & Daily Trivia',
+          lead: 'Play real-time multiplayer NBA auction drafts, Blind Clue drafts, Team Roulette, Deep Cut 7 open-recall trivia, and $15 Endless Dynasty right in your browser.',
+          bodyParagraphs: [
+            'Build 5- to 10-man rosters with archetype synergy, 240-minute rotations, closing fives, and simulated best-of-1, 3, 5, or 7 playoff series.',
+            'Independent fan-built basketball game featuring original custom SVG jerseys by default and over 5,200 historical players for daily trivia.',
+          ],
+        }),
       };
       const matchHit = pathname.match(/^\/match\/([A-Za-z0-9]+)$/);
       const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -373,32 +503,107 @@ if (fs.existsSync(DIST)) {
           const b = p.series.teamB?.name || 'Team B';
           const score = p.series.seriesScore ? ` (${p.series.seriesScore})` : '';
           meta = {
+            ...meta,
             title: `${a} vs ${b}${score} — HoopDuel Match Recap`,
             description: `Champion: ${p.championName || p.series.winnerName || a} • ${p.formatLabel || 'Finals'} • Vote who drafted the better squad!`,
             imageUrl: `${origin}/api/og/match/${id}.svg`,
-            pageUrl,
+            noscriptHtml: buildNoscriptHtml({
+              heading: `${a} vs ${b}${score} — Match Recap`,
+              lead: `Champion: ${p.championName || p.series.winnerName || a}. Enable JavaScript to view full box scores and vote on who drafted better.`,
+            }),
           };
         }
       } else if (pathname === '/deep-cut') {
         meta = {
+          ...meta,
           title: 'Deep Cut 7 — Daily NBA Trivia | HoopDuel',
           description: '7 open-recall prompts across 5,200+ NBA players. No autocomplete.',
           imageUrl: `${origin}/api/og.svg?view=deep-cut`,
-          pageUrl,
+          noscriptHtml: buildNoscriptHtml({
+            heading: 'Deep Cut 7 — Daily Basketball Trivia',
+            lead: 'Answer 7 daily basketball recall prompts with no autocomplete dropdown across 5,200+ players. Obscure role players multiply your score and rarity odds.',
+            bodyParagraphs: [
+              'Rarity tiers: Star (12–37 pts), Solid (38–61 pts), Deep Cut (62–85 pts), and Mythic (86–100 pts).',
+            ],
+          }),
         };
       } else if (pathname === '/daily') {
         meta = {
+          ...meta,
           title: '$15 Endless Dynasty — Daily NBA Cap Builder | HoopDuel',
           description: 'Build a PG–C squad under $15 and defend your title round by round.',
           imageUrl: `${origin}/api/og.svg?view=daily`,
-          pageUrl,
+          noscriptHtml: buildNoscriptHtml({
+            heading: '$15 Endless Dynasty — Daily Salary Cap Challenge',
+            lead: 'Draft a balanced PG–C starting five under a $15 budget, win playoff series, earn +$1 cap space per ring, and defend your dynasty.',
+          }),
+        };
+      } else if (pathname === '/how-to-play') {
+        meta = {
+          ...meta,
+          title: 'How to Play — Rules & Strategy Guide | HoopDuel',
+          description: 'Complete rules and strategy guide for HoopDuel multiplayer auction drafts, synergy, 240-minute rotations, Deep Cut 7 trivia, and $15 Endless Dynasty.',
+          noscriptHtml: buildNoscriptHtml({
+            heading: 'How to Play HoopDuel',
+            lead: 'Learn every multiplayer draft mode (Open Auction, Blind Clue, Mystery Stat Sheet, Sealed-Bid, Team Roulette, Salary Cap Board, Random Team Snake, and Deep Cut Duel), plus roster synergy and minute management.',
+            bodyParagraphs: [
+              'Deep Cut 7 rewards obscure basketball recall across 5,200+ players with no autocomplete. $15 Endless Dynasty challenges you to build a championship five under $15 and earn +$1 per ring.',
+            ],
+          }),
+        };
+      } else if (pathname === '/about') {
+        meta = {
+          ...meta,
+          title: 'About HoopDuel — Independent Basketball Draft Game',
+          description: 'Learn how HoopDuel works, our possession simulator, 5,200+ player trivia index, and original SVG jersey visuals.',
+          noscriptHtml: buildNoscriptHtml({
+            heading: 'About HoopDuel',
+            lead: 'HoopDuel is an independent fan-built basketball draft and trivia web game designed for fast group-chat debates with no accounts or downloads.',
+            bodyParagraphs: [
+              'Custom SVG basketball jerseys are displayed by default. HoopDuel is not affiliated with or endorsed by the NBA, NBPA, or any professional basketball franchise.',
+            ],
+          }),
+        };
+      } else if (pathname === '/contact') {
+        meta = {
+          ...meta,
+          title: 'Contact HoopDuel — Feedback & Inquiries',
+          description: 'Report bugs, request player stat corrections, or send partnership and advertising inquiries to HoopDuel.',
+          noscriptHtml: buildNoscriptHtml({
+            heading: 'Contact HoopDuel',
+            lead: 'Report bugs, suggest player stat or nickname fixes, or reach out about partnerships via GitHub Issues or direct email.',
+          }),
+        };
+      } else if (pathname === '/privacy') {
+        meta = {
+          ...meta,
+          title: 'Privacy Policy | HoopDuel',
+          description: 'HoopDuel privacy policy covering browser storage, leaderboard data, and third-party advertising cookies including Google AdSense.',
+          noscriptHtml: buildNoscriptHtml({
+            heading: 'Privacy Policy — HoopDuel',
+            lead: 'HoopDuel requires no account or email to play. Preferences save locally, submitted daily scores persist in our leaderboard database, and third-party ad vendors including Google may use cookies when ads are enabled.',
+          }),
+        };
+      } else if (pathname === '/terms') {
+        meta = {
+          ...meta,
+          title: 'Terms of Use | HoopDuel',
+          description: 'Terms of use and independent fan-made basketball game disclaimer for HoopDuel.',
+          noscriptHtml: buildNoscriptHtml({
+            heading: 'Terms of Use — HoopDuel',
+            lead: 'Virtual budgets and simulations have no real-world monetary value. HoopDuel is an independent fan-built basketball game not affiliated with any league or players union.',
+          }),
         };
       } else if (roomCode) {
         meta = {
+          ...meta,
           title: `Join HoopDuel Draft Room ${roomCode}`,
           description: 'Live NBA auction draft & simulated playoff series — jump in now.',
           imageUrl: `${origin}/api/og.svg?room=${encodeURIComponent(roomCode)}`,
-          pageUrl,
+          noscriptHtml: buildNoscriptHtml({
+            heading: `Join HoopDuel Draft Room ${roomCode}`,
+            lead: 'Enable JavaScript to enter this live multiplayer basketball draft room.',
+          }),
         };
       }
       if (!cachedIndexHtml) return res.sendFile(indexHtmlPath);
@@ -972,9 +1177,9 @@ async function startServer() {
   } catch (err) {
     console.warn('LeaderboardStore init error:', err?.message || err);
   }
-  httpServer.listen(PORT, () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `HoopDuel server running on http://localhost:${PORT} (${PLAYERS.length} players loaded, leaderboard=${leaderboardStore.storageMode})`
+      `HoopDuel server running on http://0.0.0.0:${PORT} (${PLAYERS.length} players loaded, leaderboard=${leaderboardStore.storageMode})`
     );
     if (SHARE_MODE) {
       startPublicTunnel(PORT);

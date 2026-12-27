@@ -28,6 +28,7 @@ import {
   buildDynastyShareText,
 } from '../../shared/soloEngine.js';
 import { PlayerAvatar } from './PlayerCard';
+import { AdSlot } from './AdSlot';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { downloadDynastyCard } from '../utils/matchupCard';
 import {
@@ -920,6 +921,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               dateKey={effectiveDateKey}
               mySubmission={myLeaderboardSubmission}
             />
+
+            <AdSlot slotKey="dynastySummary" />
           </div>
         )}
       </div>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DraftMode, MODE_META } from '../types';
 import { getTodayDateKey } from '../../shared/soloEngine.js';
+import { AdSlot } from './AdSlot';
 
 interface HomeScreenProps {
   onCreateOnline: (name: string, defaultMode?: DraftMode) => Promise<void>;
@@ -401,6 +402,8 @@ export function HomeScreen({
             </div>
           </aside>
         </div>
+
+        <AdSlot slotKey="homeBanner" className="mt-6" />
       </div>
     </div>
   );

@@ -129,7 +129,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   };
 
   return (
-    <div className={`grid gap-4 ${gridCols}`}>
+    <div className={`grid min-w-0 gap-4 ${gridCols}`}>
       {drafters.map((m) => {
         const starterSlots = m.roster.filter((s) => !s.isBench);
         const benchSlots = m.roster.filter((s) => s.isBench);
@@ -270,7 +270,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
         return (
           <div
             key={m.id}
-            className={`flex flex-col rounded-none border-2 bg-[#FFFFFF] transition ${
+            className={`flex min-w-0 flex-col rounded-none border-2 bg-[#FFFFFF] transition ${
               room.auction?.status === 'open' && room.auction.activeTurnManagerId === m.id
                 ? 'border-[#0E0E0E] ring-1 ring-[#FF4D00]'
                 : room.auction?.highBidderId === m.id && room.auction.status === 'open'
@@ -283,9 +283,9 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             }`}
           >
             {/* Header */}
-            <div className="flex items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#FAF7F0] px-4 py-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#FAF7F0] px-3 py-2.5 sm:px-4 sm:py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="truncate font-display text-xl font-bold uppercase text-[#0E0E0E]">
                     {m.name}
                   </span>
@@ -301,7 +301,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
                   <span>{m.roster.length - m.openSlots}/{m.roster.length} Filled</span>
                   {showRatings && m.metrics && m.metrics.teamOvr > 0 && (
                     <span className="text-[#0E0E0E]">• {m.metrics.teamOvr} Team OVR</span>
@@ -373,7 +373,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                           }));
                         }
                       }}
-                      className={`flex items-center gap-1 rounded-none border-2 px-2 py-1 text-[10px] font-bold uppercase tracking-wider transition ${
+                      className={`flex min-h-[34px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition ${
                         minutesOpenFor === m.id
                           ? 'border-[#0E0E0E] bg-[#FF4D00] text-white'
                           : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#27272A] hover:border-[#0E0E0E]'

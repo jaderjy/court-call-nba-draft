@@ -47,8 +47,8 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
 
   const btnCls =
     size === 'sm'
-      ? 'px-2 py-1 text-[10px]'
-      : 'px-2.5 py-1.5 text-[11px]';
+      ? 'min-h-[34px] px-2.5 py-1 text-[10px]'
+      : 'min-h-[38px] px-3 py-1.5 text-[11px]';
 
   return (
     <div ref={rootRef} className="relative inline-block">

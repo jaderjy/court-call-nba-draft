@@ -18,18 +18,18 @@ export function LegalFooter({ onOpenPrivacy, onOpenTerms }: LegalFooterProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-5 font-mono-num font-bold uppercase text-[#0E0E0E]">
+        <div className="flex items-center gap-3 font-mono-num font-bold uppercase text-[#0E0E0E]">
           <button
             type="button"
             onClick={onOpenPrivacy}
-            className="underline decoration-2 underline-offset-2 transition hover:text-[#FF4D00]"
+            className="inline-flex min-h-[36px] items-center px-2 py-1.5 underline decoration-2 underline-offset-2 transition hover:text-[#FF4D00]"
           >
             Privacy
           </button>
           <button
             type="button"
             onClick={onOpenTerms}
-            className="underline decoration-2 underline-offset-2 transition hover:text-[#FF4D00]"
+            className="inline-flex min-h-[36px] items-center px-2 py-1.5 underline decoration-2 underline-offset-2 transition hover:text-[#FF4D00]"
           >
             Terms
           </button>

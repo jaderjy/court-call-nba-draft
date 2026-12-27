@@ -363,7 +363,7 @@ export function PrepScreen({
               <button
                 type="button"
                 onClick={() => setTradeOpen((v) => !v)}
-                className="border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] hover:bg-[#FACC15]"
+                className="min-h-[36px] border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-1.5 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] hover:bg-[#FACC15]"
               >
                 {tradeOpen ? 'Hide' : 'Propose Swap'}
               </button>
@@ -584,7 +584,7 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => handleReadyClick(m)}
-                      className={`inline-flex items-center gap-1.5 rounded-none px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-none px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
                         m.prepReady
                           ? 'border-2 border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0]'
                           : 'bg-[#FF4D00] text-white hover:bg-[#E04400]'
@@ -639,7 +639,7 @@ export function PrepScreen({
                       disabled={!canPlan}
                       onClick={() => onSetGameplan(m.id, gp.id)}
                       title={gp.tip}
-                      className={`border border-[#0E0E0E] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase transition ${
+                      className={`min-h-[34px] border border-[#0E0E0E] px-2.5 py-1.5 font-mono-num text-[10px] font-bold uppercase transition ${
                         active
                           ? 'bg-[#0E0E0E] text-[#FACC15]'
                           : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
@@ -670,7 +670,7 @@ export function PrepScreen({
                         type="button"
                         disabled={!canEdit}
                         onClick={() => applyPreset(m, p.id)}
-                        className={`rounded border-2 px-2 py-0.5 text-[10px] font-semibold transition ${
+                        className={`min-h-[34px] rounded border-2 px-2.5 py-1.5 text-[10px] font-semibold transition ${
                           canEdit
                             ? 'border-[#0E0E0E] bg-[#FFFFFF] text-[#27272A] hover:border-[#F97316] hover:text-[#0E0E0E]'
                             : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] cursor-default'
@@ -811,78 +811,81 @@ export function PrepScreen({
                         )}
                       </button>
 
-                      {/* Closing 5 Toggle Chip (6–10 man rosters) */}
-                      {hasBench && player && (
-                        <button
-                          type="button"
-                          disabled={!canEdit || (!isClosing && curClosing.length >= 5)}
-                          onClick={toggleClosingSlot}
-                          title={
-                            isClosing
-                              ? 'In Closing 5 — click to open a closing spot'
-                              : curClosing.length >= 5
-                              ? 'Remove a starter from Closing 5 first'
-                              : 'Sub into Closing 5 crunch-time lineup'
-                          }
-                          className={`shrink-0 border-2 border-[#0E0E0E] px-1.5 py-1 font-mono-num text-[9px] font-bold uppercase transition ${
-                            isClosing
-                              ? 'bg-[#0E0E0E] text-[#FACC15]'
-                              : 'bg-[#FFFFFF] text-[#52525B] hover:bg-[#FACC15] hover:text-[#0E0E0E]'
-                          } disabled:cursor-default disabled:opacity-45`}
-                        >
-                          CL5
-                        </button>
-                      )}
-
-                      {/* Inline Minutes Slider */}
-                      {minutesEnabled && (
-                        <div className="flex shrink-0 items-center gap-2 pl-12 sm:w-44 sm:pl-0">
-                          <input
-                            type="range"
-                            min={minLo}
-                            max={48}
-                            value={slotMin}
-                            disabled={!canEdit}
-                            onChange={(e) => updateLocalMinute(m, slot.slotIndex, Number(e.target.value))}
-                            onPointerUp={() => commitMinutes(m, getActiveMinutes(m))}
-                            onKeyUp={() => commitMinutes(m, getActiveMinutes(m))}
-                            className="h-1.5 flex-1 cursor-pointer accent-[#FF4D00] disabled:cursor-default disabled:opacity-50"
-                          />
-                          <div className="w-14 text-right font-mono-num text-xs font-bold">
-                            <span
-                              className={
-                                isHeavyFatigue
-                                  ? 'text-[#B91C1C]'
-                                  : isMildFatigue
-                                  ? 'text-[#B45309]'
-                                  : 'text-[#0E0E0E]'
+                      {/* Closing 5 Toggle + Inline Minutes Slider (single compact row on mobile) */}
+                      {(hasBench && player) || minutesEnabled ? (
+                        <div className={`flex items-center gap-2 sm:shrink-0 ${hasBench && player ? 'pl-12 sm:pl-0' : ''}`}>
+                          {hasBench && player && (
+                            <button
+                              type="button"
+                              disabled={!canEdit || (!isClosing && curClosing.length >= 5)}
+                              onClick={toggleClosingSlot}
+                              title={
+                                isClosing
+                                  ? 'In Closing 5 — click to open a closing spot'
+                                  : curClosing.length >= 5
+                                  ? 'Remove a starter from Closing 5 first'
+                                  : 'Sub into Closing 5 crunch-time lineup'
                               }
+                              className={`flex h-9 w-11 shrink-0 items-center justify-center border-2 border-[#0E0E0E] font-mono-num text-[10px] font-bold uppercase transition ${
+                                isClosing
+                                  ? 'bg-[#0E0E0E] text-[#FACC15]'
+                                  : 'bg-[#FFFFFF] text-[#52525B] hover:bg-[#FACC15] hover:text-[#0E0E0E]'
+                              } disabled:cursor-default disabled:opacity-45`}
                             >
-                              {slotMin}m
-                            </span>
-                            {isHeavyFatigue && (
-                              <span
-                                className="block text-[9px] font-semibold text-[#B91C1C]"
-                                title={
-                                  injuriesEnabled
-                                    ? 'Heavy load: severe fatigue (-1.4 to -8.0 OVR) + higher injury risk'
-                                    : 'Heavy load: severe fatigue (-1.4 to -8.0 OVR)'
-                                }
-                              >
-                                Heavy
-                              </span>
-                            )}
-                            {isMildFatigue && (
-                              <span
-                                className="block text-[9px] font-semibold text-[#0E0E0E]"
-                                title="Mild fatigue above 38 min (-0.35 OVR/m)"
-                              >
-                                Fatigue
-                              </span>
-                            )}
-                          </div>
+                              CL5
+                            </button>
+                          )}
+
+                          {minutesEnabled && (
+                            <div className={`flex flex-1 items-center gap-2 sm:w-44 ${!(hasBench && player) ? 'pl-12 sm:pl-0' : ''}`}>
+                              <input
+                                type="range"
+                                min={minLo}
+                                max={48}
+                                value={slotMin}
+                                disabled={!canEdit}
+                                onChange={(e) => updateLocalMinute(m, slot.slotIndex, Number(e.target.value))}
+                                onPointerUp={() => commitMinutes(m, getActiveMinutes(m))}
+                                onKeyUp={() => commitMinutes(m, getActiveMinutes(m))}
+                                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[#FF4D00] disabled:cursor-default disabled:opacity-50"
+                              />
+                              <div className="w-12 shrink-0 text-right font-mono-num text-xs font-bold">
+                                <span
+                                  className={
+                                    isHeavyFatigue
+                                      ? 'text-[#B91C1C]'
+                                      : isMildFatigue
+                                      ? 'text-[#B45309]'
+                                      : 'text-[#0E0E0E]'
+                                  }
+                                >
+                                  {slotMin}m
+                                </span>
+                                {isHeavyFatigue && (
+                                  <span
+                                    className="block text-[9px] font-semibold text-[#B91C1C]"
+                                    title={
+                                      injuriesEnabled
+                                        ? 'Heavy load: severe fatigue (-1.4 to -8.0 OVR) + higher injury risk'
+                                        : 'Heavy load: severe fatigue (-1.4 to -8.0 OVR)'
+                                    }
+                                  >
+                                    Heavy
+                                  </span>
+                                )}
+                                {isMildFatigue && (
+                                  <span
+                                    className="block text-[9px] font-semibold text-[#0E0E0E]"
+                                    title="Mild fatigue above 38 min (-0.35 OVR/m)"
+                                  >
+                                    Fatigue
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   );
                 })}

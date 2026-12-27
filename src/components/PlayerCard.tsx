@@ -330,7 +330,7 @@ export function PlayerCard({
 
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className={`truncate font-display font-bold uppercase leading-tight text-[#0E0E0E] ${variant === 'compact' ? 'text-lg' : 'text-2xl sm:text-[26px]'}`}>
+              <h3 className={`font-display font-bold uppercase leading-tight text-[#0E0E0E] ${variant === 'compact' ? 'truncate text-lg' : 'line-clamp-2 text-xl sm:truncate sm:text-[26px]'}`}>
                 {player.name}
               </h3>
               {variant !== 'compact' && (

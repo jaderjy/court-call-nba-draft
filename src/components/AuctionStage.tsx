@@ -1126,6 +1126,42 @@ export function AuctionStage({
 
           return (
             <div className="mt-3 overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0]">
+              {/* Mobile-only compact My Squad peek so drafters don't have to scroll 900px down */}
+              {deskMgr && (
+                <div className="border-b-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-2 lg:hidden">
+                  <div className="mb-1.5 flex items-center justify-between font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]">
+                    <span className="truncate">
+                      {room.playStyle === 'local' ? `${deskMgr.name} Squad` : 'My Squad'} (
+                      {deskMgr.roster.length - deskMgr.openSlots}/{deskMgr.roster.length})
+                    </span>
+                    <span className="shrink-0 text-[#15803D]">${deskMgr.budget} cash</span>
+                  </div>
+                  <div className="flex gap-1 overflow-x-auto pb-0.5">
+                    {deskMgr.roster.map((slot) => {
+                      const filled = Boolean(slot.pick);
+                      const lastName = slot.pick?.player?.isHidden
+                        ? '???'
+                        : slot.pick?.player?.name?.split(' ').slice(-1)[0] || '';
+                      return (
+                        <div
+                          key={slot.slotIndex}
+                          className={`shrink-0 border px-1.5 py-0.5 text-center font-mono-num text-[9px] font-bold uppercase ${
+                            filled
+                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                              : 'border-dashed border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                          }`}
+                        >
+                          <div>{slot.slotType}</div>
+                          <div className="max-w-[54px] truncate font-sans text-[9px] font-semibold normal-case text-[#0E0E0E]">
+                            {filled ? lastName : 'Open'}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Price & Active Seat Header */}
               <div
                 className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] px-4 py-2.5 ${
@@ -1262,7 +1298,7 @@ export function AuctionStage({
                           <button
                             type="button"
                             onClick={() => setBidIntentTab('take')}
-                            className={`whitespace-nowrap rounded-none px-2 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                            className={`min-h-[38px] whitespace-nowrap rounded-none px-2 py-2 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'take'
                                 ? 'bg-[#0E0E0E] text-[#FACC15]'
                                 : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
@@ -1273,7 +1309,7 @@ export function AuctionStage({
                           <button
                             type="button"
                             onClick={() => setBidIntentTab('force')}
-                            className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-none px-2 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                            className={`flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-none px-2 py-2 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'force'
                                 ? 'bg-[#DC2626] text-white'
                                 : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
@@ -1326,7 +1362,7 @@ export function AuctionStage({
                               type="button"
                               onClick={() => setBidAmount((prev) => Math.max(nextMinBid, Math.min(maxAllowed, prev) - 1))}
                               disabled={safeAmt <= nextMinBid}
-                              className="px-2.5 py-2 text-sm font-bold text-[#27272A] hover:text-[#0E0E0E] disabled:opacity-30"
+                              className="min-h-[40px] px-3 py-2 text-sm font-bold text-[#27272A] hover:text-[#0E0E0E] disabled:opacity-30"
                             >
                               −
                             </button>
@@ -1338,14 +1374,14 @@ export function AuctionStage({
                                 max={Math.max(nextMinBid, maxAllowed)}
                                 value={safeAmt}
                                 onChange={(e) => setBidAmount(Math.floor(Number(e.target.value) || nextMinBid))}
-                                className="w-12 bg-transparent py-1.5 text-center font-mono-num text-sm font-bold text-[#0E0E0E] focus:outline-none"
+                                className="w-12 bg-transparent py-2 text-center font-mono-num text-sm font-bold text-[#0E0E0E] focus:outline-none"
                               />
                             </div>
                             <button
                               type="button"
                               onClick={() => setBidAmount((prev) => Math.min(maxAllowed, Math.max(nextMinBid, prev) + 1))}
                               disabled={safeAmt >= maxAllowed}
-                              className="px-2.5 py-2 text-sm font-bold text-[#27272A] hover:text-[#0E0E0E] disabled:opacity-30"
+                              className="min-h-[40px] px-3 py-2 text-sm font-bold text-[#27272A] hover:text-[#0E0E0E] disabled:opacity-30"
                             >
                               +
                             </button>
@@ -1378,7 +1414,7 @@ export function AuctionStage({
                                   type="button"
                                   disabled={safeAmt >= maxAllowed || Boolean(room.clockPaused)}
                                   onClick={c.onClick}
-                                  className={`rounded-none border-2 px-2 py-1.5 font-mono-num text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
+                                  className={`min-h-[40px] rounded-none border-2 px-2.5 py-2 font-mono-num text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
                                     c.active
                                       ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
                                       : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'

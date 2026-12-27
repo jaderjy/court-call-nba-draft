@@ -81,7 +81,11 @@ export function TopBar({
             title="HoopDuel Home"
           >
             <HoopLogoMark />
-            <span className="font-display text-lg uppercase leading-none tracking-tight text-[#0E0E0E] sm:text-xl">
+            <span
+              className={`${
+                room ? 'hidden sm:inline' : ''
+              } font-display text-lg uppercase leading-none tracking-tight text-[#0E0E0E] sm:text-xl`}
+            >
               HOOP<span className="text-[#FF4D00]">DUEL</span>
             </span>
           </button>
@@ -138,7 +142,7 @@ export function TopBar({
           {room && (
             <button
               onClick={handleCopyInvite}
-              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#FACC15] px-2 font-mono-num text-[11px] font-bold text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FDE047] sm:gap-1.5 sm:px-2.5 sm:text-xs"
+              className="flex h-9 items-center gap-1 border-2 border-[#0E0E0E] bg-[#FACC15] px-2 font-mono-num text-[11px] font-bold text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FDE047] sm:gap-1.5 sm:px-2.5 sm:text-xs"
               title="Copy invite link"
             >
               <span className="hidden text-[10px] uppercase sm:inline">Code</span>
@@ -154,7 +158,7 @@ export function TopBar({
           {room && onTogglePause && (
             <button
               onClick={onTogglePause}
-              className={`flex h-8 items-center gap-1 border-2 border-[#0E0E0E] px-2 font-mono-num text-[11px] font-bold uppercase shadow-[2px_2px_0_#0E0E0E] transition sm:px-2.5 ${
+              className={`flex h-9 min-w-[36px] items-center justify-center gap-1 border-2 border-[#0E0E0E] px-2 font-mono-num text-[11px] font-bold uppercase shadow-[2px_2px_0_#0E0E0E] transition sm:px-2.5 ${
                 room.clockPaused
                   ? 'bg-[#FACC15] text-[#0E0E0E] hover:bg-[#FDE047]'
                   : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FEF08A]'
@@ -170,7 +174,7 @@ export function TopBar({
           {room && onReturnToLobby && (
             <button
               onClick={onReturnToLobby}
-              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2 font-mono-num text-[11px] font-bold uppercase text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FF4D00] hover:text-white sm:px-2.5"
+              className="flex h-9 min-w-[36px] items-center justify-center gap-1 border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2 font-mono-num text-[11px] font-bold uppercase text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E] transition hover:bg-[#FF4D00] hover:text-white sm:px-2.5"
               title="Return everyone to Lobby"
               aria-label="Return to Lobby"
             >
@@ -182,7 +186,7 @@ export function TopBar({
           {room && (
             <button
               onClick={() => setStreamerMode(!streamerMode)}
-              className={`hidden h-8 w-8 items-center justify-center border-2 border-[#0E0E0E] transition sm:flex ${
+              className={`hidden h-9 w-9 items-center justify-center border-2 border-[#0E0E0E] transition sm:flex ${
                 streamerMode
                   ? 'bg-[#FF4D00] text-white'
                   : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
@@ -196,7 +200,7 @@ export function TopBar({
 
           <button
             onClick={() => setAvatarMode(avatarMode === 'headshots' ? 'jerseys' : 'headshots')}
-            className={`flex h-8 items-center gap-1 border-2 border-[#0E0E0E] px-1.5 font-mono-num text-[10px] font-bold uppercase transition sm:px-2 ${
+            className={`flex h-9 min-w-[36px] items-center justify-center gap-1 border-2 border-[#0E0E0E] px-2 font-mono-num text-[10px] font-bold uppercase transition ${
               avatarMode === 'jerseys'
                 ? 'bg-[#0E0E0E] text-[#F2EDE2]'
                 : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
@@ -219,7 +223,7 @@ export function TopBar({
 
           <button
             onClick={onToggleMute}
-            className="flex h-8 w-8 items-center justify-center border-2 border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E] transition hover:bg-[#FACC15]"
+            className="flex h-9 w-9 items-center justify-center border-2 border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E] transition hover:bg-[#FACC15]"
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
           >
             {muted ? <VolumeX className="h-4 w-4 text-[#DC2626]" /> : <Volume2 className="h-4 w-4" />}
@@ -228,7 +232,7 @@ export function TopBar({
           {room && (
             <button
               onClick={onLeave}
-              className="flex h-8 items-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2 font-mono-num text-[11px] font-bold uppercase text-[#F2EDE2] transition hover:bg-[#DC2626] hover:text-white sm:px-2.5"
+              className="flex h-9 min-w-[36px] items-center justify-center gap-1 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2 font-mono-num text-[11px] font-bold uppercase text-[#F2EDE2] transition hover:bg-[#DC2626] hover:text-white sm:px-2.5"
               title="Leave room"
               aria-label="Leave room"
             >
@@ -253,7 +257,7 @@ export function TopBar({
                 key={tab.id}
                 type="button"
                 onClick={() => onNavigateSolo(tab.id)}
-                className={`border-2 border-[#0E0E0E] py-1 font-mono-num text-[10px] font-bold uppercase transition ${
+                className={`min-h-[36px] border-2 border-[#0E0E0E] py-1.5 font-mono-num text-[11px] font-bold uppercase transition ${
                   active ? 'bg-[#0E0E0E] text-[#FACC15]' : 'bg-[#FFFFFF] text-[#0E0E0E]'
                 }`}
               >

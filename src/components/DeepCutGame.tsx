@@ -388,7 +388,7 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={onHostLiveDuel}
-                  className="flex items-center gap-1 rounded-none bg-[#FF4D00] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#E04400]"
+                  className="flex min-h-[36px] items-center gap-1 rounded-none bg-[#FF4D00] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#E04400]"
                 >
                   <Swords className="h-3.5 w-3.5" /> 1v1 Duel
                 </button>
@@ -397,7 +397,7 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={() => setShowLeaderboard((v) => !v)}
-                  className={`flex items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
+                  className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
                     showLeaderboard
                       ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
                       : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
@@ -409,7 +409,7 @@ export function DeepCutGame({
               <button
                 type="button"
                 onClick={() => setShowScoringHelp((v) => !v)}
-                className={`flex items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
+                className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
                   showScoringHelp
                     ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
                     : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
@@ -421,7 +421,7 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={() => startRun('daily')}
-                  className={`flex items-center gap-1 rounded-none px-2 py-1 text-[11px] font-semibold ${
+                  className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
                     mode === 'daily' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
                   }`}
                 >
@@ -433,7 +433,7 @@ export function DeepCutGame({
                     setShowLeaderboard(false);
                     startRun('endless');
                   }}
-                  className={`flex items-center gap-1 rounded-none px-2 py-1 text-[11px] font-semibold ${
+                  className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
                     mode === 'endless' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
                   }`}
                 >
@@ -607,11 +607,19 @@ export function DeepCutGame({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#52525B]">
-                  <span>Star 12–37 • Solid 38–61 • Deep Cut 62–85 • Mythic 86–100</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="whitespace-nowrap">Star 12–37</span>
+                    <span className="text-[#A1A1AA]">•</span>
+                    <span className="whitespace-nowrap">Solid 38–61</span>
+                    <span className="text-[#A1A1AA]">•</span>
+                    <span className="whitespace-nowrap">Deep Cut 62–85</span>
+                    <span className="text-[#A1A1AA]">•</span>
+                    <span className="whitespace-nowrap">Mythic 86–100</span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => lockMiss(null)}
-                    className="font-medium text-[#52525B] hover:text-[#0E0E0E]"
+                    className="min-h-[36px] border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-1.5 font-mono-num text-xs font-bold uppercase text-[#0E0E0E] transition hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
                   >
                     Skip
                   </button>

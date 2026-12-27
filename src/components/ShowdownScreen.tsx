@@ -604,7 +604,7 @@ export function ShowdownScreen({
                       <button
                         key={opt.val}
                         onClick={() => onSimulate(opt.val)}
-                        className={`rounded-none px-2.5 py-1 text-[11px] font-extrabold uppercase transition ${
+                        className={`min-h-[36px] rounded-none px-2.5 py-1.5 text-[11px] font-extrabold uppercase transition ${
                           (sim.seriesLength || room.settings.seriesLength) === opt.val
                             ? 'bg-[#FACC15] text-[#0E0E0E]'
                             : 'text-[#52525B] hover:text-[#0E0E0E]'
@@ -742,7 +742,7 @@ export function ShowdownScreen({
                           key={opt}
                           type="button"
                           onClick={() => setSpeed(opt)}
-                          className={`rounded-none px-2.5 py-1.5 font-mono-num text-xs font-bold transition ${
+                          className={`min-h-[36px] min-w-[38px] rounded-none px-2.5 py-1.5 font-mono-num text-xs font-bold transition ${
                             speed === opt
                               ? 'bg-[#FF4D00] text-white'
                               : 'text-[#27272A] hover:text-[#0E0E0E]'
@@ -977,10 +977,10 @@ export function ShowdownScreen({
             )}
 
             {/* Play-by-Play vs Full Box Score Toggle */}
-            <div className="mt-4 flex items-center justify-center gap-1.5">
+            <div className="mt-4 flex items-center justify-center gap-2">
               <button
                 onClick={() => setFeedTab('pbp')}
-                className={`rounded-none px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
+                className={`min-h-[36px] rounded-none border-2 border-[#0E0E0E] px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider ${
                   feedTab === 'pbp' ? 'bg-[#FACC15] text-[#0E0E0E]' : 'bg-[#FFFFFF] text-[#52525B] hover:text-[#0E0E0E]'
                 }`}
               >
@@ -988,7 +988,7 @@ export function ShowdownScreen({
               </button>
               <button
                 onClick={() => setFeedTab('box')}
-                className={`rounded-none px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
+                className={`min-h-[36px] rounded-none border-2 border-[#0E0E0E] px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider ${
                   feedTab === 'box' ? 'bg-[#FACC15] text-[#0E0E0E]' : 'bg-[#FFFFFF] text-[#52525B] hover:text-[#0E0E0E]'
                 }`}
               >
@@ -998,11 +998,11 @@ export function ShowdownScreen({
 
             {/* Live Play-by-Play Feed */}
             {feedTab === 'pbp' && shownPlays.length > 0 && (
-              <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
+              <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto pr-1 sm:max-h-60">
                 {shownPlays.map((p, idx) => (
                   <div
                     key={p.id}
-                    className={`flex items-center gap-3 rounded-none border-2 px-3 py-2 text-xs transition ${
+                    className={`flex flex-col gap-1.5 rounded-none border-2 px-3 py-2 text-xs transition sm:flex-row sm:items-center sm:gap-3 ${
                       p.type === 'injury'
                         ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C] animate-slide-up'
                         : idx === 0
@@ -1012,51 +1012,58 @@ export function ShowdownScreen({
                         : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
                     }`}
                   >
-                    <div
-                      className={`w-16 shrink-0 font-mono-num text-[10px] font-bold ${
-                        p.type === 'injury' ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'
-                      }`}
-                    >
-                      {p.quarter} {p.clock}
+                    {/* Mobile top meta row: clock left, score right */}
+                    <div className="flex items-center justify-between gap-2 sm:contents">
+                      <div
+                        className={`shrink-0 font-mono-num text-[10px] font-bold sm:order-1 sm:w-16 ${
+                          p.type === 'injury' ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'
+                        }`}
+                      >
+                        {p.quarter} {p.clock}
+                      </div>
+                      <div className="shrink-0 font-mono-num text-[11px] font-extrabold text-[#0E0E0E] sm:order-4">
+                        {p.scoreA}-{p.scoreB}
+                      </div>
                     </div>
-                    <PlayerAvatar
-                      player={{
-                        id: p.id,
-                        name: p.playerName,
-                        nbaId: p.playerNbaId,
-                        teamColor: p.teamColor,
-                        jersey: p.jersey,
-                      }}
-                      size="xs"
-                    />
-                    <div className="min-w-0 flex-1 font-medium leading-snug">
-                      {p.type === 'injury' && (
-                        <HeartPulse className="mr-1 inline h-3.5 w-3.5 text-[#DC2626]" />
-                      )}
-                      {p.type === 'foul' && (
-                        <span className="mr-1.5 inline-block border-2 border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#0E0E0E]">
-                          FOUL
-                        </span>
-                      )}
-                      {p.type !== 'injury' && p.type !== 'foul' && (
-                        <span
-                          className={`mr-1.5 inline-block border-2 border-[#0E0E0E] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase ${
-                            p.points === 3
-                              ? 'bg-[#FF4D00] text-white'
-                              : p.points === 2
-                              ? 'bg-[#16A34A] text-white'
-                              : p.points === 1
-                              ? 'bg-[#FACC15] text-[#0E0E0E]'
-                              : 'bg-[#0E0E0E] text-[#F2EDE2]'
-                          }`}
-                        >
-                          {p.points > 0 ? `+${p.points}` : 'STOP'}
-                        </span>
-                      )}
-                      {p.text}
-                    </div>
-                    <div className="shrink-0 font-mono-num text-[11px] font-extrabold text-[#0E0E0E]">
-                      {p.scoreA}-{p.scoreB}
+
+                    {/* Full-width play description on mobile */}
+                    <div className="flex min-w-0 flex-1 items-start gap-2 sm:order-2 sm:items-center sm:gap-3">
+                      <PlayerAvatar
+                        player={{
+                          id: p.id,
+                          name: p.playerName,
+                          nbaId: p.playerNbaId,
+                          teamColor: p.teamColor,
+                          jersey: p.jersey,
+                        }}
+                        size="xs"
+                      />
+                      <div className="min-w-0 flex-1 font-medium leading-snug">
+                        {p.type === 'injury' && (
+                          <HeartPulse className="mr-1 inline h-3.5 w-3.5 text-[#DC2626]" />
+                        )}
+                        {p.type === 'foul' && (
+                          <span className="mr-1.5 inline-block border-2 border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#0E0E0E]">
+                            FOUL
+                          </span>
+                        )}
+                        {p.type !== 'injury' && p.type !== 'foul' && (
+                          <span
+                            className={`mr-1.5 inline-block border-2 border-[#0E0E0E] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase ${
+                              p.points === 3
+                                ? 'bg-[#FF4D00] text-white'
+                                : p.points === 2
+                                ? 'bg-[#16A34A] text-white'
+                                : p.points === 1
+                                ? 'bg-[#FACC15] text-[#0E0E0E]'
+                                : 'bg-[#0E0E0E] text-[#F2EDE2]'
+                            }`}
+                          >
+                            {p.points > 0 ? `+${p.points}` : 'STOP'}
+                          </span>
+                        )}
+                        {p.text}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1070,16 +1077,21 @@ export function ShowdownScreen({
                   { id: activeTeamA.id, name: activeTeamA.name, rows: liveBroadcast.liveBoxA },
                   { id: activeTeamB.id, name: activeTeamB.name, rows: liveBroadcast.liveBoxB },
                 ] as { id: string; name: string; rows: BoxScoreRow[] }[]).map((tbl) => (
-                  <div key={tbl.id} className="overflow-x-auto rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2.5">
+                  <div key={tbl.id} className="overflow-x-auto rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2 sm:p-2.5">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span className="font-display text-sm font-bold uppercase text-[#0E0E0E]">
                         {tbl.name} — {stage === 'regular' ? `Matchup ${gameIdx + 1}` : `Game ${activeGame.game}`} Box Score
                       </span>
-                      {!seriesFinished && !gameEndedPause && (
-                        <span className="border border-[#0E0E0E] bg-[#FEE2E2] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#B91C1C]">
-                          Live
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="border border-[#0E0E0E] bg-[#FFFFFF] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#52525B] sm:hidden">
+                          Swipe →
                         </span>
-                      )}
+                        {!seriesFinished && !gameEndedPause && (
+                          <span className="border border-[#0E0E0E] bg-[#FEE2E2] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#B91C1C]">
+                            Live
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <table className="w-full text-left text-[11px]">
                       <thead>

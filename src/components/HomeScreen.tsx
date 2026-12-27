@@ -94,10 +94,10 @@ export function HomeScreen({
   const modes = Object.keys(MODE_META) as DraftMode[];
 
   return (
-    <div className="min-h-[calc(100vh-56px)] overflow-x-hidden bg-[#F2EDE2] px-4 pb-16 pt-6 text-[#0E0E0E] sm:pt-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <div className="min-h-[calc(100vh-56px)] overflow-x-hidden bg-[#F2EDE2] px-4 pb-16 pt-4 text-[#0E0E0E] sm:pt-8">
+      <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
         {/* 90s Hoops Zine Masthead */}
-        <header className="border-b-4 border-[#0E0E0E] pb-5">
+        <header className="border-b-4 border-[#0E0E0E] pb-4 sm:pb-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-block border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-0.5 font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#0E0E0E] shadow-[2px_2px_0_#0E0E0E]">
               Issue 01 • Live Drafts + Daily Trivia
@@ -229,7 +229,7 @@ export function HomeScreen({
                       type="button"
                       disabled={Boolean(quickMatchMode)}
                       onClick={() => setQmPick(m)}
-                      className={`border-2 border-[#0E0E0E] px-2 py-1 font-mono-num text-[10px] font-bold uppercase transition ${
+                      className={`min-h-[36px] border-2 border-[#0E0E0E] px-3 py-1.5 font-mono-num text-[10px] font-bold uppercase transition ${
                         qmPick === m
                           ? 'bg-[#0E0E0E] text-[#FACC15]'
                           : 'bg-[#FAF7F0] text-[#0E0E0E] hover:bg-[#FACC15]'

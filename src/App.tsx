@@ -495,9 +495,9 @@ export default function App() {
         onNavigateSolo={navigateSolo}
       />
 
-      {/* Live Toast */}
+      {/* Live Toast (bottom on mobile so it never hides the Pool strip / shot clock) */}
       {toast && (
-        <div className="pointer-events-none fixed left-1/2 top-16 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up">
+        <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16">
           <div
             className={`flex items-center justify-center gap-2 border-2 border-[#0E0E0E] px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wide shadow-[4px_4px_0_#0E0E0E] ${
               toast.tone === 'red'
@@ -695,7 +695,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setLogExpanded((v) => !v)}
-                      className="font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] underline hover:text-[#FF4D00]"
+                      className="min-h-[32px] px-2 py-1 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] underline hover:text-[#FF4D00]"
                     >
                       {logExpanded ? 'Collapse' : `Show ${Math.min(10, room.feed.length)}`}
                     </button>
@@ -816,6 +816,7 @@ export default function App() {
       {room && (
         <ReactionOverlay
           reactions={reactions}
+          raisedMobile={room.phase === 'lobby'}
           onSend={(emoji) => {
             const me = room.managers.find((m) => m.isYou && !m.isBot);
             getSocket().emit('room:reaction', { emoji, senderName: me?.name || '' });

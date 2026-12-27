@@ -25,6 +25,50 @@ html, body {
   font-family: var(--font-sans);
 }
 
+html {
+  overflow-x: clip;
+}
+
+button, a, input, select {
+  touch-action: manipulation;
+}
+
+/* Crisp mobile-friendly brutalist range sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  background: #E7E0D0;
+  border: 1.5px solid #0E0E0E;
+  border-radius: 0;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  background: #FF4D00;
+  border: 2px solid #0E0E0E;
+  border-radius: 0;
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  background: #FF4D00;
+  border: 2px solid #0E0E0E;
+  border-radius: 0;
+  cursor: pointer;
+}
+input[type="range"]:disabled::-webkit-slider-thumb {
+  background: #D4CFC4;
+  cursor: default;
+}
+input[type="range"]:disabled::-moz-range-thumb {
+  background: #D4CFC4;
+  cursor: default;
+}
+
 .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.02em;

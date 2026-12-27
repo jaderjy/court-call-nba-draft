@@ -361,24 +361,28 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   type="button"
                   disabled={!canAfford}
                   onClick={() => selectPlayerAtPos(p, tier.cost, colPos)}
-                  className={`flex flex-col items-center justify-between rounded-none border-2 p-2 text-center transition ${
+                  className={`flex flex-row items-center gap-2 rounded-none border-2 p-2 text-left transition sm:flex-col sm:justify-between sm:text-center ${
+                    cIdx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                  } ${
                     selected
                       ? 'border-[#0E0E0E] bg-[#FFEDD5] ring-1 ring-[#FF4D00]'
                       : 'border-[#0E0E0E] bg-[#FFFFFF] hover:border-[#0E0E0E]'
                   } disabled:cursor-not-allowed disabled:opacity-30`}
                 >
-                  <div className="mb-1 text-[9px] font-semibold uppercase text-[#52525B] sm:hidden">
-                    {colPos}
-                  </div>
-                  <PlayerAvatar player={p} size="sm" />
-                  <div className="mt-1 line-clamp-1 text-[11px] font-semibold text-[#0E0E0E]">{p.name}</div>
-                  <div className="text-[10px] text-[#52525B]">
-                    {p.team}
-                    {!hideOvr && (
-                      <>
-                        {' '}• <span className="font-mono-num text-[#0E0E0E]">{p.ovr}</span>
-                      </>
-                    )}
+                  <PlayerAvatar player={p} size="xs" />
+                  <div className="min-w-0 flex-1 sm:w-full sm:flex-none">
+                    <div className="text-[9px] font-bold uppercase text-[#52525B] sm:hidden">
+                      {colPos}
+                    </div>
+                    <div className="truncate text-[11px] font-semibold text-[#0E0E0E] sm:mt-1">{p.name}</div>
+                    <div className="truncate text-[10px] text-[#52525B]">
+                      {p.team}
+                      {!hideOvr && (
+                        <>
+                          {' '}• <span className="font-mono-num text-[#0E0E0E]">{p.ovr}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </button>
               );
@@ -387,24 +391,24 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         ))}
       </div>
 
-      {/* Selected Lineup Footer */}
-      <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
-        <div className="mb-3 grid grid-cols-5 gap-1.5">
+      {/* Selected Lineup Footer (sticky bottom bar on mobile while drafting!) */}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-2.5 shadow-[0_-3px_0_#0E0E0E] sm:static sm:mx-0 sm:border-2 sm:p-3 sm:shadow-none">
+        <div className="mb-2 grid grid-cols-5 gap-1 sm:mb-3 sm:gap-1.5">
           {POS_COLS.map((pos) => {
             const p = squadByPos[pos];
             return (
               <div
                 key={pos}
-                className={`rounded-none border-2 px-2 py-1.5 text-center ${
+                className={`rounded-none border-2 px-1 py-1 text-center sm:px-2 sm:py-1.5 ${
                   p ? 'border-[#0E0E0E] bg-[#FFFFFF]' : 'border-dashed border-[#0E0E0E]'
                 }`}
               >
-                <div className="text-[9px] font-semibold uppercase text-[#52525B]">{pos}</div>
-                <div className="truncate text-[11px] font-semibold text-[#0E0E0E]">
+                <div className="text-[8px] font-bold uppercase text-[#52525B] sm:text-[9px]">{pos}</div>
+                <div className="truncate text-[10px] font-semibold text-[#0E0E0E] sm:text-[11px]">
                   {p ? p.name.split(' ').slice(-1)[0] : '—'}
                 </div>
                 {p && (
-                  <div className="font-mono-num text-[9px] text-[#15803D]">
+                  <div className="font-mono-num text-[8px] text-[#15803D] sm:text-[9px]">
                     ${p.capCost}{!hideOvr ? ` • ${p.ovr}` : ''}
                   </div>
                 )}
@@ -413,7 +417,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#52525B]">
             <span>
               <strong className="text-[#0E0E0E]">{filledCount}/5</strong> filled
@@ -430,7 +434,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => setSquadByPos({ PG: null, SG: null, SF: null, PF: null, C: null })}
-                className="text-[#52525B] hover:text-[#0E0E0E]"
+                className="font-semibold text-[#52525B] underline hover:text-[#0E0E0E]"
               >
                 Clear
               </button>
@@ -446,7 +450,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 setRevealedGames(0);
                 setStage('matchup');
               }}
-              className="flex items-center gap-1.5 rounded-none bg-[#FF4D00] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
+              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] sm:w-auto"
             >
               Round {roundIdx + 2} <ArrowRight className="h-4 w-4" />
             </button>
@@ -455,7 +459,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               type="button"
               disabled={filledCount !== 5 || spent > budgetTotal}
               onClick={() => setStage('matchup')}
-              className="flex items-center gap-1.5 rounded-none bg-[#FF4D00] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:opacity-35"
+              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:opacity-35 sm:w-auto"
             >
               Start run <ArrowRight className="h-4 w-4" />
             </button>
@@ -474,7 +478,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     : 0;
 
   return (
-    <main className="min-h-[calc(100vh-56px)] overflow-x-hidden px-3 pb-24 pt-5 sm:px-4 sm:pt-8">
+    <main className="min-h-[calc(100vh-56px)] overflow-x-clip px-3 pb-24 pt-5 sm:px-4 sm:pt-8">
       <div className="mx-auto max-w-5xl space-y-4">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 sm:items-center sm:p-5 shadow-[4px_4px_0_#0E0E0E]">
@@ -504,7 +508,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             <button
               type="button"
               onClick={() => setShowLeaderboard((v) => !v)}
-              className={`flex items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
                 showLeaderboard
                   ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
                   : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
@@ -516,7 +520,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             <button
               type="button"
               onClick={() => setHideOvr((v) => !v)}
-              className={`flex items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold ${
+              className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold ${
                 hideOvr
                   ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
                   : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
@@ -530,7 +534,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => resetRun('daily')}
-                className={`flex items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
+                className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
                   mode === 'daily' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
                 }`}
               >
@@ -539,7 +543,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => resetRun('random')}
-                className={`flex items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
+                className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
                   mode === 'random' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
                 }`}
               >

@@ -119,7 +119,7 @@ export function LobbyScreen({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 pb-20">
+    <div className="mx-auto max-w-7xl px-4 py-5 pb-28 lg:py-6 lg:pb-20">
       {/* Top Invite Banner */}
       <div className="mb-6 flex flex-col justify-between gap-4 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 lg:flex-row lg:items-center shadow-[4px_4px_0_#0E0E0E]">
         <div>
@@ -149,7 +149,7 @@ export function LobbyScreen({
             </div>
             <button
               onClick={copyLink}
-              className="flex items-center gap-1.5 rounded-none bg-[#FACC15] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E] transition hover:bg-[#FDE047]"
+              className="flex min-h-[38px] items-center gap-1.5 rounded-none bg-[#FACC15] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E] transition hover:bg-[#FDE047]"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? 'Copied!' : 'Copy Invite'}
@@ -452,7 +452,7 @@ export function LobbyScreen({
                           key={v}
                           disabled={!isHost}
                           onClick={() => onUpdateSettings({ startingBudget: v })}
-                          className={`flex-1 rounded-none border-2 py-1 font-mono-num text-[11px] font-bold transition ${
+                          className={`min-h-[36px] flex-1 rounded-none border-2 py-1.5 font-mono-num text-[11px] font-bold transition ${
                             s.startingBudget === v
                               ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
                               : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B] hover:border-[#0E0E0E]'
@@ -951,11 +951,11 @@ export function LobbyScreen({
         {/* Right: Managers Panel & Tip Off */}
         <div className="lg:col-span-4">
           <div className="sticky top-20 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-bold uppercase text-[#0E0E0E] sm:text-2xl">
                 Managers ({room.managers.length}/6)
               </h2>
-              <span className="rounded-full bg-[#E7E0D0] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#27272A]">
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-[#E7E0D0] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#27272A]">
                 Min 2 to Start
               </span>
             </div>
@@ -1014,7 +1014,7 @@ export function LobbyScreen({
                   {isHost && (room.playStyle === 'local' || m.isBot || !m.isHostSeat) && room.managers.length > 1 && (
                     <button
                       onClick={() => onRemoveManager(m.id)}
-                      className="rounded-none p-1.5 text-[#52525B] transition hover:bg-[#FECACA] hover:text-red-400"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none text-[#52525B] transition hover:bg-[#FECACA] hover:text-red-400"
                       title="Remove manager"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -1104,7 +1104,7 @@ export function LobbyScreen({
                   })
                 }
                 placeholder="Optional (e.g. SQUAD26)"
-                className="w-full rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1.5 font-mono-num text-xs font-bold uppercase tracking-widest text-[#0E0E0E] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none disabled:opacity-60"
+                className="min-h-[38px] w-full rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-2 font-mono-num text-xs font-bold uppercase tracking-widest text-[#0E0E0E] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none disabled:opacity-60"
               />
               {room.leagueStandings && room.leagueStandings.length > 0 && (
                 <div className="mt-2.5 space-y-1 border-t border-[#0E0E0E] pt-2">
@@ -1152,6 +1152,34 @@ export function LobbyScreen({
             )}
           </div>
         </div>
+      </div>
+
+      {/* Mobile Sticky Bottom Tip-Off Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-2.5 shadow-[0_-3px_0_#0E0E0E] lg:hidden">
+        <div className="min-w-0 font-mono-num text-[11px] font-bold uppercase text-[#0E0E0E]">
+          <div className="truncate">
+            {activeDrafterCount}/6 GMs •{' '}
+            {s.mode === 'deep-cut-duel' ? '7 Prompts' : `${s.rosterSize}P • $${s.startingBudget}`}
+          </div>
+          <div className="truncate text-[10px] font-medium text-[#52525B]">
+            {MODE_META[s.mode].short}
+          </div>
+        </div>
+        {isHost ? (
+          <button
+            type="button"
+            disabled={!canStart}
+            onClick={onStart}
+            className="zine-btn flex min-h-[40px] shrink-0 items-center gap-1.5 bg-[#FF4D00] px-4 py-2 font-display text-sm font-bold uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-[#D4CFC4] disabled:text-[#52525B]"
+          >
+            <Play className="h-4 w-4 fill-current" />
+            {s.mode === 'deep-cut-duel' ? 'Tip Off' : 'Tip Off Draft'}
+          </button>
+        ) : (
+          <span className="shrink-0 border-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-2 font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+            Waiting...
+          </span>
+        )}
       </div>
     </div>
   );

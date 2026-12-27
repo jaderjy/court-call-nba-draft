@@ -7,9 +7,10 @@ const EMOJIS = ['🔥', '💀', '😂', '💸', '🧱', '👑'];
 interface ReactionOverlayProps {
   reactions: ReactionEvent[];
   onSend: (emoji: string) => void;
+  raisedMobile?: boolean;
 }
 
-export function ReactionOverlay({ reactions, onSend }: ReactionOverlayProps) {
+export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: ReactionOverlayProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -33,7 +34,11 @@ export function ReactionOverlay({ reactions, onSend }: ReactionOverlayProps) {
       </div>
 
       {/* Collapsible Brutalist Reaction Stamp */}
-      <div className="fixed bottom-2.5 right-2.5 z-40 flex items-center gap-1.5">
+      <div
+        className={`fixed right-2.5 z-40 flex items-center gap-1.5 ${
+          raisedMobile ? 'bottom-16 lg:bottom-2.5' : 'bottom-2.5'
+        }`}
+      >
         {open && (
           <div className="flex items-center gap-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] p-1 shadow-[3px_3px_0_#0E0E0E]">
             {EMOJIS.map((emoji) => (
@@ -44,7 +49,7 @@ export function ReactionOverlay({ reactions, onSend }: ReactionOverlayProps) {
                   onSend(emoji);
                   setOpen(false);
                 }}
-                className="flex h-8 w-8 items-center justify-center border border-transparent text-base transition hover:border-[#0E0E0E] hover:bg-[#FACC15] active:scale-90"
+                className="flex h-9 w-9 items-center justify-center border border-transparent text-base transition hover:border-[#0E0E0E] hover:bg-[#FACC15] active:scale-90"
                 title={`React ${emoji}`}
               >
                 {emoji}
@@ -55,7 +60,7 @@ export function ReactionOverlay({ reactions, onSend }: ReactionOverlayProps) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="zine-btn flex h-9 w-9 items-center justify-center bg-[#FACC15] text-[#0E0E0E]"
+          className="zine-btn flex h-10 w-10 items-center justify-center bg-[#FACC15] text-[#0E0E0E]"
           title={open ? 'Close reactions' : 'Send reaction'}
         >
           {open ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}

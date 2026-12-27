@@ -147,7 +147,7 @@ export function LegalPage({
                 4. External Assets
               </h2>
               <p className="mt-1">
-                Typography loads from Google Fonts. Original custom SVG basketball jerseys are displayed by default; external player photos only load if you explicitly switch the top-bar toggle to Photos mode.
+                Typography loads from Google Fonts. Original custom SVG player caricatures and jerseys are displayed by default; external player photos only load if you explicitly cycle the top-bar toggle to Photos mode.
               </p>
             </section>
           </div>

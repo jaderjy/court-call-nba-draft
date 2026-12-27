@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react';
 
-export type AvatarMode = 'headshots' | 'jerseys';
+export type AvatarMode = 'caricatures' | 'jerseys' | 'headshots';
 
 const AVATAR_KEY = 'hd_avatar_mode';
 const STREAMER_KEY = 'hd_streamer_mode';
 const PREFS_EVENT = 'hoopduel:prefs';
 
 export function getAvatarMode(): AvatarMode {
-  if (typeof window === 'undefined') return 'jerseys';
-  return localStorage.getItem(AVATAR_KEY) === 'headshots' ? 'headshots' : 'jerseys';
+  if (typeof window === 'undefined') return 'caricatures';
+  const raw = localStorage.getItem(AVATAR_KEY);
+  if (raw === 'jerseys') return 'jerseys';
+  if (raw === 'headshots') return 'headshots';
+  return 'caricatures';
 }
 
 export function setAvatarMode(mode: AvatarMode) {

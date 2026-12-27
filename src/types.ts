@@ -689,8 +689,53 @@ export interface RoomState {
   voteCounts: Record<string, number>;
   totalVotes: number;
   awards: AwardItem[];
+  draftReview?: DraftReview | null;
   poolCounts?: Record<PoolPreset, number>;
   availableCatalog?: CatalogItem[];
+}
+
+export interface DraftReviewPick {
+  managerId: string;
+  managerName: string;
+  slotType: string;
+  playerId: string;
+  playerName: string;
+  nbaId?: number | null;
+  team: string;
+  teamColor: string;
+  secondaryColor: string;
+  jersey: string;
+  pos: string;
+  ovr: number;
+  tier: string;
+  pricePaid: number;
+  expectedPrice: number;
+  diff: number;
+  source: string;
+  forcedByName?: string | null;
+  tag: string;
+  tone: 'emerald' | 'red' | 'amber' | 'blue' | 'slate';
+}
+
+export interface DraftReviewManager {
+  managerId: string;
+  managerName: string;
+  isBot: boolean;
+  spent: number;
+  expectedTotal: number;
+  netValue: number;
+  avgOvr: number;
+  stealCount: number;
+  overpayCount: number;
+  grade: string;
+  gradeTone: 'emerald' | 'blue' | 'amber' | 'red';
+  picks: DraftReviewPick[];
+}
+
+export interface DraftReview {
+  managers: DraftReviewManager[];
+  bestSteal: DraftReviewPick | null;
+  worstOverpay: DraftReviewPick | null;
 }
 
 export const MODE_META: Record<

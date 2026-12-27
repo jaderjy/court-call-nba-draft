@@ -71,7 +71,7 @@ export function ShowdownScreen({
 }: ShowdownScreenProps) {
   const sim = room.simulation;
   const drafters = room.managers.filter((m) => !m.isHostOnly);
-  const showRatings = room.settings.showRatings !== false;
+  const showRatings = room.phase === 'showdown' || room.settings.showRatings !== false;
 
   // 2-stage broadcast state: Regular Season (for 3–6 player tournaments) -> Finals Series
   const isTournament = Boolean(sim && sim.format === 'tournament' && (sim.matchups?.length || 0) > 0);
@@ -1426,6 +1426,194 @@ export function ShowdownScreen({
           })}
         </div>
       </div>
+
+      {/* Post-Draft Review: Revealed OVRs, Steals, Overpays & GM Grades */}
+      {room.draftReview && seriesFinished && room.draftReview.managers.length > 0 && (
+        <section className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E6E4DC] pb-3">
+            <div>
+              <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
+                Draft Review
+              </h2>
+              <p className="text-xs text-[#57534E]">
+                Post-draft OVR reveal, fair-value estimates, steals, and overpays.
+              </p>
+            </div>
+            <span className="font-mono-num text-[11px] text-[#64625D]">
+              ${room.settings.startingBudget} budget · {room.settings.rosterSize}P
+            </span>
+          </div>
+
+          {/* Best Steal & Biggest Overpay callouts */}
+          {(room.draftReview.bestSteal || room.draftReview.worstOverpay) && (
+            <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              {room.draftReview.bestSteal && (() => {
+                const st = room.draftReview.bestSteal;
+                return (
+                  <div className="flex items-center gap-3 rounded-md border border-[#86EFAC] bg-[#F0FDF4] p-3">
+                    <PlayerAvatar
+                      player={{
+                        id: st.playerId,
+                        name: st.playerName,
+                        nbaId: st.nbaId,
+                        team: st.team,
+                        teamColor: st.teamColor,
+                        secondaryColor: st.secondaryColor,
+                        jersey: st.jersey,
+                        primaryPos: st.pos,
+                      }}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#15803D]">
+                        Steal of the Draft
+                      </div>
+                      <div className="truncate font-display text-lg font-bold uppercase leading-tight text-[#141413]">
+                        {st.playerName}{' '}
+                        <span className="font-mono-num text-sm text-[#15803D]">{st.ovr} OVR</span>
+                      </div>
+                      <div className="text-[11px] text-[#3F3E3A]">
+                        {st.managerName} paid <strong>${st.pricePaid}</strong> · Fair ${st.expectedPrice}
+                        {st.diff > 0 ? ` (+$${st.diff} value)` : ''}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {room.draftReview.worstOverpay && (() => {
+                const op = room.draftReview.worstOverpay;
+                return (
+                  <div className="flex items-center gap-3 rounded-md border border-[#FCA5A5] bg-[#FEF2F2] p-3">
+                    <PlayerAvatar
+                      player={{
+                        id: op.playerId,
+                        name: op.playerName,
+                        nbaId: op.nbaId,
+                        team: op.team,
+                        teamColor: op.teamColor,
+                        secondaryColor: op.secondaryColor,
+                        jersey: op.jersey,
+                        primaryPos: op.pos,
+                      }}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#B91C1C]">
+                        Biggest Overpay
+                      </div>
+                      <div className="truncate font-display text-lg font-bold uppercase leading-tight text-[#141413]">
+                        {op.playerName}{' '}
+                        <span className="font-mono-num text-sm text-[#B91C1C]">{op.ovr} OVR</span>
+                      </div>
+                      <div className="text-[11px] text-[#3F3E3A]">
+                        {op.managerName} paid <strong>${op.pricePaid}</strong> · Fair ${op.expectedPrice}
+                        {op.diff < 0 ? ` ($${op.diff})` : ''}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {/* Per-GM Pick Ledger */}
+          <div className={`grid gap-4 ${room.draftReview.managers.length <= 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-2 xl:grid-cols-3'}`}>
+            {room.draftReview.managers.map((gm) => {
+              const gradeStyle =
+                gm.gradeTone === 'emerald'
+                  ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]'
+                  : gm.gradeTone === 'red'
+                  ? 'border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C]'
+                  : gm.gradeTone === 'amber'
+                  ? 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]'
+                  : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#141413]';
+              return (
+                <div key={gm.managerId} className="overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FAF9F6]">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E6E4DC] bg-[#FFFFFF] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="truncate font-display text-lg font-bold uppercase leading-tight text-[#141413]">
+                        {gm.managerName}
+                      </div>
+                      <div className="font-mono-num text-[10px] text-[#57534E]">
+                        Avg {gm.avgOvr} OVR · Spent ${gm.spent} · Fair ${gm.expectedTotal} ·{' '}
+                        <span className={gm.netValue >= 0 ? 'font-semibold text-[#15803D]' : 'font-semibold text-[#B91C1C]'}>
+                          {gm.netValue >= 0 ? `+$${gm.netValue}` : `-$${Math.abs(gm.netValue)}`}
+                        </span>
+                      </div>
+                    </div>
+                    <span className={`shrink-0 rounded-md border px-2.5 py-1 font-display text-lg font-bold leading-none ${gradeStyle}`}>
+                      {gm.grade}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-[#E6E4DC]">
+                    {gm.picks.map((pk) => {
+                      const pillCls =
+                        pk.tone === 'emerald'
+                          ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]'
+                          : pk.tone === 'red'
+                          ? 'border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C]'
+                          : pk.tone === 'amber'
+                          ? 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#57534E]';
+                      const shortTag =
+                        pk.tag === 'ALL-TIME STEAL'
+                          ? 'Big Steal'
+                          : pk.tag === 'MASSIVE OVERPAY'
+                          ? 'Huge Overpay'
+                          : pk.tag === 'TRAP PICK!'
+                          ? 'Trap'
+                          : pk.tag === 'FAIR VALUE'
+                          ? 'Fair'
+                          : pk.tag === 'OVERPAY'
+                          ? 'Overpay'
+                          : pk.tag === 'STEAL'
+                          ? 'Steal'
+                          : pk.tag;
+                      return (
+                        <div key={`${gm.managerId}_${pk.slotType}_${pk.playerId}`} className="flex items-center gap-2 px-3 py-2 text-xs">
+                          <span className="w-8 shrink-0 font-mono-num text-[10px] font-semibold uppercase text-[#64625D]">
+                            {pk.slotType}
+                          </span>
+                          <PlayerAvatar
+                            player={{
+                              id: pk.playerId,
+                              name: pk.playerName,
+                              nbaId: pk.nbaId,
+                              team: pk.team,
+                              teamColor: pk.teamColor,
+                              secondaryColor: pk.secondaryColor,
+                              jersey: pk.jersey,
+                              primaryPos: pk.pos,
+                            }}
+                            size="xs"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold text-[#141413]">
+                              {pk.playerName}
+                            </div>
+                            <div className="font-mono-num text-[10px] text-[#57534E]">
+                              ${pk.pricePaid} paid · Fair ${pk.expectedPrice}
+                              {pk.forcedByName ? ` · Forced` : ''}
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-mono-num text-xs font-bold text-[#141413]">
+                            {pk.ovr}
+                          </span>
+                          <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase ${pillCls}`}>
+                            {shortTag}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Friend Voting */}
       <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">

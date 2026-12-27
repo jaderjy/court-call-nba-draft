@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { HelpCircle, Star, Trophy, Award, ShieldQuestion } from 'lucide-react';
 import { PublicPlayer } from '../types';
+import { PlayerCaricature } from './PlayerCaricature';
 import { useAvatarMode } from '../utils/avatarPrefs';
 
 function getInitials(name = 'NBA') {
@@ -60,6 +61,10 @@ export function PlayerAvatar({
   const headshotUrl = hasRealPhoto
     ? `https://cdn.nba.com/headshots/nba/latest/1040x760/${player.nbaId}.png`
     : null;
+
+  if (avatarMode === 'caricatures') {
+    return <PlayerCaricature player={player} size={size} />;
+  }
 
   if (avatarMode === 'headshots' && headshotUrl && !imgFailed) {
     return (

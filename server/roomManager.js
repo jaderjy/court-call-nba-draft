@@ -31,6 +31,7 @@ import {
   optimizeRosterMinutes,
   calculateTeamMetrics,
   computeDraftAwards,
+  computeDraftReview,
   gradePickValue,
   getPlayerArchetype,
   evaluateTeamSynergy,
@@ -4451,6 +4452,7 @@ export class RoomManager {
     const isPure = Boolean(room.settings.pureBallKnowledge);
     const hidePreShowdownHints = isPure && room.phase !== 'showdown';
     const showRatings = hidePreShowdownHints ? false : room.settings.showRatings !== false;
+    const effectiveShowRatings = room.phase === 'showdown' ? true : showRatings;
     const showStats = hidePreShowdownHints ? false : room.settings.showStats !== false;
 
     const managers = room.managers.map((m, idx) => {
@@ -4475,7 +4477,7 @@ export class RoomManager {
             player: sanitizePlayerPublic(slot.pick.player, {
               hideIdentity: hidePick,
               hideArchetype: hidePreShowdownHints,
-              showRatings,
+              showRatings: effectiveShowRatings,
               showStats,
               cluesShown: slot.pick.cluesShown || 1,
               customClue: slot.pick.customClue,
@@ -4761,8 +4763,15 @@ export class RoomManager {
       voteCounts,
       totalVotes: Object.keys(room.votes).length,
       awards: room.phase === 'showdown'
-        ? computeDraftAwards(room.managers.filter((m) => !m.isHostOnly), room.settings.oopPenaltyEnabled, showRatings)
+        ? computeDraftAwards(room.managers.filter((m) => !m.isHostOnly), room.settings.oopPenaltyEnabled, effectiveShowRatings)
         : [],
+      draftReview:
+        room.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel'
+          ? computeDraftReview(
+              room.managers.filter((m) => !m.isHostOnly),
+              room.settings
+            )
+          : null,
       poolCounts: room.phase === 'lobby' ? POOL_COUNTS : undefined,
       availableCatalog: isCustomHostViewer
         ? PLAYERS.filter((p) => !room.draftedIds.has(p.id)).map((p) => ({

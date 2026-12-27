@@ -9,6 +9,7 @@ import {
   Pause,
   Play,
   Shirt,
+  Smile,
   User,
   Users,
   Volume2,
@@ -203,16 +204,35 @@ export function TopBar({
           )}
 
           <button
-            onClick={() => setAvatarMode(avatarMode === 'headshots' ? 'jerseys' : 'headshots')}
+            onClick={() =>
+              setAvatarMode(
+                avatarMode === 'caricatures'
+                  ? 'jerseys'
+                  : avatarMode === 'jerseys'
+                  ? 'headshots'
+                  : 'caricatures'
+              )
+            }
             className={`flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition sm:px-2.5 ${
-              avatarMode === 'jerseys'
-                ? 'border-[#D6D3CB] bg-[#F4F3EE] text-[#141413] hover:border-[#141413]'
-                : 'border-[#141413] bg-[#141413] text-white'
+              avatarMode === 'headshots'
+                ? 'border-[#141413] bg-[#141413] text-white'
+                : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#141413] hover:border-[#141413]'
             }`}
-            title={avatarMode === 'headshots' ? 'Switch to jersey icons' : 'Switch to player photos'}
-            aria-label="Toggle jersey or headshot avatars"
+            title={
+              avatarMode === 'caricatures'
+                ? 'Switch to jersey icons'
+                : avatarMode === 'jerseys'
+                ? 'Switch to player photos'
+                : 'Switch to caricature portraits'
+            }
+            aria-label="Cycle avatar style"
           >
-            {avatarMode === 'jerseys' ? (
+            {avatarMode === 'caricatures' ? (
+              <>
+                <Smile className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Art</span>
+              </>
+            ) : avatarMode === 'jerseys' ? (
               <>
                 <Shirt className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Jerseys</span>

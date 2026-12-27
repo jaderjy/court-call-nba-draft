@@ -16,7 +16,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
   const [selected, setSelected] = useState<{ managerId: string; slotIndex: number } | null>(null);
   const [minutesOpenFor, setMinutesOpenFor] = useState<string | null>(null);
   const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
-  const showRatings = room.settings.showRatings !== false;
+  const showRatings = room.phase === 'showdown' || room.settings.showRatings !== false;
 
   useEffect(() => {
     setSelected(null);

@@ -1158,33 +1158,163 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
   };
 }
 
-export function gradePickValue(player, pricePaid) {
-  if (!player) return { tag: 'UNKNOWN', tone: 'slate', score: 0 };
-  // Expected rough value in a $20/5-slot auction
-  const expectedPrice =
+export function gradePickValue(player, pricePaid, opts = {}) {
+  if (!player) return { tag: 'UNKNOWN', tone: 'slate', score: 0, expectedPrice: 0 };
+  const baseExpected =
     player.ovr >= 96 ? 10 :
     player.ovr >= 93 ? 7 :
     player.ovr >= 90 ? 5 :
     player.ovr >= 86 ? 3 :
     player.ovr >= 82 ? 2 : 1;
 
-  const diff = expectedPrice - pricePaid;
-  if (player.tier === 'C' && pricePaid >= 4) {
-    return { tag: 'TRAP PICK!', tone: 'red', score: diff };
+  const rawScale =
+    opts?.startingBudget && opts?.rosterSize
+      ? (opts.startingBudget / Math.max(1, opts.rosterSize)) / 4
+      : 1;
+  const scale = Math.max(0.7, Math.min(1.8, rawScale));
+  const expectedPrice = Math.max(1, Math.round(baseExpected * scale));
+
+  const paid = Math.max(0, Number(pricePaid) || 0);
+  const diff = expectedPrice - paid;
+
+  if (paid === 0) {
+    if (player.ovr >= 90) return { tag: 'ALL-TIME STEAL', tone: 'emerald', score: diff, expectedPrice };
+    if (player.ovr >= 85) return { tag: 'STEAL', tone: 'emerald', score: diff, expectedPrice };
+    return { tag: 'FAIR VALUE', tone: 'blue', score: Math.max(0, diff), expectedPrice };
   }
-  if (diff >= 3 || (player.tier === 'S' && pricePaid <= 3)) {
-    return { tag: 'ALL-TIME STEAL', tone: 'emerald', score: diff };
+  if (player.tier === 'C' && paid >= Math.max(4, Math.round(4 * scale))) {
+    return { tag: 'TRAP PICK!', tone: 'red', score: diff, expectedPrice };
+  }
+  if (diff >= 3 || (player.tier === 'S' && paid <= Math.max(3, Math.round(3 * scale)))) {
+    return { tag: 'ALL-TIME STEAL', tone: 'emerald', score: diff, expectedPrice };
   }
   if (diff >= 1) {
-    return { tag: 'STEAL', tone: 'emerald', score: diff };
+    return { tag: 'STEAL', tone: 'emerald', score: diff, expectedPrice };
   }
   if (diff <= -4) {
-    return { tag: 'MASSIVE OVERPAY', tone: 'red', score: diff };
+    return { tag: 'MASSIVE OVERPAY', tone: 'red', score: diff, expectedPrice };
   }
   if (diff <= -2) {
-    return { tag: 'OVERPAY', tone: 'amber', score: diff };
+    return { tag: 'OVERPAY', tone: 'amber', score: diff, expectedPrice };
   }
-  return { tag: 'FAIR VALUE', tone: 'blue', score: diff };
+  return { tag: 'FAIR VALUE', tone: 'blue', score: diff, expectedPrice };
+}
+
+function gradeFromNetValue(netValue, avgOvr) {
+  const score = netValue * 1.4 + (avgOvr - 87) * 1.1;
+  if (score >= 9) return { grade: 'A+', gradeTone: 'emerald' };
+  if (score >= 6) return { grade: 'A', gradeTone: 'emerald' };
+  if (score >= 3.5) return { grade: 'A-', gradeTone: 'emerald' };
+  if (score >= 1.5) return { grade: 'B+', gradeTone: 'blue' };
+  if (score >= -0.5) return { grade: 'B', gradeTone: 'blue' };
+  if (score >= -2.5) return { grade: 'B-', gradeTone: 'amber' };
+  if (score >= -5) return { grade: 'C+', gradeTone: 'amber' };
+  if (score >= -8) return { grade: 'C', gradeTone: 'amber' };
+  return { grade: 'D', gradeTone: 'red' };
+}
+
+export function computeDraftReview(managers, settings = {}) {
+  const gradeOpts = {
+    startingBudget: settings?.startingBudget || 20,
+    rosterSize: settings?.rosterSize || 5,
+  };
+  let bestSteal = null;
+  let worstOverpay = null;
+
+  const reviewManagers = (managers || []).map((m) => {
+    const picks = [];
+    let spent = 0;
+    let expectedTotal = 0;
+    let ovrSum = 0;
+    let stealCount = 0;
+    let overpayCount = 0;
+
+    for (const slot of m.roster || []) {
+      const p = slot.pick?.player;
+      if (!p) continue;
+      const pricePaid = Math.max(0, Number(slot.pick.pricePaid) || 0);
+      const graded = gradePickValue(p, pricePaid, gradeOpts);
+      const diff = graded.expectedPrice - pricePaid;
+      spent += pricePaid;
+      expectedTotal += graded.expectedPrice;
+      ovrSum += Number(p.ovr) || 0;
+      if (graded.tone === 'emerald') stealCount += 1;
+      if (graded.tag === 'OVERPAY' || graded.tag === 'MASSIVE OVERPAY' || graded.tag === 'TRAP PICK!') {
+        overpayCount += 1;
+      }
+
+      const pickRow = {
+        managerId: m.id,
+        managerName: m.name,
+        slotType: slot.slotType,
+        playerId: p.id,
+        playerName: p.name,
+        nbaId: p.nbaId ?? null,
+        team: p.team || 'NBA',
+        teamColor: p.teamColor || '#334155',
+        secondaryColor: p.secondaryColor || '#F59E0B',
+        jersey: p.jersey || '',
+        pos: p.primaryPos || '',
+        ovr: Number(p.ovr) || 0,
+        tier: p.tier || 'B',
+        pricePaid,
+        expectedPrice: graded.expectedPrice,
+        diff,
+        source: slot.pick.source || 'auction',
+        forcedByName: slot.pick.forcedByName || null,
+        tag: graded.tag,
+        tone: graded.tone,
+      };
+      picks.push(pickRow);
+
+      if (
+        !bestSteal ||
+        diff > bestSteal.diff ||
+        (diff === bestSteal.diff && pickRow.ovr > bestSteal.ovr)
+      ) {
+        bestSteal = pickRow;
+      }
+
+      if (pricePaid >= 2 || pickRow.tag === 'TRAP PICK!') {
+        if (
+          !worstOverpay ||
+          diff < worstOverpay.diff ||
+          (diff === worstOverpay.diff && pricePaid > worstOverpay.pricePaid)
+        ) {
+          worstOverpay = pickRow;
+        }
+      }
+    }
+
+    const count = picks.length;
+    const avgOvr = count > 0 ? Number((ovrSum / count).toFixed(1)) : 0;
+    const netValue = expectedTotal - spent;
+    const { grade, gradeTone } = gradeFromNetValue(netValue, avgOvr);
+
+    return {
+      managerId: m.id,
+      managerName: m.name,
+      isBot: Boolean(m.isBot),
+      spent,
+      expectedTotal,
+      netValue,
+      avgOvr,
+      stealCount,
+      overpayCount,
+      grade,
+      gradeTone,
+      picks,
+    };
+  });
+
+  if (bestSteal && bestSteal.diff < 0) bestSteal = null;
+  if (worstOverpay && worstOverpay.diff >= 0 && worstOverpay.tag !== 'TRAP PICK!') worstOverpay = null;
+
+  return {
+    managers: reviewManagers,
+    bestSteal,
+    worstOverpay,
+  };
 }
 
 export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatings = true) {

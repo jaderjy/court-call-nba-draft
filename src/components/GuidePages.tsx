@@ -216,7 +216,7 @@ export function AboutPage({ onBack, onOpenContact, onOpenPrivacy }: AboutPagePro
               Independence &amp; Artwork
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-              By default, HoopDuel displays original SVG jersey graphics generated in code rather than league imagery or logos. Player names and statistics are public factual records referenced for gameplay. HoopDuel is an independent fan project and is not affiliated with the NBA, NBPA, or any team.
+              By default, HoopDuel displays original SVG player caricatures and jersey graphics generated in code rather than league imagery or logos. Player names and statistics are public factual records referenced for gameplay. HoopDuel is an independent fan project and is not affiliated with the NBA, NBPA, or any team.
             </p>
           </div>
         </div>

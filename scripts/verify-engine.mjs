@@ -26,6 +26,8 @@ import {
   getRosterSlots,
   getRecommendedBudget,
   computeFatiguePenalty,
+  gradePickValue,
+  computeDraftReview,
   createEmptyRoster,
   countOpenSlots,
   evaluateSlotFit,
@@ -1979,6 +1981,45 @@ assert.equal(archById.get('stephen-curry'), 'Floor General', 'Curry should be Fl
 const nonPgFloorGenerals = PLAYERS.filter((p) => p.primaryPos !== 'PG' && getPlayerArchetype(p).archetype === 'Floor General');
 assert.equal(nonPgFloorGenerals.length, 0, `Expected 0 non-PG Floor Generals, found: ${nonPgFloorGenerals.map((p) => p.name).join(', ')}`);
 console.log('✓ Suite 23 passed (position-aware archetypes, 0 non-PG Floor Generals).');
+
+console.log('=== 24. Post-Draft OVR Reveal & Draft Review (Steals / Overpays / Grades) ===');
+const s24Room = rm.createRoom({
+  hostSocketId: 's24H',
+  hostName: 'ScoutA',
+  playStyle: 'online',
+  initialSettings: { mode: 'open-auction', rosterSize: 5, startingBudget: 20, pureBallKnowledge: true },
+});
+rm.joinRoom({ code: s24Room.code, socketId: 's24G', name: 'ScoutB' });
+rm.startDraft(s24Room, 's24H');
+const s24M1 = s24Room.managers[0];
+const s24M2 = s24Room.managers[1];
+const s24P1 = ['michael-jordan', 'stephen-curry', 'lebron-james', 'kevin-durant', 'nikola-jokic'];
+const s24P2 = ['kwame-brown', 'ben-simmons', 'anthony-bennett', 'anthony-davis', 'klay-thompson'];
+s24P1.forEach((id, i) => {
+  const pl = byId.get(id) || PLAYERS[i];
+  s24M1.roster[i].pick = { pickId: `s24a_${i}`, player: pl, pricePaid: i === 0 ? 1 : 4, revealed: true };
+});
+s24P2.forEach((id, i) => {
+  const pl = byId.get(id) || PLAYERS[i + 5];
+  s24M2.roster[i].pick = { pickId: `s24b_${i}`, player: pl, pricePaid: i === 0 ? 8 : 3, revealed: true };
+});
+s24Room.phase = 'prep';
+const s24PrepPub = rm.getPublicRoomState(s24Room, 's24H');
+assert.equal(s24PrepPub.managers[0].roster[0].pick.player.ovr, undefined, 'Pure mode must still hide OVR during prep');
+assert.equal(s24PrepPub.draftReview, null, 'draftReview must be null before showdown');
+
+rm.enterShowdownPhase(s24Room);
+const s24ShowPub = rm.getPublicRoomState(s24Room, 's24H');
+assert(s24ShowPub.managers[0].roster.every((sl) => typeof sl.pick.player.ovr === 'number'), 'Showdown must reveal every player OVR');
+assert(s24ShowPub.draftReview && s24ShowPub.draftReview.managers.length === 2, 'Showdown must include draftReview for both GMs');
+assert(s24ShowPub.draftReview.bestSteal && s24ShowPub.draftReview.bestSteal.diff > 0, 'Expected a positive bestSteal');
+assert(s24ShowPub.draftReview.worstOverpay && s24ShowPub.draftReview.worstOverpay.diff < 0, 'Expected a negative worstOverpay');
+const scaledGrade = gradePickValue(byId.get('michael-jordan'), 12, { startingBudget: 40, rosterSize: 5 });
+assert(scaledGrade.expectedPrice >= 15, `Budget-scaled expectedPrice for MJ in $40 draft should scale up, got ${scaledGrade.expectedPrice}`);
+const directRev = computeDraftReview([s24M1, s24M2], s24Room.settings);
+assert.equal(directRev.managers.length, 2);
+rm.clearTimers(s24Room);
+console.log(`✓ Suite 24 passed (bestSteal: ${s24ShowPub.draftReview.bestSteal.playerName}, worstOverpay: ${s24ShowPub.draftReview.worstOverpay.playerName}).`);
 
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);

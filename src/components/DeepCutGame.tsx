@@ -355,27 +355,27 @@ export function DeepCutGame({
 
   const toneClass = (tone: string) => {
     if (tone === 'violet') return 'border-orange-400/60 bg-orange-500/15 text-orange-200';
-    if (tone === 'emerald') return 'border-[#0E0E0E] bg-[#16A34A] text-white';
-    if (tone === 'sky') return 'border-[#0E0E0E] bg-[#0E0E0E] text-[#F2EDE2]';
-    if (tone === 'amber') return 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]';
-    return 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]';
+    if (tone === 'emerald') return 'border-[#141413] bg-[#16A34A] text-white';
+    if (tone === 'sky') return 'border-[#141413] bg-[#141413] text-[#F7F6F2]';
+    if (tone === 'amber') return 'border-[#141413] bg-[#FEF3C7] text-[#141413]';
+    return 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]';
   };
 
   return (
     <main className="min-h-[calc(100vh-56px)] px-4 pb-16 pt-6 sm:pt-8">
       <div className="mx-auto max-w-3xl space-y-4">
         {/* Header Bar */}
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 sm:items-center sm:p-5 shadow-[4px_4px_0_#0E0E0E]">
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:items-center sm:p-5 shadow-xs">
           <div>
             <div className="flex items-center gap-2 text-xs font-medium text-[#52525B]">
               <span>{mode === 'daily' ? `Daily #${challengeNum}` : 'Endless'}</span>
               {stats.streak > 0 && (
-                <span className="inline-flex items-center gap-1 font-mono-num text-[#0E0E0E]">
+                <span className="inline-flex items-center gap-1 font-mono-num text-[#141413]">
                   <Flame className="h-3 w-3" /> {stats.streak}d
                 </span>
               )}
             </div>
-            <h1 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
               Deep Cut 7
             </h1>
             <p className="text-xs text-[#52525B]">
@@ -389,7 +389,7 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={onHostLiveDuel}
-                  className="flex min-h-[36px] items-center gap-1 rounded-none bg-[#FF4D00] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#E04400]"
+                  className="flex min-h-[36px] items-center gap-1 rounded-md bg-[#D9480F] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B83B0B]"
                 >
                   <Swords className="h-3.5 w-3.5" /> 1v1 Duel
                 </button>
@@ -398,10 +398,10 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={() => setShowLeaderboard((v) => !v)}
-                  className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
+                  className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                     showLeaderboard
-                      ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
-                      : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
+                      ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
+                      : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
                   }`}
                 >
                   <Trophy className="h-3.5 w-3.5" /> Board
@@ -410,20 +410,20 @@ export function DeepCutGame({
               <button
                 type="button"
                 onClick={() => setShowScoringHelp((v) => !v)}
-                className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
+                className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                   showScoringHelp
-                    ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
+                    ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
+                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
                 }`}
               >
                 <HelpCircle className="h-3.5 w-3.5" /> Rules
               </button>
-              <div className="flex gap-0.5 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-0.5">
+              <div className="flex gap-0.5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-0.5">
                 <button
                   type="button"
                   onClick={() => startRun('daily')}
-                  className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
-                    mode === 'daily' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
+                  className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                    mode === 'daily' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
                   }`}
                 >
                   <Calendar className="h-3 w-3" /> Daily
@@ -434,8 +434,8 @@ export function DeepCutGame({
                     setShowLeaderboard(false);
                     startRun('endless');
                   }}
-                  className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
-                    mode === 'endless' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
+                  className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                    mode === 'endless' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
                   }`}
                 >
                   <InfinityIcon className="h-3 w-3" /> Endless
@@ -444,7 +444,7 @@ export function DeepCutGame({
             </div>
 
             <div className="flex items-center gap-3 font-mono-num text-xs font-semibold">
-              <span className="text-[#0E0E0E]">{totalPoints} / 700 pts</span>
+              <span className="text-[#141413]">{totalPoints} / 700 pts</span>
               {hits > 0 && (
                 <span className="text-[#52525B]">Odds: {formatRarityOdds(totalMultiplier)}</span>
               )}
@@ -454,11 +454,11 @@ export function DeepCutGame({
 
         {/* Friend Challenge Banner */}
         {challenge && !isFinished && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FFEDD5] px-4 py-2.5 text-xs font-medium text-[#9A3412]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#FFEDD5] px-4 py-2.5 text-xs font-medium text-[#9A3412]">
             <div className="flex items-center gap-2">
-              <Swords className="h-4 w-4 shrink-0 text-[#FF4D00]" />
+              <Swords className="h-4 w-4 shrink-0 text-[#D9480F]" />
               <span>
-                Challenge from <strong className="text-[#0E0E0E]">{challenge.n}</strong>: beat{' '}
+                Challenge from <strong className="text-[#141413]">{challenge.n}</strong>: beat{' '}
                 <strong className="font-mono-num">{challenge.pts}/700</strong> ({challenge.hits}/7 • {formatRarityOdds(challenge.mult)})
               </span>
             </div>
@@ -477,21 +477,21 @@ export function DeepCutGame({
 
         {/* Collapsible Scoring Guide */}
         {showScoringHelp && (
-          <div className="grid gap-3 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4 text-xs text-[#52525B] sm:grid-cols-3">
+          <div className="grid gap-3 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4 text-xs text-[#52525B] sm:grid-cols-3">
             <div>
-              <div className="font-semibold text-[#0E0E0E]">Points (0–700)</div>
+              <div className="font-semibold text-[#141413]">Points (0–700)</div>
               <p className="mt-1">
                 Each hit scores 12–100 pts. Stars score low; obscure role players score high.
               </p>
             </div>
             <div>
-              <div className="font-semibold text-[#0E0E0E]">Combo Odds</div>
+              <div className="font-semibold text-[#141413]">Combo Odds</div>
               <p className="mt-1">
                 Each hit carries a 1.2x–100x rarity multiplier. All 7 multiply together.
               </p>
             </div>
             <div>
-              <div className="font-semibold text-[#0E0E0E]">No Dropdown</div>
+              <div className="font-semibold text-[#141413]">No Dropdown</div>
               <p className="mt-1">
                 Type names directly (small typos autocorrect). Wrong stats cost 1 of 3 tries; unrecognized names do not.
               </p>
@@ -507,14 +507,14 @@ export function DeepCutGame({
             return (
               <div
                 key={pr.id}
-                className={`rounded-none border-2 py-2 text-center font-mono-num text-[11px] font-bold transition ${
+                className={`rounded-md border py-2 text-center font-mono-num text-[11px] font-bold transition ${
                   res
                     ? res.valid
                       ? toneClass(res.rarityTone)
-                      : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                      : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                     : isCurrent
-                    ? 'border-[#0E0E0E] bg-[#FFEDD5] text-[#FF4D00]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                    ? 'border-[#141413] bg-[#FFEDD5] text-[#D9480F]'
+                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 {res ? (res.valid ? `+${res.points}` : '✕') : `${idx + 1}`}
@@ -525,14 +525,14 @@ export function DeepCutGame({
 
         {/* Active Round Card */}
         {!isFinished && currentPrompt && (
-          <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 sm:p-6 shadow-[4px_4px_0_#0E0E0E]">
+          <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#52525B]">
                 <span>
                   {roundIdx + 1} / 7 • {currentPrompt.badge}
                 </span>
                 {!lockedResult && (
-                  <span className="rounded-none bg-[#E7E0D0] px-2 py-0.5 text-[11px] text-[#27272A]">
+                  <span className="rounded-md bg-[#E8E6DF] px-2 py-0.5 text-[11px] text-[#27272A]">
                     {triesLeft} {triesLeft === 1 ? 'try' : 'tries'} left
                   </span>
                 )}
@@ -540,7 +540,7 @@ export function DeepCutGame({
               {!lockedResult && (
                 <span
                   className={`flex items-center gap-1 font-mono-num text-lg font-bold ${
-                    timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'
+                    timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#141413]'
                   }`}
                 >
                   <Timer className="h-4 w-4" /> {timeLeft}s
@@ -549,10 +549,10 @@ export function DeepCutGame({
             </div>
 
             {!lockedResult && (
-              <div className="mb-6 h-1 w-full overflow-hidden rounded-full bg-[#E7E0D0]">
+              <div className="mb-6 h-1 w-full overflow-hidden rounded-full bg-[#E8E6DF]">
                 <div
                   className={`h-full transition-all duration-700 ease-linear ${
-                    timeLeft <= 5 ? 'bg-[#DC2626]' : 'bg-[#FF4D00]'
+                    timeLeft <= 5 ? 'bg-[#B91C1C]' : 'bg-[#D9480F]'
                   }`}
                   style={{ width: `${(timeLeft / 25) * 100}%` }}
                 />
@@ -560,7 +560,7 @@ export function DeepCutGame({
             )}
 
             <div className="text-center">
-              <h2 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-5xl">
+              <h2 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-5xl">
                 {currentPrompt.title}
               </h2>
               <p className="mt-1.5 text-sm text-[#52525B]">{currentPrompt.subtitle}</p>
@@ -580,13 +580,13 @@ export function DeepCutGame({
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder="Player name"
-                      className="w-full rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] py-3 pl-10 pr-4 text-sm font-medium text-[#0E0E0E] placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none"
+                      className="w-full rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-3 pl-10 pr-4 text-sm font-medium text-[#141413] placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={!query.trim()}
-                    className="rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] px-6 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:cursor-not-allowed disabled:bg-[#D4CFC4] disabled:text-[#52525B]"
+                    className="rounded-md border border-[#B83B0B] bg-[#D9480F] px-6 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:cursor-not-allowed disabled:bg-[#D6D3CB] disabled:text-[#52525B]"
                   >
                     Submit
                   </button>
@@ -594,10 +594,10 @@ export function DeepCutGame({
 
                 {feedback && (
                   <div
-                    className={`flex items-start gap-2 rounded-none border-2 px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
+                    className={`flex items-start gap-2 rounded-md border px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
                       feedback.tone === 'red'
-                        ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
-                        : 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
+                        ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
+                        : 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
                     }`}
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -620,7 +620,7 @@ export function DeepCutGame({
                   <button
                     type="button"
                     onClick={() => lockMiss(null)}
-                    className="min-h-[36px] border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-1.5 font-mono-num text-xs font-bold uppercase text-[#0E0E0E] transition hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
+                    className="min-h-[36px] border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-1.5 font-mono-num text-xs font-bold uppercase text-[#141413] transition hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
                   >
                     Skip
                   </button>
@@ -628,7 +628,7 @@ export function DeepCutGame({
               </form>
             ) : (
               <div className="mt-6 space-y-3 animate-slide-up">
-                <div className={`rounded-none border-2 p-4 ${toneClass(lockedResult.rarityTone)}`}>
+                <div className={`rounded-md border p-4 ${toneClass(lockedResult.rarityTone)}`}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       {lockedResult.player && <PlayerAvatar player={lockedResult.player} size="md" />}
@@ -636,12 +636,12 @@ export function DeepCutGame({
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider opacity-85">
                           <span>{lockedResult.rarityTier}</span>
                           {lockedResult.autocorrected && lockedResult.player && (
-                            <span className="rounded bg-[#0E0E0E]/10 px-1.5 py-0.5 text-[10px]">
+                            <span className="rounded bg-[#141413]/10 px-1.5 py-0.5 text-[10px]">
                               autocorrected
                             </span>
                           )}
                         </div>
-                        <div className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+                        <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                           {lockedResult.player ? lockedResult.player.name : 'No answer'}
                         </div>
                         <div className="text-xs opacity-85">
@@ -652,7 +652,7 @@ export function DeepCutGame({
                       </div>
                     </div>
                     <div className="shrink-0 pr-1 text-right">
-                      <div className="font-mono-num text-3xl font-bold text-[#0E0E0E]">
+                      <div className="font-mono-num text-3xl font-bold text-[#141413]">
                         {lockedResult.valid ? `+${lockedResult.points}` : '0'}
                       </div>
                       <div className="text-[10px] font-medium uppercase opacity-75">pts</div>
@@ -661,13 +661,13 @@ export function DeepCutGame({
                 </div>
 
                 {lockedResult.bestDeepCut && (
-                  <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-3.5 py-2.5 text-xs">
+                  <div className="rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3.5 py-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+                        <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#141413]">
                           Rarest Possible Answer
                         </div>
-                        <div className="font-display text-base uppercase text-[#0E0E0E]">
+                        <div className="font-display text-base uppercase text-[#141413]">
                           {lockedResult.bestDeepCut.name}{' '}
                           <span className="font-sans text-[11px] font-semibold normal-case text-[#27272A]">
                             ({lockedResult.bestDeepCut.team}, {lockedResult.bestDeepCut.pos}
@@ -680,9 +680,9 @@ export function DeepCutGame({
                           </div>
                         )}
                       </div>
-                      <div className="border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-1 text-right font-mono-num text-[#FACC15]">
+                      <div className="border border-[#141413] bg-[#141413] px-2.5 py-1 text-right font-mono-num text-[#FDE68A]">
                         <div className="text-xs font-bold">{lockedResult.bestDeepCut.multiplier}x</div>
-                        <div className="text-[9px] text-[#F2EDE2]">
+                        <div className="text-[9px] text-[#F7F6F2]">
                           {lockedResult.bestDeepCut.points} pts • ~{lockedResult.bestDeepCut.pickPct}%
                         </div>
                       </div>
@@ -693,7 +693,7 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="flex w-full items-center justify-center gap-2 rounded-none bg-[#FF4D00] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
+                  className="flex w-full items-center justify-center gap-2 rounded-md bg-[#D9480F] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
                 >
                   {roundIdx >= 6 ? 'See scorecard' : `Next (${roundIdx + 2}/7)`}
                   <ArrowRight className="h-4 w-4" />
@@ -705,12 +705,12 @@ export function DeepCutGame({
 
         {/* Final Scorecard */}
         {isFinished && (
-          <div className="space-y-4 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 sm:p-6 animate-slide-up shadow-[4px_4px_0_#0E0E0E]">
+          <div className="space-y-4 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 animate-slide-up shadow-xs">
             <div className="text-center">
               <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                 {rank.label}
               </div>
-              <div className="font-display text-5xl font-bold uppercase text-[#0E0E0E] sm:text-6xl">
+              <div className="font-display text-5xl font-bold uppercase text-[#141413] sm:text-6xl">
                 {totalPoints} <span className="text-2xl text-[#52525B]">/ 700</span>
               </div>
               <p className="mt-1 font-mono-num text-xs text-[#52525B]">
@@ -721,18 +721,18 @@ export function DeepCutGame({
 
             {challenge && (
               <div
-                className={`rounded-none border-2 p-4 text-center ${
+                className={`rounded-md border p-4 text-center ${
                   totalPoints > challenge.pts
-                    ? 'border-[#0E0E0E] bg-[#DCFCE7]'
+                    ? 'border-[#141413] bg-[#DCFCE7]'
                     : totalPoints < challenge.pts
-                    ? 'border-[#0E0E0E] bg-[#FEE2E2]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
+                    ? 'border-[#141413] bg-[#FEE2E2]'
+                    : 'border-[#141413] bg-[#F4F3EE]'
                 }`}
               >
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                   Head-to-Head
                 </div>
-                <div className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+                <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                   {totalPoints > challenge.pts
                     ? `You beat ${challenge.n}`
                     : totalPoints < challenge.pts
@@ -751,13 +751,13 @@ export function DeepCutGame({
               {results.map((r, i) => (
                 <div
                   key={r.prompt.id}
-                  className="flex items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3.5 py-2.5 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="text-[#52525B]">
                       {i + 1}. {r.prompt.title}
                     </div>
-                    <div className="truncate font-medium text-[#0E0E0E]">
+                    <div className="truncate font-medium text-[#141413]">
                       {r.valid
                         ? `${r.player.name} (${r.multiplier}x)`
                         : 'Missed'}
@@ -768,7 +768,7 @@ export function DeepCutGame({
                       </div>
                     )}
                   </div>
-                  <span className={`shrink-0 rounded-none border-2 px-2 py-0.5 font-mono-num font-bold ${toneClass(r.rarityTone)}`}>
+                  <span className={`shrink-0 rounded-md border px-2 py-0.5 font-mono-num font-bold ${toneClass(r.rarityTone)}`}>
                     {r.valid ? `+${r.points}` : '0'}
                   </span>
                 </div>
@@ -779,7 +779,7 @@ export function DeepCutGame({
               <button
                 type="button"
                 onClick={copyChallengeLink}
-                className="flex flex-1 min-w-[155px] items-center justify-center gap-1.5 rounded-none bg-[#FF4D00] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#E04400]"
+                className="flex flex-1 min-w-[155px] items-center justify-center gap-1.5 rounded-md bg-[#D9480F] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#B83B0B]"
               >
                 {copiedChallenge ? <Check className="h-3.5 w-3.5" /> : <Swords className="h-3.5 w-3.5" />}
                 {copiedChallenge ? 'Link copied' : 'Challenge friend'}
@@ -787,7 +787,7 @@ export function DeepCutGame({
               <button
                 type="button"
                 onClick={copyShare}
-                className="flex flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-none bg-[#0E0E0E] px-4 py-2.5 text-xs font-semibold text-[#F2EDE2] transition hover:bg-[#FF4D00] hover:text-white"
+                className="flex flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-md bg-[#141413] px-4 py-2.5 text-xs font-semibold text-[#F7F6F2] transition hover:bg-[#D9480F] hover:text-white"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy grid'}
@@ -805,7 +805,7 @@ export function DeepCutGame({
                     results,
                   })
                 }
-                className="flex items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FACC15] px-4 py-2.5 text-xs font-bold uppercase text-[#0E0E0E] transition hover:bg-[#FDE047]"
+                className="flex items-center justify-center gap-1.5 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-4 py-2.5 text-xs font-bold uppercase text-[#141413] transition hover:bg-[#FDE68A]"
                 title="Download shareable PNG scorecard"
               >
                 <Download className="h-3.5 w-3.5" /> PNG
@@ -814,7 +814,7 @@ export function DeepCutGame({
                 <button
                   type="button"
                   onClick={onHostLiveDuel}
-                  className="flex flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#0E0E0E] hover:border-[#0E0E0E]"
+                  className="flex flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#141413]"
                 >
                   <Swords className="h-3.5 w-3.5" /> Live 1v1
                 </button>
@@ -822,14 +822,14 @@ export function DeepCutGame({
               <button
                 type="button"
                 onClick={() => startRun('endless')}
-                className="flex items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#0E0E0E] hover:border-[#0E0E0E]"
+                className="flex items-center justify-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#141413]"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Endless
               </button>
               <button
                 type="button"
                 onClick={onBackHome}
-                className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2.5 text-xs font-semibold text-[#52525B] hover:text-[#0E0E0E]"
+                className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2.5 text-xs font-semibold text-[#52525B] hover:text-[#141413]"
               >
                 Home
               </button>

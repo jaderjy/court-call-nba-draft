@@ -76,22 +76,22 @@ export function RevealCeremony({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 pb-20">
-      <div className="mb-6 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-6 text-center shadow-[4px_4px_0_#0E0E0E]">
-        <div className="mb-2 inline-flex items-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#27272A]">
-          <Eye className="h-3.5 w-3.5 text-[#FF4D00]" />
+      <div className="mb-6 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-6 text-center shadow-xs">
+        <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#27272A]">
+          <Eye className="h-3.5 w-3.5 text-[#D9480F]" />
           Grand Reveal • {room.revealRemaining} left
         </div>
 
-        <h1 className="font-display text-4xl font-bold uppercase text-[#0E0E0E] sm:text-5xl">
+        <h1 className="font-display text-4xl font-bold uppercase text-[#141413] sm:text-5xl">
           Who Did Everyone Actually Draft?
         </h1>
 
         <div className="mx-auto mt-6 max-w-2xl">
           {current ? (
             <div key={current.id} className="animate-slide-up space-y-3 text-left">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2.5">
-                <div className="text-sm font-bold text-[#0E0E0E]">
-                  <span className="text-[#0E0E0E]">{current.managerName}</span>’s {current.slotType} Pick
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2.5">
+                <div className="text-sm font-bold text-[#141413]">
+                  <span className="text-[#141413]">{current.managerName}</span>’s {current.slotType} Pick
                   {current.forcedByName ? (
                     <span className="ml-2 inline-flex items-center gap-1 rounded bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-extrabold uppercase text-[#B91C1C]">
                       <Flame className="h-3 w-3" /> Forced by {current.forcedByName} (${current.forcedCost})
@@ -114,8 +114,8 @@ export function RevealCeremony({
               />
             </div>
           ) : (
-            <div className="rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FAF7F0] p-10 text-center">
-              <div className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+            <div className="rounded-md border border-dashed border-[#141413] bg-[#F4F3EE] p-10 text-center">
+              <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                 Ready to Flip the Cards!
               </div>
               <p className="mt-1 text-sm text-[#52525B]">
@@ -131,7 +131,7 @@ export function RevealCeremony({
             <>
               <button
                 onClick={onRevealNext}
-                className="flex items-center gap-2 rounded-none bg-[#FF4D00] px-6 py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
+                className="flex items-center gap-2 rounded-md bg-[#D9480F] px-6 py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
               >
                 <Eye className="h-4 w-4" />
                 Reveal Next ({room.revealRemaining})
@@ -139,10 +139,10 @@ export function RevealCeremony({
 
               <button
                 onClick={() => setAutoPlaying((a) => !a)}
-                className={`flex items-center gap-2 rounded-none border-2 px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
+                className={`flex items-center gap-2 rounded-md border px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition ${
                   autoPlaying
-                    ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                    : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E] hover:border-[#0E0E0E]'
+                    ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+                    : 'border-[#141413] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
                 }`}
               >
                 <Play className="h-4 w-4" />
@@ -151,7 +151,7 @@ export function RevealCeremony({
 
               <button
                 onClick={onRevealAll}
-                className="flex items-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#27272A] transition hover:border-white hover:text-[#0E0E0E]"
+                className="flex items-center gap-2 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#27272A] transition hover:border-white hover:text-[#141413]"
               >
                 <FastForward className="h-4 w-4" /> Reveal All
               </button>
@@ -159,7 +159,7 @@ export function RevealCeremony({
           ) : (
             <button
               onClick={onRevealNext}
-              className="flex items-center gap-2 rounded-none bg-[#16A34A] px-7 py-3 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#15803D]"
+              className="flex items-center gap-2 rounded-md bg-[#16A34A] px-7 py-3 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#15803D]"
             >
               <Trophy className="h-6 w-6" /> Go To Finals Showdown
             </button>
@@ -168,16 +168,16 @@ export function RevealCeremony({
 
         {/* Blind Swap Power-Up */}
         {canBlindSwap && myManager && chosenSwapTarget && (
-          <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-violet-950/35 px-4 py-2.5">
-            <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0E0E0E]">
-              <Shuffle className="h-4 w-4 text-[#0E0E0E]" />
+          <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-center gap-2 rounded-md border border-[#D6D3CB] bg-violet-950/35 px-4 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#141413]">
+              <Shuffle className="h-4 w-4 text-[#141413]" />
               {myManager.name}’s 1x Blind Swap
             </span>
             {room.playStyle === 'local' && eligibleLocalActors.length > 1 && (
               <select
                 value={myManager.id}
                 onChange={(e) => setSwapActorId(e.target.value)}
-                className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#0E0E0E]"
+                className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-2.5 py-1 text-xs font-bold text-[#141413]"
               >
                 {eligibleLocalActors.map((a) => (
                   <option key={a.id} value={a.id}>From: {a.name}</option>
@@ -188,7 +188,7 @@ export function RevealCeremony({
               <select
                 value={chosenSwapTarget.id}
                 onChange={(e) => setSwapTargetId(e.target.value)}
-                className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#0E0E0E]"
+                className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-2.5 py-1 text-xs font-bold text-[#141413]"
               >
                 {swapOpps.map((o) => (
                   <option key={o.id} value={o.id}>{o.name}</option>
@@ -203,7 +203,7 @@ export function RevealCeremony({
                   targetManagerId: chosenSwapTarget.id,
                 })
               }
-              className="rounded-none bg-[#FACC15] px-3.5 py-1.5 text-xs font-extrabold uppercase text-[#0E0E0E] hover:bg-violet-400"
+              className="rounded-md bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-extrabold uppercase text-[#141413] hover:bg-violet-400"
             >
               Swap Mystery Pick w/ {chosenSwapTarget.name}
             </button>

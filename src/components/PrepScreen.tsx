@@ -42,15 +42,15 @@ function getRiskBadge(risk?: number) {
   const r = Math.max(1, Math.min(5, Math.round(Number(risk) || 2)));
   switch (r) {
     case 1:
-      return { label: 'Ironman', cls: 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]' };
+      return { label: 'Ironman', cls: 'border-[#141413] bg-[#DCFCE7] text-[#15803D]' };
     case 2:
-      return { label: 'Durable', cls: 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]' };
+      return { label: 'Durable', cls: 'border-[#141413] bg-[#FEF3C7] text-[#141413]' };
     case 3:
-      return { label: 'Moderate', cls: 'border-[#0E0E0E] bg-[#E7E0D0] text-[#27272A]' };
+      return { label: 'Moderate', cls: 'border-[#141413] bg-[#E8E6DF] text-[#27272A]' };
     case 4:
-      return { label: 'Fragile', cls: 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]' };
+      return { label: 'Fragile', cls: 'border-[#141413] bg-[#FEF3C7] text-[#141413]' };
     default:
-      return { label: 'High Risk', cls: 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]' };
+      return { label: 'High Risk', cls: 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]' };
   }
 }
 
@@ -241,39 +241,39 @@ export function PrepScreen({
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 pb-24">
       {/* Coaching Header Bar */}
-      <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+      <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#FF4D00]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#D9480F]">
                 <Clock className="h-3 w-3" />
                 Pre-Game Rotation Check
               </span>
-              <span className="rounded-full border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2.5 py-0.5 text-[11px] font-medium text-[#27272A]">
+              <span className="rounded-full border border-[#D6D3CB] bg-[#F4F3EE] px-2.5 py-0.5 text-[11px] font-medium text-[#27272A]">
                 {formatLabel}
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                   injuriesEnabled
-                    ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                    ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
+                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 <HeartPulse className="h-3 w-3" />
                 {injuriesEnabled ? 'Injuries ON' : 'Injuries OFF'}
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                   minutesEnabled
-                    ? 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                    ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
+                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 <Clock className="h-3 w-3" />
                 {minutesEnabled ? 'Custom Minutes' : 'Auto-Rotation'}
               </span>
             </div>
-            <h1 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
               {minutesEnabled ? 'Pre-Game Lineup & Minutes' : 'Pre-Game Lineup Check'}
             </h1>
             <p className="mt-1 text-xs text-[#52525B]">
@@ -283,11 +283,11 @@ export function PrepScreen({
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-start rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-3 sm:items-end">
+          <div className="flex shrink-0 flex-col items-start rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-3 sm:items-end">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
               Tip-Off Status
             </div>
-            <div className="font-mono-num text-2xl font-bold text-[#0E0E0E]">
+            <div className="font-mono-num text-2xl font-bold text-[#141413]">
               {readyCount} <span className="text-[#52525B]">/ {drafters.length}</span>{' '}
               <span className="text-sm font-semibold text-[#15803D]">Ready</span>
             </div>
@@ -306,10 +306,10 @@ export function PrepScreen({
             return (
               <div
                 key={tr.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#0E0E0E] bg-[#FEF08A] px-4 py-2.5 text-xs shadow-[3px_3px_0_#0E0E0E]"
+                className="flex flex-wrap items-center justify-between gap-2 border border-[#D97706]/50 bg-[#FEF3C7] px-4 py-2.5 text-xs"
               >
-                <div className="flex items-center gap-2 font-bold text-[#0E0E0E]">
-                  <ArrowLeftRight className="h-4 w-4 text-[#FF4D00]" />
+                <div className="flex items-center gap-2 font-bold text-[#141413]">
+                  <ArrowLeftRight className="h-4 w-4 text-[#D9480F]" />
                   <span>
                     {tr.fromManagerName} offers <u>{tr.fromPlayerName}</u> ({tr.fromSlotType}) to {tr.toManagerName} for <u>{tr.toPlayerName}</u> ({tr.toSlotType})
                   </span>
@@ -319,7 +319,7 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => onRespondTrade(tr.id, true)}
-                      className="border-2 border-[#0E0E0E] bg-[#16A34A] px-3 py-1 font-mono-num text-[11px] font-bold uppercase text-white hover:bg-[#15803D]"
+                      className="border border-[#D6D3CB] bg-[#16A34A] px-3 py-1 font-mono-num text-[11px] font-bold uppercase text-white hover:bg-[#15803D]"
                     >
                       Accept
                     </button>
@@ -328,7 +328,7 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => onRespondTrade(tr.id, false)}
-                      className="border-2 border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1 font-mono-num text-[11px] font-bold uppercase text-[#B91C1C] hover:bg-[#FEE2E2]"
+                      className="border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-mono-num text-[11px] font-bold uppercase text-[#B91C1C] hover:bg-[#FEE2E2]"
                     >
                       <X className="inline h-3 w-3" /> {canAccept ? 'Decline' : 'Cancel'}
                     </button>
@@ -354,22 +354,22 @@ export function PrepScreen({
         const effToSlot = toSlots.find((s) => s.slotIndex === tradeToSlot) || toSlots[0];
 
         return (
-          <div className="border-2 border-[#0E0E0E] bg-[#FFFFFF] p-3.5 shadow-[4px_4px_0_#0E0E0E]">
+          <div className="border border-[#D6D3CB] bg-[#FFFFFF] p-3.5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]">
-                <ArrowLeftRight className="h-4 w-4 text-[#FF4D00]" />
+              <div className="flex items-center gap-2 font-mono-num text-xs font-bold uppercase text-[#141413]">
+                <ArrowLeftRight className="h-4 w-4 text-[#D9480F]" />
                 Pre-Game 1-for-1 Trade Block
               </div>
               <button
                 type="button"
                 onClick={() => setTradeOpen((v) => !v)}
-                className="min-h-[36px] border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-1.5 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] hover:bg-[#FACC15]"
+                className="min-h-[36px] border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-1.5 font-mono-num text-[10px] font-bold uppercase text-[#141413] hover:bg-[#FEF3C7]"
               >
                 {tradeOpen ? 'Hide' : 'Propose Swap'}
               </button>
             </div>
             {tradeOpen && toMgr && effFromSlot && effToSlot && (
-              <div className="mt-3 grid gap-2 border-t-2 border-[#0E0E0E] pt-3 sm:grid-cols-12 sm:items-end">
+              <div className="mt-3 grid gap-2 border-t border-[#E6E4DC] pt-3 sm:grid-cols-12 sm:items-end">
                 <div className="sm:col-span-4">
                   <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
                     {room.playStyle === 'local' ? 'Send From' : 'Your Player'}
@@ -379,7 +379,7 @@ export function PrepScreen({
                       <select
                         value={fromMgr.id}
                         onChange={(e) => setTradeFromMgrId(e.target.value)}
-                        className="w-28 border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                        className="w-28 border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
                       >
                         {drafters.filter((d) => !d.isBot).map((d) => (
                           <option key={d.id} value={d.id}>{d.name}</option>
@@ -389,7 +389,7 @@ export function PrepScreen({
                     <select
                       value={effFromSlot.slotIndex}
                       onChange={(e) => setTradeFromSlot(Number(e.target.value))}
-                      className="min-w-0 flex-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                      className="min-w-0 flex-1 border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
                     >
                       {fromSlots.map((s) => (
                         <option key={s.slotIndex} value={s.slotIndex}>
@@ -407,7 +407,7 @@ export function PrepScreen({
                   <select
                     value={toMgr.id}
                     onChange={(e) => setTradeToMgrId(e.target.value)}
-                    className="w-full border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                    className="w-full border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
                   >
                     {targetOptions.map((d) => (
                       <option key={d.id} value={d.id}>{d.name}{d.isBot ? ' (CPU)' : ''}</option>
@@ -422,7 +422,7 @@ export function PrepScreen({
                   <select
                     value={effToSlot.slotIndex}
                     onChange={(e) => setTradeToSlot(Number(e.target.value))}
-                    className="w-full border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1.5 text-xs font-bold text-[#0E0E0E]"
+                    className="w-full border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
                   >
                     {toSlots.map((s) => (
                       <option key={s.slotIndex} value={s.slotIndex}>
@@ -443,7 +443,7 @@ export function PrepScreen({
                         toSlotIndex: effToSlot.slotIndex,
                       })
                     }
-                    className="zine-btn w-full bg-[#FF4D00] px-3 py-1.5 font-mono-num text-[11px] font-bold uppercase text-white"
+                    className="zine-btn w-full bg-[#D9480F] px-3 py-1.5 font-mono-num text-[11px] font-bold uppercase text-white"
                   >
                     Send Offer
                   </button>
@@ -467,24 +467,24 @@ export function PrepScreen({
           return (
             <section
               key={m.id}
-              className={`flex flex-col rounded-none border-2 bg-[#FFFFFF] transition ${
-                m.prepReady ? 'border-[#0E0E0E]' : 'border-[#0E0E0E]'
+              className={`flex flex-col rounded-md border bg-[#FFFFFF] transition ${
+                m.prepReady ? 'border-[#141413]' : 'border-[#141413]'
               }`}
             >
               {/* Card Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0E0E0E] bg-[#FAF7F0] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413] bg-[#F4F3EE] px-4 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h2 className="truncate font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+                    <h2 className="truncate font-display text-2xl font-bold uppercase text-[#141413]">
                       {m.name}
                     </h2>
                     {m.isBot && (
-                      <span className="inline-flex items-center gap-1 rounded bg-[#FACC15] px-1.5 py-0.5 text-[10px] font-semibold text-[#0E0E0E]">
+                      <span className="inline-flex items-center gap-1 rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#141413]">
                         <Bot className="h-3 w-3" /> CPU
                       </span>
                     )}
                     {m.isYou && room.playStyle === 'online' && !m.isBot && (
-                      <span className="rounded bg-[#FACC15] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#FF4D00]">
+                      <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#D9480F]">
                         You
                       </span>
                     )}
@@ -494,14 +494,14 @@ export function PrepScreen({
                       {showRatings && (
                         <>
                           <span>
-                            OVR <strong className="text-[#0E0E0E]">{m.metrics.teamOvr}</strong>
+                            OVR <strong className="text-[#141413]">{m.metrics.teamOvr}</strong>
                           </span>
                           <span>
-                            Start <strong className="text-[#0E0E0E]">{m.metrics.starterOvr}</strong>
+                            Start <strong className="text-[#141413]">{m.metrics.starterOvr}</strong>
                           </span>
                           {m.metrics.hasBench && (
                             <span>
-                              Bench <strong className="text-[#0E0E0E]">{m.metrics.benchOvr}</strong>
+                              Bench <strong className="text-[#141413]">{m.metrics.benchOvr}</strong>
                             </span>
                           )}
                         </>
@@ -511,19 +511,19 @@ export function PrepScreen({
                       </span>
                       {m.metrics.synergy && m.metrics.synergy.label !== 'Incomplete' && (
                         <span
-                          className={`rounded border-2 px-1.5 py-px font-bold ${
+                          className={`rounded border px-1.5 py-px font-bold ${
                             m.metrics.synergy.bonus > 0
-                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                              ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
                               : m.metrics.synergy.bonus < 0
-                              ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
-                              : 'border-[#0E0E0E] bg-[#E7E0D0] text-[#27272A]'
+                              ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
+                              : 'border-[#141413] bg-[#E8E6DF] text-[#27272A]'
                           }`}
                         >
                           Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
                         </span>
                       )}
                       {m.metrics.totalPenalty < 0 && (
-                        <span className="text-[#0E0E0E]">OOP {m.metrics.totalPenalty}</span>
+                        <span className="text-[#141413]">OOP {m.metrics.totalPenalty}</span>
                       )}
                     </div>
                   )}
@@ -532,10 +532,10 @@ export function PrepScreen({
                       {m.metrics.synergy.badges.slice(0, 4).map((bg) => (
                         <span
                           key={bg.label}
-                          className={`rounded border-2 px-1.5 py-px text-[10px] font-medium ${
+                          className={`rounded border px-1.5 py-px text-[10px] font-medium ${
                             bg.tone === 'emerald'
-                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                              : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                              ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+                              : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                           }`}
                         >
                           {bg.label} {bg.delta > 0 ? `+${bg.delta.toFixed(1)}` : bg.delta.toFixed(1)}
@@ -551,8 +551,8 @@ export function PrepScreen({
                           key={`b_${bg.label}`}
                           className={`rounded border px-1.5 py-px text-[9px] font-bold ${
                             bg.tone === 'emerald'
-                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                              : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                              ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+                              : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                           }`}
                         >
                           {bg.label}
@@ -584,10 +584,10 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => handleReadyClick(m)}
-                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-none px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
                         m.prepReady
-                          ? 'border-2 border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0]'
-                          : 'bg-[#FF4D00] text-white hover:bg-[#E04400]'
+                          ? 'border border-[#D6D3CB] bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0]'
+                          : 'bg-[#D9480F] text-white hover:bg-[#B83B0B]'
                       }`}
                     >
                       {m.prepReady ? (
@@ -601,15 +601,15 @@ export function PrepScreen({
                       )}
                     </button>
                   ) : m.isBot ? (
-                    <span className="inline-flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-3 py-1.5 text-[11px] font-bold uppercase text-[#15803D]">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-3 py-1.5 text-[11px] font-bold uppercase text-[#15803D]">
                       <Check className="h-3.5 w-3.5" /> CPU Ready
                     </span>
                   ) : (
                     <span
-                      className={`inline-flex items-center gap-1 rounded-none border-2 px-3 py-1.5 text-[11px] font-bold uppercase ${
+                      className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-[11px] font-bold uppercase ${
                         m.prepReady
-                          ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                          : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#52525B]'
+                          ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       {m.prepReady ? (
@@ -625,7 +625,7 @@ export function PrepScreen({
               </div>
 
               {/* Coaching Gameplan Strip */}
-              <div className="flex flex-wrap items-center gap-1 border-b-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2">
+              <div className="flex flex-wrap items-center gap-1 border-b border-[#E6E4DC] bg-[#F4F3EE] px-4 py-2">
                 <span className="mr-1 font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
                   Plan:
                 </span>
@@ -639,10 +639,10 @@ export function PrepScreen({
                       disabled={!canPlan}
                       onClick={() => onSetGameplan(m.id, gp.id)}
                       title={gp.tip}
-                      className={`min-h-[34px] border border-[#0E0E0E] px-2.5 py-1.5 font-mono-num text-[10px] font-bold uppercase transition ${
+                      className={`min-h-[34px] border border-[#141413] px-2.5 py-1.5 font-mono-num text-[10px] font-bold uppercase transition ${
                         active
-                          ? 'bg-[#0E0E0E] text-[#FACC15]'
-                          : 'bg-[#FFFFFF] text-[#0E0E0E] hover:bg-[#FACC15]'
+                          ? 'bg-[#141413] text-[#FDE68A]'
+                          : 'bg-[#FFFFFF] text-[#141413] hover:bg-[#FEF3C7]'
                       } disabled:opacity-60`}
                     >
                       {gp.label}
@@ -653,7 +653,7 @@ export function PrepScreen({
 
               {/* Minutes Presets & Budget Strip */}
               {minutesEnabled && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413] bg-[#F4F3EE] px-4 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                       Rotation:
@@ -670,10 +670,10 @@ export function PrepScreen({
                         type="button"
                         disabled={!canEdit}
                         onClick={() => applyPreset(m, p.id)}
-                        className={`min-h-[34px] rounded border-2 px-2.5 py-1.5 text-[10px] font-semibold transition ${
+                        className={`min-h-[34px] rounded border px-2.5 py-1.5 text-[10px] font-semibold transition ${
                           canEdit
-                            ? 'border-[#0E0E0E] bg-[#FFFFFF] text-[#27272A] hover:border-[#F97316] hover:text-[#0E0E0E]'
-                            : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] cursor-default'
+                            ? 'border-[#141413] bg-[#FFFFFF] text-[#27272A] hover:border-[#F97316] hover:text-[#141413]'
+                            : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] cursor-default'
                         }`}
                       >
                         {p.label}
@@ -684,7 +684,7 @@ export function PrepScreen({
                     <span className="text-[#52525B]">Total: </span>
                     <span
                       className={
-                        hasBench && totalMins !== 240 ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'
+                        hasBench && totalMins !== 240 ? 'text-[#B91C1C]' : 'text-[#141413]'
                       }
                     >
                       {totalMins}
@@ -698,9 +698,9 @@ export function PrepScreen({
               {hasBench && (() => {
                 const curClosing = draftClosing[m.id] || m.closingSlots || [0, 1, 2, 3, 4];
                 return (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0E0E0E] bg-[#FEF08A] px-4 py-1.5 text-[10px] font-bold uppercase text-[#0E0E0E]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413] bg-[#FEF3C7] px-4 py-1.5 text-[10px] font-bold uppercase text-[#141413]">
                     <span>
-                      Closing 5 ({curClosing.length}/5): tap <span className="border border-[#0E0E0E] bg-[#0E0E0E] px-1 text-[#FACC15]">CL5</span> to sub crunch-time closers
+                      Closing 5 ({curClosing.length}/5): tap <span className="border border-[#141413] bg-[#141413] px-1 text-[#FDE68A]">CL5</span> to sub crunch-time closers
                       {curClosing.length < 5 && (
                         <span className="ml-2 text-[#B91C1C]">• Pick {5 - curClosing.length} more to save</span>
                       )}
@@ -713,7 +713,7 @@ export function PrepScreen({
               })()}
 
               {/* Slot & Minutes Rows */}
-              <div className="divide-y divide-[#0E0E0E] p-2">
+              <div className="divide-y divide-[#141413] p-2">
                 {m.roster.map((slot) => {
                   const player = slot.pick?.player;
                   const slotMin = mins[slot.slotIndex] ?? 30;
@@ -742,8 +742,8 @@ export function PrepScreen({
                   return (
                     <div
                       key={slot.slotIndex}
-                      className={`flex flex-col gap-2 rounded-none p-2 transition sm:flex-row sm:items-center ${
-                        isSelected ? 'bg-[#FACC15] ring-1 ring-[#FF4D00]' : 'hover:bg-[#FACC15]'
+                      className={`flex flex-col gap-2 rounded-md p-2 transition sm:flex-row sm:items-center ${
+                        isSelected ? 'bg-[#FEF3C7] ring-1 ring-[#D9480F]' : 'hover:bg-[#FEF3C7]'
                       }`}
                     >
                       {/* Clickable Slot Info (swap positions) */}
@@ -756,10 +756,10 @@ export function PrepScreen({
                         }`}
                       >
                         <div
-                          className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-none font-display text-xs font-bold uppercase ${
+                          className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-md font-display text-xs font-bold uppercase ${
                             slot.isBench
-                              ? 'border-2 border-[#0E0E0E] bg-[#E7E0D0] text-[#27272A]'
-                              : 'bg-[#E7E0D0] text-[#0E0E0E]'
+                              ? 'border border-[#D6D3CB] bg-[#E8E6DF] text-[#27272A]'
+                              : 'bg-[#E8E6DF] text-[#141413]'
                           }`}
                         >
                           {slot.slotType}
@@ -770,27 +770,27 @@ export function PrepScreen({
                             <PlayerAvatar player={player} size="xs" />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate text-xs font-bold text-[#0E0E0E] sm:text-sm">
+                                <span className="truncate text-xs font-bold text-[#141413] sm:text-sm">
                                   {player.name}
                                 </span>
                                 {player.seasonLabel && (
-                                  <span className="border border-[#0E0E0E] bg-[#FACC15] px-1 py-0 font-mono-num text-[9px] font-bold uppercase text-[#0E0E0E]">
+                                  <span className="border border-[#141413] bg-[#FEF3C7] px-1 py-0 font-mono-num text-[9px] font-bold uppercase text-[#141413]">
                                     {player.seasonLabel}
                                   </span>
                                 )}
                                 {showRatings && player.ovr !== undefined && (
-                                  <span className="font-mono-num text-[11px] font-bold text-[#0E0E0E]">
+                                  <span className="font-mono-num text-[11px] font-bold text-[#141413]">
                                     {player.ovr}
                                   </span>
                                 )}
                                 {fit && fit.penalty < 0 && (
-                                  <span className="inline-flex items-center gap-0.5 rounded bg-[#FEF08A] px-1 py-0.5 text-[9px] font-bold text-[#0E0E0E]">
+                                  <span className="inline-flex items-center gap-0.5 rounded bg-[#FEF3C7] px-1 py-0.5 text-[9px] font-bold text-[#141413]">
                                     <AlertTriangle className="h-2.5 w-2.5" /> {fit.penalty}
                                   </span>
                                 )}
                                 {injuriesEnabled && (
                                   <span
-                                    className={`rounded border-2 px-1.5 py-0.5 text-[9px] font-semibold ${riskBadge.cls}`}
+                                    className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold ${riskBadge.cls}`}
                                   >
                                     {riskBadge.label}
                                   </span>
@@ -799,7 +799,7 @@ export function PrepScreen({
                               <div className="truncate text-[10px] text-[#52525B]">
                                 {player.team} • {(player.eligiblePos || [player.primaryPos]).join('/')}
                                 {isSelected && (
-                                  <span className="ml-1.5 font-semibold text-[#FF4D00]">
+                                  <span className="ml-1.5 font-semibold text-[#D9480F]">
                                     • Click another slot to swap
                                   </span>
                                 )}
@@ -826,10 +826,10 @@ export function PrepScreen({
                                   ? 'Remove a starter from Closing 5 first'
                                   : 'Sub into Closing 5 crunch-time lineup'
                               }
-                              className={`flex h-9 w-11 shrink-0 items-center justify-center border-2 border-[#0E0E0E] font-mono-num text-[10px] font-bold uppercase transition ${
+                              className={`flex h-9 w-11 shrink-0 items-center justify-center border border-[#D6D3CB] font-mono-num text-[10px] font-bold uppercase transition ${
                                 isClosing
-                                  ? 'bg-[#0E0E0E] text-[#FACC15]'
-                                  : 'bg-[#FFFFFF] text-[#52525B] hover:bg-[#FACC15] hover:text-[#0E0E0E]'
+                                  ? 'bg-[#141413] text-[#FDE68A]'
+                                  : 'bg-[#FFFFFF] text-[#52525B] hover:bg-[#FEF3C7] hover:text-[#141413]'
                               } disabled:cursor-default disabled:opacity-45`}
                             >
                               CL5
@@ -847,7 +847,7 @@ export function PrepScreen({
                                 onChange={(e) => updateLocalMinute(m, slot.slotIndex, Number(e.target.value))}
                                 onPointerUp={() => commitMinutes(m, getActiveMinutes(m))}
                                 onKeyUp={() => commitMinutes(m, getActiveMinutes(m))}
-                                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[#FF4D00] disabled:cursor-default disabled:opacity-50"
+                                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[#D9480F] disabled:cursor-default disabled:opacity-50"
                               />
                               <div className="w-12 shrink-0 text-right font-mono-num text-xs font-bold">
                                 <span
@@ -856,7 +856,7 @@ export function PrepScreen({
                                       ? 'text-[#B91C1C]'
                                       : isMildFatigue
                                       ? 'text-[#B45309]'
-                                      : 'text-[#0E0E0E]'
+                                      : 'text-[#141413]'
                                   }
                                 >
                                   {slotMin}m
@@ -875,7 +875,7 @@ export function PrepScreen({
                                 )}
                                 {isMildFatigue && (
                                   <span
-                                    className="block text-[9px] font-semibold text-[#0E0E0E]"
+                                    className="block text-[9px] font-semibold text-[#141413]"
                                     title="Mild fatigue above 38 min (-0.35 OVR/m)"
                                   >
                                     Fatigue
@@ -892,7 +892,7 @@ export function PrepScreen({
               </div>
 
               {minutesEnabled && hasBench && totalMins !== 240 && canEdit && (
-                <div className="border-t border-[#0E0E0E] bg-[#FEF08A] px-4 py-1.5 text-center text-[10px] text-[#0E0E0E]">
+                <div className="border-t border-[#141413] bg-[#FEF3C7] px-4 py-1.5 text-center text-[10px] text-[#141413]">
                   {m.roster.length}-man rotations auto-balance to 240 minutes when saved.
                 </div>
               )}

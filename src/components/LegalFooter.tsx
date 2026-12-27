@@ -16,7 +16,7 @@ export function LegalFooter({
   onOpenTerms,
 }: LegalFooterProps) {
   const links = [
-    { href: '/how-to-play', label: 'How to Play', onClick: onOpenHowToPlay },
+    { href: '/how-to-play', label: 'Rules', onClick: onOpenHowToPlay },
     { href: '/about', label: 'About', onClick: onOpenAbout },
     { href: '/contact', label: 'Contact', onClick: onOpenContact },
     { href: '/privacy', label: 'Privacy', onClick: onOpenPrivacy },
@@ -24,20 +24,20 @@ export function LegalFooter({
   ];
 
   return (
-    <footer className="border-t-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-5 text-xs text-[#27272A]">
+    <footer className="border-t border-[#E2DFD7] bg-[#F7F6F2] px-4 py-6 text-xs text-[#64625D]">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 sm:flex-row">
         <div className="text-center sm:text-left">
-          <span className="font-display text-sm uppercase tracking-tight text-[#0E0E0E]">
-            HOOP<span className="text-[#FF4D00]">DUEL</span>
+          <span className="font-display text-sm font-bold uppercase tracking-tight text-[#141413]">
+            Hoop<span className="text-[#D9480F]">Duel</span>
           </span>
-          <span className="ml-2 font-medium text-[#52525B]">
+          <span className="ml-2">
             Independent basketball game. Not affiliated with any league or players union.
           </span>
         </div>
 
         <nav
           aria-label="Footer navigation"
-          className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono-num font-bold uppercase text-[#0E0E0E]"
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-medium text-[#57534E]"
         >
           {links.map((link) => (
             <a
@@ -47,7 +47,7 @@ export function LegalFooter({
                 e.preventDefault();
                 link.onClick();
               }}
-              className="inline-flex min-h-[36px] items-center px-2 py-1.5 underline decoration-2 underline-offset-2 transition hover:text-[#FF4D00]"
+              className="inline-flex min-h-[34px] items-center px-1.5 py-1 underline-offset-4 transition hover:text-[#141413] hover:underline"
             >
               {link.label}
             </a>
@@ -67,46 +67,46 @@ export function LegalPage({
 }) {
   const isPrivacy = kind === 'privacy';
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10 pb-20 text-[#0E0E0E]">
+    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}
-        className="zine-btn mb-6 inline-flex min-h-[38px] items-center gap-1.5 bg-[#FFFFFF] px-3.5 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+        className="mb-5 inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> Back
       </button>
 
-      <div className="border-2 border-[#0E0E0E] bg-[#FFFFFF] p-6 shadow-[4px_4px_0_#0E0E0E] sm:p-8">
-        <h1 className="font-display text-3xl uppercase text-[#0E0E0E] sm:text-4xl">
+      <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-8">
+        <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
           {isPrivacy ? 'Privacy Policy' : 'Terms of Use'}
         </h1>
-        <p className="mt-1 font-mono-num text-xs font-bold uppercase text-[#52525B]">
+        <p className="mt-1 font-mono-num text-[11px] uppercase tracking-wider text-[#64625D]">
           Updated December 27, 2026
         </p>
 
         {isPrivacy ? (
-          <div className="mt-6 space-y-5 text-sm leading-relaxed text-[#27272A]">
-            <p className="font-medium">
+          <div className="mt-6 space-y-5 text-sm leading-relaxed text-[#3F3E3A]">
+            <p>
               HoopDuel requires no account, password, or email address to play solo or multiplayer modes.
             </p>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 1. Browser Storage
               </h2>
               <p className="mt-1">
                 Preferences and daily streaks are saved locally in{' '}
-                <code className="border border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-xs font-bold text-[#0E0E0E]">
+                <code className="rounded border border-[#D6D3CB] bg-[#F4F3EE] px-1.5 py-0.5 font-mono-num text-xs text-[#141413]">
                   localStorage
                 </code>{' '}
                 and{' '}
-                <code className="border border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-xs font-bold text-[#0E0E0E]">
+                <code className="rounded border border-[#D6D3CB] bg-[#F4F3EE] px-1.5 py-0.5 font-mono-num text-xs text-[#141413]">
                   sessionStorage
                 </code>{' '}
                 (display name, group code, daily streaks, room reconnect token, avatar preference, and streamer mode).
               </p>
             </section>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 2. Leaderboard, League &amp; Room Data
               </h2>
               <p className="mt-1">
@@ -114,7 +114,7 @@ export function LegalPage({
               </p>
             </section>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 3. Advertising &amp; Cookies (Google AdSense)
               </h2>
               <p className="mt-1">
@@ -126,7 +126,7 @@ export function LegalPage({
                   href="https://adssettings.google.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold underline decoration-2 underline-offset-2 hover:text-[#FF4D00]"
+                  className="font-medium text-[#141413] underline underline-offset-2 hover:text-[#D9480F]"
                 >
                   Google Ads Settings
                 </a>{' '}
@@ -135,7 +135,7 @@ export function LegalPage({
                   href="https://www.aboutads.info/choices/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold underline decoration-2 underline-offset-2 hover:text-[#FF4D00]"
+                  className="font-medium text-[#141413] underline underline-offset-2 hover:text-[#D9480F]"
                 >
                   aboutads.info/choices
                 </a>
@@ -143,7 +143,7 @@ export function LegalPage({
               </p>
             </section>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 4. External Assets
               </h2>
               <p className="mt-1">
@@ -152,12 +152,12 @@ export function LegalPage({
             </section>
           </div>
         ) : (
-          <div className="mt-6 space-y-5 text-sm leading-relaxed text-[#27272A]">
-            <p className="font-medium">
+          <div className="mt-6 space-y-5 text-sm leading-relaxed text-[#3F3E3A]">
+            <p>
               By playing HoopDuel, you agree to use the site for personal entertainment in compliance with applicable laws.
             </p>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 1. No Real-Money Value
               </h2>
               <p className="mt-1">
@@ -165,7 +165,7 @@ export function LegalPage({
               </p>
             </section>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 2. Independent Game &amp; Data Notice
               </h2>
               <p className="mt-1">
@@ -173,7 +173,7 @@ export function LegalPage({
               </p>
             </section>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 3. Conduct
               </h2>
               <p className="mt-1">
@@ -181,7 +181,7 @@ export function LegalPage({
               </p>
             </section>
             <section>
-              <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
+              <h2 className="text-sm font-semibold text-[#141413]">
                 4. Availability
               </h2>
               <p className="mt-1">

@@ -25,7 +25,7 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
           >
             <span className="text-4xl">{r.emoji}</span>
             {r.senderName && (
-              <span className="mt-0.5 border border-[#0E0E0E] bg-[#FACC15] px-2 py-0.5 font-mono-num text-[10px] font-bold text-[#0E0E0E]">
+              <span className="mt-0.5 border border-[#141413] bg-[#FEF3C7] px-2 py-0.5 font-mono-num text-[10px] font-bold text-[#141413]">
                 {r.senderName}
               </span>
             )}
@@ -42,14 +42,14 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="zine-btn flex h-10 w-10 items-center justify-center bg-[#FACC15] text-[#0E0E0E]"
+          className="zine-btn flex h-10 w-10 items-center justify-center bg-[#FEF3C7] text-[#141413]"
           title={open ? 'Close reactions' : 'Send reaction'}
           aria-label={open ? 'Close reactions' : 'Send reaction'}
         >
           {open ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}
         </button>
         {open && (
-          <div className="flex items-center gap-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] p-1 shadow-[3px_3px_0_#0E0E0E]">
+          <div className="flex items-center gap-1 border border-[#D6D3CB] bg-[#F4F3EE] p-1">
             {EMOJIS.map((emoji) => (
               <button
                 key={emoji}
@@ -58,7 +58,7 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
                   onSend(emoji);
                   setOpen(false);
                 }}
-                className="flex h-9 w-9 items-center justify-center border border-transparent text-base transition hover:border-[#0E0E0E] hover:bg-[#FACC15] active:scale-90"
+                className="flex h-9 w-9 items-center justify-center border border-transparent text-base transition hover:border-[#141413] hover:bg-[#FEF3C7] active:scale-90"
                 title={`React ${emoji}`}
               >
                 {emoji}

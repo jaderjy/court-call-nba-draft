@@ -296,9 +296,9 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const atMaxCap = budgetTotal >= 25;
 
   const renderBalancedBoard = (upgradeMode: boolean) => (
-    <div className="space-y-3 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 sm:p-5 shadow-[4px_4px_0_#0E0E0E]">
+    <div className="space-y-3 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs">
       {upgradeMode && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-4 py-2.5">
           <div>
             <div className="text-xs font-semibold text-[#15803D]">
               Ring #{rings} won
@@ -309,7 +309,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 : '+$1 cap added. Swap any position (outgoing cost refunded) or save it.'}
             </div>
           </div>
-          <span className="rounded-none bg-[#DCFCE7] px-2.5 py-1 font-mono-num text-xs font-bold text-[#15803D]">
+          <span className="rounded-md bg-[#DCFCE7] px-2.5 py-1 font-mono-num text-xs font-bold text-[#15803D]">
             ${cashLeft} left
           </span>
         </div>
@@ -323,10 +323,10 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         {POS_COLS.map((pos) => (
           <div
             key={pos}
-            className={`rounded-none border-2 py-1 text-center font-display text-xs font-bold uppercase ${
+            className={`rounded-md border py-1 text-center font-display text-xs font-bold uppercase ${
               squadByPos[pos]
-                ? 'border-[#0E0E0E] bg-[#FFEDD5] text-[#FF4D00]'
-                : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                ? 'border-[#141413] bg-[#FFEDD5] text-[#D9480F]'
+                : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
             }`}
           >
             {pos}
@@ -339,10 +339,10 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         {tiers.map((tier) => (
           <div
             key={tier.cost}
-            className="grid grid-cols-2 gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2 sm:grid-cols-[64px_repeat(5,minmax(0,1fr))] sm:items-stretch"
+            className="grid grid-cols-2 gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2 sm:grid-cols-[64px_repeat(5,minmax(0,1fr))] sm:items-stretch"
           >
-            <div className="col-span-2 flex items-center justify-between rounded-none border border-[#0E0E0E] bg-[#FFFFFF] px-2.5 py-1.5 sm:col-span-1 sm:flex-col sm:justify-center sm:px-1">
-              <span className="font-mono-num text-base font-bold text-[#0E0E0E]">${tier.cost}</span>
+            <div className="col-span-2 flex items-center justify-between rounded-md border border-[#141413] bg-[#FFFFFF] px-2.5 py-1.5 sm:col-span-1 sm:flex-col sm:justify-center sm:px-1">
+              <span className="font-mono-num text-base font-bold text-[#141413]">${tier.cost}</span>
               <span className="text-[9px] font-medium uppercase text-[#52525B] sm:text-center">
                 {tier.label.split(' ')[0]}
               </span>
@@ -362,12 +362,12 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   type="button"
                   disabled={!canAfford}
                   onClick={() => selectPlayerAtPos(p, tier.cost, colPos)}
-                  className={`flex flex-row items-center gap-2 rounded-none border-2 p-2 text-left transition sm:flex-col sm:justify-between sm:text-center ${
+                  className={`flex flex-row items-center gap-2 rounded-md border p-2 text-left transition sm:flex-col sm:justify-between sm:text-center ${
                     cIdx === 4 ? 'col-span-2 sm:col-span-1' : ''
                   } ${
                     selected
-                      ? 'border-[#0E0E0E] bg-[#FFEDD5] ring-1 ring-[#FF4D00]'
-                      : 'border-[#0E0E0E] bg-[#FFFFFF] hover:border-[#0E0E0E]'
+                      ? 'border-[#141413] bg-[#FFEDD5] ring-1 ring-[#D9480F]'
+                      : 'border-[#141413] bg-[#FFFFFF] hover:border-[#141413]'
                   } disabled:cursor-not-allowed disabled:opacity-30`}
                 >
                   <PlayerAvatar player={p} size="xs" />
@@ -375,12 +375,12 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     <div className="text-[9px] font-bold uppercase text-[#52525B] sm:hidden">
                       {colPos}
                     </div>
-                    <div className="truncate text-[11px] font-semibold text-[#0E0E0E] sm:mt-1">{p.name}</div>
+                    <div className="truncate text-[11px] font-semibold text-[#141413] sm:mt-1">{p.name}</div>
                     <div className="truncate text-[10px] text-[#52525B]">
                       {p.team}
                       {!hideOvr && (
                         <>
-                          {' '}• <span className="font-mono-num text-[#0E0E0E]">{p.ovr}</span>
+                          {' '}• <span className="font-mono-num text-[#141413]">{p.ovr}</span>
                         </>
                       )}
                     </div>
@@ -393,19 +393,19 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       </div>
 
       {/* Selected Lineup Footer (sticky bottom bar on mobile while drafting!) */}
-      <div className="sticky bottom-0 z-20 -mx-4 border-t-2 border-[#0E0E0E] bg-[#FAF7F0] px-3 py-2.5 shadow-[0_-3px_0_#0E0E0E] sm:static sm:mx-0 sm:border-2 sm:p-3 sm:shadow-none">
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-[#E6E4DC] bg-[#F4F3EE] px-3 py-2.5 shadow-[0_-2px_8px_rgba(20,20,19,0.06)] sm:static sm:mx-0 sm:rounded-md sm:border sm:border-[#D6D3CB] sm:p-3 sm:shadow-none">
         <div className="mb-2 grid grid-cols-5 gap-1 sm:mb-3 sm:gap-1.5">
           {POS_COLS.map((pos) => {
             const p = squadByPos[pos];
             return (
               <div
                 key={pos}
-                className={`rounded-none border-2 px-1 py-1 text-center sm:px-2 sm:py-1.5 ${
-                  p ? 'border-[#0E0E0E] bg-[#FFFFFF]' : 'border-dashed border-[#0E0E0E]'
+                className={`rounded-md border px-1 py-1 text-center sm:px-2 sm:py-1.5 ${
+                  p ? 'border-[#141413] bg-[#FFFFFF]' : 'border-dashed border-[#141413]'
                 }`}
               >
                 <div className="text-[8px] font-bold uppercase text-[#52525B] sm:text-[9px]">{pos}</div>
-                <div className="truncate text-[10px] font-semibold text-[#0E0E0E] sm:text-[11px]">
+                <div className="truncate text-[10px] font-semibold text-[#141413] sm:text-[11px]">
                   {p ? p.name.split(' ').slice(-1)[0] : '—'}
                 </div>
                 {p && (
@@ -421,13 +421,13 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
           <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#52525B]">
             <span>
-              <strong className="text-[#0E0E0E]">{filledCount}/5</strong> filled
+              <strong className="text-[#141413]">{filledCount}/5</strong> filled
             </span>
             <span className="font-mono-num font-bold text-[#15803D]">
               ${cashLeft} left
             </span>
             {userChemBonus > 0 && (
-              <span className="font-mono-num font-semibold text-[#0E0E0E]">
+              <span className="font-mono-num font-semibold text-[#141413]">
                 +{userChemBonus.toFixed(1)} chem
               </span>
             )}
@@ -435,7 +435,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => setSquadByPos({ PG: null, SG: null, SF: null, PF: null, C: null })}
-                className="font-semibold text-[#52525B] underline hover:text-[#0E0E0E]"
+                className="font-semibold text-[#52525B] underline hover:text-[#141413]"
               >
                 Clear
               </button>
@@ -451,7 +451,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 setRevealedGames(0);
                 setStage('matchup');
               }}
-              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] sm:w-auto"
+              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-md border border-[#B83B0B] bg-[#D9480F] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] sm:w-auto"
             >
               Round {roundIdx + 2} <ArrowRight className="h-4 w-4" />
             </button>
@@ -460,7 +460,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               type="button"
               disabled={filledCount !== 5 || spent > budgetTotal}
               onClick={() => setStage('matchup')}
-              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:opacity-35 sm:w-auto"
+              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-md border border-[#B83B0B] bg-[#D9480F] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:opacity-35 sm:w-auto"
             >
               Start run <ArrowRight className="h-4 w-4" />
             </button>
@@ -482,22 +482,22 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     <main className="min-h-[calc(100vh-56px)] overflow-x-clip px-3 pb-24 pt-5 sm:px-4 sm:pt-8">
       <div className="mx-auto max-w-5xl space-y-4">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 sm:items-center sm:p-5 shadow-[4px_4px_0_#0E0E0E]">
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:items-center sm:p-5 shadow-xs">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#52525B]">
               <span>{mode === 'daily' ? `Daily #${challengeNum}` : 'Random board'}</span>
               {stats.streak > 0 && (
-                <span className="inline-flex items-center gap-1 font-mono-num text-[#0E0E0E]">
+                <span className="inline-flex items-center gap-1 font-mono-num text-[#141413]">
                   <Flame className="h-3 w-3" /> {stats.streak}d
                 </span>
               )}
               {stats.bestRings > 0 && (
                 <span className="inline-flex items-center gap-1 font-mono-num text-[#27272A]">
-                  <Crown className="h-3 w-3 text-[#0E0E0E]" /> Best {stats.bestRings}
+                  <Crown className="h-3 w-3 text-[#141413]" /> Best {stats.bestRings}
                 </span>
               )}
             </div>
-            <h1 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
+            <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
               $15 Endless Dynasty
             </h1>
             <p className="text-xs text-[#52525B]">
@@ -509,10 +509,10 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             <button
               type="button"
               onClick={() => setShowLeaderboard((v) => !v)}
-              className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                 showLeaderboard
-                  ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
-                  : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
+                  ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
+                  : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
               }`}
             >
               <Trophy className="h-3.5 w-3.5" /> Board
@@ -521,22 +521,22 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             <button
               type="button"
               onClick={() => setHideOvr((v) => !v)}
-              className={`flex min-h-[36px] items-center gap-1 rounded-none border-2 px-2.5 py-1.5 text-xs font-semibold ${
+              className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
                 hideOvr
-                  ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
-                  : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B] hover:border-[#0E0E0E] hover:text-[#0E0E0E]'
+                  ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
+                  : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
               }`}
             >
               {hideOvr ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {hideOvr ? 'OVR off' : 'OVR on'}
             </button>
 
-            <div className="flex gap-0.5 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-0.5">
+            <div className="flex gap-0.5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-0.5">
               <button
                 type="button"
                 onClick={() => resetRun('daily')}
-                className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
-                  mode === 'daily' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
+                className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                  mode === 'daily' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
                 }`}
               >
                 <Calendar className="h-3 w-3" /> Daily
@@ -544,8 +544,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => resetRun('random')}
-                className={`flex min-h-[32px] items-center gap-1 rounded-none px-2.5 py-1 text-[11px] font-semibold ${
-                  mode === 'random' ? 'bg-[#E7E0D0] text-[#0E0E0E]' : 'text-[#52525B] hover:text-[#0E0E0E]'
+                className={`flex min-h-[32px] items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                  mode === 'random' ? 'bg-[#E8E6DF] text-[#141413]' : 'text-[#52525B] hover:text-[#141413]'
                 }`}
               >
                 <InfinityIcon className="h-3 w-3" /> Random
@@ -556,11 +556,11 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
         {/* Friend Challenge Banner */}
         {challenge && stage !== 'summary' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FFEDD5] px-4 py-2.5 text-xs font-medium text-[#9A3412]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#FFEDD5] px-4 py-2.5 text-xs font-medium text-[#9A3412]">
             <div className="flex items-center gap-2">
-              <Swords className="h-4 w-4 shrink-0 text-[#FF4D00]" />
+              <Swords className="h-4 w-4 shrink-0 text-[#D9480F]" />
               <span>
-                Challenge from <strong className="text-[#0E0E0E]">{challenge.n}</strong>: beat{' '}
+                Challenge from <strong className="text-[#141413]">{challenge.n}</strong>: beat{' '}
                 <strong className="font-mono-num">
                   {challenge.r} {challenge.r === 1 ? 'ring' : 'rings'}
                 </strong>{' '}
@@ -581,9 +581,9 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         )}
 
         {/* Streak Status Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-            <span className="inline-flex items-center gap-1.5 font-mono-num text-[#0E0E0E]">
+            <span className="inline-flex items-center gap-1.5 font-mono-num text-[#141413]">
               <Trophy className="h-3.5 w-3.5" /> {rings} {rings === 1 ? 'ring' : 'rings'}
             </span>
             <span className="font-mono-num text-[#27272A]">
@@ -598,17 +598,17 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             {roundResults.map((res) => (
               <span
                 key={res.round}
-                className={`shrink-0 rounded-none border-2 px-2 py-0.5 font-mono-num text-[10px] font-semibold ${
+                className={`shrink-0 rounded-md border px-2 py-0.5 font-mono-num text-[10px] font-semibold ${
                   res.won
-                    ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                    : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                    ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+                    : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                 }`}
               >
                 R{res.round} {res.won ? 'W' : 'L'} {res.seriesScore}
               </span>
             ))}
             {stage !== 'summary' && (
-              <span className="shrink-0 rounded-none border-2 border-[#0E0E0E] bg-[#FFEDD5] px-2 py-0.5 font-mono-num text-[10px] font-semibold text-[#FF4D00]">
+              <span className="shrink-0 rounded-md border border-[#D6D3CB] bg-[#FFEDD5] px-2 py-0.5 font-mono-num text-[10px] font-semibold text-[#D9480F]">
                 R{stage === 'upgrade' ? roundIdx + 2 : roundIdx + 1}
               </span>
             )}
@@ -620,11 +620,11 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
         {/* STAGE 2: Matchup & Series */}
         {(stage === 'matchup' || stage === 'simming') && currentBoss && (
-          <div className="space-y-4 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
+          <div className="space-y-4 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#52525B]">
-                  <Shield className="h-3.5 w-3.5 text-[#FF4D00]" />
+                  <Shield className="h-3.5 w-3.5 text-[#D9480F]" />
                   <span>
                     Round {currentBoss.round} • {currentBoss.stage} • Best of 7
                   </span>
@@ -634,12 +634,12 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     </span>
                   )}
                 </div>
-                <h2 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
+                <h2 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
                   Your Squad <span className="text-[#52525B]">vs</span> {currentBoss.name}
                 </h2>
               </div>
               {stage === 'simming' && (
-                <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-4 py-2 font-mono-num text-2xl font-bold text-[#0E0E0E]">
+                <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2 font-mono-num text-2xl font-bold text-[#141413]">
                   <span className={liveUserWins >= liveBossWins ? 'text-[#15803D]' : 'text-[#52525B]'}>
                     {liveUserWins}
                   </span>
@@ -652,7 +652,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
+              <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase text-[#52525B]">
                   <span>Your squad{userChemBonus > 0 ? ` (+${userChemBonus.toFixed(1)})` : ''}</span>
                   {!hideOvr && (activeSeries || userPreviewOvr > 0) && (
@@ -665,12 +665,12 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   {POS_COLS.map((pos) => {
                     const p = squadByPos[pos];
                     return (
-                      <div key={pos} className="flex items-center gap-2.5 rounded-none bg-[#FFFFFF] px-2.5 py-1.5">
+                      <div key={pos} className="flex items-center gap-2.5 rounded-md bg-[#FFFFFF] px-2.5 py-1.5">
                         <span className="w-7 text-[10px] font-bold text-[#52525B]">{pos}</span>
                         {p && <PlayerAvatar player={p} size="xs" />}
-                        <span className="flex-1 truncate text-xs font-semibold text-[#0E0E0E]">{p?.name}</span>
+                        <span className="flex-1 truncate text-xs font-semibold text-[#141413]">{p?.name}</span>
                         {p && (
-                          <span className="font-mono-num text-[11px] font-semibold text-[#0E0E0E]">
+                          <span className="font-mono-num text-[11px] font-semibold text-[#141413]">
                             {!hideOvr ? p.ovr : `$${p.capCost}`}
                           </span>
                         )}
@@ -680,7 +680,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 </div>
               </div>
 
-              <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
+              <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase text-[#52525B]">
                   <span>{currentBoss.name}</span>
                   {!hideOvr && (
@@ -691,12 +691,12 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 </div>
                 <div className="space-y-1.5">
                   {currentBoss.squad.map((p: any) => (
-                    <div key={p.id} className="flex items-center gap-2.5 rounded-none bg-[#FFFFFF] px-2.5 py-1.5">
+                    <div key={p.id} className="flex items-center gap-2.5 rounded-md bg-[#FFFFFF] px-2.5 py-1.5">
                       <span className="w-7 text-[10px] font-bold text-[#52525B]">{p.slotPos}</span>
                       <PlayerAvatar player={p} size="xs" />
-                      <span className="flex-1 truncate text-xs font-semibold text-[#0E0E0E]">{p.name}</span>
+                      <span className="flex-1 truncate text-xs font-semibold text-[#141413]">{p.name}</span>
                       {!hideOvr && (
-                        <span className="font-mono-num text-[11px] font-semibold text-[#0E0E0E]">{p.ovr}</span>
+                        <span className="font-mono-num text-[11px] font-semibold text-[#141413]">{p.ovr}</span>
                       )}
                     </div>
                   ))}
@@ -708,7 +708,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={handlePlaySeries}
-                className="flex w-full items-center justify-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FF4D00] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
+                className="flex w-full items-center justify-center gap-2 rounded-md border border-[#B83B0B] bg-[#D9480F] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
               >
                 <Play className="h-4 w-4 fill-current" /> Sim Best of 7
               </button>
@@ -720,16 +720,16 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   {activeSeries.games.slice(0, revealedGames).map((g: any) => (
                     <div
                       key={g.game}
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-none border-2 px-3.5 py-2 text-xs animate-slide-up ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-3.5 py-2 text-xs animate-slide-up ${
                         g.userWon
-                          ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                          : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                          ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+                          : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                       }`}
                     >
                       <span className="font-mono-num font-bold">
                         G{g.game}{g.ot ? ' OT' : ''} • {g.userScore}–{g.bossScore}
                       </span>
-                      <span className="flex-1 text-center text-[11px] text-[#0E0E0E] sm:text-left">
+                      <span className="flex-1 text-center text-[11px] text-[#141413] sm:text-left">
                         {g.highlight}
                       </span>
                       <span className="font-mono-num text-[10px] font-bold uppercase">
@@ -743,34 +743,34 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   <button
                     type="button"
                     onClick={() => setRevealedGames(activeSeries.games.length)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] py-2.5 text-xs font-semibold text-[#0E0E0E] hover:border-[#0E0E0E]"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] py-2.5 text-xs font-semibold text-[#141413] hover:border-[#141413]"
                   >
                     <FastForward className="h-3.5 w-3.5" /> Skip series
                   </button>
                 ) : (
                   <div
-                    className={`flex flex-wrap items-center justify-between gap-3 rounded-none border-2 p-4 ${
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 ${
                       activeSeries.won
-                        ? 'border-[#0E0E0E] bg-[#DCFCE7]'
-                        : 'border-[#0E0E0E] bg-[#FEE2E2]'
+                        ? 'border-[#141413] bg-[#DCFCE7]'
+                        : 'border-[#141413] bg-[#FEE2E2]'
                     }`}
                   >
                     <div>
-                      <div className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+                      <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                         {activeSeries.won
                           ? `Ring #${rings + 1} (${activeSeries.seriesScore})`
                           : `Out in Round ${roundIdx + 1} (${activeSeries.seriesScore})`}
                       </div>
                       {activeSeries.mvp && (
                         <div className="text-xs text-[#27272A]">
-                          MVP: <strong className="text-[#0E0E0E]">{activeSeries.mvp.name}</strong> ({activeSeries.mvp.statLine})
+                          MVP: <strong className="text-[#141413]">{activeSeries.mvp.name}</strong> ({activeSeries.mvp.statLine})
                         </div>
                       )}
                     </div>
                     <button
                       type="button"
                       onClick={finishSeriesBeat}
-                      className="flex items-center gap-1.5 rounded-none bg-[#FF4D00] px-5 py-2.5 font-display text-base font-bold uppercase text-white hover:bg-[#E04400]"
+                      className="flex items-center gap-1.5 rounded-md bg-[#D9480F] px-5 py-2.5 font-display text-base font-bold uppercase text-white hover:bg-[#B83B0B]"
                     >
                       {activeSeries.won
                         ? budgetTotal < 25
@@ -791,13 +791,13 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
         {/* STAGE 4: Final Summary */}
         {stage === 'summary' && (
-          <div className="space-y-4 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-6 text-center animate-slide-up shadow-[4px_4px_0_#0E0E0E]">
+          <div className="space-y-4 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-6 text-center animate-slide-up shadow-xs">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                 {rings >= 1 ? `Reached Round ${roundResults.length}` : 'Eliminated Round 1'}
               </div>
-              <h2 className="font-display text-4xl font-bold uppercase text-[#0E0E0E] sm:text-6xl">
-                {rings} <span className="text-[#FF4D00]">{rings === 1 ? 'ring' : 'rings'}</span>
+              <h2 className="font-display text-4xl font-bold uppercase text-[#141413] sm:text-6xl">
+                {rings} <span className="text-[#D9480F]">{rings === 1 ? 'ring' : 'rings'}</span>
               </h2>
               <p className="mt-1 font-mono-num text-xs text-[#52525B]">
                 {totalGameWins}-{totalGameLosses} playoffs • {finalOvr} final OVR
@@ -807,18 +807,18 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
             {challenge && (
               <div
-                className={`rounded-none border-2 p-4 text-center ${
+                className={`rounded-md border p-4 text-center ${
                   rings > challenge.r
-                    ? 'border-[#0E0E0E] bg-[#DCFCE7]'
+                    ? 'border-[#141413] bg-[#DCFCE7]'
                     : rings < challenge.r
-                    ? 'border-[#0E0E0E] bg-[#FEE2E2]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
+                    ? 'border-[#141413] bg-[#FEE2E2]'
+                    : 'border-[#141413] bg-[#F4F3EE]'
                 }`}
               >
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                   Head-to-Head
                 </div>
-                <div className="font-display text-2xl font-bold uppercase text-[#0E0E0E]">
+                <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                   {rings > challenge.r
                     ? `You beat ${challenge.n}`
                     : rings < challenge.r
@@ -837,10 +837,10 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               {roundResults.map((res) => (
                 <div
                   key={res.round}
-                  className={`rounded-none border-2 px-3 py-1.5 text-center text-xs ${
+                  className={`rounded-md border px-3 py-1.5 text-center text-xs ${
                     res.won
-                      ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                      : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                      ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+                      : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                   }`}
                 >
                   <div className="text-[10px] font-medium uppercase opacity-80">R{res.round}</div>
@@ -855,11 +855,11 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               {POS_COLS.map((pos) => {
                 const p = squadByPos[pos];
                 return (
-                  <div key={pos} className="flex flex-col items-center rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2.5">
+                  <div key={pos} className="flex flex-col items-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2.5">
                     <span className="mb-1 text-[10px] font-semibold text-[#52525B]">{pos}</span>
                     {p && <PlayerAvatar player={p} size="sm" />}
-                    <div className="mt-1 line-clamp-1 text-[11px] font-semibold text-[#0E0E0E]">{p?.name}</div>
-                    {!hideOvr && p && <div className="font-mono-num text-[10px] text-[#0E0E0E]">{p.ovr}</div>}
+                    <div className="mt-1 line-clamp-1 text-[11px] font-semibold text-[#141413]">{p?.name}</div>
+                    {!hideOvr && p && <div className="font-mono-num text-[10px] text-[#141413]">{p.ovr}</div>}
                   </div>
                 );
               })}
@@ -869,7 +869,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={copyChallengeLink}
-                className="flex items-center gap-1.5 rounded-none bg-[#FF4D00] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#E04400]"
+                className="flex items-center gap-1.5 rounded-md bg-[#D9480F] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B83B0B]"
               >
                 {copiedChallenge ? <Check className="h-3.5 w-3.5" /> : <Swords className="h-3.5 w-3.5" />}
                 {copiedChallenge ? 'Link copied' : 'Challenge friend'}
@@ -877,7 +877,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={copyShare}
-                className="flex items-center gap-1.5 rounded-none bg-[#0E0E0E] px-5 py-2.5 text-xs font-semibold text-[#F2EDE2] hover:bg-[#FF4D00] hover:text-white"
+                className="flex items-center gap-1.5 rounded-md bg-[#141413] px-5 py-2.5 text-xs font-semibold text-[#F7F6F2] hover:bg-[#D9480F] hover:text-white"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy streak'}
@@ -895,7 +895,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     squadByPos,
                   })
                 }
-                className="flex items-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FACC15] px-4 py-2.5 text-xs font-bold uppercase text-[#0E0E0E] hover:bg-[#FDE047]"
+                className="flex items-center gap-1.5 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-4 py-2.5 text-xs font-bold uppercase text-[#141413] hover:bg-[#FDE68A]"
                 title="Download shareable PNG scorecard"
               >
                 <Download className="h-3.5 w-3.5" /> PNG
@@ -903,14 +903,14 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <button
                 type="button"
                 onClick={() => resetRun('random')}
-                className="flex items-center gap-1.5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#0E0E0E] hover:border-[#0E0E0E]"
+                className="flex items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#141413]"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Random board
               </button>
               <button
                 type="button"
                 onClick={onBackHome}
-                className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-5 py-2.5 text-xs font-semibold text-[#52525B] hover:text-[#0E0E0E]"
+                className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-5 py-2.5 text-xs font-semibold text-[#52525B] hover:text-[#141413]"
               >
                 Home
               </button>

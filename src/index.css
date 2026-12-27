@@ -1,27 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Archivo Black", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
   color-scheme: light;
-  --zine-cream: #F2EDE2;
-  --zine-paper: #FAF7F0;
-  --zine-white: #FFFFFF;
-  --zine-ink: #0E0E0E;
-  --zine-orange: #FF4D00;
-  --zine-green: #16A34A;
-  --zine-yellow: #FACC15;
-  --zine-red: #DC2626;
+  --hd-canvas: #F7F6F2;
+  --hd-paper: #F4F3EE;
+  --hd-white: #FFFFFF;
+  --hd-ink: #141413;
+  --hd-border: #D6D3CB;
+  --hd-accent: #D9480F;
+  --hd-accent-hover: #B83B0B;
+  --hd-green: #15803D;
+  --hd-amber-soft: #FEF3C7;
+  --hd-red: #B91C1C;
 }
 
 html, body {
   min-height: 100%;
-  background-color: var(--zine-cream);
-  color: var(--zine-ink);
+  background-color: var(--hd-canvas);
+  color: var(--hd-ink);
   font-family: var(--font-sans);
 }
 
@@ -33,45 +35,47 @@ button, a, input, select {
   touch-action: manipulation;
 }
 
-/* Crisp mobile-friendly brutalist range sliders */
+/* Clean hairline range sliders */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   height: 6px;
-  background: #E7E0D0;
-  border: 1.5px solid #0E0E0E;
-  border-radius: 0;
+  background: #E8E6DF;
+  border: 1px solid #C8C4BA;
+  border-radius: 9999px;
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 20px;
-  height: 20px;
-  background: #FF4D00;
-  border: 2px solid #0E0E0E;
-  border-radius: 0;
+  width: 18px;
+  height: 18px;
+  background: #D9480F;
+  border: 2px solid #FFFFFF;
+  border-radius: 9999px;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.28);
   cursor: pointer;
 }
 input[type="range"]::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  background: #FF4D00;
-  border: 2px solid #0E0E0E;
-  border-radius: 0;
+  width: 18px;
+  height: 18px;
+  background: #D9480F;
+  border: 2px solid #FFFFFF;
+  border-radius: 9999px;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.28);
   cursor: pointer;
 }
 input[type="range"]:disabled::-webkit-slider-thumb {
-  background: #D4CFC4;
+  background: #C8C4BA;
   cursor: default;
 }
 input[type="range"]:disabled::-moz-range-thumb {
-  background: #D4CFC4;
+  background: #C8C4BA;
   cursor: default;
 }
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .font-mono-num {
@@ -79,36 +83,33 @@ input[type="range"]:disabled::-moz-range-thumb {
   font-variant-numeric: tabular-nums;
 }
 
-/* Streetball Brutalist / 90s Hoops Zine primitives */
+/* Quiet handmade hoops-ledger primitives */
 .zine-card {
   background-color: #FFFFFF;
-  border: 2px solid #0E0E0E;
-  box-shadow: 4px 4px 0 #0E0E0E;
-  border-radius: 0;
+  border: 1px solid #D6D3CB;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.04);
+  border-radius: 6px;
 }
 
 .zine-card-cream {
-  background-color: #FAF7F0;
-  border: 2px solid #0E0E0E;
-  box-shadow: 4px 4px 0 #0E0E0E;
-  border-radius: 0;
+  background-color: #F4F3EE;
+  border: 1px solid #D6D3CB;
+  border-radius: 6px;
 }
 
 .zine-btn {
-  border: 2px solid #0E0E0E;
-  box-shadow: 3px 3px 0 #0E0E0E;
-  border-radius: 0;
-  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.1s ease;
+  border: 1px solid #18181B;
+  border-radius: 5px;
+  box-shadow: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
 }
 
 .zine-btn:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 #0E0E0E;
+  filter: brightness(0.97);
 }
 
 .zine-btn:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 #0E0E0E;
+  transform: translateY(1px);
 }
 
 .arena-grid {
@@ -130,33 +131,33 @@ input[type="range"]:disabled::-moz-range-thumb {
 }
 
 @keyframes gavelSlam {
-  0% { transform: scale(1.35) rotate(-6deg); opacity: 0; }
-  50% { transform: scale(0.97) rotate(1deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  0% { transform: scale(1.22); opacity: 0; }
+  60% { transform: scale(0.98); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 .animate-gavel-slam {
-  animation: gavelSlam 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gavelSlam 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes pulseUrgent {
-  0%, 100% { box-shadow: 4px 4px 0 #DC2626; }
-  50% { box-shadow: 6px 6px 0 #0E0E0E; }
+  0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.12); }
 }
 .animate-urgent {
-  animation: pulseUrgent 0.75s ease-in-out infinite;
+  animation: pulseUrgent 0.85s ease-in-out infinite;
 }
 
 @keyframes slideUp {
-  from { transform: translateY(6px); opacity: 0; }
+  from { transform: translateY(5px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
 .animate-slide-up {
-  animation: slideUp 0.2s ease-out forwards;
+  animation: slideUp 0.18s ease-out forwards;
 }
 
 @keyframes floatReaction {
-  0% { transform: translateY(0) scale(0.75); opacity: 0; }
-  12% { transform: translateY(-28px) scale(1.15); opacity: 1; }
+  0% { transform: translateY(0) scale(0.8); opacity: 0; }
+  12% { transform: translateY(-28px) scale(1.1); opacity: 1; }
   80% { transform: translateY(-240px) scale(1); opacity: 0.95; }
   100% { transform: translateY(-320px) scale(0.85); opacity: 0; }
 }
@@ -164,19 +165,18 @@ input[type="range"]:disabled::-moz-range-thumb {
   animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Crisp brutalist scrollbars */
+/* Subtle utilitarian scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #E7E0D0;
-  border-left: 1px solid #0E0E0E;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #0E0E0E;
-  border-radius: 0;
+  background: #D6D3CB;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #FF4D00;
+  background: #8C887E;
 }

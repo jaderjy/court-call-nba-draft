@@ -67,9 +67,9 @@ export function AdSlot({
   return (
     <aside
       aria-label="Advertisement"
-      className={`border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2.5 text-center ${className}`}
+      className={`rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2.5 text-center ${className}`}
     >
-      <div className="mb-1.5 font-mono-num text-[10px] font-bold uppercase tracking-widest text-[#52525B]">
+      <div className="mb-1.5 font-mono-num text-[10px] font-medium uppercase tracking-widest text-[#64625D]">
         Advertisement
       </div>
       <div className={`w-full overflow-hidden ${minHeightClass}`}>

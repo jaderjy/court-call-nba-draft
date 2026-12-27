@@ -35,11 +35,11 @@ interface DeepCutDuelStageProps {
 }
 
 function toneClass(tone: string) {
-  if (tone === 'violet') return 'border-[#0E0E0E] bg-[#FF4D00] text-white';
-  if (tone === 'emerald') return 'border-[#0E0E0E] bg-[#16A34A] text-white';
-  if (tone === 'sky') return 'border-[#0E0E0E] bg-[#0E0E0E] text-[#F2EDE2]';
-  if (tone === 'amber') return 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]';
-  return 'border-[#0E0E0E] bg-[#DC2626] text-white';
+  if (tone === 'violet') return 'border-[#141413] bg-[#D9480F] text-white';
+  if (tone === 'emerald') return 'border-[#141413] bg-[#16A34A] text-white';
+  if (tone === 'sky') return 'border-[#141413] bg-[#141413] text-[#F7F6F2]';
+  if (tone === 'amber') return 'border-[#141413] bg-[#FEF3C7] text-[#141413]';
+  return 'border-[#141413] bg-[#B91C1C] text-white';
 }
 
 export function DeepCutDuelStage({
@@ -119,8 +119,8 @@ export function DeepCutDuelStage({
   };
 
   const rankColor = (rank: number) => {
-    if (rank === 1) return 'text-[#FF4D00]';
-    if (rank === 2) return 'text-[#0E0E0E]';
+    if (rank === 1) return 'text-[#D9480F]';
+    if (rank === 2) return 'text-[#141413]';
     if (rank === 3) return 'text-[#B45309]';
     return 'text-[#52525B]';
   };
@@ -128,24 +128,24 @@ export function DeepCutDuelStage({
   const renderEntryCard = (entry: DeepCutDuelRoundEntry) => (
     <div
       key={`${entry.managerId}-${entry.roundIdx ?? dc.roundIdx}`}
-      className={`rounded-none border-2 p-3.5 ${toneClass(entry.rarityTone)}`}
+      className={`rounded-md border p-3.5 ${toneClass(entry.rarityTone)}`}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0E0E0E]">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141413]">
           {entry.isBot && <Bot className="h-3.5 w-3.5 text-[#52525B]" />}
           <span>{entry.managerName}</span>
           {entry.duplicatePick && (
-            <span className="rounded bg-[#FF4D00] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+            <span className="rounded bg-[#D9480F] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
               Same pick
             </span>
           )}
           {entry.autocorrected && entry.player && (
-            <span className="rounded bg-[#0E0E0E]/10 px-1.5 py-0.5 text-[10px]">
+            <span className="rounded bg-[#141413]/10 px-1.5 py-0.5 text-[10px]">
               autocorrected
             </span>
           )}
         </div>
-        <span className="font-mono-num text-base font-bold text-[#0E0E0E]">
+        <span className="font-mono-num text-base font-bold text-[#141413]">
           {entry.valid ? `+${entry.points}` : '0'} <span className="text-[10px] font-normal opacity-75">pts</span>
         </span>
       </div>
@@ -153,7 +153,7 @@ export function DeepCutDuelStage({
       <div className="flex items-center gap-3">
         {entry.player && <PlayerAvatar player={entry.player as any} size="sm" />}
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-xl font-bold uppercase text-[#0E0E0E]">
+          <div className="truncate font-display text-xl font-bold uppercase text-[#141413]">
             {entry.player ? entry.player.name : 'No answer'}
           </div>
           <div className="text-[11px] opacity-85">
@@ -170,16 +170,16 @@ export function DeepCutDuelStage({
     <main className="min-h-[calc(100vh-56px)] px-4 pb-16 pt-5">
       <div className="mx-auto max-w-4xl space-y-4">
         {/* Live Scoreboard Strip */}
-        <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-4 shadow-[4px_4px_0_#0E0E0E]">
+        <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 shadow-xs">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-              <Swords className="h-3.5 w-3.5 text-[#FF4D00]" />
+              <Swords className="h-3.5 w-3.5 text-[#D9480F]" />
               Deep Cut Duel • Round {Math.min(dc.roundIdx + 1, dc.totalRounds)} of {dc.totalRounds}
             </div>
             {dc.status !== 'finished' && (
               <span
                 className={`flex items-center gap-1 font-mono-num text-sm font-bold ${
-                  dc.timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#0E0E0E]'
+                  dc.timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#141413]'
                 }`}
               >
                 <Timer className="h-3.5 w-3.5" /> {dc.timeLeft}s
@@ -191,10 +191,10 @@ export function DeepCutDuelStage({
             {sortedLive.map((p, idx) => (
               <div
                 key={p.id}
-                className={`flex items-center justify-between gap-2 rounded-none border-2 px-3 py-2 text-xs ${
+                className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs ${
                   p.isYou && !isLocal
-                    ? 'border-[#0E0E0E] bg-[#FFEDD5]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0]'
+                    ? 'border-[#141413] bg-[#FFEDD5]'
+                    : 'border-[#141413] bg-[#F4F3EE]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
@@ -202,11 +202,11 @@ export function DeepCutDuelStage({
                     {idx === 0 && p.totalPoints > 0 ? <Crown className="h-3.5 w-3.5" /> : idx + 1}
                   </span>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1 truncate font-semibold text-[#0E0E0E]">
+                    <div className="flex items-center gap-1 truncate font-semibold text-[#141413]">
                       {p.isBot && <Bot className="h-3 w-3 shrink-0 text-[#52525B]" />}
                       <span className="truncate">{p.name}</span>
                       {p.isYou && !isLocal && (
-                        <span className="text-[10px] font-medium text-[#FF4D00]">(you)</span>
+                        <span className="text-[10px] font-medium text-[#D9480F]">(you)</span>
                       )}
                     </div>
                     <div className="text-[10px] text-[#52525B]">
@@ -216,7 +216,7 @@ export function DeepCutDuelStage({
                 </div>
 
                 <div className="text-right">
-                  <div className="font-mono-num text-sm font-bold text-[#0E0E0E]">{p.totalPoints}</div>
+                  <div className="font-mono-num text-sm font-bold text-[#141413]">{p.totalPoints}</div>
                   {dc.status === 'playing' && (
                     <div className={`text-[10px] font-medium ${p.locked ? 'text-[#15803D]' : 'text-[#52525B]'}`}>
                       {p.locked ? 'Locked' : 'Typing'}
@@ -238,16 +238,16 @@ export function DeepCutDuelStage({
             return (
               <div
                 key={idx}
-                className={`rounded-none border-2 py-1.5 text-center font-mono-num text-[11px] font-bold ${
+                className={`rounded-md border py-1.5 text-center font-mono-num text-[11px] font-bold ${
                   isCurr
-                    ? 'border-[#0E0E0E] bg-[#FFEDD5] text-[#FF4D00]'
+                    ? 'border-[#141413] bg-[#FFEDD5] text-[#D9480F]'
                     : done && myHist
                     ? myHist.valid
                       ? toneClass(myHist.rarityTone)
-                      : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+                      : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                     : done
-                    ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#52525B]'
-                    : 'border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                    ? 'border-[#141413] bg-[#E8E6DF] text-[#52525B]'
+                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 {done && myHist ? (myHist.valid ? `+${myHist.points}` : '✕') : `${idx + 1}`}
@@ -258,11 +258,11 @@ export function DeepCutDuelStage({
 
         {/* PLAYING */}
         {dc.status === 'playing' && dc.currentPrompt && (
-          <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 sm:p-6 shadow-[4px_4px_0_#0E0E0E]">
-            <div className="mb-4 h-1 w-full overflow-hidden rounded-full bg-[#E7E0D0]">
+          <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs">
+            <div className="mb-4 h-1 w-full overflow-hidden rounded-full bg-[#E8E6DF]">
               <div
                 className={`h-full transition-all duration-700 ease-linear ${
-                  dc.timeLeft <= 5 ? 'bg-[#DC2626]' : 'bg-[#FF4D00]'
+                  dc.timeLeft <= 5 ? 'bg-[#B91C1C]' : 'bg-[#D9480F]'
                 }`}
                 style={{ width: `${Math.max(0, (dc.timeLeft / Math.max(1, dc.maxTime)) * 100)}%` }}
               />
@@ -273,14 +273,14 @@ export function DeepCutDuelStage({
                 {dc.roundIdx + 1} / {dc.totalRounds} • {dc.currentPrompt.badge}
               </span>
               {activePlayer && !activePlayer.locked && (
-                <span className="rounded-none bg-[#E7E0D0] px-2 py-0.5 text-[11px] text-[#27272A]">
+                <span className="rounded-md bg-[#E8E6DF] px-2 py-0.5 text-[11px] text-[#27272A]">
                   {activePlayer.triesLeft} {activePlayer.triesLeft === 1 ? 'try' : 'tries'} left
                 </span>
               )}
             </div>
 
             <div className="text-center">
-              <h2 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-5xl">
+              <h2 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-5xl">
                 {dc.currentPrompt.title}
               </h2>
               <p className="mt-1.5 text-sm text-[#52525B]">{dc.currentPrompt.subtitle}</p>
@@ -300,12 +300,12 @@ export function DeepCutDuelStage({
                       setFeedback(null);
                       inputRef.current?.focus();
                     }}
-                    className={`rounded-none border-2 px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
                       p.locked
-                        ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D] opacity-70'
+                        ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D] opacity-70'
                         : activePlayer?.id === p.id
-                        ? 'border-[#0E0E0E] bg-[#FF4D00] text-white'
-                        : 'border-[#0E0E0E] bg-[#FFFFFF] text-[#0E0E0E] hover:border-[#0E0E0E]'
+                        ? 'border-[#141413] bg-[#D9480F] text-white'
+                        : 'border-[#141413] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
                     }`}
                   >
                     {p.name}
@@ -332,13 +332,13 @@ export function DeepCutDuelStage({
                           ? `${activePlayer.name}: player name`
                           : 'Player name (hidden until reveal)'
                       }
-                      className="w-full rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] py-3 pl-10 pr-4 text-sm font-medium text-[#0E0E0E] placeholder:text-[#71717A] focus:border-[#FF4D00] focus:outline-none"
+                      className="w-full rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-3 pl-10 pr-4 text-sm font-medium text-[#141413] placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={!query.trim() || submitting}
-                    className="rounded-none bg-[#FF4D00] px-6 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400] disabled:opacity-35"
+                    className="rounded-md bg-[#D9480F] px-6 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:opacity-35"
                   >
                     Lock
                   </button>
@@ -346,10 +346,10 @@ export function DeepCutDuelStage({
 
                 {feedback && (
                   <div
-                    className={`flex items-start gap-2 rounded-none border-2 px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
+                    className={`flex items-start gap-2 rounded-md border px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
                       feedback.tone === 'red'
-                        ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
-                        : 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
+                        ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
+                        : 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
                     }`}
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -366,7 +366,7 @@ export function DeepCutDuelStage({
                   <button
                     type="button"
                     onClick={() => onSkip(activePlayer.id)}
-                    className="font-medium text-[#52525B] hover:text-[#0E0E0E]"
+                    className="font-medium text-[#52525B] hover:text-[#141413]"
                   >
                     Skip
                   </button>
@@ -375,7 +375,7 @@ export function DeepCutDuelStage({
             ) : (
               <div className="mt-6 space-y-3">
                 {activePlayer?.myRoundResult && !isLocal && renderEntryCard(activePlayer.myRoundResult)}
-                <div className="flex items-center justify-center gap-2 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] py-4 text-xs font-medium text-[#52525B]">
+                <div className="flex items-center justify-center gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-4 text-xs font-medium text-[#52525B]">
                   <CheckCircle2 className="h-4 w-4 text-[#15803D]" />
                   Waiting ({dc.players.filter((p) => p.locked).length}/{dc.players.length} locked)
                 </div>
@@ -386,12 +386,12 @@ export function DeepCutDuelStage({
 
         {/* ROUND REVEAL */}
         {dc.status === 'round-reveal' && dc.lastRoundReveal && (
-          <div className="space-y-4 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 sm:p-6 animate-slide-up shadow-[4px_4px_0_#0E0E0E]">
+          <div className="space-y-4 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 animate-slide-up shadow-xs">
             <div className="text-center">
               <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                 Round {dc.lastRoundReveal.roundIdx + 1} reveal
               </div>
-              <h2 className="font-display text-3xl font-bold uppercase text-[#0E0E0E] sm:text-4xl">
+              <h2 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
                 {dc.lastRoundReveal.prompt.title}
               </h2>
             </div>
@@ -401,13 +401,13 @@ export function DeepCutDuelStage({
             </div>
 
             {dc.lastRoundReveal.bestDeepCut && (
-              <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-3.5 py-2.5 text-xs">
+              <div className="rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3.5 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
+                    <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#141413]">
                       Rarest Possible Answer
                     </div>
-                    <div className="font-display text-base uppercase text-[#0E0E0E]">
+                    <div className="font-display text-base uppercase text-[#141413]">
                       {dc.lastRoundReveal.bestDeepCut.name}{' '}
                       <span className="font-sans text-[11px] font-semibold normal-case text-[#27272A]">
                         ({dc.lastRoundReveal.bestDeepCut.team}, {dc.lastRoundReveal.bestDeepCut.pos}
@@ -420,9 +420,9 @@ export function DeepCutDuelStage({
                       </div>
                     )}
                   </div>
-                  <div className="border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-1 text-right font-mono-num text-[#FACC15]">
+                  <div className="border border-[#141413] bg-[#141413] px-2.5 py-1 text-right font-mono-num text-[#FDE68A]">
                     <div className="text-xs font-bold">{dc.lastRoundReveal.bestDeepCut.multiplier}x</div>
-                    <div className="text-[9px] text-[#F2EDE2]">
+                    <div className="text-[9px] text-[#F7F6F2]">
                       {dc.lastRoundReveal.bestDeepCut.points} pts • ~{dc.lastRoundReveal.bestDeepCut.pickPct}%
                     </div>
                   </div>
@@ -433,7 +433,7 @@ export function DeepCutDuelStage({
             <button
               type="button"
               onClick={onNextRound}
-              className="flex w-full items-center justify-center gap-2 rounded-none bg-[#FF4D00] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#E04400]"
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#D9480F] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
             >
               {dc.roundIdx + 1 >= dc.totalRounds
                 ? `Final standings (${dc.timeLeft}s)`
@@ -445,13 +445,13 @@ export function DeepCutDuelStage({
 
         {/* FINISHED */}
         {dc.status === 'finished' && (
-          <div className="space-y-5 rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-6 animate-slide-up shadow-[4px_4px_0_#0E0E0E]">
+          <div className="space-y-5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-6 animate-slide-up shadow-xs">
             {dc.standings[0] && (
               <div className="text-center">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
                   Winner
                 </div>
-                <h2 className="font-display text-4xl font-bold uppercase text-[#0E0E0E] sm:text-5xl">
+                <h2 className="font-display text-4xl font-bold uppercase text-[#141413] sm:text-5xl">
                   {dc.standings[0].name}
                 </h2>
                 <p className="mt-1 font-mono-num text-xs text-[#52525B]">
@@ -464,10 +464,10 @@ export function DeepCutDuelStage({
               {dc.standings.map((st) => (
                 <div
                   key={st.managerId}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-none border-2 px-4 py-3 text-sm ${
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-sm ${
                     st.rank === 1
-                      ? 'border-[#0E0E0E] bg-[#FFEDD5]'
-                      : 'border-[#0E0E0E] bg-[#FAF7F0]'
+                      ? 'border-[#141413] bg-[#FFEDD5]'
+                      : 'border-[#141413] bg-[#F4F3EE]'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -475,7 +475,7 @@ export function DeepCutDuelStage({
                       {st.rank}
                     </span>
                     <div>
-                      <div className="flex items-center gap-1.5 font-semibold text-[#0E0E0E]">
+                      <div className="flex items-center gap-1.5 font-semibold text-[#141413]">
                         {st.isBot && <Bot className="h-3.5 w-3.5 text-[#52525B]" />}
                         {st.name}
                       </div>
@@ -484,7 +484,7 @@ export function DeepCutDuelStage({
                       </div>
                     </div>
                   </div>
-                  <div className="font-mono-num text-xl font-bold text-[#0E0E0E]">
+                  <div className="font-mono-num text-xl font-bold text-[#141413]">
                     {st.totalPoints} <span className="text-xs font-normal text-[#52525B]">pts</span>
                   </div>
                 </div>
@@ -493,20 +493,20 @@ export function DeepCutDuelStage({
 
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-                <Trophy className="h-3.5 w-3.5 text-[#FF4D00]" /> Breakdown
+                <Trophy className="h-3.5 w-3.5 text-[#D9480F]" /> Breakdown
               </div>
               {Array.from({ length: dc.totalRounds }).map((_, rIdx) => {
                 const title = dc.standings[0]?.history?.[rIdx]?.promptTitle || `Prompt ${rIdx + 1}`;
                 const rarest = dc.roundRarestAnswers?.[rIdx] || null;
                 return (
-                  <div key={rIdx} className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3">
+                  <div key={rIdx} className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3">
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-[#27272A]">
                         {rIdx + 1}. {title}
                       </span>
                       {rarest && (
                         <span className="font-mono-num text-[10px] font-bold text-[#52525B]">
-                          Rarest: <span className="text-[#0E0E0E]">{rarest.name}</span> ({rarest.multiplier}x)
+                          Rarest: <span className="text-[#141413]">{rarest.name}</span> ({rarest.multiplier}x)
                         </span>
                       )}
                     </div>
@@ -516,10 +516,10 @@ export function DeepCutDuelStage({
                         return (
                           <div
                             key={`${st.managerId}-${rIdx}`}
-                            className="flex items-center justify-between rounded-none bg-[#FFFFFF] px-2.5 py-1.5 text-xs"
+                            className="flex items-center justify-between rounded-md bg-[#FFFFFF] px-2.5 py-1.5 text-xs"
                           >
                             <span className="truncate text-[#27272A]">
-                              <strong className="text-[#0E0E0E]">{st.name}:</strong>{' '}
+                              <strong className="text-[#141413]">{st.name}:</strong>{' '}
                               {h?.valid && h.player ? `${h.player.name} (${h.multiplier}x)` : 'Missed'}
                             </span>
                             <span
@@ -544,14 +544,14 @@ export function DeepCutDuelStage({
                   <button
                     type="button"
                     onClick={onRematch}
-                    className="zine-btn flex flex-1 items-center justify-center gap-2 bg-[#FF4D00] px-5 py-3 font-display text-lg uppercase text-white"
+                    className="zine-btn flex flex-1 items-center justify-center gap-2 bg-[#D9480F] px-5 py-3 font-display text-lg uppercase text-white"
                   >
                     <RotateCcw className="h-4 w-4" /> Rematch
                   </button>
                   <button
                     type="button"
                     onClick={onReturnToLobby}
-                    className="zine-btn bg-[#FACC15] px-5 py-3 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+                    className="zine-btn bg-[#FEF3C7] px-5 py-3 font-mono-num text-xs font-bold uppercase text-[#141413]"
                   >
                     Return to Lobby
                   </button>
@@ -560,7 +560,7 @@ export function DeepCutDuelStage({
               <button
                 type="button"
                 onClick={onLeave}
-                className="zine-btn bg-[#0E0E0E] px-6 py-3 font-mono-num text-xs font-bold uppercase text-[#F2EDE2]"
+                className="zine-btn bg-[#141413] px-6 py-3 font-mono-num text-xs font-bold uppercase text-[#F7F6F2]"
               >
                 Exit
               </button>

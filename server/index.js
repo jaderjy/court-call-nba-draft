@@ -245,21 +245,21 @@ function buildOgPosterSvg({ badge = 'HOOPDUEL', title = 'Basketball Drafts & Dai
   const titleFontSize = title.length > 30 ? 52 : title.length > 22 ? 60 : 70;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#F2EDE2"/>
-  <rect x="44" y="44" width="1112" height="542" fill="#0E0E0E"/>
-  <rect x="32" y="32" width="1112" height="542" fill="#FAF7F0" stroke="#0E0E0E" stroke-width="8"/>
-  <rect x="32" y="32" width="1112" height="106" fill="#0E0E0E"/>
-  <rect x="68" y="54" width="60" height="60" fill="#FF4D00" stroke="#FACC15" stroke-width="4"/>
-  <circle cx="98" cy="84" r="20" fill="none" stroke="#0E0E0E" stroke-width="4"/>
-  <path d="M78 84h40M98 64v40" stroke="#0E0E0E" stroke-width="3.5"/>
-  <text x="148" y="101" font-family="Arial Black, Impact, sans-serif" font-size="48" font-weight="900" fill="#F2EDE2">HOOP<tspan fill="#FF4D00">DUEL</tspan></text>
-  <rect x="860" y="60" width="248" height="48" fill="#FACC15"/>
-  <text x="984" y="93" text-anchor="middle" font-family="Courier New, monospace" font-size="22" font-weight="700" fill="#0E0E0E">${b}</text>
-  <text x="72" y="295" font-family="Arial Black, Impact, sans-serif" font-size="${titleFontSize}" font-weight="900" fill="#0E0E0E">${t}</text>
-  <text x="72" y="366" font-family="Arial, sans-serif" font-size="30" font-weight="600" fill="#3F3F46">${sub}</text>
-  <rect x="72" y="454" width="1032" height="4" fill="#0E0E0E"/>
-  <text x="72" y="514" font-family="Courier New, monospace" font-size="24" font-weight="700" fill="#FF4D00">${fl}</text>
-  <text x="1104" y="514" text-anchor="end" font-family="Courier New, monospace" font-size="24" font-weight="700" fill="#0E0E0E">${fr}</text>
+  <rect width="1200" height="630" fill="#F7F6F2"/>
+  <rect x="44" y="44" width="1112" height="542" rx="16" fill="#FFFFFF" stroke="#D6D3CB" stroke-width="4"/>
+  <rect x="44" y="44" width="1112" height="106" rx="16" fill="#141413"/>
+  <rect x="44" y="126" width="1112" height="24" fill="#141413"/>
+  <rect x="80" y="66" width="58" height="58" rx="10" fill="#D9480F"/>
+  <circle cx="109" cy="95" r="19" fill="none" stroke="#FFFFFF" stroke-width="3.5"/>
+  <path d="M90 95h38M109 76v38" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="158" y="112" font-family="Arial Narrow, Arial, sans-serif" font-size="48" font-weight="800" fill="#FFFFFF">HOOP<tspan fill="#F97316">DUEL</tspan></text>
+  <rect x="860" y="72" width="248" height="46" rx="8" fill="#FEF3C7"/>
+  <text x="984" y="103" text-anchor="middle" font-family="Courier New, monospace" font-size="20" font-weight="700" fill="#141413">${b}</text>
+  <text x="84" y="295" font-family="Arial Narrow, Arial, sans-serif" font-size="${titleFontSize}" font-weight="800" fill="#141413">${t}</text>
+  <text x="84" y="366" font-family="Arial, sans-serif" font-size="29" font-weight="400" fill="#57534E">${sub}</text>
+  <line x1="84" y1="454" x2="1116" y2="454" stroke="#E2DFD7" stroke-width="2"/>
+  <text x="84" y="514" font-family="Courier New, monospace" font-size="22" font-weight="600" fill="#D9480F">${fl}</text>
+  <text x="1116" y="514" text-anchor="end" font-family="Courier New, monospace" font-size="22" font-weight="600" fill="#57534E">${fr}</text>
 </svg>`;
 }
 

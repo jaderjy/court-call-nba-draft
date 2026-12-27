@@ -40,8 +40,8 @@ const ContactPage = lazy(() =>
 function LazyFallback() {
   return (
     <div className="flex min-h-[50vh] items-center justify-center p-8">
-      <div className="border-2 border-[#0E0E0E] bg-[#FACC15] px-5 py-3 font-mono-num text-xs font-bold uppercase text-[#0E0E0E] shadow-[4px_4px_0_#0E0E0E]">
-        Loading court...
+      <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-medium text-[#57534E]">
+        Loading…
       </div>
     </div>
   );
@@ -526,7 +526,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F2EDE2] text-[#0E0E0E]">
+    <div className="min-h-screen bg-[#F7F6F2] text-[#141413]">
       <TopBar
         room={room}
         muted={muted}
@@ -543,15 +543,15 @@ export default function App() {
       {toast && (
         <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16">
           <div
-            className={`flex items-center justify-center gap-2 border-2 border-[#0E0E0E] px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wide shadow-[4px_4px_0_#0E0E0E] ${
+            className={`flex items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-center text-xs font-medium shadow-md ${
               toast.tone === 'red'
-                ? 'bg-[#DC2626] text-white'
+                ? 'border-[#991B1B] bg-[#B91C1C] text-white'
                 : toast.tone === 'emerald'
-                ? 'bg-[#16A34A] text-white'
-                : 'bg-[#FACC15] text-[#0E0E0E]'
+                ? 'border-[#166534] bg-[#15803D] text-white'
+                : 'border-[#141413] bg-[#141413] text-white'
             }`}
           >
-            {toast.tone === 'red' && <Flame className="h-4 w-4 shrink-0" />}
+            {toast.tone === 'red' && <Flame className="h-3.5 w-3.5 shrink-0" />}
             {toast.text}
           </div>
         </div>
@@ -560,8 +560,8 @@ export default function App() {
       {/* Phase Router */}
       {!room && rejoining && (
         <div className="flex min-h-[50vh] items-center justify-center p-8">
-          <div className="border-2 border-[#0E0E0E] bg-[#FACC15] px-5 py-3 font-mono-num text-xs font-bold uppercase text-[#0E0E0E] shadow-[4px_4px_0_#0E0E0E]">
-            Reconnecting to room {activeSessionRef.current?.code || ''}...
+          <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-medium text-[#57534E]">
+            Reconnecting to room {activeSessionRef.current?.code || ''}…
           </div>
         </div>
       )}
@@ -758,17 +758,17 @@ export default function App() {
               />
 
               {/* Compact Collapsible Draft Log */}
-              <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] px-3.5 py-2.5 shadow-[4px_4px_0_#0E0E0E]">
-                <div className="flex items-center justify-between border-b border-[#0E0E0E]/20 pb-1.5">
-                  <div className="flex items-center gap-1.5 font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#0E0E0E]">
-                    <ScrollText className="h-3.5 w-3.5 text-[#FF4D00]" />
+              <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3.5 py-2.5">
+                <div className="flex items-center justify-between border-b border-[#E6E4DC] pb-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#141413]">
+                    <ScrollText className="h-3.5 w-3.5 text-[#D9480F]" />
                     Draft Log
                   </div>
                   {room.feed.length > 3 && (
                     <button
                       type="button"
                       onClick={() => setLogExpanded((v) => !v)}
-                      className="min-h-[32px] px-2 py-1 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E] underline hover:text-[#FF4D00]"
+                      className="min-h-[28px] px-2 py-0.5 text-[11px] font-medium text-[#57534E] underline underline-offset-2 hover:text-[#141413]"
                     >
                       {logExpanded ? 'Collapse' : `Show ${Math.min(10, room.feed.length)}`}
                     </button>

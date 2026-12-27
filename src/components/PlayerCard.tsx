@@ -64,7 +64,7 @@ export function PlayerAvatar({
   if (avatarMode === 'headshots' && headshotUrl && !imgFailed) {
     return (
       <div
-        className={`relative shrink-0 overflow-hidden rounded-none border-2 border-[#0E0E0E] ${sizeClass}`}
+        className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] ${sizeClass}`}
         style={{ boxShadow: `inset 0 -10px 24px ${bg}55` }}
       >
         <img
@@ -84,7 +84,7 @@ export function PlayerAvatar({
   const isTiny = size === 'xs' || size === 'sm';
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-none border-2 border-[#0E0E0E] ${sizeClass}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#D6D3CB] ${sizeClass}`}
       style={{ boxShadow: `inset 0 -12px 24px ${bg}44` }}
       title={player.name || 'Player'}
     >
@@ -118,7 +118,7 @@ export function PlayerAvatar({
             fillOpacity="0.88"
             fontSize="12"
             fontWeight="800"
-            fontFamily="Archivo Black, sans-serif"
+            fontFamily="Barlow Condensed, sans-serif"
             letterSpacing="1"
           >
             {teamCode}
@@ -132,7 +132,7 @@ export function PlayerAvatar({
           fill="#FFFFFF"
           fontSize={isTiny ? '34' : '30'}
           fontWeight="800"
-          fontFamily="Space Mono, monospace"
+          fontFamily="IBM Plex Mono, monospace"
         >
           {jerseyNum}
         </text>
@@ -167,28 +167,28 @@ export function PlayerCard({
       ? player.displayClues
       : ['Mystery NBA superstar or sneaky trap pick!'];
     return (
-      <div className={`relative overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] ${isCompact ? 'p-3' : 'p-5'}`}>
+      <div className={`relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] ${isCompact ? 'p-3' : 'p-5'}`}>
         <div className="relative flex flex-col items-center text-center">
-          <div className={`flex items-center gap-1.5 rounded-full border-2 border-[#0E0E0E] bg-[#FEF08A] font-bold uppercase tracking-[0.2em] text-[#0E0E0E] ${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'mb-3 px-3 py-1 text-[11px]'}`}>
+          <div className={`flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] font-bold uppercase tracking-[0.2em] text-[#141413] ${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'mb-3 px-3 py-1 text-[11px]'}`}>
             <HelpCircle className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
             Blind Clue Mystery
           </div>
 
-          <div className={`flex items-center justify-center rounded-none border-2 border-dashed border-[#0E0E0E] bg-[#FAF7F0] ${isCompact ? 'mb-2.5 h-12 w-12' : 'mb-4 h-24 w-24'}`}>
-            <span className={`font-display font-bold text-[#0E0E0E] ${isCompact ? 'text-2xl' : 'text-5xl'}`}>?</span>
+          <div className={`flex items-center justify-center rounded-md border border-dashed border-[#141413] bg-[#F4F3EE] ${isCompact ? 'mb-2.5 h-12 w-12' : 'mb-4 h-24 w-24'}`}>
+            <span className={`font-display font-bold text-[#141413] ${isCompact ? 'text-2xl' : 'text-5xl'}`}>?</span>
           </div>
 
           <div className={`w-full ${isCompact ? 'space-y-1.5' : 'space-y-2.5'}`}>
             {clues.map((clue, idx) => (
               <div
                 key={idx}
-                className={`rounded-none border-2 text-left ${isCompact ? 'px-2.5 py-2' : 'px-4 py-3'} ${
+                className={`rounded-md border text-left ${isCompact ? 'px-2.5 py-2' : 'px-4 py-3'} ${
                   idx === 0
-                    ? 'border-[#0E0E0E] bg-[#FAF7F0] text-[#0E0E0E]'
-                    : 'border-[#0E0E0E] bg-[#FEF08A] text-[#0E0E0E]'
+                    ? 'border-[#141413] bg-[#F4F3EE] text-[#141413]'
+                    : 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
                 }`}
               >
-                <div className={`mb-0.5 font-bold uppercase tracking-[0.18em] text-[#0E0E0E] ${isCompact ? 'text-[9px]' : 'text-[10px]'}`}>
+                <div className={`mb-0.5 font-bold uppercase tracking-[0.18em] text-[#141413] ${isCompact ? 'text-[9px]' : 'text-[10px]'}`}>
                   {idx === 0 ? 'Primary Clue' : `Bonus Clue #${idx}`}
                 </div>
                 <p className={`font-semibold leading-snug ${isCompact ? 'text-xs sm:text-sm' : 'text-base sm:text-lg'}`}>
@@ -212,22 +212,22 @@ export function PlayerCard({
   if (player.isHidden && player.revealMode === 'mystery-stats') {
     const s = player.stats;
     return (
-      <div className="relative overflow-hidden rounded-none border-2 border-[#0E0E0E] from-[#0D1A2D] via-[#111726] to-[#0B0F1A] p-5 shadow-sky-500/10">
+      <div className="relative overflow-hidden rounded-md border border-[#D6D3CB] from-[#0D1A2D] via-[#111726] to-[#0B0F1A] p-5 shadow-sky-500/10">
         <div className="relative flex flex-col items-center">
-          <div className="mb-3 flex items-center gap-2 rounded-full border-2 border-[#0E0E0E] bg-[#FACC15] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#0E0E0E]">
+          <div className="mb-3 flex items-center gap-2 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#141413]">
             <ShieldQuestion className="h-3.5 w-3.5" />
             Mystery Stat Sheet
           </div>
 
           <div className="mb-3 flex items-center gap-3">
-            <div className="flex h-16 w-16 items-center justify-center rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] font-display text-3xl font-bold text-[#0E0E0E]">
+            <div className="flex h-16 w-16 items-center justify-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] font-display text-3xl font-bold text-[#141413]">
               ???
             </div>
             <div>
-              <div className="font-display text-2xl font-bold uppercase tracking-wider text-[#0E0E0E]">
+              <div className="font-display text-2xl font-bold uppercase tracking-wider text-[#141413]">
                 Redacted Player
               </div>
-              <div className="text-xs font-semibold text-[#0E0E0E]">
+              <div className="text-xs font-semibold text-[#141413]">
                 Drafted {s?.draftYear} ({s?.draftPick ? `#${s.draftPick} overall` : 'Undrafted'}) • {s?.height}
               </div>
             </div>
@@ -239,27 +239,27 @@ export function PlayerCard({
               { label: 'Career RPG', val: s?.rpg.toFixed(1) },
               { label: 'Career APG', val: s?.apg.toFixed(1) },
             ].map((item) => (
-              <div key={item.label} className="rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] p-2.5 text-center">
-                <div className="font-mono-num text-2xl font-extrabold text-[#0E0E0E]">{item.val}</div>
+              <div key={item.label} className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2.5 text-center">
+                <div className="font-mono-num text-2xl font-extrabold text-[#141413]">{item.val}</div>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{item.label}</div>
               </div>
             ))}
           </div>
 
           <div className="mt-2.5 flex flex-wrap justify-center gap-2">
-            <span className="flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-2.5 py-1 text-xs font-bold text-[#0E0E0E]">
+            <span className="flex items-center gap-1 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-1 text-xs font-bold text-[#141413]">
               <Trophy className="h-3.5 w-3.5" /> {s?.rings} Rings
             </span>
-            <span className="flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#DCFCE7] px-2.5 py-1 text-xs font-bold text-[#15803D]">
+            <span className="flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-2.5 py-1 text-xs font-bold text-[#15803D]">
               <Star className="h-3.5 w-3.5" /> {s?.allStars}x All-Star
             </span>
-            <span className="flex items-center gap-1 rounded-none border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-1 text-xs font-bold text-[#0E0E0E]">
+            <span className="flex items-center gap-1 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-1 text-xs font-bold text-[#141413]">
               <Award className="h-3.5 w-3.5" /> {s?.mvps} MVP • {s?.dpoys} DPOY
             </span>
           </div>
 
           {player.displayClues && player.displayClues.length > 0 && (
-            <div className="mt-3 w-full rounded-none border-2 border-[#0E0E0E] bg-[#FEF08A] px-3 py-2 text-center text-sm font-medium text-[#0E0E0E]">
+            <div className="mt-3 w-full rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-2 text-center text-sm font-medium text-[#141413]">
               Bonus Clue: “{player.displayClues[0]}”
             </div>
           )}
@@ -272,25 +272,25 @@ export function PlayerCard({
   const accent = player.teamColor || '#F59E0B';
   const tierColor =
     player.tier === 'S'
-      ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
+      ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
       : player.tier === 'A'
-      ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+      ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
       : player.tier === 'B'
-      ? 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]'
-      : 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]';
+      ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
+      : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]';
 
   const gradeClass =
     gradeTone === 'emerald'
-      ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+      ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
       : gradeTone === 'red'
-      ? 'border-[#0E0E0E] bg-[#FEE2E2] text-[#B91C1C]'
+      ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
       : gradeTone === 'amber'
-      ? 'border-[#0E0E0E] bg-[#FACC15] text-[#0E0E0E]'
-      : 'border-[#0E0E0E] bg-[#E7E0D0] text-[#0E0E0E]';
+      ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
+      : 'border-[#141413] bg-[#E8E6DF] text-[#141413]';
 
   return (
     <div
-      className={`relative overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] ${
+      className={`relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F3EE] ${
         variant === 'compact' ? 'p-2.5' : 'p-3.5 sm:p-4'
       }`}
     >
@@ -306,33 +306,33 @@ export function PlayerCard({
         <div className="min-w-0 flex-1 text-left">
           <div className="mb-1 flex flex-wrap items-center gap-1">
             <span
-              className={`border border-[#0E0E0E] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                isLightHex(accent) ? 'text-[#0E0E0E]' : 'text-white'
+              className={`border border-[#141413] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                isLightHex(accent) ? 'text-[#141413]' : 'text-white'
               }`}
               style={{ backgroundColor: accent }}
             >
               {player.team} #{player.jersey}
             </span>
-            <span className="rounded border-2 border-[#0E0E0E] bg-[#FFFFFF] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#0E0E0E]">
+            <span className="rounded border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#141413]">
               {(player.eligiblePos || [player.primaryPos]).join(' / ')}
             </span>
             {player.seasonLabel && (
-              <span className="border-2 border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]">
+              <span className="border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#141413]">
                 {player.seasonLabel}
               </span>
             )}
             {!hideRatings && player.tier && (
-              <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase ${tierColor}`}>
+              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${tierColor}`}>
                 Tier {player.tier}
               </span>
             )}
             {player.archetype && (
-              <span className="border border-[#0E0E0E] bg-[#0E0E0E] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wide text-[#FACC15]">
+              <span className="border border-[#141413] bg-[#141413] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wide text-[#FDE68A]">
                 {player.archetype}
               </span>
             )}
             {gradeTag && (
-              <span className={`rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${gradeClass}`}>
+              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${gradeClass}`}>
                 {gradeTag}
               </span>
             )}
@@ -340,7 +340,7 @@ export function PlayerCard({
 
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className={`font-display font-bold uppercase leading-tight text-[#0E0E0E] ${variant === 'compact' ? 'truncate text-lg' : 'line-clamp-2 text-xl sm:truncate sm:text-[26px]'}`}>
+              <h3 className={`font-display font-bold uppercase leading-tight text-[#141413] ${variant === 'compact' ? 'truncate text-lg' : 'line-clamp-2 text-xl sm:truncate sm:text-[26px]'}`}>
                 {player.name}
               </h3>
               {variant !== 'compact' && (
@@ -350,7 +350,7 @@ export function PlayerCard({
                     <span>{player.nickname ? '• ' : ''}{player.stats.height}</span>
                   )}
                   {!hideStats && player.statsSeason && (
-                    <span className="rounded border-2 border-[#0E0E0E] bg-[#FACC15] px-1.5 py-0 text-[10px] font-semibold text-[#0E0E0E]">
+                    <span className="rounded border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0 text-[10px] font-semibold text-[#141413]">
                       {player.statsSeason}{player.stats?.gp ? ` • ${player.stats.gp} GP` : ''}
                     </span>
                   )}
@@ -358,8 +358,8 @@ export function PlayerCard({
               )}
             </div>
             {!hideRatings && player.ovr !== undefined && (
-              <div className="flex shrink-0 flex-col items-center rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-2 py-1">
-                <span className="font-mono-num text-xl font-extrabold leading-none text-[#0E0E0E]">
+              <div className="flex shrink-0 flex-col items-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1">
+                <span className="font-mono-num text-xl font-extrabold leading-none text-[#141413]">
                   {player.ovr}
                 </span>
                 <span className="text-[8px] font-bold uppercase tracking-widest text-[#52525B]">OVR</span>
@@ -376,8 +376,8 @@ export function PlayerCard({
                   { label: 'APG', val: player.stats.apg.toFixed(1) },
                   { label: 'RINGS', val: String(player.stats.rings) },
                 ].map((stat) => (
-                  <div key={stat.label} className="min-w-0 rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0] px-1 py-1 text-center sm:px-1.5">
-                    <div className="font-mono-num text-xs font-bold text-[#0E0E0E] sm:text-sm">{stat.val}</div>
+                  <div key={stat.label} className="min-w-0 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-1 py-1 text-center sm:px-1.5">
+                    <div className="font-mono-num text-xs font-bold text-[#141413] sm:text-sm">{stat.val}</div>
                     <div className="text-[8px] font-semibold uppercase tracking-wide text-[#52525B] sm:text-[9px] sm:tracking-wider">{stat.label}</div>
                   </div>
                 ))}
@@ -385,8 +385,8 @@ export function PlayerCard({
 
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-medium text-[#52525B]">
                 <span>{player.stats.allStars}x AS</span>
-                {player.stats.mvps > 0 && <span className="text-[#0E0E0E]">• {player.stats.mvps}x MVP</span>}
-                {player.stats.dpoys > 0 && <span className="text-[#0E0E0E]">• {player.stats.dpoys}x DPOY</span>}
+                {player.stats.mvps > 0 && <span className="text-[#141413]">• {player.stats.mvps}x MVP</span>}
+                {player.stats.dpoys > 0 && <span className="text-[#141413]">• {player.stats.dpoys}x DPOY</span>}
                 <span>• Draft {player.stats.draftYear}</span>
                 {pricePaid !== undefined && (
                   <span className="rounded bg-[#DCFCE7] px-1.5 py-0.5 font-mono-num text-[#15803D]">

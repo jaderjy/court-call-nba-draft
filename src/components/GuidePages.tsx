@@ -1,17 +1,5 @@
 import { useState } from 'react';
-import {
-  ArrowLeft,
-  BookOpen,
-  Check,
-  Copy,
-  ExternalLink,
-  Mail,
-  ShieldCheck,
-  Sparkles,
-  Swords,
-  Trophy,
-  Users,
-} from 'lucide-react';
+import { ArrowLeft, Check, Copy, ExternalLink, Mail } from 'lucide-react';
 import { getRuntimeConfig } from './AdSlot';
 
 const GITHUB_ISSUES_URL = 'https://github.com/jaderjy/court-call-nba-draft/issues';
@@ -28,192 +16,160 @@ export function HowToPlayPage({
   onOpenDailyCap,
 }: HowToPlayPageProps) {
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 pb-20 text-[#0E0E0E] sm:py-10">
+    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}
-        className="zine-btn mb-6 inline-flex min-h-[38px] items-center gap-1.5 bg-[#FFFFFF] px-3.5 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+        className="mb-5 inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> Back to Play
       </button>
 
-      <article className="space-y-6 border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E] sm:p-8">
-        <header className="border-b-2 border-[#0E0E0E] pb-5">
-          <div className="mb-2 inline-flex items-center gap-1.5 border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-0.5 font-mono-num text-[10px] font-bold uppercase">
-            <BookOpen className="h-3 w-3" /> Complete Game Guide
-          </div>
-          <h1 className="font-display text-3xl uppercase leading-tight text-[#0E0E0E] sm:text-5xl">
-            How to Play HoopDuel
+      <article className="space-y-6 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-8">
+        <header className="border-b border-[#E6E4DC] pb-4">
+          <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
+            Rules &amp; Modes
           </h1>
-          <p className="mt-2 max-w-2xl text-sm font-medium leading-relaxed text-[#3F3F46]">
-            HoopDuel combines real-time multiplayer basketball auction drafts, rotation strategy, and daily solo trivia across more than 5,200 historical and modern players. Use this guide to master every mode.
+          <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
+            How the multiplayer drafts, roster simulation, and daily solo games work.
           </p>
         </header>
 
         <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Swords className="h-5 w-5 text-[#FF4D00]" />
-            <h2 className="font-display text-2xl uppercase text-[#0E0E0E]">
-              1. Multiplayer Live Draft Modes
-            </h2>
-          </div>
-          <p className="text-sm leading-relaxed text-[#27272A]">
-            Create a private online room and share the 4-letter code (or invite link) with friends, add CPU GMs, play pass-and-play locally, or jump into Quick Match 1v1. Rooms support 2 to 6 managers depending on roster size and mode rules.
+          <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
+            Multiplayer Draft Modes
+          </h2>
+          <p className="text-sm leading-relaxed text-[#3F3E3A]">
+            Host a room and share the link, add CPU GMs, play pass-and-play on one device, or queue for a 1v1 match. Depending on mode and roster size, rooms hold 2 to 6 managers.
           </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Open Auction</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Players hit the block face-up with a starting budget. Outbid rivals in turn-based bidding before the shot clock expires, or spend cash to trap an opponent with a bad fit.
-              </p>
-            </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Blind Clue Auction</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Only cryptic basketball clues are shown during bidding — no names, photos, or OVR. Win the auction and wait for the dramatic one-by-one Grand Reveal after the draft.
-              </p>
-            </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Mystery Stat Sheet</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Names are redacted while you bid purely off scoring, rebounding, assists, efficiency, championships, and draft era. Great for testing true film and box-score instincts.
-              </p>
-            </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Secret Sealed-Bid</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Every manager submits one hidden bid at the same time. Bids flip together — the highest offer steals the player, turning every star into a game-theory showdown.
-              </p>
-            </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Team Roulette</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Spin a random franchise first, then bid for the exclusive right to draft any available player from that team&apos;s pool.
-              </p>
-            </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Salary Cap Board</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Draft a full 5–7 player squad directly from a tiered $1–$5 board under a strict cap. Supports shared boards or exclusive drafting where each star can only be picked once.
-              </p>
-            </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Random Team Snake</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Classic snake order where each turn spins an NBA franchise wheel. Use your Wildcard re-spin wisely when a weak franchise lands on the board.
-              </p>
-            </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-3.5">
-              <h3 className="font-display text-base uppercase">Deep Cut Duel &amp; Host Auction</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#3F3F46]">
-                Go head-to-head typing obscure players matching live trivia prompts, or run Host Custom Auction where a commissioner manually puts players and clues on the block.
-              </p>
-            </div>
+          <div className="divide-y divide-[#E6E4DC] rounded-md border border-[#D6D3CB] bg-[#FAF9F6]">
+            {[
+              {
+                name: 'Open Auction',
+                desc: 'Players go on the block face-up. Turn-based bidding with a shared budget and optional pay-to-force dumps.',
+              },
+              {
+                name: 'Blind Clue Auction',
+                desc: 'Only wordplay clues appear during bidding — no names, photos, or ratings. Identities flip one by one after the draft.',
+              },
+              {
+                name: 'Mystery Stat Sheet',
+                desc: 'Names stay hidden while you bid off PPG, RPG, APG, rings, draft year, and height.',
+              },
+              {
+                name: 'Secret Sealed-Bid',
+                desc: 'Everyone locks in one hidden bid at the same time. Bids reveal together and the highest offer wins.',
+              },
+              {
+                name: 'Team Spin Auction',
+                desc: 'Each round spins a franchise. Bid for the right to pick any available player from that team.',
+              },
+              {
+                name: 'Draft Class Auction',
+                desc: 'Each round spins a draft year. Bid for rights to draft from that class.',
+              },
+              {
+                name: 'Salary Cap Board',
+                desc: 'Pick a 5–7 man squad off a tiered $1–$5 board under a fixed cap. Supports shared or exclusive drafting.',
+              },
+              {
+                name: 'Random Team Snake',
+                desc: 'Snake draft order where each pick spins a franchise wheel. Includes one wildcard re-spin.',
+              },
+              {
+                name: 'Deep Cut Duel',
+                desc: 'Head-to-head race on 7 open-recall prompts. Lesser-known correct answers score more points.',
+              },
+            ].map((m) => (
+              <div key={m.name} className="grid gap-1 p-3.5 sm:grid-cols-3 sm:gap-4">
+                <div className="text-sm font-semibold text-[#141413]">{m.name}</div>
+                <p className="text-xs leading-relaxed text-[#57534E] sm:col-span-2">{m.desc}</p>
+              </div>
+            ))}
           </div>
 
-          <div className="border-2 border-[#0E0E0E] bg-[#FEF9C3] p-4 text-xs leading-relaxed text-[#27272A]">
-            <strong className="font-mono-num uppercase text-[#0E0E0E]">Turn-Based Bidding &amp; Force Rules:</strong>{' '}
-            The timer only ticks on the manager whose turn it is to act. Passing removes you from the current player; if everyone passes, the remaining manager can claim the player free or pass to send them back. When <em>Pay to Force</em> is enabled, you can spend cash to push a player onto an opponent&apos;s roster — and they can counter-reject if they have budget left.
-          </div>
+          <p className="rounded-md border border-[#E6E4DC] bg-[#F4F3EE] p-3.5 text-xs leading-relaxed text-[#3F3E3A]">
+            <strong className="text-[#141413]">Turn-based clock &amp; force rules:</strong> The shot clock only runs on the manager whose turn it is to act. Passing drops you from the current player; if everyone else passes, the last manager can claim the player free or skip. With <em>Pay to Force</em> on, you can spend cash to push a player onto another roster (and they can pay to reject if they have budget left).
+          </p>
         </section>
 
-        <section className="space-y-3 border-t-2 border-[#0E0E0E] pt-6">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#FF4D00]" />
-            <h2 className="font-display text-2xl uppercase text-[#0E0E0E]">
-              2. Roster Building, Synergy &amp; Minutes
-            </h2>
-          </div>
-          <p className="text-sm leading-relaxed text-[#27272A]">
-            Winning the auction is only half the battle. HoopDuel&apos;s possession simulator rewards balanced basketball construction over simply stacking the highest-rated scorers:
-          </p>
-          <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#27272A]">
+        <section className="space-y-2.5 border-t border-[#E6E4DC] pt-6">
+          <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
+            Lineups, Synergy &amp; Simulation
+          </h2>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#3F3E3A]">
             <li>
-              <strong>5–10 Man Rosters:</strong> Play classic starting fives or add deep benches (6th man through 10th man) that absorb minutes and keep your stars fresh in longer playoff series.
+              <strong>5–10 man rosters:</strong> Classic starting five or deeper benches that absorb fatigue across longer series.
             </li>
             <li>
-              <strong>Lineup Slots (PG–C vs. Flex):</strong> Choose strict PG, SG, SF, PF, and C positions or Flex G/G/F/F/C lineups. Playing someone far outside their natural spot can trigger out-of-position penalties when enabled.
+              <strong>Slots (PG–C or Flex):</strong> Strict PG–C or G/G/F/F/C slots. Optional out-of-position penalties discourage forcing players into bad spots.
             </li>
             <li>
-              <strong>Archetype Synergy:</strong> Pairing a true Floor General with off-ball shooters, vertical lob threats, and switchable defenders generates real chemistry bonuses in the simulation.
+              <strong>Archetype synergy:</strong> Pairing a primary playmaker with shooters, rim runners, and wing defenders boosts team ratings beyond raw OVR.
             </li>
             <li>
-              <strong>240-Minute Rotations &amp; Closing Five:</strong> On 6–10 man rosters, allocate exact game minutes across your rotation before tip-off and pick your Closing Five for crunch time. Use <em>Auto-Set</em> to optimize lineup, minutes, or both.
+              <strong>Minutes &amp; closing five:</strong> On 6–10 man rosters, divide 240 game minutes and pick a crunch-time five before tip-off. <em>Auto-Set</em> can handle lineup, minutes, or both.
             </li>
             <li>
-              <strong>Fatigue, Durability &amp; Pure Ball Knowledge:</strong> Optional injury simulation checks player durability when minutes spike. Turn off tiers, OVR, and stats in Pure Ball Knowledge Mode to draft purely from basketball memory.
+              <strong>Injuries &amp; Pure Ball Knowledge:</strong> Optional injury sim scales with durability and workload. You can also hide tiers, OVR, and stats entirely.
             </li>
           </ul>
         </section>
 
-        <section className="space-y-3 border-t-2 border-[#0E0E0E] pt-6">
-          <div className="flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-[#FF4D00]" />
-            <h2 className="font-display text-2xl uppercase text-[#0E0E0E]">
-              3. Daily Solo Modes
-            </h2>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
-              <div className="mb-1 font-mono-num text-[10px] font-bold uppercase text-[#FF4D00]">
-                Open-Recall Trivia
-              </div>
-              <h3 className="font-display text-xl uppercase">Deep Cut 7</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#3F3F46]">
-                Answer 7 daily prompts across more than 5,200 NBA players — with zero autocomplete dropdown. Fuzzy spelling tolerance catches minor typos, while wrong answers explain why the player missed the criteria.
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-[#3F3F46]">
-                Superstars score small points (<strong>Star: 12–37 pts</strong>), while forgotten role players multiply your score and rarity odds massively (<strong>Solid: 38–61</strong>, <strong>Deep Cut: 62–85</strong>, <strong>Mythic: 86–100</strong>).
+        <section className="space-y-3 border-t border-[#E6E4DC] pt-6">
+          <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
+            Daily Solo Games
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
+              <h3 className="font-display text-xl font-bold uppercase text-[#141413]">
+                Deep Cut 7
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                7 daily prompts across more than 5,200 players with no autocomplete dropdown. Minor typos are forgiven; misses explain why the player fell short. Scoring tiers: Star (12–37), Solid (38–61), Deep Cut (62–85), Mythic (86–100).
               </p>
             </div>
-            <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
-              <div className="mb-1 font-mono-num text-[10px] font-bold uppercase text-[#15803D]">
-                Cap-Management Run
-              </div>
-              <h3 className="font-display text-xl uppercase">$15 Endless Dynasty</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#3F3F46]">
-                Build a PG–C starting five from a balanced daily board while staying at or under $15. Simulate a playoff series against a rival lineup to claim your first championship ring.
-              </p>
-              <p className="mt-2 text-xs leading-relaxed text-[#3F3F46]">
-                Every ring you win unlocks <strong>+$1 in cap space</strong> and an upgrade draft round. Push your team chemistry, defend your title against tougher boards, and climb the daily leaderboard.
+            <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
+              <h3 className="font-display text-xl font-bold uppercase text-[#141413]">
+                $15 Dynasty
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                Draft a PG–C five under $15 from a balanced board. Win a playoff series to earn +$1 cap space and an upgrade pick, then keep defending until you lose.
               </p>
             </div>
           </div>
         </section>
 
-        <section className="space-y-2 border-t-2 border-[#0E0E0E] pt-6">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-[#FF4D00]" />
-            <h2 className="font-display text-2xl uppercase text-[#0E0E0E]">
-              4. Friend Leagues &amp; Match Recaps
-            </h2>
-          </div>
-          <p className="text-sm leading-relaxed text-[#27272A]">
-            Add a Friend Group Code on any daily leaderboard to track bragging rights with your own group chat, or enter a League Code inside multiplayer lobbies to record persistent win/title standings across sessions. After any playoff simulation, click <strong>Share Link</strong> to generate a permanent match recap URL where friends can inspect box scores and vote on who drafted the better team.
+        <section className="space-y-2 border-t border-[#E6E4DC] pt-6">
+          <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
+            Friend Leagues &amp; Recaps
+          </h2>
+          <p className="text-sm leading-relaxed text-[#3F3E3A]">
+            Enter a group code on any daily leaderboard to filter scores to your friends, or set a league code inside multiplayer lobbies to keep win totals across sessions. After a series finishes, hit <strong>Share Link</strong> to copy a saved recap URL with box scores and voting.
           </p>
         </section>
 
-        <div className="flex flex-wrap gap-2.5 border-t-2 border-[#0E0E0E] pt-5">
+        <div className="flex flex-wrap gap-2 border-t border-[#E6E4DC] pt-5">
           <button
             type="button"
             onClick={onBack}
-            className="zine-btn bg-[#FF4D00] px-5 py-2.5 font-mono-num text-xs font-bold uppercase text-white"
+            className="rounded-md bg-[#D9480F] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B83B0B]"
           >
-            Host or Join Live Draft
+            Start a draft
           </button>
           <button
             type="button"
             onClick={onOpenDeepCut}
-            className="zine-btn bg-[#0E0E0E] px-5 py-2.5 font-mono-num text-xs font-bold uppercase text-[#FACC15]"
+            className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
-            Play Deep Cut 7
+            Deep Cut 7
           </button>
           <button
             type="button"
             onClick={onOpenDailyCap}
-            className="zine-btn bg-[#16A34A] px-5 py-2.5 font-mono-num text-xs font-bold uppercase text-white"
+            className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
-            Play $15 Dynasty
+            $15 Dynasty
           </button>
         </div>
       </article>
@@ -229,57 +185,54 @@ interface AboutPageProps {
 
 export function AboutPage({ onBack, onOpenContact, onOpenPrivacy }: AboutPageProps) {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#0E0E0E] sm:py-10">
+    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}
-        className="zine-btn mb-6 inline-flex min-h-[38px] items-center gap-1.5 bg-[#FFFFFF] px-3.5 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+        className="mb-5 inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> Back
       </button>
 
-      <article className="space-y-6 border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E] sm:p-8">
-        <header className="border-b-2 border-[#0E0E0E] pb-4">
-          <div className="mb-2 inline-flex items-center gap-1.5 border-2 border-[#0E0E0E] bg-[#0E0E0E] px-2.5 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#FACC15]">
-            <ShieldCheck className="h-3 w-3" /> About HoopDuel
-          </div>
-          <h1 className="font-display text-3xl uppercase text-[#0E0E0E] sm:text-4xl">
-            Built for Real Hoops Debates
+      <article className="space-y-5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-8">
+        <header className="border-b border-[#E6E4DC] pb-4">
+          <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
+            About HoopDuel
           </h1>
         </header>
 
-        <div className="space-y-4 text-sm leading-relaxed text-[#27272A]">
+        <div className="space-y-4 text-sm leading-relaxed text-[#3F3E3A]">
           <p>
-            HoopDuel started with a simple goal: turn classic basketball group-chat arguments into fast, playable browser games you can run with friends in under 10 minutes — no logins, downloads, or spreadsheets required.
+            HoopDuel is a browser game for running quick basketball auction drafts, blind-clue drafts, and daily trivia with friends — no signups or downloads.
           </p>
           <p>
-            Behind the streetball zine interface sits a custom simulation engine that evaluates archetype synergy, floor spacing, positional defense, rotation minutes, fatigue, and crunch-time lineups across single games and best-of-three, five, or seven playoff series. Play-by-play speed scales from relaxed 1x commentary up to 8x fast-forward.
+            Games are simulated possession by possession using team ratings, archetype fit, rotation minutes, fatigue, and closing lineups across single games or best-of-3, 5, and 7 series. Play-by-play speed runs from 1x to 8x.
           </p>
           <p>
-            For daily solo play, our trivia index spans over 5,200 historical and active basketball players with rarity scoring designed to reward deep basketball memory instead of just naming household superstars.
+            The solo trivia index covers over 5,200 historical and active players, weighted by obscurity so deeper pulls beat obvious superstars.
           </p>
-          <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
-            <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
-              Original Visuals &amp; Independence
+          <div className="rounded-md border border-[#E6E4DC] bg-[#FAF9F6] p-4">
+            <h2 className="text-sm font-semibold text-[#141413]">
+              Independence &amp; Artwork
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#3F3F46]">
-              HoopDuel displays original, code-generated custom SVG basketball jerseys by default rather than third-party league imagery or team logos. Player names and historical statistics are factual sports records referenced for trivia and simulation gameplay. HoopDuel is an independent fan-built game and is not affiliated with, sponsored by, or endorsed by the NBA, NBPA, or any professional basketball franchise.
+            <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+              By default, HoopDuel displays original SVG jersey graphics generated in code rather than league imagery or logos. Player names and statistics are public factual records referenced for gameplay. HoopDuel is an independent fan project and is not affiliated with the NBA, NBPA, or any team.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 border-t-2 border-[#0E0E0E] pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-[#E6E4DC] pt-4">
           <button
             type="button"
             onClick={onOpenContact}
-            className="zine-btn bg-[#FACC15] px-4 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+            className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
-            Contact Us
+            Contact
           </button>
           <button
             type="button"
             onClick={onOpenPrivacy}
-            className="zine-btn bg-[#FFFFFF] px-4 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+            className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
             Privacy Policy
           </button>
@@ -301,78 +254,75 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#0E0E0E] sm:py-10">
+    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}
-        className="zine-btn mb-6 inline-flex min-h-[38px] items-center gap-1.5 bg-[#FFFFFF] px-3.5 py-2 font-mono-num text-xs font-bold uppercase text-[#0E0E0E]"
+        className="mb-5 inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> Back
       </button>
 
-      <article className="space-y-6 border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E] sm:p-8">
-        <header className="border-b-2 border-[#0E0E0E] pb-4">
-          <div className="mb-2 inline-flex items-center gap-1.5 border-2 border-[#0E0E0E] bg-[#FACC15] px-2.5 py-0.5 font-mono-num text-[10px] font-bold uppercase">
-            <Mail className="h-3 w-3" /> Contact &amp; Feedback
-          </div>
-          <h1 className="font-display text-3xl uppercase text-[#0E0E0E] sm:text-4xl">
-            Get in Touch
+      <article className="space-y-5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-8">
+        <header className="border-b border-[#E6E4DC] pb-4">
+          <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
+            Contact
           </h1>
-          <p className="mt-1.5 text-sm text-[#3F3F46]">
-            Spot a wrong player stat, want a nickname updated, hit a bug during a draft, or want to reach out about partnerships and advertising? Let us know.
+          <p className="mt-1.5 text-sm text-[#57534E]">
+            Send bug reports, stat or nickname fixes, or partnership notes.
           </p>
         </header>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
-            <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
-              Bug Reports &amp; Stat Fixes
+          <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
+            <h2 className="text-sm font-semibold text-[#141413]">
+              Bugs &amp; Stat Fixes
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#3F3F46]">
-              Open an issue on our public tracker with the mode name, room code (if applicable), and player name so we can reproduce and fix it quickly.
+            <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+              Open an issue on GitHub with the mode, player name, and what went wrong.
             </p>
             <a
               href={GITHUB_ISSUES_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="zine-btn mt-4 inline-flex min-h-[38px] items-center gap-1.5 bg-[#0E0E0E] px-3.5 py-2 font-mono-num text-xs font-bold uppercase text-[#FACC15]"
+              className="mt-4 inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#141413] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#292826]"
             >
-              Open GitHub Issues <ExternalLink className="h-3.5 w-3.5" />
+              GitHub Issues <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
 
-          <div className="border-2 border-[#0E0E0E] bg-[#FAF7F0] p-4">
-            <h2 className="font-display text-lg uppercase text-[#0E0E0E]">
-              Direct Email
+          <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
+            <h2 className="text-sm font-semibold text-[#141413]">
+              Email
             </h2>
             {contactEmail ? (
               <>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#3F3F46]">
-                  For advertising, press, privacy requests, or general inquiries:
+                <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                  For privacy, press, advertising, or general notes:
                 </p>
-                <div className="mt-3 break-all border-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-2 font-mono-num text-xs font-bold text-[#0E0E0E]">
+                <div className="mt-3 break-all rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 font-mono-num text-xs font-medium text-[#141413]">
                   {contactEmail}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <a
                     href={`mailto:${contactEmail}`}
-                    className="zine-btn inline-flex min-h-[36px] items-center gap-1.5 bg-[#FF4D00] px-3 py-1.5 font-mono-num text-[11px] font-bold uppercase text-white"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-[#D9480F] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#B83B0B]"
                   >
-                    <Mail className="h-3.5 w-3.5" /> Email Us
+                    <Mail className="h-3.5 w-3.5" /> Email
                   </a>
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="zine-btn inline-flex min-h-[36px] items-center gap-1.5 bg-[#FFFFFF] px-3 py-1.5 font-mono-num text-[11px] font-bold uppercase text-[#0E0E0E]"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
                   >
                     {copied ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied ? 'Copied' : 'Copy Email'}
+                    {copied ? 'Copied' : 'Copy'}
                   </button>
                 </div>
               </>
             ) : (
-              <p className="mt-1.5 text-xs leading-relaxed text-[#3F3F46]">
-                A direct support email will appear here once configured for this deployment. In the meantime, please reach out via GitHub Issues for the fastest response.
+              <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                Direct email isn&apos;t set on this deployment yet. Use GitHub Issues above for now.
               </p>
             )}
           </div>

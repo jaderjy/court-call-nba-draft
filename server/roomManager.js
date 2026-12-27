@@ -629,9 +629,14 @@ export class RoomManager {
     };
 
     if (room.playStyle === 'local') {
-      // Seed 2 friendly local managers ready to go (using uniqueManagerName so Player2 != Player 2)
-      room.managers.push(this.makeManager({ name: hostName?.trim() || 'Player 1', socketId: hostSocketId, isBot: false }));
-      const secondName = this.uniqueManagerName(room, 'Player 2');
+      // Seed 2 friendly local managers ready to go (pick a clean non-colliding second seat name)
+      const firstName = hostName?.trim() || 'Player 1';
+      room.managers.push(this.makeManager({ name: firstName, socketId: hostSocketId, isBot: false }));
+      const taken = new Set(room.managers.map((m) => m.name.toLowerCase().replace(/\s+/g, '')));
+      const preferred = ['Player 2', 'Guest', 'Rival', 'Hooper 2'].find(
+        (cand) => !taken.has(cand.toLowerCase().replace(/\s+/g, ''))
+      );
+      const secondName = preferred || this.uniqueManagerName(room, 'Guest');
       room.managers.push(this.makeManager({ name: secondName, socketId: hostSocketId, isBot: false }));
     } else {
       room.managers.push(this.makeManager({ name: hostName?.trim() || 'Player 1', socketId: hostSocketId, isBot: false }));

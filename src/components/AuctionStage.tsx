@@ -888,7 +888,9 @@ export function AuctionStage({
 
       {/* Player / Mystery Card */}
       {!auction.isPackageDeal && auction.player && (
-        <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} hideStats={!showStats} />
+        <div key={`lot_${auction.roundNumber}_${auction.player.id || 'mystery'}`} className="animate-card-reveal">
+          <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} hideStats={!showStats} />
+        </div>
       )}
 
       {/* Team Spin / Draft Class Auction: Spinning Wheel */}
@@ -1254,7 +1256,8 @@ export function AuctionStage({
               >
                 <div className="flex items-baseline gap-2.5">
                   <span
-                    className={`font-mono-num text-3xl font-extrabold leading-none ${
+                    key={`bid_${auction.roundNumber}_${auction.highBid}`}
+                    className={`animate-score-pop font-mono-num text-3xl font-extrabold leading-none ${
                       isForceActive ? 'text-[#B91C1C]' : auction.highBid > 0 ? 'text-[#15803D]' : 'text-[#52525B]'
                     }`}
                   >
@@ -1306,6 +1309,24 @@ export function AuctionStage({
                   )
                 )}
               </div>
+
+              {/* Sleek shot-clock progress bar */}
+              {auction.status === 'open' && auction.maxTime > 0 && (
+                <div className="h-1 w-full overflow-hidden bg-[#E8E6DF]">
+                  <div
+                    className={`h-full transition-[width] duration-700 ease-linear ${
+                      room.clockPaused
+                        ? 'bg-[#D97706]'
+                        : auction.timeLeft <= 3
+                        ? 'bg-[#B91C1C]'
+                        : 'bg-[#D9480F]'
+                    }`}
+                    style={{
+                      width: `${Math.max(0, Math.min(100, (auction.timeLeft / auction.maxTime) * 100))}%`,
+                    }}
+                  />
+                </div>
+              )}
 
               {/* Body */}
               {auction.status === 'open' && deskMgr && (

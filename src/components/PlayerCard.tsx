@@ -64,7 +64,7 @@ export function PlayerAvatar({
   if (avatarMode === 'headshots' && headshotUrl && !imgFailed) {
     return (
       <div
-        className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] ${sizeClass}`}
+        className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] shadow-2xs ${sizeClass}`}
         style={{ boxShadow: `inset 0 -10px 24px ${bg}55` }}
       >
         <img
@@ -84,7 +84,7 @@ export function PlayerAvatar({
   const isTiny = size === 'xs' || size === 'sm';
   return (
     <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#D6D3CB] ${sizeClass}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#D6D3CB] shadow-2xs ${sizeClass}`}
       style={{ boxShadow: `inset 0 -12px 24px ${bg}44` }}
       title={player.name || 'Player'}
     >
@@ -174,7 +174,7 @@ export function PlayerCard({
             Blind Clue Mystery
           </div>
 
-          <div className={`flex items-center justify-center rounded-md border border-dashed border-[#141413] bg-[#F4F3EE] ${isCompact ? 'mb-2.5 h-12 w-12' : 'mb-4 h-24 w-24'}`}>
+          <div className={`flex items-center justify-center rounded-md border border-dashed border-[#C8C4BA] bg-[#F4F3EE] ${isCompact ? 'mb-2.5 h-12 w-12' : 'mb-4 h-24 w-24'}`}>
             <span className={`font-display font-bold text-[#141413] ${isCompact ? 'text-2xl' : 'text-5xl'}`}>?</span>
           </div>
 
@@ -184,8 +184,8 @@ export function PlayerCard({
                 key={idx}
                 className={`rounded-md border text-left ${isCompact ? 'px-2.5 py-2' : 'px-4 py-3'} ${
                   idx === 0
-                    ? 'border-[#141413] bg-[#F4F3EE] text-[#141413]'
-                    : 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
+                    ? 'border-[#D6D3CB] bg-[#F4F3EE] text-[#141413]'
+                    : 'border-[#D97706]/40 bg-[#FEF3C7] text-[#141413]'
                 }`}
               >
                 <div className={`mb-0.5 font-bold uppercase tracking-[0.18em] text-[#141413] ${isCompact ? 'text-[9px]' : 'text-[10px]'}`}>
@@ -212,7 +212,7 @@ export function PlayerCard({
   if (player.isHidden && player.revealMode === 'mystery-stats') {
     const s = player.stats;
     return (
-      <div className="relative overflow-hidden rounded-md border border-[#D6D3CB] from-[#0D1A2D] via-[#111726] to-[#0B0F1A] p-5 shadow-sky-500/10">
+      <div className="relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
         <div className="relative flex flex-col items-center">
           <div className="mb-3 flex items-center gap-2 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#141413]">
             <ShieldQuestion className="h-3.5 w-3.5" />
@@ -272,21 +272,21 @@ export function PlayerCard({
   const accent = player.teamColor || '#F59E0B';
   const tierColor =
     player.tier === 'S'
-      ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
+      ? 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]'
       : player.tier === 'A'
-      ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+      ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]'
       : player.tier === 'B'
-      ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
-      : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]';
+      ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
+      : 'border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C]';
 
   const gradeClass =
     gradeTone === 'emerald'
-      ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
+      ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]'
       : gradeTone === 'red'
-      ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
+      ? 'border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C]'
       : gradeTone === 'amber'
-      ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-      : 'border-[#141413] bg-[#E8E6DF] text-[#141413]';
+      ? 'border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]'
+      : 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]';
 
   return (
     <div
@@ -306,8 +306,8 @@ export function PlayerCard({
         <div className="min-w-0 flex-1 text-left">
           <div className="mb-1 flex flex-wrap items-center gap-1">
             <span
-              className={`border border-[#141413] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                isLightHex(accent) ? 'text-[#141413]' : 'text-white'
+              className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                isLightHex(accent) ? 'border border-[#D6D3CB] text-[#141413]' : 'text-white'
               }`}
               style={{ backgroundColor: accent }}
             >

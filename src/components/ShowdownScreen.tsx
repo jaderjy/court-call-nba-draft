@@ -568,7 +568,7 @@ export function ShowdownScreen({
             {seriesFinished && (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 {sim.mvp && (
-                  <div className="flex items-center gap-2.5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-2 animate-slide-up">
+                  <div className="animate-shimmer-mythic flex items-center gap-2.5 rounded-md border border-[#D97706]/40 bg-[#FEF3C7] px-3 py-2 animate-slide-up">
                     <PlayerAvatar
                       player={{
                         id: sim.mvp.playerId,
@@ -664,7 +664,8 @@ export function ShowdownScreen({
                   </div>
                 </div>
                 <div
-                  className={`font-mono-num text-4xl font-bold sm:text-5xl ${
+                  key={`scoreA_${gameIdx}_${displayScoreA}`}
+                  className={`animate-score-pop font-mono-num text-4xl font-bold sm:text-5xl ${
                     displayScoreA > displayScoreB ? 'text-[#FDE68A]' : 'text-[#F7F6F2]'
                   }`}
                 >
@@ -689,7 +690,8 @@ export function ShowdownScreen({
               {/* Team B */}
               <div className="flex items-center justify-between gap-2 md:justify-start">
                 <div
-                  className={`font-mono-num text-4xl font-bold sm:text-5xl ${
+                  key={`scoreB_${gameIdx}_${displayScoreB}`}
+                  className={`animate-score-pop font-mono-num text-4xl font-bold sm:text-5xl ${
                     displayScoreB > displayScoreA ? 'text-[#FDE68A]' : 'text-[#F7F6F2]'
                   }`}
                 >
@@ -803,48 +805,21 @@ export function ShowdownScreen({
               </div>
             )}
 
-            {/* Post-Game Rematch / Return to Lobby Bar */}
-            {seriesFinished && (
-              <>
-                {sim.series.takeaways && sim.series.takeaways.length > 0 && (
-                  <div className="mt-4 border border-[#D97706]/50 bg-[#FEF3C7] p-4 shadow-xs">
-                    <div className="mb-2 inline-block border border-[#141413] bg-[#141413] px-2.5 py-0.5 font-mono-num text-[10px] font-bold uppercase tracking-[0.2em] text-[#FDE68A]">
-                      Scouting Report: Why They Won
-                    </div>
-                    <ul className="space-y-1.5 text-xs font-semibold text-[#141413] sm:text-sm">
-                      {sim.series.takeaways.map((note, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <span className="mt-1 h-2 w-2 shrink-0 border border-[#141413] bg-[#D9480F]" />
-                          <span>{note}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-[#141413] bg-[#141413] px-4 py-3 text-[#F7F6F2]">
-                <div className="font-mono-num text-xs font-bold uppercase">
-                  {room.isHost
-                    ? 'Series Complete — run it back or tweak rules:'
-                    : `Waiting for ${room.hostName} to Rematch or Return to Lobby`}
+            {/* Post-Game Scouting Report Takeaways */}
+            {seriesFinished && sim.series.takeaways && sim.series.takeaways.length > 0 && (
+              <div className="mt-4 rounded-md border border-[#D97706]/40 bg-[#FEF3C7]/70 p-4">
+                <div className="mb-2 inline-block rounded bg-[#141413] px-2 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#FDE68A]">
+                  Why They Won
                 </div>
-                {room.isHost && (
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      onClick={onRematch}
-                      className="zine-btn inline-flex items-center gap-1.5 bg-[#D9480F] px-4 py-2 font-mono-num text-xs font-bold uppercase text-white"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> Instant Rematch
-                    </button>
-                    <button
-                      onClick={onReturnToLobby}
-                      className="zine-btn inline-flex items-center gap-1.5 bg-[#FEF3C7] px-4 py-2 font-mono-num text-xs font-bold uppercase text-[#141413]"
-                    >
-                      Return to Lobby
-                    </button>
-                  </div>
-                )}
+                <ul className="space-y-1.5 text-xs font-medium text-[#141413] sm:text-sm">
+                  {sim.series.takeaways.map((note, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9480F]" />
+                      <span>{note}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              </>
             )}
 
             {/* Live Quarter-by-Quarter Box + Momentum Lead Meter + Top Scorers */}
@@ -890,8 +865,8 @@ export function ShowdownScreen({
                         : `${displayScoreA > displayScoreB ? activeTeamA.name : activeTeamB.name} +${Math.abs(displayScoreA - displayScoreB)}`}
                     </span>
                     {liveBroadcast.runPts >= 4 && liveBroadcast.runTeam && (
-                      <span className="border border-[#141413] bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#141413]">
-                        {liveBroadcast.runPts}-0 RUN • {liveBroadcast.runTeam === 'A' ? activeTeamA.name : activeTeamB.name}
+                      <span className="rounded border border-[#D97706]/40 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase text-[#92400E]">
+                        {liveBroadcast.runPts}-0 RUN · {liveBroadcast.runTeam === 'A' ? activeTeamA.name : activeTeamB.name}
                       </span>
                     )}
                   </div>
@@ -947,10 +922,10 @@ export function ShowdownScreen({
                             key={gp.id}
                             type="button"
                             onClick={() => onSetGameplan(m.id, gp.id, gameIdx + 1)}
-                            className={`border border-[#141413] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase ${
+                            className={`rounded border px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase transition ${
                               (m.gameplan || 'balanced') === gp.id
-                                ? 'bg-[#141413] text-[#FDE68A]'
-                                : 'bg-[#F4F3EE] text-[#141413] hover:bg-[#FEF3C7]'
+                                ? 'border-[#141413] bg-[#141413] text-white'
+                                : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#57534E] hover:border-[#141413] hover:text-[#141413]'
                             }`}
                           >
                             {gp.label}

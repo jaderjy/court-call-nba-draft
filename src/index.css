@@ -27,6 +27,11 @@ html, body {
   font-family: var(--font-sans);
 }
 
+body {
+  background-image: radial-gradient(ellipse 80% 420px at 50% 0%, rgba(217, 72, 15, 0.045), transparent 70%);
+  background-repeat: no-repeat;
+}
+
 html {
   overflow-x: clip;
 }
@@ -163,6 +168,92 @@ input[type="range"]:disabled::-moz-range-thumb {
 }
 .animate-float-reaction {
   animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cardReveal {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateX(12deg) translateY(8px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+  }
+}
+.animate-card-reveal {
+  animation: cardReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: center top;
+}
+
+@keyframes scorePop {
+  0% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.animate-score-pop {
+  display: inline-block;
+  animation: scorePop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-5px); }
+  36% { transform: translateX(5px); }
+  54% { transform: translateX(-3px); }
+  72% { transform: translateX(3px); }
+}
+.animate-shake {
+  animation: shake 0.26s ease-in-out;
+}
+
+@keyframes shimmerMythic {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.animate-shimmer-mythic {
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0) 65%
+  );
+  background-size: 200% 100%;
+  animation: shimmerMythic 2.4s ease-in-out infinite;
+}
+
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-page-in {
+  animation: pageIn 0.2s ease-out forwards;
+}
+
+.card-lift {
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.card-lift:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(20, 20, 19, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-reveal,
+  .animate-score-pop,
+  .animate-shake,
+  .animate-shimmer-mythic,
+  .animate-page-in,
+  .animate-slide-up,
+  .animate-gavel-slam,
+  .animate-urgent,
+  .animate-float-reaction {
+    animation: none !important;
+  }
+  .card-lift {
+    transition: border-color 0.14s ease;
+  }
+  .card-lift:hover:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* Subtle utilitarian scrollbars */

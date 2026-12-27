@@ -72,16 +72,34 @@ export function HomeScreen({
   const selectedMeta = MODE_META[selectedMode];
 
   return (
-    <div className="min-h-[calc(100vh-56px)] overflow-x-hidden bg-[#F7F6F2] px-4 pb-16 pt-8 text-[#141413] sm:pt-12">
-      <div className="mx-auto max-w-2xl space-y-6">
-        {/* Quiet, straight-to-the-point header */}
-        <header className="space-y-1.5">
-          <h1 className="font-display text-4xl font-bold uppercase tracking-tight text-[#141413] sm:text-5xl">
-            Hoop<span className="text-[#D9480F]">Duel</span>
-          </h1>
-          <p className="text-sm text-[#57534E] sm:text-[15px]">
-            Live NBA auction drafts with friends, plus two daily solo games.
-          </p>
+    <div className="min-h-[calc(100vh-56px)] overflow-x-hidden px-4 pb-16 pt-8 text-[#141413] sm:pt-12">
+      <div className="animate-page-in mx-auto max-w-2xl space-y-6">
+        {/* Quiet header with subtle half-court architectural line-art */}
+        <header className="relative overflow-hidden py-1">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 360 150"
+            className="pointer-events-none absolute right-0 top-1/2 h-36 w-auto -translate-y-1/2 text-[#141413] opacity-[0.06] sm:h-44"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            {/* Three-point arc, key, restricted arc, backboard & rim */}
+            <path d="M356 8 L250 8 A130 130 0 0 0 250 142 L356 142" />
+            <rect x="236" y="45" width="120" height="60" />
+            <circle cx="236" cy="75" r="26" />
+            <path d="M236 49 A26 26 0 0 1 236 101" strokeDasharray="5 5" />
+            <line x1="342" y1="60" x2="342" y2="90" strokeWidth="2.5" />
+            <circle cx="332" cy="75" r="6" />
+          </svg>
+          <div className="relative space-y-1.5">
+            <h1 className="font-display text-4xl font-bold uppercase tracking-tight text-[#141413] sm:text-5xl">
+              Hoop<span className="text-[#D9480F]">Duel</span>
+            </h1>
+            <p className="text-sm text-[#57534E] sm:text-[15px]">
+              Live NBA auction drafts with friends, plus two daily solo games.
+            </p>
+          </div>
         </header>
 
         {/* Invite Banner */}
@@ -259,7 +277,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onOpenDeepCut}
-              className="group flex flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 text-left transition hover:border-[#141413]"
+              className="card-lift group flex flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 text-left hover:border-[#141413]"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -284,7 +302,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onOpenDailyCap}
-              className="group flex flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 text-left transition hover:border-[#141413]"
+              className="card-lift group flex flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 text-left hover:border-[#141413]"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">

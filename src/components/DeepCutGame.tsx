@@ -163,6 +163,7 @@ export function DeepCutGame({
   const [copied, setCopied] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [stats, setStats] = useState<SavedDailyDeepCut>(() => loadStats());
+  const [shakeNonce, setShakeNonce] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lockedAtRef = useRef<number>(0);
 
@@ -275,6 +276,7 @@ export function DeepCutGame({
     }
 
     const autoNote = resolved.autocorrected ? ` (matched "${player.name}")` : '';
+    setShakeNonce((n) => n + 1);
     if (triesLeft > 1) {
       const nextTries = triesLeft - 1;
       setTriesLeft(nextTries);
@@ -334,15 +336,18 @@ export function DeepCutGame({
   };
 
   useEffect(() => {
-    if (!lockedResult || isFinished) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter') return;
-      if (Date.now() - lockedAtRef.current < 150) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
-      e.preventDefault();
-      handleNext();
+      if (lockedResult && !isFinished && e.key === 'Enter') {
+        if (Date.now() - lockedAtRef.current < 150) return;
+        e.preventDefault();
+        handleNext();
+      } else if (isFinished && mode === 'daily' && (e.key === 'r' || e.key === 'R')) {
+        e.preventDefault();
+        startRun('daily', { dateKey: effectiveDateKey, forceFresh: true });
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -668,7 +673,7 @@ export function DeepCutGame({
 
             {!lockedResult ? (
               <form onSubmit={handleGuessSubmit} className="mt-6 space-y-2.5">
-                <div className="flex gap-2">
+                <div key={shakeNonce} className={`flex gap-2 ${shakeNonce > 0 ? 'animate-shake' : ''}`}>
                   <div className="relative flex-1">
                     <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-[#52525B]" />
                     <input
@@ -727,8 +732,12 @@ export function DeepCutGame({
                 </div>
               </form>
             ) : (
-              <div className="mt-6 space-y-3 animate-slide-up">
-                <div className={`rounded-md border p-4 ${toneClass(lockedResult.rarityTone)}`}>
+              <div className="animate-card-reveal mt-6 space-y-3">
+                <div
+                  className={`rounded-md border p-4 ${toneClass(lockedResult.rarityTone)} ${
+                    lockedResult.valid && lockedResult.points >= 86 ? 'animate-shimmer-mythic' : ''
+                  }`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       {lockedResult.player && <PlayerAvatar player={lockedResult.player} size="md" />}

@@ -1,41 +1,17 @@
 import { useState, useEffect } from 'react';
 import { PublicPlayer } from '../types';
 
-export type CaricatureSetId = 'legends-riso' | 'icons-gouache' | 'modern-cel';
-
-export const CARICATURE_SET_LABELS: Record<CaricatureSetId, string> = {
-  'legends-riso': '90s Risograph Set',
-  'icons-gouache': 'Editorial Gouache Set',
-  'modern-cel': 'Modern Indie Set',
-};
-
-export const ILLUSTRATED_CARICATURE_SETS: Record<string, CaricatureSetId> = {
-  // Set 1 — 80s/90s Legends (Style B: 90s Risograph / Halftone Zine Print)
-  'michael-jordan': 'legends-riso',
-  'magic-johnson': 'legends-riso',
-  'larry-bird': 'legends-riso',
-  'kareem-abdul-jabbar': 'legends-riso',
-  'hakeem-olajuwon': 'legends-riso',
-  'shaquille-oneal': 'legends-riso',
-  'charles-barkley': 'legends-riso',
-  'scottie-pippen': 'legends-riso',
-  'dennis-rodman': 'legends-riso',
-  'wilt-chamberlain': 'legends-riso',
-  'bill-russell': 'legends-riso',
-  'julius-erving': 'legends-riso',
-  'isiah-thomas': 'legends-riso',
-
-  // Set 2 — 2000s/2010s Icons (Style A: Editorial Ink & Flat Gouache)
-  'lebron-james': 'icons-gouache',
-  'kobe-bryant': 'icons-gouache',
-  'tim-duncan': 'icons-gouache',
-  'dirk-nowitzki': 'icons-gouache',
-  'stephen-curry': 'icons-gouache',
-  'james-harden': 'icons-gouache',
-
-  // Set 3 — Current 2020s Stars (Style C: Modern Cel-Shaded Indie)
-  'nikola-jokic': 'modern-cel',
-};
+export const ILLUSTRATED_CARICATURE_IDS = new Set<string>([
+  // Unified Set 2 — Editorial Ink & Flat Gouache
+  'michael-jordan',
+  'stephen-curry',
+  'james-harden',
+  'nikola-jokic',
+  'lebron-james',
+  'kobe-bryant',
+  'tim-duncan',
+  'dirk-nowitzki',
+]);
 
 function slugifyPlayerName(name?: string): string {
   return String(name || '')
@@ -47,13 +23,13 @@ function slugifyPlayerName(name?: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function resolveCaricatureArt(player: PublicPlayer): { id: string; set: CaricatureSetId } | null {
-  if (player.id && ILLUSTRATED_CARICATURE_SETS[player.id]) {
-    return { id: player.id, set: ILLUSTRATED_CARICATURE_SETS[player.id] };
+function resolveCaricatureId(player: PublicPlayer): string | null {
+  if (player.id && ILLUSTRATED_CARICATURE_IDS.has(player.id)) {
+    return player.id;
   }
   const slug = slugifyPlayerName(player.name);
-  if (slug && ILLUSTRATED_CARICATURE_SETS[slug]) {
-    return { id: slug, set: ILLUSTRATED_CARICATURE_SETS[slug] };
+  if (slug && ILLUSTRATED_CARICATURE_IDS.has(slug)) {
+    return slug;
   }
   return null;
 }
@@ -320,12 +296,12 @@ export function PlayerCaricature({
   player: PublicPlayer;
   size?: 'xs' | 'sm' | 'md' | 'lg';
 }) {
-  const art = resolveCaricatureArt(player);
+  const artId = resolveCaricatureId(player);
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     setImgFailed(false);
-  }, [art?.id]);
+  }, [artId]);
 
   const sizeClass =
     size === 'xs'
@@ -336,14 +312,14 @@ export function PlayerCaricature({
       ? 'h-32 w-32'
       : 'h-20 w-20';
 
-  if (art && !imgFailed) {
+  if (artId && !imgFailed) {
     return (
       <div
         className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F2EC] shadow-2xs ${sizeClass}`}
-        title={`${player.name || 'Player'} • ${CARICATURE_SET_LABELS[art.set]}`}
+        title={player.name || 'Player'}
       >
         <img
-          src={`/caricatures/${art.id}.jpg`}
+          src={`/caricatures/${artId}.jpg`}
           alt={player.name || 'Basketball Player'}
           className="h-full w-full object-cover object-center"
           loading="lazy"

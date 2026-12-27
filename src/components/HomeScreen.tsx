@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { DraftMode, MODE_META } from '../types';
-import { getTodayDateKey } from '../../shared/soloEngine.js';
+import { getTodayDateKey, getDailyChallengeNumber } from '../../shared/soloEngine.js';
 import { AdSlot } from './AdSlot';
 
 interface HomeScreenProps {
@@ -70,10 +70,11 @@ export function HomeScreen({
     Boolean(new URLSearchParams(window.location.search).get('room'));
   const modes = Object.keys(MODE_META) as DraftMode[];
   const selectedMeta = MODE_META[selectedMode];
+  const challengeNum = getDailyChallengeNumber(getTodayDateKey());
 
   return (
-    <div className="min-h-[calc(100vh-56px)] overflow-x-hidden px-4 pb-16 pt-8 text-[#141413] sm:pt-12">
-      <div className="animate-page-in mx-auto max-w-2xl space-y-6">
+    <div className="min-h-[calc(100vh-56px)] overflow-x-hidden px-4 pb-16 pt-8 text-[#141413] sm:pt-10">
+      <div className="animate-page-in mx-auto max-w-5xl space-y-6">
         {/* Quiet header with subtle half-court architectural line-art */}
         <header className="relative overflow-hidden py-1">
           <svg
@@ -97,7 +98,7 @@ export function HomeScreen({
               Hoop<span className="text-[#D9480F]">Duel</span>
             </h1>
             <p className="text-sm text-[#57534E] sm:text-[15px]">
-              Live NBA auction drafts with friends, plus two daily solo games.
+              Daily NBA games and live auction drafts with friends.
             </p>
           </div>
         </header>
@@ -113,8 +114,96 @@ export function HomeScreen({
           </div>
         )}
 
-        {/* Primary Play Card */}
-        <section className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs sm:p-6">
+        {/* Side-by-side Daily Games + Live Drafts */}
+        <div className="grid items-start gap-6 lg:grid-cols-12">
+          {/* Daily Solo Games */}
+          <section
+            className={`space-y-2.5 lg:col-span-5 ${
+              hasInviteCode ? 'order-2 lg:order-1' : 'order-1'
+            }`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-xs font-medium uppercase tracking-wider text-[#64625D]">
+                Today&apos;s daily games
+              </h2>
+              <span className="font-mono-num text-[11px] text-[#78716C]">
+                Daily #{challengeNum} • Resets 12 AM ET
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={onOpenDeepCut}
+                className="card-lift group flex w-full flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 text-left hover:border-[#141413]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-2xl font-bold uppercase text-[#141413]">
+                      Shotclock
+                    </span>
+                    {deepCutMeta.streak > 0 && (
+                      <span className="font-mono-num text-[11px] font-medium text-[#57534E]">
+                        {deepCutMeta.streak}d streak
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                    7 prompts, no autocomplete. Rarer picks score higher.
+                  </p>
+                </div>
+                <div className="mt-3.5 text-xs font-semibold text-[#D9480F] group-hover:underline">
+                  {deepCutMeta.doneToday
+                    ? 'Play endless →'
+                    : `Play today's #${challengeNum} →`}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenDailyCap}
+                className="card-lift group flex w-full flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 text-left hover:border-[#141413]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-2xl font-bold uppercase text-[#141413]">
+                      $15 Dynasty
+                    </span>
+                    {dailyCapMeta.streak > 0 && (
+                      <span className="font-mono-num text-[11px] font-medium text-[#57534E]">
+                        {dailyCapMeta.streak}d streak
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                    Build a PG–C five under $15 and defend the title round by round.
+                  </p>
+                </div>
+                <div className="mt-3.5 text-xs font-semibold text-[#15803D] group-hover:underline">
+                  {dailyCapMeta.doneToday
+                    ? 'Random board →'
+                    : `Play today's #${challengeNum} →`}
+                </div>
+              </button>
+            </div>
+          </section>
+
+          {/* Live Drafts */}
+          <div
+            className={`space-y-2.5 lg:col-span-7 ${
+              hasInviteCode ? 'order-1 lg:order-2' : 'order-2'
+            }`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-xs font-medium uppercase tracking-wider text-[#64625D]">
+                Live drafts
+              </h2>
+              <span className="text-[11px] text-[#78716C]">
+                2–6 players or vs bots
+              </span>
+            </div>
+
+            <section className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs sm:p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label
@@ -265,66 +354,9 @@ export function HomeScreen({
               {error}
             </div>
           )}
-        </section>
-
-        {/* Daily Solo Games */}
-        <section className="space-y-2.5">
-          <h2 className="text-xs font-medium uppercase tracking-wider text-[#64625D]">
-            Daily solo games
-          </h2>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={onOpenDeepCut}
-              className="card-lift group flex flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 text-left hover:border-[#141413]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-xl font-bold uppercase text-[#141413]">
-                    Shotclock
-                  </span>
-                  {deepCutMeta.streak > 0 && (
-                    <span className="font-mono-num text-[11px] font-medium text-[#57534E]">
-                      {deepCutMeta.streak}d streak
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                  7 prompts, no autocomplete. Rarer picks score higher.
-                </p>
-              </div>
-              <div className="mt-3 text-xs font-medium text-[#D9480F] group-hover:underline">
-                {deepCutMeta.doneToday ? 'Play endless →' : 'Play →'}
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenDailyCap}
-              className="card-lift group flex flex-col justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 text-left hover:border-[#141413]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-xl font-bold uppercase text-[#141413]">
-                    $15 Dynasty
-                  </span>
-                  {dailyCapMeta.streak > 0 && (
-                    <span className="font-mono-num text-[11px] font-medium text-[#57534E]">
-                      {dailyCapMeta.streak}d streak
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                  Build a PG–C five under $15 and defend the title round by round.
-                </p>
-              </div>
-              <div className="mt-3 text-xs font-medium text-[#15803D] group-hover:underline">
-                {dailyCapMeta.doneToday ? 'Random board →' : 'Play →'}
-              </div>
-            </button>
+            </section>
           </div>
-        </section>
+        </div>
 
         <AdSlot slotKey="homeBanner" className="mt-6" />
       </div>

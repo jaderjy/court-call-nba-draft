@@ -60,7 +60,7 @@ export function decodeChallengePayload<T>(encoded: string): T | null {
   }
 }
 
-export function buildChallengeUrl(path: '/deep-cut' | '/daily', payload: object): string {
+export function buildChallengeUrl(path: '/shotclock' | '/deep-cut' | '/daily', payload: object): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://court-call-nba-draft.onrender.com';
   const token = encodeChallengePayload(payload);
   return `${origin}${path}?c=${encodeURIComponent(token)}`;

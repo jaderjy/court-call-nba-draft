@@ -115,7 +115,7 @@ function getInitialSoloView(): SoloView {
   if (p === '/how-to-play') return 'how-to-play';
   if (p === '/about') return 'about';
   if (p === '/contact') return 'contact';
-  if (p === '/deep-cut') return 'deep-cut';
+  if (p === '/shotclock' || p === '/deep-cut') return 'deep-cut';
   if (p === '/daily') return 'daily-cap';
   if (/^\/match\/[A-Za-z0-9]+$/.test(p)) return 'match-recap';
   return 'home';
@@ -445,7 +445,7 @@ export default function App() {
     setSoloView(view);
     const pathMap: Record<SoloView, string> = {
       home: '/',
-      'deep-cut': '/deep-cut',
+      'deep-cut': '/shotclock',
       'daily-cap': '/daily',
       'match-recap': matchRecapId ? `/match/${matchRecapId}` : '/',
       'how-to-play': '/how-to-play',

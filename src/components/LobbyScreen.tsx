@@ -181,7 +181,7 @@ export function LobbyScreen({
                 <Swords className="h-3.5 w-3.5 text-[#D9480F]" /> Live Trivia Duel
               </div>
               <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
-                Deep Cut Duel Rules
+                Shotclock Duel Rules
               </h2>
               <p className="mt-1 text-sm text-[#27272A]">
                 Everyone races the exact same <strong>7 prompts</strong> from all <strong>5,200+ NBA players</strong>. No autocomplete list — pure ball knowledge with fuzzy typo autocorrect! Answers stay hidden until everyone locks in.

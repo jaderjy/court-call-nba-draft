@@ -94,7 +94,7 @@ export function TopBar({
             <nav className="hidden h-14 items-center gap-5 sm:flex">
               {([
                 { id: 'home' as const, label: 'Play' },
-                { id: 'deep-cut' as const, label: 'Deep Cut 7' },
+                { id: 'deep-cut' as const, label: 'Shotclock' },
                 { id: 'daily-cap' as const, label: '$15 Dynasty' },
                 { id: 'how-to-play' as const, label: 'Rules' },
               ]).map((tab) => {
@@ -272,7 +272,7 @@ export function TopBar({
         <nav className="grid grid-cols-3 gap-1 border-t border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 sm:hidden">
           {([
             { id: 'home' as const, label: 'Play' },
-            { id: 'deep-cut' as const, label: 'Deep Cut 7' },
+            { id: 'deep-cut' as const, label: 'Shotclock' },
             { id: 'daily-cap' as const, label: '$15 Dynasty' },
           ]).map((tab) => {
             const active = soloView === tab.id;

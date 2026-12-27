@@ -807,8 +807,8 @@ export const MODE_META: Record<
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'deep-cut-duel': {
-    title: 'Deep Cut Duel',
-    short: 'Deep Cut Duel',
+    title: 'Shotclock Duel',
+    short: 'Shotclock Duel',
     badge: 'Trivia',
     desc: 'Race 2–6 players on 7 open-recall prompts. Deeper cuts score higher.',
     inspiration: '5,200+ players',

@@ -236,7 +236,7 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function buildOgPosterSvg({ badge = 'HOOPDUEL', title = 'Basketball Drafts & Daily Trivia', subtitle = 'Live auctions, Deep Cut 7, and $15 Endless Dynasty.', footerLeft = '5,200+ PLAYERS', footerRight = 'PLAY FREE IN BROWSER' } = {}) {
+function buildOgPosterSvg({ badge = 'HOOPDUEL', title = 'Basketball Drafts & Daily Trivia', subtitle = 'Live auctions, Shotclock, and $15 Endless Dynasty.', footerLeft = '5,200+ PLAYERS', footerRight = 'PLAY FREE IN BROWSER' } = {}) {
   const b = escapeHtml(String(badge).slice(0, 32));
   const t = escapeHtml(String(title).slice(0, 44));
   const sub = escapeHtml(String(subtitle).slice(0, 82));
@@ -275,10 +275,10 @@ app.get('/api/og.svg', (req, res) => {
       footerLeft: 'ONLINE MULTIPLAYER',
       footerRight: 'HOOPDUEL',
     };
-  } else if (view === 'deep-cut') {
+  } else if (view === 'shotclock' || view === 'deep-cut') {
     opts = {
       badge: 'DAILY TRIVIA',
-      title: 'DEEP CUT 7',
+      title: 'SHOTCLOCK',
       subtitle: '7 open-recall prompts across 5,200+ NBA players. No autocomplete.',
       footerLeft: 'RARITY MULTIPLIER',
       footerRight: 'DAILY + ENDLESS',
@@ -369,7 +369,7 @@ function buildNoscriptHtml({ heading, lead, bodyParagraphs = [] }) {
         ${paragraphs}
         <nav aria-label="Site links" style="margin-top:1.25rem;display:flex;flex-wrap:wrap;gap:0.75rem;">
           <a href="/">Play HoopDuel</a>
-          <a href="/deep-cut">Deep Cut 7</a>
+          <a href="/shotclock">Shotclock</a>
           <a href="/daily">$15 Endless Dynasty</a>
           <a href="/how-to-play">How to Play</a>
           <a href="/about">About</a>
@@ -428,7 +428,7 @@ app.get('/sitemap.xml', (req, res) => {
   const origin = getSiteOrigin(req);
   const urls = [
     { path: '/', changefreq: 'daily', priority: '1.0' },
-    { path: '/deep-cut', changefreq: 'daily', priority: '0.9' },
+    { path: '/shotclock', changefreq: 'daily', priority: '0.9' },
     { path: '/daily', changefreq: 'daily', priority: '0.9' },
     { path: '/how-to-play', changefreq: 'weekly', priority: '0.8' },
     { path: '/about', changefreq: 'monthly', priority: '0.6' },
@@ -478,7 +478,7 @@ if (fs.existsSync(DIST)) {
       const canonicalUrl = `${origin}${pathname}`;
       let meta = {
         title: 'HoopDuel — Basketball Drafts & Daily Trivia',
-        description: 'Live basketball auction drafts, Deep Cut 7 trivia, and $15 Endless Dynasty. Play solo or with friends in your browser.',
+        description: 'Live basketball auction drafts, Shotclock trivia, and $15 Endless Dynasty. Play solo or with friends in your browser.',
         imageUrl: `${origin}/api/og.svg`,
         pageUrl,
         canonicalUrl,
@@ -486,7 +486,7 @@ if (fs.existsSync(DIST)) {
         adsenseClient: runtimeConfig.adsenseClient,
         noscriptHtml: buildNoscriptHtml({
           heading: 'HoopDuel — Live Basketball Drafts & Daily Trivia',
-          lead: 'Play real-time multiplayer NBA auction drafts, Blind Clue drafts, Team Roulette, Deep Cut 7 open-recall trivia, and $15 Endless Dynasty right in your browser.',
+          lead: 'Play real-time multiplayer NBA auction drafts, Blind Clue drafts, Team Roulette, Shotclock open-recall trivia, and $15 Endless Dynasty right in your browser.',
           bodyParagraphs: [
             'Build 5- to 10-man rosters with archetype synergy, 240-minute rotations, closing fives, and simulated best-of-1, 3, 5, or 7 playoff series.',
             'Independent fan-built basketball game featuring original custom SVG jerseys by default and over 5,200 historical players for daily trivia.',
@@ -514,14 +514,14 @@ if (fs.existsSync(DIST)) {
             }),
           };
         }
-      } else if (pathname === '/deep-cut') {
+      } else if (pathname === '/shotclock' || pathname === '/deep-cut') {
         meta = {
           ...meta,
-          title: 'Deep Cut 7 — Daily NBA Trivia | HoopDuel',
+          title: 'Shotclock — Daily NBA Trivia | HoopDuel',
           description: '7 open-recall prompts across 5,200+ NBA players. No autocomplete.',
-          imageUrl: `${origin}/api/og.svg?view=deep-cut`,
+          imageUrl: `${origin}/api/og.svg?view=shotclock`,
           noscriptHtml: buildNoscriptHtml({
-            heading: 'Deep Cut 7 — Daily Basketball Trivia',
+            heading: 'Shotclock — Daily Basketball Trivia',
             lead: 'Answer 7 daily basketball recall prompts with no autocomplete dropdown across 5,200+ players. Obscure role players multiply your score and rarity odds.',
             bodyParagraphs: [
               'Rarity tiers: Star (12–37 pts), Solid (38–61 pts), Deep Cut (62–85 pts), and Mythic (86–100 pts).',
@@ -543,12 +543,12 @@ if (fs.existsSync(DIST)) {
         meta = {
           ...meta,
           title: 'How to Play — Rules & Strategy Guide | HoopDuel',
-          description: 'Complete rules and strategy guide for HoopDuel multiplayer auction drafts, synergy, 240-minute rotations, Deep Cut 7 trivia, and $15 Endless Dynasty.',
+          description: 'Complete rules and strategy guide for HoopDuel multiplayer auction drafts, synergy, 240-minute rotations, Shotclock trivia, and $15 Endless Dynasty.',
           noscriptHtml: buildNoscriptHtml({
             heading: 'How to Play HoopDuel',
-            lead: 'Learn every multiplayer draft mode (Open Auction, Blind Clue, Mystery Stat Sheet, Sealed-Bid, Team Roulette, Salary Cap Board, Random Team Snake, and Deep Cut Duel), plus roster synergy and minute management.',
+            lead: 'Learn every multiplayer draft mode (Open Auction, Blind Clue, Mystery Stat Sheet, Sealed-Bid, Team Roulette, Salary Cap Board, Random Team Snake, and Shotclock Duel), plus roster synergy and minute management.',
             bodyParagraphs: [
-              'Deep Cut 7 rewards obscure basketball recall across 5,200+ players with no autocomplete. $15 Endless Dynasty challenges you to build a championship five under $15 and earn +$1 per ring.',
+              'Shotclock rewards obscure basketball recall across 5,200+ players with no autocomplete. $15 Endless Dynasty challenges you to build a championship five under $15 and earn +$1 per ring.',
             ],
           }),
         };

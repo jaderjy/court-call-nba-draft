@@ -174,7 +174,7 @@ export function DeepCutDuelStage({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
               <Swords className="h-3.5 w-3.5 text-[#D9480F]" />
-              Deep Cut Duel • Round {Math.min(dc.roundIdx + 1, dc.totalRounds)} of {dc.totalRounds}
+              Shotclock Duel • Round {Math.min(dc.roundIdx + 1, dc.totalRounds)} of {dc.totalRounds}
             </div>
             {dc.status !== 'finished' && (
               <span

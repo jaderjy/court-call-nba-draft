@@ -3571,7 +3571,7 @@ export class RoomManager {
       standings: [],
     };
 
-    this.addFeed(room, `LIVE DEEP CUT DUEL started! ${prompts.length} prompts • ${maxTime}s shot clock!`, 'gold');
+    this.addFeed(room, `LIVE SHOTCLOCK DUEL started! ${prompts.length} prompts • ${maxTime}s shot clock!`, 'gold');
     this.startDeepCutRound(room, 0);
   }
 
@@ -3997,7 +3997,7 @@ export class RoomManager {
     if (winner) {
       this.addFeed(
         room,
-        `🏆 ${winner.name} wins Deep Cut Duel (${winner.totalPoints}/700 pts • ${winner.comboOddsText})!`,
+        `🏆 ${winner.name} wins Shotclock Duel (${winner.totalPoints}/700 pts • ${winner.comboOddsText})!`,
         'gold'
       );
     }

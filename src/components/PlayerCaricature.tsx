@@ -337,10 +337,9 @@ export function PlayerCaricature({
   const accent = player.secondaryColor && /^#[0-9a-fA-F]{6}$/.test(player.secondaryColor) ? player.secondaryColor : '#F59E0B';
   const dims = getFaceDimensions(spec.face);
   const isTiny = size === 'xs' || size === 'sm';
-  const inkW = isTiny ? 3 : 2.3;
+  const inkW = isTiny ? 2.6 : 2.0;
   const mouthStyle = (spec.mouth || 'smirk') as string;
   const acc = new Set(spec.accessories || []);
-  const jerseyNum = (player.jersey || '').slice(0, 2);
 
   const earX = dims.rx - 1;
   const headTop = dims.cy - dims.ry;
@@ -350,7 +349,7 @@ export function PlayerCaricature({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F7F6F2] shadow-2xs ${sizeClass}`}
+      className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F2EC] shadow-2xs ${sizeClass}`}
       title={player.name || 'Player'}
     >
       <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
@@ -361,17 +360,15 @@ export function PlayerCaricature({
         </defs>
 
         <g clipPath={`url(#${safeId})`}>
-          {/* Warm editorial backdrop with subtle team tint */}
+          {/* Pure warm editorial paper backdrop matching Set 2 Gouache portraits */}
           <rect width="100" height="100" fill="#F4F2EC" />
-          <circle cx="50" cy="46" r="46" fill={teamBg} opacity="0.16" />
-          <path d="M0 78 L100 62 L100 100 L0 100 Z" fill={teamBg} opacity="0.1" />
 
           {/* Back hair layer (afro / dreads / shaggy) */}
           {spec.hair === 'afro' && (
-            <circle cx="50" cy={headTop + 13} r="30" fill={hairCol} stroke="#141413" strokeWidth={inkW} />
+            <circle cx="50" cy={headTop + 13} r="30" fill={hairCol} stroke="#1C1917" strokeWidth={inkW} />
           )}
           {spec.hair === 'dreads' && (
-            <g fill={hairCol} stroke="#141413" strokeWidth={inkW * 0.75} strokeLinecap="round">
+            <g fill={hairCol} stroke="#1C1917" strokeWidth={inkW * 0.75} strokeLinecap="round">
               <path d={`M${50 - dims.rx - 2} ${dims.cy - 10} Q${50 - dims.rx - 7} ${dims.cy + 14} ${50 - dims.rx - 1} ${dims.cy + 24}`} />
               <path d={`M${50 - dims.rx + 2} ${dims.cy - 8} Q${50 - dims.rx - 3} ${dims.cy + 16} ${50 - dims.rx + 3} ${dims.cy + 26}`} />
               <path d={`M${50 + dims.rx + 2} ${dims.cy - 10} Q${50 + dims.rx + 7} ${dims.cy + 14} ${50 + dims.rx + 1} ${dims.cy + 24}`} />
@@ -382,53 +379,61 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx - 4} ${dims.cy + 12} Q${50 - dims.rx - 8} ${headTop} 50 ${headTop - 4} Q${50 + dims.rx + 8} ${headTop} ${50 + dims.rx + 4} ${dims.cy + 12} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.85}
             />
           )}
 
-          {/* Shoulders & Team Jersey */}
+          {/* Bare upper shoulders (gouache bust style) */}
           <path
-            d="M12 104 Q16 74 36 70 L64 70 Q84 74 88 104 Z"
-            fill={teamBg}
-            stroke="#141413"
+            d="M11 102 Q15 74 37 70 L63 70 Q85 74 89 102 Z"
+            fill={skin.base}
+            stroke="#1C1917"
             strokeWidth={inkW}
             strokeLinejoin="round"
           />
-          {/* Jersey neckline trim */}
+          {/* Blank sleeveless jersey tank */}
           <path
-            d="M36 70 Q50 86 64 70 L58 69 Q50 80 42 69 Z"
-            fill={accent}
-            stroke="#141413"
-            strokeWidth={inkW * 0.7}
+            d="M23 102 L26 73 L36 69 Q50 85 64 69 L74 73 L77 102 Z"
+            fill={teamBg}
+            stroke="#1C1917"
+            strokeWidth={inkW * 0.9}
+            strokeLinejoin="round"
           />
-          {/* Neck */}
+          {/* Subtle gouache collar & armhole trim */}
+          <path
+            d="M36 69 Q50 85 64 69"
+            fill="none"
+            stroke={accent}
+            strokeWidth={inkW * 1.45}
+            strokeLinecap="round"
+          />
+          <path
+            d="M37.5 69.5 Q50 83 62.5 69.5"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth={inkW * 0.55}
+            strokeLinecap="round"
+            opacity="0.75"
+          />
+          <path
+            d="M26 73 L23 102 M74 73 L77 102"
+            fill="none"
+            stroke={accent}
+            strokeWidth={inkW * 0.85}
+          />
+          {/* Neck with under-chin gouache shadow */}
           <path
             d="M41 64 L41 75 Q50 81 59 75 L59 64 Z"
             fill={skin.shade}
-            stroke="#141413"
+            stroke="#1C1917"
             strokeWidth={inkW * 0.85}
           />
-          {/* Jersey number on chest */}
-          {!isTiny && jerseyNum && (
-            <text
-              x="50"
-              y="95"
-              textAnchor="middle"
-              fill="#FFFFFF"
-              stroke="#141413"
-              strokeWidth="0.8"
-              fontSize="14"
-              fontWeight="700"
-              fontFamily="IBM Plex Mono, monospace"
-            >
-              {jerseyNum}
-            </text>
-          )}
+          <ellipse cx="50" cy="70" rx="8.5" ry="3.2" fill="#1C1917" opacity="0.12" />
 
           {/* Ears */}
-          <ellipse cx={50 - earX} cy={dims.cy + 2} rx="4.5" ry="6" fill={skin.shade} stroke="#141413" strokeWidth={inkW * 0.85} />
-          <ellipse cx={50 + earX} cy={dims.cy + 2} rx="4.5" ry="6" fill={skin.shade} stroke="#141413" strokeWidth={inkW * 0.85} />
+          <ellipse cx={50 - earX} cy={dims.cy + 2} rx="4.5" ry="6" fill={skin.shade} stroke="#1C1917" strokeWidth={inkW * 0.85} />
+          <ellipse cx={50 + earX} cy={dims.cy + 2} rx="4.5" ry="6" fill={skin.shade} stroke="#1C1917" strokeWidth={inkW * 0.85} />
           {acc.has('earring') && (
             <circle cx={50 - earX - 1.2} cy={dims.cy + 9} r="2.6" fill="none" stroke="#D97706" strokeWidth="1.9" />
           )}
@@ -442,7 +447,7 @@ export function PlayerCaricature({
               height={dims.ry * 2}
               rx="14"
               fill={skin.base}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW}
             />
           ) : (
@@ -452,20 +457,21 @@ export function PlayerCaricature({
               rx={dims.rx}
               ry={dims.ry}
               fill={skin.base}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW}
             />
           )}
 
-          {/* Soft cheek warmth & jaw shading */}
-          <ellipse cx={50 - dims.rx * 0.55} cy={dims.cy + 6} rx="4.5" ry="2.6" fill={skin.blush} opacity="0.24" />
-          <ellipse cx={50 + dims.rx * 0.55} cy={dims.cy + 6} rx="4.5" ry="2.6" fill={skin.blush} opacity="0.24" />
+          {/* Soft gouache cheek warmth & jaw shading */}
+          <ellipse cx={50 - dims.rx * 0.55} cy={dims.cy + 6} rx="4.8" ry="2.8" fill={skin.blush} opacity="0.24" />
+          <ellipse cx={50 + dims.rx * 0.55} cy={dims.cy + 6} rx="4.8" ry="2.8" fill={skin.blush} opacity="0.24" />
+          <ellipse cx="50" cy={dims.cy + 3.5} rx="2.6" ry="3.4" fill={skin.blush} opacity="0.12" />
           <path
             d={`M${50 - dims.rx + 4} ${dims.cy + 6} Q50 ${jawY - 1} ${50 + dims.rx - 4} ${dims.cy + 6}`}
             fill="none"
             stroke={skin.shade}
             strokeWidth="2.5"
-            opacity="0.32"
+            opacity="0.34"
           />
 
           {/* Top Hair Layer */}
@@ -473,7 +479,7 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx + 1} ${dims.cy - 6} Q${50 - dims.rx} ${headTop - 2} 50 ${headTop - 3} Q${50 + dims.rx} ${headTop - 2} ${50 + dims.rx - 1} ${dims.cy - 6} Q50 ${headTop + 10} ${50 - dims.rx + 1} ${dims.cy - 6} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.85}
             />
           )}
@@ -488,7 +494,7 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx + 2} ${headTop + 14} L${50 - dims.rx + 4} ${headTop - 10} Q50 ${headTop - 13} ${50 + dims.rx - 4} ${headTop - 10} L${50 + dims.rx - 2} ${headTop + 14} Q50 ${headTop + 7} ${50 - dims.rx + 2} ${headTop + 14} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.9}
               strokeLinejoin="round"
             />
@@ -497,12 +503,12 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx + 2} ${headTop + 15} Q${50 - dims.rx + 1} ${headTop - 10} 50 ${headTop - 11} Q${50 + dims.rx - 1} ${headTop - 10} ${50 + dims.rx - 2} ${headTop + 15} Q50 ${headTop + 8} ${50 - dims.rx + 2} ${headTop + 15} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.9}
             />
           )}
           {spec.hair === 'curly-top' && (
-            <g fill={hairCol} stroke="#141413" strokeWidth={inkW * 0.7}>
+            <g fill={hairCol} stroke="#1C1917" strokeWidth={inkW * 0.7}>
               <circle cx="38" cy={headTop + 4} r="7.5" />
               <circle cx="50" cy={headTop + 1} r="8.5" />
               <circle cx="62" cy={headTop + 4} r="7.5" />
@@ -511,14 +517,14 @@ export function PlayerCaricature({
             </g>
           )}
           {spec.hair === 'braids' && (
-            <g fill={hairCol} stroke="#141413" strokeWidth={inkW * 0.75}>
+            <g fill={hairCol} stroke="#1C1917" strokeWidth={inkW * 0.75}>
               <path d={`M${50 - dims.rx + 1} ${dims.cy - 6} Q50 ${headTop - 3} ${50 + dims.rx - 1} ${dims.cy - 6} Q50 ${headTop + 9} ${50 - dims.rx + 1} ${dims.cy - 6} Z`} />
               <path d={`M${50 - dims.rx + 4} ${headTop + 2} L${50 - dims.rx - 1} ${dims.cy + 14}`} strokeWidth="2.8" strokeLinecap="round" />
               <path d={`M${50 + dims.rx - 4} ${headTop + 2} L${50 + dims.rx + 1} ${dims.cy + 14}`} strokeWidth="2.8" strokeLinecap="round" />
             </g>
           )}
           {spec.hair === 'dreads' && (
-            <g fill={hairCol} stroke="#141413" strokeWidth={inkW * 0.7}>
+            <g fill={hairCol} stroke="#1C1917" strokeWidth={inkW * 0.7}>
               <path d={`M${50 - dims.rx} ${headTop + 14} Q50 ${headTop - 6} ${50 + dims.rx} ${headTop + 14} Q50 ${headTop + 8} ${50 - dims.rx} ${headTop + 14} Z`} />
               <circle cx="36" cy={headTop + 6} r="4.5" />
               <circle cx="45" cy={headTop + 2} r="5" />
@@ -530,7 +536,7 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx} ${headTop + 16} Q${50 - dims.rx - 2} ${headTop - 4} 46 ${headTop - 4} Q${50 + dims.rx + 3} ${headTop - 2} ${50 + dims.rx} ${headTop + 15} Q56 ${headTop + 6} 44 ${headTop + 12} Q36 ${headTop + 8} ${50 - dims.rx} ${headTop + 16} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.85}
             />
           )}
@@ -538,7 +544,7 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx - 1} ${headTop + 16} Q48 ${headTop + 4} ${50 + dims.rx + 1} ${headTop + 16} Q${50 + dims.rx + 2} ${headTop - 4} 50 ${headTop - 5} Q${50 - dims.rx - 2} ${headTop - 4} ${50 - dims.rx - 1} ${headTop + 16} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.8}
             />
           )}
@@ -546,12 +552,12 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx + 1} ${headTop + 16} Q${50 - dims.rx} ${headTop - 2} 42 ${headTop - 3} Q${50 + dims.rx} ${headTop - 2} ${50 + dims.rx - 1} ${headTop + 15} Q50 ${headTop + 7} 40 ${headTop + 11} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.8}
             />
           )}
           {spec.hair === 'mohawk-fade' && (
-            <g fill={hairCol} stroke="#141413" strokeWidth={inkW * 0.75}>
+            <g fill={hairCol} stroke="#1C1917" strokeWidth={inkW * 0.75}>
               <path d={`M42 ${headTop + 10} L44 ${headTop - 8} Q50 ${headTop - 10} 56 ${headTop - 8} L58 ${headTop + 10} Z`} />
               <path d={`M${50 - dims.rx + 1} ${headTop + 16} Q50 ${headTop + 8} ${50 + dims.rx - 1} ${headTop + 16}`} fill="none" opacity="0.55" />
             </g>
@@ -560,7 +566,7 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx + 2} ${headTop + 13} Q50 ${headTop - 6} ${50 + dims.rx - 2} ${headTop + 13} Q50 ${headTop + 6} ${50 - dims.rx + 2} ${headTop + 13} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.85}
             />
           )}
@@ -577,7 +583,7 @@ export function PlayerCaricature({
               height="6"
               rx="1.5"
               fill={accent}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.75}
             />
           )}
@@ -587,39 +593,39 @@ export function PlayerCaricature({
             <path
               d={`M36 ${dims.cy - 6} Q50 ${dims.cy - 9} 64 ${dims.cy - 6}`}
               fill="none"
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth="3.6"
               strokeLinecap="round"
             />
           ) : spec.brow === 'intense' ? (
-            <g stroke="#141413" strokeWidth="2.6" strokeLinecap="round">
+            <g stroke="#1C1917" strokeWidth="2.6" strokeLinecap="round">
               <line x1="36" y1={dims.cy - 7} x2="46" y2={dims.cy - 4.5} />
               <line x1="64" y1={dims.cy - 7} x2="54" y2={dims.cy - 4.5} />
             </g>
           ) : spec.brow === 'arched' ? (
-            <g fill="none" stroke="#141413" strokeWidth="2.3" strokeLinecap="round">
+            <g fill="none" stroke="#1C1917" strokeWidth="2.3" strokeLinecap="round">
               <path d={`M36 ${dims.cy - 6} Q41 ${dims.cy - 10} 46 ${dims.cy - 6.5}`} />
               <path d={`M54 ${dims.cy - 6.5} Q59 ${dims.cy - 10} 64 ${dims.cy - 6}`} />
             </g>
           ) : spec.brow === 'chill' ? (
-            <g stroke="#141413" strokeWidth="2.2" strokeLinecap="round">
+            <g stroke="#1C1917" strokeWidth="2.2" strokeLinecap="round">
               <line x1="37" y1={dims.cy - 5.5} x2="45" y2={dims.cy - 5.5} />
               <line x1="55" y1={dims.cy - 5.5} x2="63" y2={dims.cy - 5.5} />
             </g>
           ) : (
-            <g stroke="#141413" strokeWidth="2.3" strokeLinecap="round">
+            <g stroke="#1C1917" strokeWidth="2.3" strokeLinecap="round">
               <line x1="37" y1={dims.cy - 6.5} x2="46" y2={dims.cy - 5.5} />
               <line x1="63" y1={dims.cy - 6.5} x2="54" y2={dims.cy - 5.5} />
             </g>
           )}
 
           {/* Eyes */}
-          <circle cx="42" cy={dims.cy - 1} r="2.2" fill="#141413" />
-          <circle cx="58" cy={dims.cy - 1} r="2.2" fill="#141413" />
+          <circle cx="42" cy={dims.cy - 1} r="2.2" fill="#1C1917" />
+          <circle cx="58" cy={dims.cy - 1} r="2.2" fill="#1C1917" />
 
           {/* Optional Goggles (Kareem / Horace Grant / Amar'e) */}
           {acc.has('goggles') && (
-            <g fill="#E0F2FE" fillOpacity="0.45" stroke="#141413" strokeWidth="2">
+            <g fill="#E0F2FE" fillOpacity="0.45" stroke="#1C1917" strokeWidth="2">
               <rect x="33" y={dims.cy - 6} width="15" height="10" rx="3" />
               <rect x="52" y={dims.cy - 6} width="15" height="10" rx="3" />
               <line x1="48" y1={dims.cy - 1} x2="52" y2={dims.cy - 1} />
@@ -632,7 +638,7 @@ export function PlayerCaricature({
           <path
             d={`M50 ${dims.cy - 1} L47.5 ${dims.cy + 6.5} Q50 ${dims.cy + 8.5} 52.5 ${dims.cy + 6.5}`}
             fill="none"
-            stroke="#141413"
+            stroke="#1C1917"
             strokeWidth={inkW * 0.72}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -671,7 +677,7 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx + 1} ${dims.cy + 6} Q${50 - dims.rx} ${jawY + 4} 50 ${jawY + 6} Q${50 + dims.rx} ${jawY + 4} ${50 + dims.rx - 1} ${dims.cy + 6} Q56 ${dims.cy + 14} 50 ${dims.cy + 12} Q44 ${dims.cy + 14} ${50 - dims.rx + 1} ${dims.cy + 6} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.7}
             />
           )}
@@ -679,7 +685,7 @@ export function PlayerCaricature({
             <path
               d={`M${50 - dims.rx - 1} ${dims.cy + 5} Q${50 - dims.rx - 3} ${jawY + 13} 50 ${jawY + 16} Q${50 + dims.rx + 3} ${jawY + 13} ${50 + dims.rx + 1} ${dims.cy + 5} Q56 ${dims.cy + 14} 50 ${dims.cy + 12} Q44 ${dims.cy + 14} ${50 - dims.rx - 1} ${dims.cy + 5} Z`}
               fill={hairCol}
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth={inkW * 0.85}
             />
           )}
@@ -689,7 +695,7 @@ export function PlayerCaricature({
             <path
               d={`M42 ${dims.cy + 12.5} Q50 ${dims.cy + 19.5} 58 ${dims.cy + 12.5} Z`}
               fill="#FFFFFF"
-              stroke="#141413"
+              stroke="#1C1917"
               strokeWidth="1.6"
               strokeLinejoin="round"
             />
@@ -699,14 +705,14 @@ export function PlayerCaricature({
               <path
                 d={`M43 ${dims.cy + 12.5} Q50 ${dims.cy + 16} 57 ${dims.cy + 12.5}`}
                 fill="none"
-                stroke="#141413"
+                stroke="#1C1917"
                 strokeWidth="2"
                 strokeLinecap="round"
               />
               <path
                 d={`M50 ${dims.cy + 13.5} L55 ${dims.cy + 18.5} A3.2 3.2 0 0 1 49.5 ${dims.cy + 20} Z`}
                 fill="#E11D48"
-                stroke="#141413"
+                stroke="#1C1917"
                 strokeWidth="1.4"
               />
             </g>
@@ -716,7 +722,7 @@ export function PlayerCaricature({
               <path
                 d={`M43 ${dims.cy + 13} Q50 ${dims.cy + 16.5} 57 ${dims.cy + 13}`}
                 fill="none"
-                stroke="#141413"
+                stroke="#1C1917"
                 strokeWidth="1.8"
                 strokeLinecap="round"
               />
@@ -727,7 +733,7 @@ export function PlayerCaricature({
                 height="4.2"
                 rx="1.8"
                 fill="#FFFFFF"
-                stroke="#141413"
+                stroke="#1C1917"
                 strokeWidth="1.4"
                 transform={`rotate(12 54 ${dims.cy + 14})`}
               />
@@ -746,7 +752,7 @@ export function PlayerCaricature({
             <path
               d={`M44 ${dims.cy + 14} Q51 ${dims.cy + 15.5} 57 ${dims.cy + 11.8}`}
               fill="none"
-              stroke={spec.beard === 'full-beard' || spec.beard === 'mega-beard' || spec.beard === 'goatee' ? '#FFFFFF' : '#141413'}
+              stroke={spec.beard === 'full-beard' || spec.beard === 'mega-beard' || spec.beard === 'goatee' ? '#FFFFFF' : '#1C1917'}
               strokeWidth="1.9"
               strokeLinecap="round"
             />
@@ -757,11 +763,14 @@ export function PlayerCaricature({
               y1={dims.cy + 13.5}
               x2="56"
               y2={dims.cy + 13.5}
-              stroke={spec.beard === 'full-beard' || spec.beard === 'mega-beard' || spec.beard === 'goatee' ? '#FFFFFF' : '#141413'}
+              stroke={spec.beard === 'full-beard' || spec.beard === 'mega-beard' || spec.beard === 'goatee' ? '#FFFFFF' : '#1C1917'}
               strokeWidth="1.9"
               strokeLinecap="round"
             />
           )}
+
+          {/* Curved gouache bust fade at bottom matching Set 2 portraits */}
+          <path d="M0 95 Q50 103 100 95 L100 102 L0 102 Z" fill="#F4F2EC" />
         </g>
       </svg>
     </div>

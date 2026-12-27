@@ -282,7 +282,7 @@ export function HomeScreen({
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display text-xl font-bold uppercase text-[#141413]">
-                    Deep Cut 7
+                    Shotclock
                   </span>
                   {deepCutMeta.streak > 0 && (
                     <span className="font-mono-num text-[11px] font-medium text-[#57534E]">

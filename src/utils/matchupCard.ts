@@ -214,7 +214,7 @@ export function downloadDeepCutCard(opts: {
   ctx.font = 'bold 20px "IBM Plex Mono", monospace';
   ctx.textAlign = 'left';
   ctx.fillText(
-    opts.mode === 'daily' ? `HOOPDUEL // DEEP CUT 7 #${opts.challengeNum}` : 'HOOPDUEL // DEEP CUT 7 (ENDLESS)',
+    opts.mode === 'daily' ? `HOOPDUEL // SHOTCLOCK #${opts.challengeNum}` : 'HOOPDUEL // SHOTCLOCK (ENDLESS)',
     44,
     52
   );
@@ -258,7 +258,7 @@ export function downloadDeepCutCard(opts: {
   ctx.fillText('PLAY AT HOOPDUEL', 480, H - 36);
 
   const link = document.createElement('a');
-  link.download = `hoopduel-deepcut-${opts.mode === 'daily' ? opts.challengeNum : 'endless'}.png`;
+  link.download = `hoopduel-shotclock-${opts.mode === 'daily' ? opts.challengeNum : 'endless'}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }

@@ -405,7 +405,7 @@ export function DeepCutGame({
       mult: Math.max(1, Math.round(totalMultiplier)),
       sq,
     };
-    return buildChallengeUrl('/deep-cut', payload);
+    return buildChallengeUrl('/shotclock', payload);
   };
 
   const copyShare = () => {
@@ -464,7 +464,7 @@ export function DeepCutGame({
               )}
             </div>
             <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
-              Deep Cut 7
+              Shotclock
             </h1>
             <p className="text-xs text-[#52525B]">
               7 prompts. No autocomplete. Minor typos autocorrect across {ALL_NBA_DIRECTORY.length.toLocaleString('en-US')} players.

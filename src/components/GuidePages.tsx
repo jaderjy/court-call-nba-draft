@@ -77,7 +77,7 @@ export function HowToPlayPage({
                 desc: 'Snake draft order where each pick spins a franchise wheel. Includes one wildcard re-spin.',
               },
               {
-                name: 'Deep Cut Duel',
+                name: 'Shotclock Duel',
                 desc: 'Head-to-head race on 7 open-recall prompts. Lesser-known correct answers score more points.',
               },
             ].map((m) => (
@@ -123,7 +123,7 @@ export function HowToPlayPage({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
               <h3 className="font-display text-xl font-bold uppercase text-[#141413]">
-                Deep Cut 7
+                Shotclock
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
                 7 daily prompts across more than 5,200 players with no autocomplete dropdown. Minor typos are forgiven; misses explain why the player fell short. Scoring tiers: Star (12–37), Solid (38–61), Deep Cut (62–85), Mythic (86–100).
@@ -162,7 +162,7 @@ export function HowToPlayPage({
             onClick={onOpenDeepCut}
             className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
-            Deep Cut 7
+            Shotclock
           </button>
           <button
             type="button"

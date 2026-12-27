@@ -796,7 +796,7 @@ export function formatRarityOdds(totalMultiplier) {
 export function getDeepCutRank(totalPoints, hits) {
   if (hits === 0) return { label: 'Airball', tone: 'red' };
   if (totalPoints >= 600) return { label: '1-in-a-Million Historian', tone: 'violet' };
-  if (totalPoints >= 480) return { label: 'Deep Cut Demon', tone: 'emerald' };
+  if (totalPoints >= 480) return { label: 'Shotclock Demon', tone: 'emerald' };
   if (totalPoints >= 340) return { label: 'Ball Knower', tone: 'sky' };
   if (totalPoints >= 180) return { label: 'League Pass Watcher', tone: 'amber' };
   return { label: 'Casual Fan', tone: 'slate' };
@@ -814,8 +814,8 @@ export function buildDeepCutShareText({ mode, challengeNum, results, totalPoints
     .join('');
   const hits = results.filter((r) => r.valid).length;
   const header = mode === 'daily'
-    ? `HOOPDUEL DEEP CUT 7 #${challengeNum}`
-    : `HOOPDUEL DEEP CUT 7 (ENDLESS)`;
+    ? `HOOPDUEL SHOTCLOCK #${challengeNum}`
+    : `HOOPDUEL SHOTCLOCK (ENDLESS)`;
   return [
     header,
     `${squares} (${hits}/7)`,

@@ -227,11 +227,186 @@ app.post('/api/match/:id/vote', async (req, res) => {
   }
 });
 
-// Serve production Vite build when available
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildOgPosterSvg({ badge = 'HOOPDUEL', title = 'Basketball Drafts & Daily Trivia', subtitle = 'Live auctions, Deep Cut 7, and $15 Endless Dynasty.', footerLeft = '5,200+ PLAYERS', footerRight = 'PLAY FREE IN BROWSER' } = {}) {
+  const b = escapeHtml(String(badge).slice(0, 32));
+  const t = escapeHtml(String(title).slice(0, 44));
+  const sub = escapeHtml(String(subtitle).slice(0, 82));
+  const fl = escapeHtml(String(footerLeft).slice(0, 28));
+  const fr = escapeHtml(String(footerRight).slice(0, 28));
+  const titleFontSize = title.length > 30 ? 52 : title.length > 22 ? 60 : 70;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#F2EDE2"/>
+  <rect x="44" y="44" width="1112" height="542" fill="#0E0E0E"/>
+  <rect x="32" y="32" width="1112" height="542" fill="#FAF7F0" stroke="#0E0E0E" stroke-width="8"/>
+  <rect x="32" y="32" width="1112" height="106" fill="#0E0E0E"/>
+  <rect x="68" y="54" width="60" height="60" fill="#FF4D00" stroke="#FACC15" stroke-width="4"/>
+  <circle cx="98" cy="84" r="20" fill="none" stroke="#0E0E0E" stroke-width="4"/>
+  <path d="M78 84h40M98 64v40" stroke="#0E0E0E" stroke-width="3.5"/>
+  <text x="148" y="101" font-family="Arial Black, Impact, sans-serif" font-size="48" font-weight="900" fill="#F2EDE2">HOOP<tspan fill="#FF4D00">DUEL</tspan></text>
+  <rect x="860" y="60" width="248" height="48" fill="#FACC15"/>
+  <text x="984" y="93" text-anchor="middle" font-family="Courier New, monospace" font-size="22" font-weight="700" fill="#0E0E0E">${b}</text>
+  <text x="72" y="295" font-family="Arial Black, Impact, sans-serif" font-size="${titleFontSize}" font-weight="900" fill="#0E0E0E">${t}</text>
+  <text x="72" y="366" font-family="Arial, sans-serif" font-size="30" font-weight="600" fill="#3F3F46">${sub}</text>
+  <rect x="72" y="454" width="1032" height="4" fill="#0E0E0E"/>
+  <text x="72" y="514" font-family="Courier New, monospace" font-size="24" font-weight="700" fill="#FF4D00">${fl}</text>
+  <text x="1104" y="514" text-anchor="end" font-family="Courier New, monospace" font-size="24" font-weight="700" fill="#0E0E0E">${fr}</text>
+</svg>`;
+}
+
+app.get('/api/og.svg', (req, res) => {
+  const view = String(req.query.view || '').toLowerCase();
+  const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  let opts = {};
+  if (roomCode) {
+    opts = {
+      badge: `ROOM ${roomCode}`,
+      title: `JOIN DRAFT ROOM ${roomCode}`,
+      subtitle: 'Live NBA auction draft & simulated playoff series — tap to enter.',
+      footerLeft: 'ONLINE MULTIPLAYER',
+      footerRight: 'HOOPDUEL',
+    };
+  } else if (view === 'deep-cut') {
+    opts = {
+      badge: 'DAILY TRIVIA',
+      title: 'DEEP CUT 7',
+      subtitle: '7 open-recall prompts across 5,200+ NBA players. No autocomplete.',
+      footerLeft: 'RARITY MULTIPLIER',
+      footerRight: 'DAILY + ENDLESS',
+    };
+  } else if (view === 'daily') {
+    opts = {
+      badge: 'DAILY CHALLENGE',
+      title: '$15 ENDLESS DYNASTY',
+      subtitle: 'Build a PG-C lineup under $15 and defend your title round by round.',
+      footerLeft: '+$1 PER RING',
+      footerRight: 'DAILY + RANDOM',
+    };
+  }
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.send(buildOgPosterSvg(opts));
+});
+
+app.get('/api/og/match/:id.svg', async (req, res) => {
+  const id = String(req.params.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+  let opts = {
+    badge: 'MATCH RECAP',
+    title: 'HOOPDUEL MATCH RECAP',
+    subtitle: 'See full squads, box scores, and vote who drafted better.',
+    footerLeft: id ? `ID: ${id}` : 'BOX SCORE',
+    footerRight: 'VOTE NOW',
+  };
+  try {
+    const recap = id ? await leaderboardStore.getMatchRecap(id) : null;
+    const p = recap?.payload;
+    if (p?.series) {
+      const a = p.series.teamA?.name || 'Team A';
+      const b = p.series.teamB?.name || 'Team B';
+      const score = p.series.seriesScore || '';
+      opts = {
+        badge: p.series.formatLabel || 'FINALS RECAP',
+        title: `${a} vs ${b} ${score}`.trim(),
+        subtitle: `Champion: ${p.championName || p.series.winnerName || a} — vote who drafted the better team!`,
+        footerLeft: `MATCH ${id}`,
+        footerRight: 'HOOPDUEL RECAP',
+      };
+    }
+  } catch {}
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.send(buildOgPosterSvg(opts));
+});
+
+function injectMetaTags(html, { title, description, imageUrl, pageUrl }) {
+  const safeTitle = escapeHtml(title);
+  const safeDesc = escapeHtml(description);
+  const safeImg = escapeHtml(imageUrl);
+  const safeUrl = escapeHtml(pageUrl);
+  let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
+  out = out.replace(/<meta\s+name="description"[\s\S]*?\/>/i, `<meta name="description" content="${safeDesc}" />`);
+  out = out.replace(/<meta\s+property="og:title"[\s\S]*?\/>/i, `<meta property="og:title" content="${safeTitle}" />`);
+  out = out.replace(/<meta\s+property="og:description"[\s\S]*?\/>/i, `<meta property="og:description" content="${safeDesc}" />`);
+  out = out.replace(/<meta\s+name="twitter:title"[\s\S]*?\/>/i, `<meta name="twitter:title" content="${safeTitle}" />`);
+  out = out.replace(/<meta\s+name="twitter:description"[\s\S]*?\/>/i, `<meta name="twitter:description" content="${safeDesc}" />`);
+  const extra = [
+    `<meta property="og:image" content="${safeImg}" />`,
+    `<meta property="og:url" content="${safeUrl}" />`,
+    `<meta name="twitter:image" content="${safeImg}" />`,
+  ].join('\n    ');
+  return out.replace('</head>', `    ${extra}\n  </head>`);
+}
+
+// Serve production Vite build when available (with dynamic server-side Open Graph tags)
 if (fs.existsSync(DIST)) {
-  app.use(express.static(DIST));
-  app.get('/{*splat}', (_req, res) => {
-    res.sendFile(path.join(DIST, 'index.html'));
+  const indexHtmlPath = path.join(DIST, 'index.html');
+  const cachedIndexHtml = fs.existsSync(indexHtmlPath) ? fs.readFileSync(indexHtmlPath, 'utf8') : '';
+  app.use(express.static(DIST, { index: false }));
+  app.get('/{*splat}', async (req, res) => {
+    try {
+      const origin = `${req.protocol}://${req.get('host')}`;
+      const pathname = req.path || '/';
+      const pageUrl = `${origin}${req.originalUrl || pathname}`;
+      let meta = {
+        title: 'HoopDuel — Basketball Drafts & Daily Trivia',
+        description: 'Live basketball auction drafts, Deep Cut 7 trivia, and $15 Endless Dynasty. Play solo or with friends in your browser.',
+        imageUrl: `${origin}/api/og.svg`,
+        pageUrl,
+      };
+      const matchHit = pathname.match(/^\/match\/([A-Za-z0-9]+)$/);
+      const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      if (matchHit) {
+        const id = matchHit[1].toUpperCase();
+        const recap = await leaderboardStore.getMatchRecap(id);
+        const p = recap?.payload;
+        if (p?.series) {
+          const a = p.series.teamA?.name || 'Team A';
+          const b = p.series.teamB?.name || 'Team B';
+          const score = p.series.seriesScore ? ` (${p.series.seriesScore})` : '';
+          meta = {
+            title: `${a} vs ${b}${score} — HoopDuel Match Recap`,
+            description: `Champion: ${p.championName || p.series.winnerName || a} • ${p.formatLabel || 'Finals'} • Vote who drafted the better squad!`,
+            imageUrl: `${origin}/api/og/match/${id}.svg`,
+            pageUrl,
+          };
+        }
+      } else if (pathname === '/deep-cut') {
+        meta = {
+          title: 'Deep Cut 7 — Daily NBA Trivia | HoopDuel',
+          description: '7 open-recall prompts across 5,200+ NBA players. No autocomplete.',
+          imageUrl: `${origin}/api/og.svg?view=deep-cut`,
+          pageUrl,
+        };
+      } else if (pathname === '/daily') {
+        meta = {
+          title: '$15 Endless Dynasty — Daily NBA Cap Builder | HoopDuel',
+          description: 'Build a PG–C squad under $15 and defend your title round by round.',
+          imageUrl: `${origin}/api/og.svg?view=daily`,
+          pageUrl,
+        };
+      } else if (roomCode) {
+        meta = {
+          title: `Join HoopDuel Draft Room ${roomCode}`,
+          description: 'Live NBA auction draft & simulated playoff series — jump in now.',
+          imageUrl: `${origin}/api/og.svg?room=${encodeURIComponent(roomCode)}`,
+          pageUrl,
+        };
+      }
+      if (!cachedIndexHtml) return res.sendFile(indexHtmlPath);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(injectMetaTags(cachedIndexHtml, meta));
+    } catch {
+      res.sendFile(indexHtmlPath);
+    }
   });
 } else {
   app.get('/', (_req, res) => {

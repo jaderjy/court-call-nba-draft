@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import {
+  ChevronDown,
   Flame,
   Gavel,
   Hand,
@@ -39,6 +40,7 @@ interface AuctionStageProps {
   onSpinWheel: (managerId?: string) => void;
   onPickSnake: (playerId: string, slotIndex?: number | null) => void;
   onWildcard: () => void;
+  onSwapSlots?: (managerId: string, idxA: number, idxB: number) => void;
 }
 
 export function AuctionStage({
@@ -60,6 +62,7 @@ export function AuctionStage({
   onSpinWheel,
   onPickSnake,
   onWildcard,
+  onSwapSlots,
 }: AuctionStageProps) {
   const [bidIntentTab, setBidIntentTab] = useState<'take' | 'force'>('take');
   const [bidAmount, setBidAmount] = useState<number>(1);
@@ -75,6 +78,8 @@ export function AuctionStage({
   const [wheelLabel, setWheelLabel] = useState('SPIN');
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
   const [localSlotByMgr, setLocalSlotByMgr] = useState<Record<string, number | null>>({});
+  const [mobileSquadOpen, setMobileSquadOpen] = useState(false);
+  const [mobileSwapIdx, setMobileSwapIdx] = useState<number | null>(null);
 
   const auction = room.auction;
   const snake = room.snake;
@@ -93,6 +98,7 @@ export function AuctionStage({
     setShowAcceptOverride(false);
     setBidAmount(1);
     setSelectedSlotIdx(null);
+    setMobileSwapIdx(null);
     setLocalSlotByMgr({});
   }, [auction?.roundNumber, snake?.pickIndex, room.code]);
 
@@ -1126,39 +1132,117 @@ export function AuctionStage({
 
           return (
             <div className="mt-3 overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FAF7F0]">
-              {/* Mobile-only compact My Squad peek so drafters don't have to scroll 900px down */}
+              {/* Mobile-only expandable My Squad drawer (tap to expand + swap slots in place) */}
               {deskMgr && (
                 <div className="border-b-2 border-[#0E0E0E] bg-[#FFFFFF] px-3 py-2 lg:hidden">
-                  <div className="mb-1.5 flex items-center justify-between font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSquadOpen((v) => !v);
+                      setMobileSwapIdx(null);
+                    }}
+                    className="flex min-h-[32px] w-full items-center justify-between gap-2 text-left font-mono-num text-[10px] font-bold uppercase text-[#0E0E0E]"
+                  >
                     <span className="truncate">
                       {room.playStyle === 'local' ? `${deskMgr.name} Squad` : 'My Squad'} (
                       {deskMgr.roster.length - deskMgr.openSlots}/{deskMgr.roster.length})
                     </span>
-                    <span className="shrink-0 text-[#15803D]">${deskMgr.budget} cash</span>
-                  </div>
-                  <div className="flex gap-1 overflow-x-auto pb-0.5">
-                    {deskMgr.roster.map((slot) => {
-                      const filled = Boolean(slot.pick);
-                      const lastName = slot.pick?.player?.isHidden
-                        ? '???'
-                        : slot.pick?.player?.name?.split(' ').slice(-1)[0] || '';
-                      return (
-                        <div
-                          key={slot.slotIndex}
-                          className={`shrink-0 border px-1.5 py-0.5 text-center font-mono-num text-[9px] font-bold uppercase ${
-                            filled
-                              ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
-                              : 'border-dashed border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
-                          }`}
-                        >
-                          <div>{slot.slotType}</div>
-                          <div className="max-w-[54px] truncate font-sans text-[9px] font-semibold normal-case text-[#0E0E0E]">
-                            {filled ? lastName : 'Open'}
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="text-[#15803D]">${deskMgr.budget} cash</span>
+                      <span className="inline-flex items-center gap-0.5 border border-[#0E0E0E] bg-[#FAF7F0] px-1.5 py-0.5 text-[9px] text-[#0E0E0E]">
+                        {mobileSquadOpen ? 'Hide' : 'Swap'}
+                        <ChevronDown className={`h-3 w-3 transition-transform ${mobileSquadOpen ? 'rotate-180' : ''}`} />
+                      </span>
+                    </span>
+                  </button>
+
+                  {!mobileSquadOpen ? (
+                    <div className="mt-1.5 flex gap-1 overflow-x-auto pb-0.5">
+                      {deskMgr.roster.map((slot) => {
+                        const filled = Boolean(slot.pick);
+                        const lastName = slot.pick?.player?.isHidden
+                          ? '???'
+                          : slot.pick?.player?.name?.split(' ').slice(-1)[0] || '';
+                        return (
+                          <div
+                            key={slot.slotIndex}
+                            className={`shrink-0 border px-1.5 py-0.5 text-center font-mono-num text-[9px] font-bold uppercase ${
+                              filled
+                                ? 'border-[#0E0E0E] bg-[#DCFCE7] text-[#15803D]'
+                                : 'border-dashed border-[#0E0E0E] bg-[#FAF7F0] text-[#52525B]'
+                            }`}
+                          >
+                            <div>{slot.slotType}</div>
+                            <div className="max-w-[54px] truncate font-sans text-[9px] font-semibold normal-case text-[#0E0E0E]">
+                              {filled ? lastName : 'Open'}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mt-2 space-y-1">
+                      <div className="text-[10px] font-medium text-[#52525B]">
+                        {mobileSwapIdx !== null
+                          ? 'Tap another slot to move or swap.'
+                          : 'Tap two slots to swap positions right here:'}
+                      </div>
+                      {deskMgr.roster.map((slot) => {
+                        const p = slot.pick?.player;
+                        const isPicked = Boolean(p);
+                        const isSel = mobileSwapIdx === slot.slotIndex;
+                        const canTap = Boolean(onSwapSlots && !deskMgr.isBot);
+                        return (
+                          <button
+                            key={slot.slotIndex}
+                            type="button"
+                            disabled={!canTap}
+                            onClick={() => {
+                              if (!onSwapSlots) return;
+                              if (mobileSwapIdx === null) {
+                                setMobileSwapIdx(slot.slotIndex);
+                              } else if (mobileSwapIdx === slot.slotIndex) {
+                                setMobileSwapIdx(null);
+                              } else {
+                                onSwapSlots(deskMgr.id, mobileSwapIdx, slot.slotIndex);
+                                setMobileSwapIdx(null);
+                              }
+                            }}
+                            className={`flex min-h-[38px] w-full items-center gap-2 border-2 px-2 py-1.5 text-left transition ${
+                              isSel
+                                ? 'border-[#0E0E0E] bg-[#FACC15]'
+                                : mobileSwapIdx !== null
+                                ? 'border-dashed border-[#0E0E0E] bg-[#FFEDD5]'
+                                : isPicked
+                                ? 'border-[#0E0E0E] bg-[#FAF7F0]'
+                                : 'border-dashed border-[#0E0E0E] bg-[#FFFFFF]'
+                            }`}
+                          >
+                            <span className="flex h-6 w-9 shrink-0 items-center justify-center bg-[#E7E0D0] font-display text-[10px] font-bold uppercase text-[#0E0E0E]">
+                              {slot.slotType}
+                            </span>
+                            {p ? (
+                              <>
+                                <span className="min-w-0 flex-1 truncate text-xs font-bold text-[#0E0E0E]">
+                                  {p.isHidden ? 'Mystery Pick' : p.name}
+                                  {!p.isHidden && (
+                                    <span className="ml-1.5 text-[10px] font-medium text-[#52525B]">
+                                      {(p.eligiblePos || [p.primaryPos]).join('/')}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="shrink-0 font-mono-num text-[10px] font-bold text-[#15803D]">
+                                  ${slot.pick!.pricePaid}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="flex-1 text-xs text-[#52525B]">Open</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 

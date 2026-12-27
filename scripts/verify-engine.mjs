@@ -1967,6 +1967,19 @@ assert(direct5.every((m) => m >= 24 && m <= 41), '5-man auto minutes must stay i
 rm.clearTimers(s22Room);
 console.log('✓ Suite 22 passed (authentic nicknames + Auto-Set lineup/minutes/both optimizer).');
 
+console.log('=== 23. Position-Aware Archetype Classifications ===');
+const archById = new Map(PLAYERS.map((p) => [p.id, getPlayerArchetype(p).archetype]));
+assert.equal(archById.get('kevin-durant'), '3-Level Scorer', 'KD should be 3-Level Scorer');
+assert.equal(archById.get('michael-jordan'), 'Two-Way Star', 'MJ should be Two-Way Star');
+assert.equal(archById.get('kobe-bryant'), 'Two-Way Star', 'Kobe should be Two-Way Star');
+assert.equal(archById.get('lebron-james'), 'Point Forward', 'LeBron should be Point Forward');
+assert.equal(archById.get('larry-bird'), 'Point Forward', 'Bird should be Point Forward');
+assert.equal(archById.get('james-harden'), 'Combo Guard', 'Harden should be Combo Guard');
+assert.equal(archById.get('stephen-curry'), 'Floor General', 'Curry should be Floor General');
+const nonPgFloorGenerals = PLAYERS.filter((p) => p.primaryPos !== 'PG' && getPlayerArchetype(p).archetype === 'Floor General');
+assert.equal(nonPgFloorGenerals.length, 0, `Expected 0 non-PG Floor Generals, found: ${nonPgFloorGenerals.map((p) => p.name).join(', ')}`);
+console.log('✓ Suite 23 passed (position-aware archetypes, 0 non-PG Floor Generals).');
+
 rm.clearTimers(scRoom);
 rm.clearTimers(taRoom);
 rm.clearTimers(roomObj);

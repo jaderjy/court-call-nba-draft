@@ -33,12 +33,21 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
         ))}
       </div>
 
-      {/* Collapsible Brutalist Reaction Stamp */}
+      {/* Collapsible Brutalist Reaction Stamp (bottom-left so it never covers right-side $price / OVR / MIN) */}
       <div
-        className={`fixed right-2.5 z-40 flex items-center gap-1.5 ${
-          raisedMobile ? 'bottom-16 lg:bottom-2.5' : 'bottom-2.5'
+        className={`fixed left-3 z-40 flex items-center gap-1.5 ${
+          raisedMobile ? 'bottom-16 lg:bottom-3' : 'bottom-3'
         }`}
       >
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="zine-btn flex h-10 w-10 items-center justify-center bg-[#FACC15] text-[#0E0E0E]"
+          title={open ? 'Close reactions' : 'Send reaction'}
+          aria-label={open ? 'Close reactions' : 'Send reaction'}
+        >
+          {open ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}
+        </button>
         {open && (
           <div className="flex items-center gap-1 border-2 border-[#0E0E0E] bg-[#FAF7F0] p-1 shadow-[3px_3px_0_#0E0E0E]">
             {EMOJIS.map((emoji) => (
@@ -57,14 +66,6 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
             ))}
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="zine-btn flex h-10 w-10 items-center justify-center bg-[#FACC15] text-[#0E0E0E]"
-          title={open ? 'Close reactions' : 'Send reaction'}
-        >
-          {open ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}
-        </button>
       </div>
     </>
   );

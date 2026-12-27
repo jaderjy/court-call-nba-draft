@@ -502,7 +502,7 @@ export function ShowdownScreen({
     : currentPlay?.scoreB ?? 0;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-20">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-24">
       {sim && activeGame && (
         <div className="relative overflow-hidden rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 sm:p-6 shadow-[4px_4px_0_#0E0E0E]">
 

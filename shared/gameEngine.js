@@ -102,7 +102,11 @@ export function getPlayerArchetype(player) {
   else if (isStretchBig) archetype = 'Stretch Big';
   else if ((pos === 'C' || pos === 'PF') && off >= 90 && def >= 86 && !isStretchBig) archetype = 'Two-Way Big';
   else if (pos === 'C') archetype = isRimProtector ? 'Rim Protector' : 'Interior Big';
-  else if ((isPrimaryCreator && isSpacer) || (isPlaymaker && (pos === 'PG' || apg >= 7))) archetype = 'Floor General';
+  else if (pos === 'PG' && (isPlaymaker || isPrimaryCreator)) archetype = 'Floor General';
+  else if ((pos === 'SF' || pos === 'PF') && (ply >= 88 || apg >= 6.2)) archetype = 'Point Forward';
+  else if (pos === 'SG' && (apg >= 6.5 || ply >= 90)) archetype = 'Combo Guard';
+  else if ((pos === 'SG' || pos === 'SF') && off >= 92 && def >= 86) archetype = 'Two-Way Star';
+  else if ((pos === 'SG' || pos === 'SF') && off >= 90 && isSpacer) archetype = '3-Level Scorer';
   else if (isWingStopper && isSpacer) archetype = '3&D Wing';
   else if (isWingStopper && !isSpacer) archetype = 'Lockdown Defender';
   else if (isSlasher && off >= 86) archetype = 'Athletic Slasher';

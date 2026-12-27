@@ -682,6 +682,9 @@ export default function App() {
                   callAction('snake:pickPlayer', { playerId, slotIndex })
                 }
                 onWildcard={() => callAction('snake:wildcard')}
+                onSwapSlots={(managerId, idxA, idxB) =>
+                  callAction('roster:swap', { managerId, idxA, idxB })
+                }
               />
 
               {/* Compact Collapsible Draft Log */}

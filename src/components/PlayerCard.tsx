@@ -22,6 +22,15 @@ function isLightHex(hex: string) {
   return (r * 299 + g * 587 + b * 114) / 1000 >= 155;
 }
 
+// NBA.com returns a blank grey silhouette PNG (HTTP 200, 12,430 bytes) for these 52 legend IDs.
+// Render crisp custom colored SVG jerseys directly instead of waiting for a broken image.
+const SILHOUETTE_NBA_IDS = new Set([
+  2, 84, 96, 109, 121, 177, 246, 296, 317, 467, 469, 714, 717, 892, 896, 897,
+  899, 913, 965, 979, 1451, 1536, 1712, 1740, 1885, 1888, 1890, 1905, 1952,
+  2072, 2198, 2202, 2203, 2243, 2246, 2430, 2478, 2545, 76015, 76210, 76444,
+  76632, 76673, 77193, 77322, 77438, 77626, 101115, 101126, 200750, 201141, 201934,
+]);
+
 export function PlayerAvatar({
   player,
   size = 'md',
@@ -47,7 +56,8 @@ export function PlayerAvatar({
 
   const bg = player.teamColor || '#334155';
   const accent = player.secondaryColor || '#F59E0B';
-  const headshotUrl = player.nbaId
+  const hasRealPhoto = Boolean(player.nbaId && !SILHOUETTE_NBA_IDS.has(Number(player.nbaId)));
+  const headshotUrl = hasRealPhoto
     ? `https://cdn.nba.com/headshots/nba/latest/1040x760/${player.nbaId}.png`
     : null;
 

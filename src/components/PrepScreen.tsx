@@ -239,7 +239,7 @@ export function PrepScreen({
       : 'md:grid-cols-2 xl:grid-cols-3';
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 pb-20">
+    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 pb-24">
       {/* Coaching Header Bar */}
       <div className="rounded-none border-2 border-[#0E0E0E] bg-[#FFFFFF] p-5 shadow-[4px_4px_0_#0E0E0E]">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

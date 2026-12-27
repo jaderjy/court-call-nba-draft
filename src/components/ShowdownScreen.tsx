@@ -910,7 +910,7 @@ export function ShowdownScreen({
                     )}
                   </div>
                   {/* Lead balance bar */}
-                  <div className="flex h-2 w-full overflow-hidden border border-[#141413] bg-[#E8E6DF]">
+                  <div className="flex h-2 w-full overflow-hidden border border-[#D6D3CB] bg-[#E8E6DF]">
                     <div
                       className="h-full bg-[#D9480F] transition-all duration-300"
                       style={{
@@ -954,7 +954,7 @@ export function ShowdownScreen({
                       !(room.playStyle === 'online' && !m.isYou && !room.isHost);
                     if (!canAdjust) return null;
                     return (
-                      <div key={m.id} className="flex flex-wrap items-center gap-1 border border-[#141413] bg-[#FFFFFF] p-2">
+                      <div key={m.id} className="flex flex-wrap items-center gap-1 border border-[#D6D3CB] bg-[#FFFFFF] p-2">
                         <span className="mr-1 font-display text-xs uppercase text-[#141413]">{m.name}:</span>
                         {COACHING_PLANS.map((gp) => (
                           <button
@@ -1009,8 +1009,8 @@ export function ShowdownScreen({
                         : idx === 0
                         ? p.type === 'buzzer' || p.type === 'clutch'
                           ? 'border-[#141413] bg-[#FEF3C7] text-[#141413] animate-slide-up'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#141413] animate-slide-up'
-                        : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] animate-slide-up'
+                        : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
                     }`}
                   >
                     {/* Mobile top meta row: clock left, score right */}
@@ -1084,7 +1084,7 @@ export function ShowdownScreen({
                         {tbl.name} — {stage === 'regular' ? `Matchup ${gameIdx + 1}` : `Game ${activeGame.game}`} Box Score
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
-                        <span className="border border-[#141413] bg-[#FFFFFF] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#52525B] sm:hidden">
+                        <span className="border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#52525B] sm:hidden">
                           Swipe →
                         </span>
                         {!seriesFinished && !gameEndedPause && (
@@ -1205,8 +1205,8 @@ export function ShowdownScreen({
                     isLive
                       ? 'border-[#141413] bg-[#FEE2E2]'
                       : isRevealed
-                      ? 'border-[#141413] bg-[#F4F3EE] hover:border-[#141413]'
-                      : 'border-[#141413] bg-[#F4F3EE] opacity-50'
+                      ? 'border-[#D6D3CB] bg-[#F4F3EE] hover:border-[#141413]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE] opacity-50'
                   }`}
                 >
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
@@ -1307,8 +1307,8 @@ export function ShowdownScreen({
                       liveNow
                         ? 'border-[#141413] bg-[#FEE2E2]'
                         : done
-                        ? 'border-[#141413] bg-[#F4F3EE]'
-                        : 'border-[#141413] bg-[#F4F3EE] opacity-60'
+                        ? 'border-[#D6D3CB] bg-[#F4F3EE]'
+                        : 'border-[#D6D3CB] bg-[#F4F3EE] opacity-60'
                     }`}
                   >
                     <span className={done && gm.winnerId === gm.teamAId ? 'font-bold text-[#D9480F]' : 'text-[#52525B]'}>
@@ -1339,7 +1339,7 @@ export function ShowdownScreen({
                 ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                 : a.tone === 'amber'
                 ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                : 'border-[#141413] bg-[#FFFFFF] text-[#141413]';
+                : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413]';
             return (
               <div key={a.id} className={`rounded-md border p-4 ${tone}`}>
                 <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest opacity-90">
@@ -1407,7 +1407,7 @@ export function ShowdownScreen({
                   {bars.map((b) => (
                     <div key={b.label} className="flex items-center gap-2 text-[11px]">
                       <span className="w-20 font-semibold text-[#52525B]">{b.label}</span>
-                      <div className="h-2.5 flex-1 overflow-hidden rounded-md border border-[#141413] bg-[#E8E6DF]">
+                      <div className="h-2.5 flex-1 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#E8E6DF]">
                         <div className={`h-full rounded-md ${b.color}`} style={{ width: `${Math.min(100, b.val)}%` }} />
                       </div>
                       <span className="w-7 text-right font-mono-num font-bold text-[#141413]">{b.val}</span>
@@ -1426,7 +1426,7 @@ export function ShowdownScreen({
                             ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
                             : met.synergy.bonus < 0
                             ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                            : 'border-[#141413] bg-[#E8E6DF] text-[#27272A]'
+                            : 'border-[#D6D3CB] bg-[#E8E6DF] text-[#27272A]'
                         }`}
                       >
                         {met.synergy.bonus > 0 ? `+${met.synergy.bonus.toFixed(1)}` : met.synergy.bonus.toFixed(1)}
@@ -1494,7 +1494,7 @@ export function ShowdownScreen({
                 className={`relative overflow-hidden rounded-md border p-4 text-left transition ${
                   voted
                     ? 'border-[#141413] bg-[#DCFCE7]'
-                    : 'border-[#141413] bg-[#F4F3EE] hover:border-[#141413]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE] hover:border-[#141413]'
                 }`}
               >
                 <div

@@ -182,7 +182,7 @@ export function AuctionStage({
           className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
             effective === null
               ? 'border-[#141413] bg-[#D9480F] text-white'
-              : 'border-[#141413] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
+              : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
           }`}
         >
           Auto
@@ -202,7 +202,7 @@ export function AuctionStage({
                   ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D] hover:border-[#141413]'
                   : fit === 'oop'
                   ? 'border-[#141413] bg-[#FEF3C7] text-[#141413] hover:border-[#141413]'
-                  : 'border-[#141413] bg-[#FFFFFF] text-[#27272A] hover:border-[#141413]'
+                  : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#27272A] hover:border-[#141413]'
               }`}
               title={
                 fit === 'natural'
@@ -374,7 +374,7 @@ export function AuctionStage({
                 className={`rounded-md border px-3 py-1.5 text-xs font-extrabold uppercase ${
                   activeMgr?.id === m.id
                     ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                    : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
+                    : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B]'
                 }`}
               >
                 {m.name} {m.hasLockedCap ? '✓' : ''}
@@ -418,10 +418,10 @@ export function AuctionStage({
                       onClick={() => togglePick(p.id, tier.cost)}
                       className={`relative flex flex-col items-center rounded-md border p-2 text-center transition ${
                         claim
-                          ? 'border-[#141413] bg-[#E8E6DF] opacity-60'
+                          ? 'border-[#D6D3CB] bg-[#E8E6DF] opacity-60'
                           : picked
                           ? 'border-[#141413] bg-[#FEF3C7] ring-1 ring-lime-400'
-                          : 'border-[#141413] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#FEF3C7]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#FEF3C7]'
                       } disabled:opacity-40`}
                     >
                       {claim && (
@@ -537,11 +537,11 @@ export function AuctionStage({
                   : 'radial-gradient(circle, #1E293B, #090D16 90%)',
             }}
           >
-            <span className="font-display text-4xl font-bold tracking-wider text-[#141413]">
+            <span className="font-display text-4xl font-bold tracking-wider text-white">
               {snake.status === 'awaiting-spin' ? 'NBA' : wheelLabel}
             </span>
             {snake.currentTeam && !snake.spinning && (
-              <span className="text-[11px] font-bold uppercase tracking-widest text-[#141413]">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-white/85">
                 {snake.currentTeam.name}
               </span>
             )}
@@ -551,7 +551,7 @@ export function AuctionStage({
             <button
               disabled={!canAct}
               onClick={() => onSpinWheel(activeMgr?.id)}
-              className="mt-5 flex items-center gap-2 rounded-md from-amber-400 to-rose-500 px-8 py-3.5 font-display text-xl font-bold uppercase tracking-wider text-[#141413] transition hover:scale-105 disabled:opacity-45"
+              className="mt-5 flex items-center gap-2 rounded-md bg-[#D9480F] px-8 py-3.5 font-display text-xl font-bold uppercase tracking-wider text-white transition hover:bg-[#B83B0B] disabled:opacity-45"
             >
               <Shuffle className="h-5 w-5" />
               {canAct ? 'Spin NBA Team Wheel' : `Waiting for ${activeTurn?.managerName}...`}
@@ -857,7 +857,7 @@ export function AuctionStage({
       </div>
 
       {/* Slim Shot Clock Progress Bar */}
-      <div className="mb-3 h-2 w-full overflow-hidden rounded-md border border-[#141413] bg-[#E8E6DF]">
+      <div className="mb-3 h-2 w-full overflow-hidden rounded-md border border-[#D6D3CB] bg-[#E8E6DF]">
         <div
           className={`h-full transition-all duration-700 ease-linear ${
             isWaitingOnline
@@ -982,8 +982,8 @@ export function AuctionStage({
                     onClick={() => onPickTeamPlayer(p.id, selectedSlotIdx)}
                     className={`flex items-center gap-2.5 rounded-md border p-2.5 text-left transition ${
                       canPickNow
-                        ? 'cursor-pointer border-[#141413] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#FDE68A]'
-                        : 'cursor-default border-[#141413] bg-[#FFFFFF]'
+                        ? 'cursor-pointer border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#FDE68A]'
+                        : 'cursor-default border-[#D6D3CB] bg-[#FFFFFF]'
                     }`}
                   >
                     <PlayerAvatar player={p} size="sm" />
@@ -1149,7 +1149,7 @@ export function AuctionStage({
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <span className="text-[#15803D]">${deskMgr.budget} cash</span>
-                      <span className="inline-flex items-center gap-0.5 border border-[#141413] bg-[#F4F3EE] px-1.5 py-0.5 text-[9px] text-[#141413]">
+                      <span className="inline-flex items-center gap-0.5 border border-[#D6D3CB] bg-[#F4F3EE] px-1.5 py-0.5 text-[9px] text-[#141413]">
                         {mobileSquadOpen ? 'Hide' : 'Swap'}
                         <ChevronDown className={`h-3 w-3 transition-transform ${mobileSquadOpen ? 'rotate-180' : ''}`} />
                       </span>
@@ -1169,7 +1169,7 @@ export function AuctionStage({
                             className={`shrink-0 border px-1.5 py-0.5 text-center font-mono-num text-[9px] font-bold uppercase ${
                               filled
                                 ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                                : 'border-dashed border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                                : 'border-dashed border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
                             }`}
                           >
                             <div>{slot.slotType}</div>
@@ -1212,10 +1212,10 @@ export function AuctionStage({
                               isSel
                                 ? 'border-[#141413] bg-[#FEF3C7]'
                                 : mobileSwapIdx !== null
-                                ? 'border-dashed border-[#141413] bg-[#FFEDD5]'
+                                ? 'border-dashed border-[#C8C4BA] bg-[#FFEDD5]'
                                 : isPicked
-                                ? 'border-[#141413] bg-[#F4F3EE]'
-                                : 'border-dashed border-[#141413] bg-[#FFFFFF]'
+                                ? 'border-[#D6D3CB] bg-[#F4F3EE]'
+                                : 'border-dashed border-[#D6D3CB] bg-[#FFFFFF]'
                             }`}
                           >
                             <span className="flex h-6 w-9 shrink-0 items-center justify-center bg-[#E8E6DF] font-display text-[10px] font-bold uppercase text-[#141413]">
@@ -1290,7 +1290,7 @@ export function AuctionStage({
                             className={`rounded-md border px-2 py-0.5 font-mono-num text-[11px] font-semibold ${
                               isAct
                                 ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                                : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                                : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
                             }`}
                           >
                             {m.name} ${m.budget}
@@ -1333,7 +1333,7 @@ export function AuctionStage({
                   )}
 
                   {needsTwoBlocked && (
-                    <div className="rounded-md border border-[#D6D3CB] bg-violet-950/30 px-3 py-1.5 text-center text-xs text-[#141413]">
+                    <div className="rounded-md border border-[#D6D3CB] bg-[#EDE9FE] px-3 py-1.5 text-center text-xs font-medium text-[#5B21B6]">
                       Need 2 open spots for this Package Deal ({deskMgr.openSlots} left).
                     </div>
                   )}
@@ -1500,8 +1500,8 @@ export function AuctionStage({
                                   onClick={c.onClick}
                                   className={`min-h-[40px] rounded-md border px-2.5 py-2 font-mono-num text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-30 ${
                                     c.active
-                                      ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
-                                      : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
+                                      ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
+                                      : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
                                   }`}
                                 >
                                   {c.label}
@@ -1701,7 +1701,7 @@ export function AuctionStage({
                   className={`flex items-center justify-between rounded-md border px-3.5 py-2 ${
                     idx === 0
                       ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                      : 'border-[#141413] bg-[#F4F3EE] text-[#27272A]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#27272A]'
                   }`}
                 >
                   <span className="flex items-center gap-2 font-bold">

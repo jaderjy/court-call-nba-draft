@@ -194,7 +194,7 @@ export function DeepCutDuelStage({
                 className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs ${
                   p.isYou && !isLocal
                     ? 'border-[#141413] bg-[#FFEDD5]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
@@ -246,8 +246,8 @@ export function DeepCutDuelStage({
                       ? toneClass(myHist.rarityTone)
                       : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                     : done
-                    ? 'border-[#141413] bg-[#E8E6DF] text-[#52525B]'
-                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                    ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#52525B]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 {done && myHist ? (myHist.valid ? `+${myHist.points}` : '✕') : `${idx + 1}`}
@@ -305,7 +305,7 @@ export function DeepCutDuelStage({
                         ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D] opacity-70'
                         : activePlayer?.id === p.id
                         ? 'border-[#141413] bg-[#D9480F] text-white'
-                        : 'border-[#141413] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
+                        : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
                     }`}
                   >
                     {p.name}
@@ -467,7 +467,7 @@ export function DeepCutDuelStage({
                   className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-sm ${
                     st.rank === 1
                       ? 'border-[#141413] bg-[#FFEDD5]'
-                      : 'border-[#141413] bg-[#F4F3EE]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE]'
                   }`}
                 >
                   <div className="flex items-center gap-3">

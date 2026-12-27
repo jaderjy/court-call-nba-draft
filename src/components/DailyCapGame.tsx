@@ -36,6 +36,7 @@ import {
   buildChallengeUrl,
   readChallengeFromUrl,
 } from '../utils/challengeLink';
+import { getRecentArchiveDates } from '../utils/dailyArchive';
 
 const POS_COLS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 type PosKey = typeof POS_COLS[number];
@@ -48,6 +49,37 @@ interface SavedDynastyStats {
 }
 
 const STORAGE_KEY = 'hd_dynasty_v1';
+const RUNS_STORAGE_KEY = 'hd_dynasty_runs_v1';
+
+interface SavedDynastyRun {
+  roundResults: any[];
+  squadByPos: Record<PosKey, any | null>;
+  budgetTotal: number;
+  userChemBonus: number;
+  rings: number;
+  completedAt: number;
+}
+
+function loadDynastyRuns(): Record<string, SavedDynastyRun> {
+  try {
+    const raw = localStorage.getItem(RUNS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDynastyRun(dateKey: string, run: SavedDynastyRun) {
+  try {
+    const map = loadDynastyRuns();
+    map[dateKey] = run;
+    const keys = Object.keys(map).sort();
+    if (keys.length > 35) {
+      for (const k of keys.slice(0, keys.length - 35)) delete map[k];
+    }
+    localStorage.setItem(RUNS_STORAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
 
 function loadStats(): SavedDynastyStats {
   try {
@@ -78,30 +110,45 @@ type Stage = 'build' | 'matchup' | 'simming' | 'upgrade' | 'summary';
 export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const challenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
-  const effectiveDateKey =
+  const initialDateKey =
     challenge?.d && /^\d{4}-\d{2}-\d{2}$/.test(challenge.d) ? challenge.d : todayKey;
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(initialDateKey);
+  const effectiveDateKey = selectedDateKey;
   const challengeNum = useMemo(() => getDailyChallengeNumber(effectiveDateKey), [effectiveDateKey]);
+  const archiveDates = useMemo(() => getRecentArchiveDates(todayKey, 30), [todayKey]);
+
+  const initialSavedRun = useMemo(
+    () => (challenge ? null : loadDynastyRuns()[initialDateKey] || null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   const [mode, setMode] = useState<'daily' | 'random'>('daily');
   const [seedNonce, setSeedNonce] = useState(0);
   const [hideOvr, setHideOvr] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [savedRuns, setSavedRuns] = useState<Record<string, SavedDynastyRun>>(() => loadDynastyRuns());
 
-  const [stage, setStage] = useState<Stage>('build');
-  const [budgetTotal, setBudgetTotal] = useState(15);
-  const [userChemBonus, setUserChemBonus] = useState(0);
-  const [squadByPos, setSquadByPos] = useState<Record<PosKey, any | null>>({
-    PG: null,
-    SG: null,
-    SF: null,
-    PF: null,
-    C: null,
-  });
+  const [stage, setStage] = useState<Stage>(() => (initialSavedRun ? 'summary' : 'build'));
+  const [budgetTotal, setBudgetTotal] = useState(() => initialSavedRun?.budgetTotal ?? 15);
+  const [userChemBonus, setUserChemBonus] = useState(() => initialSavedRun?.userChemBonus ?? 0);
+  const [squadByPos, setSquadByPos] = useState<Record<PosKey, any | null>>(
+    () =>
+      initialSavedRun?.squadByPos || {
+        PG: null,
+        SG: null,
+        SF: null,
+        PF: null,
+        C: null,
+      }
+  );
 
-  const [roundIdx, setRoundIdx] = useState(0);
+  const [roundIdx, setRoundIdx] = useState(() =>
+    initialSavedRun ? Math.max(0, initialSavedRun.roundResults.length - 1) : 0
+  );
   const [activeSeries, setActiveSeries] = useState<any | null>(null);
   const [revealedGames, setRevealedGames] = useState(0);
-  const [roundResults, setRoundResults] = useState<any[]>([]);
+  const [roundResults, setRoundResults] = useState<any[]>(() => initialSavedRun?.roundResults || []);
   const [copied, setCopied] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [stats, setStats] = useState<SavedDynastyStats>(() => loadStats());
@@ -210,34 +257,62 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     } else {
       const finalRings = nextResults.filter((r) => r.won).length;
       if (mode === 'daily') {
-        const prev = loadStats();
-        const alreadyToday = prev.lastPlayedDate === todayKey;
-        const updated: SavedDynastyStats = {
-          streak: alreadyToday ? prev.streak : prev.streak + 1,
-          lastPlayedDate: todayKey,
-          bestRings: Math.max(prev.bestRings || 0, finalRings),
-          totalRings: (prev.totalRings || 0) + finalRings,
+        const record: SavedDynastyRun = {
+          roundResults: nextResults,
+          squadByPos,
+          budgetTotal,
+          userChemBonus,
+          rings: finalRings,
+          completedAt: Date.now(),
         };
-        saveStats(updated);
-        setStats(updated);
+        saveDynastyRun(effectiveDateKey, record);
+        setSavedRuns((prev) => ({ ...prev, [effectiveDateKey]: record }));
+        if (effectiveDateKey === todayKey) {
+          const prev = loadStats();
+          const alreadyToday = prev.lastPlayedDate === todayKey;
+          const updated: SavedDynastyStats = {
+            streak: alreadyToday ? prev.streak : prev.streak + 1,
+            lastPlayedDate: todayKey,
+            bestRings: Math.max(prev.bestRings || 0, finalRings),
+            totalRings: (prev.totalRings || 0) + finalRings,
+          };
+          saveStats(updated);
+          setStats(updated);
+        }
       }
       setStage('summary');
     }
   };
 
-  const resetRun = (nextMode: 'daily' | 'random') => {
+  const resetRun = (nextMode: 'daily' | 'random', opts?: { dateKey?: string; forceFresh?: boolean }) => {
+    const targetDate = opts?.dateKey || selectedDateKey;
+    if (nextMode === 'daily') {
+      setSelectedDateKey(targetDate);
+    }
     setMode(nextMode);
     setSeedNonce((n) => n + 1);
+    setActiveSeries(null);
+    setRevealedGames(0);
+    setCopied(false);
+    setCopiedChallenge(false);
+    if (nextMode === 'daily' && !opts?.forceFresh) {
+      const saved = loadDynastyRuns()[targetDate];
+      if (saved?.roundResults?.length) {
+        setBudgetTotal(saved.budgetTotal);
+        setUserChemBonus(saved.userChemBonus);
+        setSquadByPos(saved.squadByPos);
+        setRoundResults(saved.roundResults);
+        setRoundIdx(Math.max(0, saved.roundResults.length - 1));
+        setStage('summary');
+        return;
+      }
+    }
     setStage('build');
     setBudgetTotal(15);
     setUserChemBonus(0);
     setSquadByPos({ PG: null, SG: null, SF: null, PF: null, C: null });
     setRoundIdx(0);
-    setActiveSeries(null);
-    setRevealedGames(0);
     setRoundResults([]);
-    setCopied(false);
-    setCopiedChallenge(false);
   };
 
   const buildCurrentChallengeUrl = () => {
@@ -326,7 +401,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             className={`rounded-md border py-1 text-center font-display text-xs font-bold uppercase ${
               squadByPos[pos]
                 ? 'border-[#141413] bg-[#FFEDD5] text-[#D9480F]'
-                : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
             }`}
           >
             {pos}
@@ -341,7 +416,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             key={tier.cost}
             className="grid grid-cols-2 gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2 sm:grid-cols-[64px_repeat(5,minmax(0,1fr))] sm:items-stretch"
           >
-            <div className="col-span-2 flex items-center justify-between rounded-md border border-[#141413] bg-[#FFFFFF] px-2.5 py-1.5 sm:col-span-1 sm:flex-col sm:justify-center sm:px-1">
+            <div className="col-span-2 flex items-center justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 sm:col-span-1 sm:flex-col sm:justify-center sm:px-1">
               <span className="font-mono-num text-base font-bold text-[#141413]">${tier.cost}</span>
               <span className="text-[9px] font-medium uppercase text-[#52525B] sm:text-center">
                 {tier.label.split(' ')[0]}
@@ -367,7 +442,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   } ${
                     selected
                       ? 'border-[#141413] bg-[#FFEDD5] ring-1 ring-[#D9480F]'
-                      : 'border-[#141413] bg-[#FFFFFF] hover:border-[#141413]'
+                      : 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413]'
                   } disabled:cursor-not-allowed disabled:opacity-30`}
                 >
                   <PlayerAvatar player={p} size="xs" />
@@ -401,7 +476,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <div
                 key={pos}
                 className={`rounded-md border px-1 py-1 text-center sm:px-2 sm:py-1.5 ${
-                  p ? 'border-[#141413] bg-[#FFFFFF]' : 'border-dashed border-[#141413]'
+                  p ? 'border-[#D6D3CB] bg-[#FFFFFF]' : 'border-dashed border-[#C8C4BA]'
                 }`}
               >
                 <div className="text-[8px] font-bold uppercase text-[#52525B] sm:text-[9px]">{pos}</div>
@@ -511,8 +586,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               onClick={() => setShowLeaderboard((v) => !v)}
               className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                 showLeaderboard
-                  ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
-                  : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
+                  ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
+                  : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
               }`}
             >
               <Trophy className="h-3.5 w-3.5" /> Board
@@ -523,8 +598,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               onClick={() => setHideOvr((v) => !v)}
               className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
                 hideOvr
-                  ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
-                  : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
+                  ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
+                  : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
               }`}
             >
               {hideOvr ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -551,6 +626,23 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 <InfinityIcon className="h-3 w-3" /> Random
               </button>
             </div>
+            {mode === 'daily' && archiveDates.length > 1 && (
+              <select
+                aria-label="Daily dynasty archive"
+                value={selectedDateKey}
+                onChange={(e) => resetRun('daily', { dateKey: e.target.value })}
+                className="min-h-[36px] rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2.5 py-1 font-mono-num text-[11px] font-medium text-[#141413] focus:border-[#141413] focus:outline-none"
+              >
+                {archiveDates.map((d) => {
+                  const done = savedRuns[d.dateKey];
+                  return (
+                    <option key={d.dateKey} value={d.dateKey}>
+                      {d.label}{done ? ` • ${done.rings}R` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
           </div>
         </div>
 
@@ -812,7 +904,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     ? 'border-[#141413] bg-[#DCFCE7]'
                     : rings < challenge.r
                     ? 'border-[#141413] bg-[#FEE2E2]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
@@ -907,6 +999,15 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Random board
               </button>
+              {mode === 'daily' && (
+                <button
+                  type="button"
+                  onClick={() => resetRun('daily', { dateKey: effectiveDateKey, forceFresh: true })}
+                  className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-medium text-[#57534E] hover:border-[#141413] hover:text-[#141413]"
+                >
+                  Replay
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onBackHome}

@@ -158,12 +158,12 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                 isSelected
                   ? 'border-[#141413] bg-[#FFEDD5] ring-1 ring-[#D9480F]'
                   : selected?.managerId === m.id && canSwap
-                  ? 'border-dashed border-[#141413] bg-[#FFEDD5] hover:border-[#F97316]'
+                  ? 'border-dashed border-[#C8C4BA] bg-[#FFEDD5] hover:border-[#F97316]'
                   : isForced
                   ? 'border-[#141413] bg-[#FEE2E2] hover:border-[#141413]'
                   : isPicked
-                  ? 'border-[#141413] bg-[#FFFFFF] hover:border-[#141413]'
-                  : 'border-dashed border-[#141413] bg-[#F4F3EE]'
+                  ? 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413]'
+                  : 'border-dashed border-[#D6D3CB] bg-[#F4F3EE]'
               } ${canSwap ? 'cursor-pointer' : 'cursor-default'}`}
             >
               {/* Position Label */}
@@ -283,7 +283,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             }`}
           >
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413] bg-[#F4F3EE] px-3 py-2.5 sm:px-4 sm:py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#F4F3EE] px-3 py-2.5 sm:px-4 sm:py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="truncate font-display text-xl font-bold uppercase text-[#141413]">
@@ -376,7 +376,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                       className={`flex min-h-[34px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition ${
                         minutesOpenFor === m.id
                           ? 'border-[#141413] bg-[#D9480F] text-white'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#27272A] hover:border-[#141413]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#27272A] hover:border-[#141413]'
                       }`}
                       title="Allocate playoff & game minutes"
                     >

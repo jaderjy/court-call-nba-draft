@@ -25,7 +25,7 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
           >
             <span className="text-4xl">{r.emoji}</span>
             {r.senderName && (
-              <span className="mt-0.5 border border-[#141413] bg-[#FEF3C7] px-2 py-0.5 font-mono-num text-[10px] font-bold text-[#141413]">
+              <span className="mt-0.5 rounded border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-mono-num text-[10px] font-medium text-[#141413] shadow-xs">
                 {r.senderName}
               </span>
             )}
@@ -33,7 +33,7 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
         ))}
       </div>
 
-      {/* Collapsible Brutalist Reaction Stamp (bottom-left so it never covers right-side $price / OVR / MIN) */}
+      {/* Quiet hairline reaction toggle */}
       <div
         className={`fixed left-3 z-40 flex items-center gap-1.5 ${
           raisedMobile ? 'bottom-16 lg:bottom-3' : 'bottom-3'
@@ -42,14 +42,14 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="zine-btn flex h-10 w-10 items-center justify-center bg-[#FEF3C7] text-[#141413]"
+          className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D6D3CB] bg-[#FFFFFF] text-[#57534E] shadow-xs transition hover:border-[#141413] hover:text-[#141413]"
           title={open ? 'Close reactions' : 'Send reaction'}
           aria-label={open ? 'Close reactions' : 'Send reaction'}
         >
           {open ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}
         </button>
         {open && (
-          <div className="flex items-center gap-1 border border-[#D6D3CB] bg-[#F4F3EE] p-1">
+          <div className="flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-1 shadow-sm">
             {EMOJIS.map((emoji) => (
               <button
                 key={emoji}
@@ -58,7 +58,7 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
                   onSend(emoji);
                   setOpen(false);
                 }}
-                className="flex h-9 w-9 items-center justify-center border border-transparent text-base transition hover:border-[#141413] hover:bg-[#FEF3C7] active:scale-90"
+                className="flex h-8 w-8 items-center justify-center rounded border border-transparent text-base transition hover:border-[#D6D3CB] hover:bg-[#F4F3EE] active:scale-90"
                 title={`React ${emoji}`}
               >
                 {emoji}

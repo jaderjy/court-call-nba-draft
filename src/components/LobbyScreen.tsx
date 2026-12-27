@@ -1,29 +1,23 @@
 import { useState } from 'react';
 import {
   Bot,
-  Calendar,
   Check,
+  ChevronDown,
   Clock,
   Copy,
   Crown,
-  Disc3,
   EyeOff,
   Flame,
-  Gavel,
   HeartPulse,
-  HelpCircle,
-  Lock,
   Package,
   Play,
   Plus,
   ShieldAlert,
-  Shuffle,
   Swords,
   Trash2,
   Trophy,
   UserPlus,
   Users,
-  Wallet,
   Zap,
   BarChart3,
 } from 'lucide-react';
@@ -53,18 +47,6 @@ interface LobbyScreenProps {
   error: string | null;
 }
 
-const MODE_ICONS: Record<DraftMode, typeof HelpCircle> = {
-  'blind-clue': HelpCircle,
-  'open-auction': Gavel,
-  'team-auction': Disc3,
-  'draft-class-auction': Calendar,
-  'mystery-stats': BarChart3,
-  'sealed-bid': Lock,
-  'salary-cap': Wallet,
-  'random-team-snake': Shuffle,
-  'deep-cut-duel': Swords,
-};
-
 export function LobbyScreen({
   room,
   onUpdateSettings,
@@ -77,6 +59,7 @@ export function LobbyScreen({
 }: LobbyScreenProps) {
   const [newFriend, setNewFriend] = useState('');
   const [copied, setCopied] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [streamerMode] = useStreamerMode();
 
   const s = room.settings;
@@ -180,32 +163,25 @@ export function LobbyScreen({
                 <span className="text-[11px] font-semibold text-[#52525B]">Host controls rules</span>
               )}
             </div>
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {(Object.keys(MODE_META) as DraftMode[]).map((key) => {
                 const meta = MODE_META[key];
-                const Icon = MODE_ICONS[key];
                 const active = s.mode === key;
                 return (
                   <button
                     key={key}
                     disabled={!isHost}
                     onClick={() => onUpdateSettings({ mode: key })}
-                    className={`flex flex-col rounded-md border p-3.5 text-left transition ${
+                    className={`flex flex-col rounded-md border px-3.5 py-3 text-left transition ${
                       active
-                        ? 'border-[#141413] bg-[#FEF3C7] ring-1 ring-amber-400/50'
-                        : 'border-[#141413] bg-[#F4F3EE] hover:border-[#141413]'
+                        ? 'border-[#141413] bg-[#FEF3C7]'
+                        : 'border-[#D6D3CB] bg-[#FAF9F6] hover:border-[#141413]'
                     } ${!isHost ? 'cursor-default opacity-80' : ''}`}
                   >
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <Icon className={`h-4 w-4 ${active ? 'text-[#141413]' : 'text-[#52525B]'}`} />
-                      <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#141413]">
-                        {meta.badge}
-                      </span>
-                    </div>
                     <div className="font-display text-base font-bold uppercase text-[#141413]">
                       {meta.title}
                     </div>
-                    <div className="mt-1 text-[11px] leading-snug text-[#52525B]">
+                    <div className="mt-0.5 text-[11px] leading-snug text-[#57534E]">
                       {meta.inspiration}
                     </div>
                   </button>
@@ -244,7 +220,7 @@ export function LobbyScreen({
                       className={`rounded-md border py-2 font-mono-num text-xs font-bold transition ${
                         s.shotClockSeconds === sec
                           ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
                       }`}
                     >
                       {sec}s
@@ -289,10 +265,10 @@ export function LobbyScreen({
                       onClick={() => onUpdateSettings({ rosterSize: val })}
                       className={`rounded-md border p-2.5 text-left transition ${
                         blocked
-                          ? 'cursor-not-allowed border-[#141413] bg-[#E8E6DF] opacity-35'
+                          ? 'cursor-not-allowed border-[#D6D3CB] bg-[#E8E6DF] opacity-35'
                           : s.rosterSize === val
                           ? 'border-[#141413] bg-[#FEF3C7]'
-                          : 'border-[#141413] bg-[#F4F3EE] hover:border-[#141413]'
+                          : 'border-[#D6D3CB] bg-[#F4F3EE] hover:border-[#141413]'
                       }`}
                     >
                       <div
@@ -324,7 +300,7 @@ export function LobbyScreen({
                       className={`rounded-md border px-3 py-2 text-xs font-bold transition ${
                         s.positionMode === opt.val
                           ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                          : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413]'
+                          : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413]'
                       }`}
                     >
                       {opt.label}
@@ -357,10 +333,10 @@ export function LobbyScreen({
                       onClick={() => onUpdateSettings({ poolPreset: key })}
                       className={`rounded-md border p-2.5 text-left transition ${
                         poolTooSmall
-                          ? 'cursor-not-allowed border-[#141413] bg-[#E8E6DF] text-[#52525B] opacity-40'
+                          ? 'cursor-not-allowed border-[#D6D3CB] bg-[#E8E6DF] text-[#52525B] opacity-40'
                           : active
                           ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                          : 'border-[#141413] bg-[#F4F3EE] text-[#27272A] hover:border-[#141413]'
+                          : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#27272A] hover:border-[#141413]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -391,11 +367,70 @@ export function LobbyScreen({
             </div>
           </section>
 
-          {/* 3. Budget, Force-Dump & Auction Rules */}
+          {/* 3. Budget, Series & House Rules */}
           <section className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
-            <h2 className="mb-4 font-display text-xl font-bold uppercase text-[#141413]">
-              4. Budget &amp; House Rules
-            </h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-bold uppercase text-[#141413]">
+                4. Rules &amp; Setup
+              </h2>
+              {isHost && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-0.5 text-[10px] font-medium uppercase tracking-wider text-[#64625D]">
+                    Presets:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSettings({
+                        mode: 'blind-clue',
+                        rosterSize: 5,
+                        startingBudget: 20,
+                        allowForceDump: true,
+                        pureBallKnowledge: false,
+                        showRatings: true,
+                        showStats: true,
+                        injuriesEnabled: false,
+                      })
+                    }
+                    className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#141413] transition hover:border-[#141413]"
+                  >
+                    Classic Blind 5v5
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSettings({
+                        mode: 'open-auction',
+                        rosterSize: 7,
+                        startingBudget: 24,
+                        minutesAllocationEnabled: true,
+                        allowForceDump: true,
+                        pureBallKnowledge: false,
+                      })
+                    }
+                    className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#141413] transition hover:border-[#141413]"
+                  >
+                    7-Man Bench
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSettings({
+                        mode: 'open-auction',
+                        rosterSize: 5,
+                        startingBudget: 20,
+                        pureBallKnowledge: true,
+                        showRatings: false,
+                        showStats: false,
+                      })
+                    }
+                    className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#141413] transition hover:border-[#141413]"
+                  >
+                    Pure Ball Knowledge
+                  </button>
+                </div>
+              )}
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               {/* Starting Budget */}
@@ -455,7 +490,7 @@ export function LobbyScreen({
                           className={`min-h-[36px] flex-1 rounded-md border py-1.5 font-mono-num text-[11px] font-bold transition ${
                             s.startingBudget === v
                               ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                              : 'border-[#141413] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
+                              : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
                           }`}
                         >
                           ${v}{v === recBudget ? '★' : ''}
@@ -486,7 +521,7 @@ export function LobbyScreen({
                         className={`rounded-md border py-2 font-mono-num text-xs font-bold transition ${
                           s.shotClockSeconds === sec
                             ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                            : 'border-[#141413] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
+                            : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
                         }`}
                       >
                         {sec}s
@@ -496,6 +531,72 @@ export function LobbyScreen({
                 </div>
               )}
 
+              {/* Playoff / Finals Series Format (always visible core setting) */}
+              <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4 sm:col-span-2">
+                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#27272A]">
+                  Matchup Format (Finals)
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {([
+                    { val: 1 as const, label: '1 Game' },
+                    { val: 3 as const, label: 'Best of 3' },
+                    { val: 5 as const, label: 'Best of 5' },
+                    { val: 7 as const, label: 'Best of 7' },
+                  ]).map((opt) => (
+                    <button
+                      key={opt.val}
+                      disabled={!isHost}
+                      onClick={() => onUpdateSettings({ seriesLength: opt.val })}
+                      className={`rounded-md border py-2 text-[11px] font-bold transition ${
+                        s.seriesLength === opt.val
+                          ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Collapsible Advanced Rules */}
+            <div className="mt-4 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FAF9F6]">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="flex min-h-[42px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition hover:bg-[#F4F3EE]"
+              >
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#141413]">
+                    Advanced Rules
+                  </span>
+                  <span className="ml-2 truncate text-[11px] text-[#57534E]">
+                    {[
+                      isAuctionStyle && s.allowForceDump && 'Pay to Force',
+                      s.pureBallKnowledge && 'Pure Ball Knowledge',
+                      s.showRatings !== false ? 'Ratings' : null,
+                      s.showStats !== false ? 'Stats' : null,
+                      s.oopPenaltyEnabled && 'OOP -3',
+                      s.minutesAllocationEnabled !== false && 'Minutes',
+                      s.injuriesEnabled && 'Injuries',
+                      s.powerUpsEnabled && 'Power-Ups',
+                      s.packageDealsEnabled && 'Packages',
+                      s.salaryCapExclusive && 'Exclusive Cap',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Standard'}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[#57534E] transition-transform ${
+                    showAdvanced ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {showAdvanced && (
+                <div className="grid gap-3 border-t border-[#E6E4DC] bg-[#FFFFFF] p-4 sm:grid-cols-2">
               {/* Spend to $0 vs $1 reserve */}
               {s.mode !== 'random-team-snake' && s.mode !== 'salary-cap' && (
                 <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4">
@@ -509,7 +610,7 @@ export function LobbyScreen({
                       className={`rounded-md border p-2.5 text-left transition ${
                         s.budgetRule === 'shorts-zero'
                           ? 'border-[#141413] bg-[#DCFCE7]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       <div className="text-xs font-bold text-[#141413]">Spend to $0</div>
@@ -521,7 +622,7 @@ export function LobbyScreen({
                       className={`rounded-md border p-2.5 text-left transition ${
                         s.budgetRule === 'reserve-one'
                           ? 'border-[#141413] bg-[#FEF3C7]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       <div className="text-xs font-bold text-[#141413]">$1 Reserve</div>
@@ -539,7 +640,7 @@ export function LobbyScreen({
                   className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                     s.salaryCapExclusive
                       ? 'border-[#141413] bg-[#FEF3C7]'
-                      : 'border-[#141413] bg-[#F4F3EE]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE]'
                   }`}
                 >
                   <div>
@@ -567,8 +668,8 @@ export function LobbyScreen({
                   onClick={() => onUpdateSettings({ allowForceDump: !s.allowForceDump })}
                   className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                     s.allowForceDump
-                      ? 'border-[#141413] from-rose-500/20 to-orange-500/10'
-                      : 'border-[#141413] bg-[#F4F3EE]'
+                      ? 'border-[#B91C1C]/40 bg-[#FEF2F2]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE]'
                   }`}
                 >
                   <div>
@@ -600,7 +701,7 @@ export function LobbyScreen({
                   className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                     s.powerUpsEnabled
                       ? 'border-[#141413] bg-[#FEF3C7]'
-                      : 'border-[#141413] bg-[#F4F3EE]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE]'
                   }`}
                 >
                   <div>
@@ -630,7 +731,7 @@ export function LobbyScreen({
                   className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                     s.packageDealsEnabled
                       ? 'border-[#141413] bg-[#FEF3C7]'
-                      : 'border-[#141413] bg-[#F4F3EE]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE]'
                   }`}
                 >
                   <div>
@@ -659,7 +760,7 @@ export function LobbyScreen({
                 className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition sm:col-span-2 ${
                   s.pureBallKnowledge
                     ? 'border-[#141413] bg-[#141413] text-[#F7F6F2]'
-                    : 'border-[#141413] bg-[#F4F3EE] text-[#141413]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#141413]'
                 }`}
               >
                 <div>
@@ -688,7 +789,7 @@ export function LobbyScreen({
                   className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                     s.seasonVariantsEnabled
                       ? 'border-[#141413] bg-[#FEF3C7]'
-                      : 'border-[#141413] bg-[#F4F3EE]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE]'
                   }`}
                 >
                   <div>
@@ -716,7 +817,7 @@ export function LobbyScreen({
                 className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                   s.showRatings !== false
                     ? 'border-[#141413] bg-[#DCFCE7]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div>
@@ -744,7 +845,7 @@ export function LobbyScreen({
                 className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                   s.showStats !== false
                     ? 'border-[#141413] bg-[#FEF3C7]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div>
@@ -772,7 +873,7 @@ export function LobbyScreen({
                 className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                   s.oopPenaltyEnabled
                     ? 'border-[#141413] bg-[#FEF3C7]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div>
@@ -800,7 +901,7 @@ export function LobbyScreen({
                 className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                   s.minutesAllocationEnabled !== false
                     ? 'border-[#141413] bg-[#FEF3C7]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div>
@@ -828,7 +929,7 @@ export function LobbyScreen({
                 className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition ${
                   s.injuriesEnabled
                     ? 'border-[#141413] bg-[#FEE2E2]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div>
@@ -849,67 +950,6 @@ export function LobbyScreen({
                 </span>
               </button>
 
-              {/* Playoff / Finals Series Format */}
-              <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4">
-                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#27272A]">
-                  Matchup Format (Finals)
-                </div>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                  {([
-                    { val: 1 as const, label: '1 Game' },
-                    { val: 3 as const, label: 'Best of 3' },
-                    { val: 5 as const, label: 'Best of 5' },
-                    { val: 7 as const, label: 'Best of 7' },
-                  ]).map((opt) => (
-                    <button
-                      key={opt.val}
-                      disabled={!isHost}
-                      onClick={() => onUpdateSettings({ seriesLength: opt.val })}
-                      className={`rounded-md border py-2 text-[11px] font-bold transition ${
-                        s.seriesLength === opt.val
-                          ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B] hover:border-[#141413]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Blind Reveal Timing */}
-              {isBlindFamily && (
-                <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4">
-                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#27272A]">
-                    Blind Reveal Timing
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      disabled={!isHost}
-                      onClick={() => onUpdateSettings({ blindRevealTiming: 'end' })}
-                      className={`rounded-md border px-2.5 py-2 text-xs font-bold ${
-                        s.blindRevealTiming === 'end'
-                          ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
-                      }`}
-                    >
-                      Grand Reveal at End
-                    </button>
-                    <button
-                      disabled={!isHost}
-                      onClick={() => onUpdateSettings({ blindRevealTiming: 'on-win' })}
-                      className={`rounded-md border px-2.5 py-2 text-xs font-bold ${
-                        s.blindRevealTiming === 'on-win'
-                          ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
-                      }`}
-                    >
-                      Reveal on Win
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {/* Auctioneer Mode (Online) */}
               {room.playStyle === 'online' && supportsCustomHost && (
                 <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4">
@@ -923,7 +963,7 @@ export function LobbyScreen({
                       className={`rounded-md border px-2.5 py-2 text-xs font-bold ${
                         s.hostMode === 'auto'
                           ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       Auto (All Play)
@@ -934,12 +974,14 @@ export function LobbyScreen({
                       className={`rounded-md border px-2.5 py-2 text-xs font-bold ${
                         s.hostMode === 'custom-host'
                           ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       Human Host + Clues
                     </button>
                   </div>
+                </div>
+              )}
                 </div>
               )}
             </div>
@@ -1055,7 +1097,7 @@ export function LobbyScreen({
             {isHost && room.managers.length < 6 && (
               <button
                 onClick={onAddBot}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-[#141413] bg-[#FEF3C7] py-2.5 text-xs font-bold uppercase tracking-wider text-[#141413] transition hover:border-[#141413] hover:bg-[#FDE68A]"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-[#C8C4BA] bg-[#FEF3C7] py-2.5 text-xs font-bold uppercase tracking-wider text-[#141413] transition hover:border-[#141413] hover:bg-[#FDE68A]"
               >
                 <Plus className="h-4 w-4" /> Add CPU Bot GM
               </button>

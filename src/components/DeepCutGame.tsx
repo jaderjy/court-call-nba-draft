@@ -35,6 +35,7 @@ import {
   buildChallengeUrl,
   readChallengeFromUrl,
 } from '../utils/challengeLink';
+import { getRecentArchiveDates } from '../utils/dailyArchive';
 
 interface DeepCutPrompt {
   id: string;
@@ -81,6 +82,36 @@ interface SavedDailyDeepCut {
 }
 
 const STORAGE_KEY = 'hd_deepcut_v2';
+const RUNS_STORAGE_KEY = 'hd_deepcut_runs_v1';
+
+interface SavedDeepCutRun {
+  results: DeepCutResult[];
+  totalPoints: number;
+  hits: number;
+  totalMultiplier: number;
+  completedAt: number;
+}
+
+function loadRunsMap(): Record<string, SavedDeepCutRun> {
+  try {
+    const raw = localStorage.getItem(RUNS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCompletedRun(dateKey: string, run: SavedDeepCutRun) {
+  try {
+    const map = loadRunsMap();
+    map[dateKey] = run;
+    const keys = Object.keys(map).sort();
+    if (keys.length > 35) {
+      for (const k of keys.slice(0, keys.length - 35)) delete map[k];
+    }
+    localStorage.setItem(RUNS_STORAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
 
 function loadStats(): SavedDailyDeepCut {
   try {
@@ -105,12 +136,16 @@ export function DeepCutGame({
 }) {
   const todayKey = useMemo(() => getTodayDateKey(), []);
   const challenge = useMemo(() => readChallengeFromUrl<DeepCutChallenge>(), []);
-  const effectiveDateKey =
+  const initialDateKey =
     challenge?.d && /^\d{4}-\d{2}-\d{2}$/.test(challenge.d) ? challenge.d : todayKey;
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(initialDateKey);
+  const effectiveDateKey = selectedDateKey;
   const challengeNum = useMemo(() => getDailyChallengeNumber(effectiveDateKey), [effectiveDateKey]);
+  const archiveDates = useMemo(() => getRecentArchiveDates(todayKey, 30), [todayKey]);
 
   const [mode, setMode] = useState<'daily' | 'endless'>('daily');
   const [runSeed, setRunSeed] = useState<number>(() => Math.floor(Math.random() * 1e9));
+  const [savedRuns, setSavedRuns] = useState<Record<string, SavedDeepCutRun>>(() => loadRunsMap());
   const [roundIdx, setRoundIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(25);
   const [triesLeft, setTriesLeft] = useState(3);
@@ -119,12 +154,17 @@ export function DeepCutGame({
   const [showScoringHelp, setShowScoringHelp] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<DeepCutResult[]>([]);
+  const [results, setResults] = useState<DeepCutResult[]>(() => {
+    if (challenge) return [];
+    const saved = loadRunsMap()[initialDateKey];
+    return saved?.results?.length === 7 ? saved.results : [];
+  });
   const [lockedResult, setLockedResult] = useState<DeepCutResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [stats, setStats] = useState<SavedDailyDeepCut>(() => loadStats());
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const lockedAtRef = useRef<number>(0);
 
   const prompts: DeepCutPrompt[] = useMemo(
     () => getDeepCutRoundPrompts({ mode, dateKey: effectiveDateKey, seed: runSeed }),
@@ -171,6 +211,8 @@ export function DeepCutGame({
     if (!currentPrompt || lockedResult) return;
     const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
     const entry: DeepCutResult = { prompt: currentPrompt, ...evalRes, autocorrected };
+    lockedAtRef.current = Date.now();
+    inputRef.current?.blur();
     setLockedResult(entry);
     setResults((prev) => [...prev, entry]);
     setFeedback(null);
@@ -223,6 +265,8 @@ export function DeepCutGame({
         ...evalRes,
         autocorrected: Boolean(resolved.autocorrected),
       };
+      lockedAtRef.current = Date.now();
+      inputRef.current?.blur();
       setLockedResult(entry);
       setResults((prev) => [...prev, entry]);
       setFeedback(null);
@@ -257,18 +301,30 @@ export function DeepCutGame({
       if (mode === 'daily') {
         const finalPoints = results.reduce((sum, r) => sum + (r.valid ? r.points : 0), 0);
         const finalHits = results.filter((r) => r.valid).length;
-        const prev = loadStats();
-        const alreadyToday = prev.lastPlayedDate === todayKey;
-        const updated: SavedDailyDeepCut = {
-          dateKey: todayKey,
-          lastPlayedDate: todayKey,
-          streak: alreadyToday ? prev.streak : prev.streak + 1,
-          bestPoints: Math.max(prev.bestPoints || 0, finalPoints),
-          todayPoints: finalPoints,
-          todayHits: finalHits,
+        const finalMult = results.reduce((acc, r) => (r.valid ? acc * Math.max(1, r.multiplier) : acc), 1);
+        const runRecord: SavedDeepCutRun = {
+          results,
+          totalPoints: finalPoints,
+          hits: finalHits,
+          totalMultiplier: finalMult,
+          completedAt: Date.now(),
         };
-        saveStats(updated);
-        setStats(updated);
+        saveCompletedRun(effectiveDateKey, runRecord);
+        setSavedRuns((prev) => ({ ...prev, [effectiveDateKey]: runRecord }));
+        if (effectiveDateKey === todayKey) {
+          const prev = loadStats();
+          const alreadyToday = prev.lastPlayedDate === todayKey;
+          const updated: SavedDailyDeepCut = {
+            dateKey: todayKey,
+            lastPlayedDate: todayKey,
+            streak: alreadyToday ? prev.streak : prev.streak + 1,
+            bestPoints: Math.max(prev.bestPoints || 0, finalPoints),
+            todayPoints: finalPoints,
+            todayHits: finalHits,
+          };
+          saveStats(updated);
+          setStats(updated);
+        }
       }
       return;
     }
@@ -277,11 +333,28 @@ export function DeepCutGame({
     setTriesLeft(3);
   };
 
-  const startRun = (nextMode: 'daily' | 'endless') => {
+  useEffect(() => {
+    if (!lockedResult || isFinished) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      if (Date.now() - lockedAtRef.current < 150) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+      e.preventDefault();
+      handleNext();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const startRun = (nextMode: 'daily' | 'endless', opts?: { dateKey?: string; forceFresh?: boolean }) => {
+    const targetDate = opts?.dateKey || selectedDateKey;
+    if (nextMode === 'daily') {
+      setSelectedDateKey(targetDate);
+    }
     setMode(nextMode);
     setRunSeed(Math.floor(Math.random() * 1e9));
-    setRoundIdx(0);
-    setResults([]);
     setLockedResult(null);
     setFeedback(null);
     setTriedWrongIds([]);
@@ -290,6 +363,16 @@ export function DeepCutGame({
     setTimeLeft(25);
     setCopied(false);
     setCopiedChallenge(false);
+    if (nextMode === 'daily' && !opts?.forceFresh) {
+      const saved = loadRunsMap()[targetDate];
+      if (saved?.results?.length === 7) {
+        setResults(saved.results);
+        setRoundIdx(6);
+        return;
+      }
+    }
+    setRoundIdx(0);
+    setResults([]);
   };
 
   const buildCurrentChallengeUrl = () => {
@@ -354,7 +437,7 @@ export function DeepCutGame({
   }, [isFinished, mode, effectiveDateKey, todayKey, totalPoints, totalMultiplier, hits]);
 
   const toneClass = (tone: string) => {
-    if (tone === 'violet') return 'border-orange-400/60 bg-orange-500/15 text-orange-200';
+    if (tone === 'violet') return 'border-[#7C3AED]/40 bg-[#EDE9FE] text-[#5B21B6]';
     if (tone === 'emerald') return 'border-[#141413] bg-[#16A34A] text-white';
     if (tone === 'sky') return 'border-[#141413] bg-[#141413] text-[#F7F6F2]';
     if (tone === 'amber') return 'border-[#141413] bg-[#FEF3C7] text-[#141413]';
@@ -400,8 +483,8 @@ export function DeepCutGame({
                   onClick={() => setShowLeaderboard((v) => !v)}
                   className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                     showLeaderboard
-                      ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
-                      : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
+                      ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
+                      : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
                   }`}
                 >
                   <Trophy className="h-3.5 w-3.5" /> Board
@@ -412,8 +495,8 @@ export function DeepCutGame({
                 onClick={() => setShowScoringHelp((v) => !v)}
                 className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                   showScoringHelp
-                    ? 'border-[#141413] bg-[#E8E6DF] text-[#141413]'
-                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
+                    ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
                 }`}
               >
                 <HelpCircle className="h-3.5 w-3.5" /> Rules
@@ -441,6 +524,23 @@ export function DeepCutGame({
                   <InfinityIcon className="h-3 w-3" /> Endless
                 </button>
               </div>
+              {mode === 'daily' && archiveDates.length > 1 && (
+                <select
+                  aria-label="Daily puzzle archive"
+                  value={selectedDateKey}
+                  onChange={(e) => startRun('daily', { dateKey: e.target.value })}
+                  className="min-h-[36px] rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2.5 py-1 font-mono-num text-[11px] font-medium text-[#141413] focus:border-[#141413] focus:outline-none"
+                >
+                  {archiveDates.map((d) => {
+                    const done = savedRuns[d.dateKey];
+                    return (
+                      <option key={d.dateKey} value={d.dateKey}>
+                        {d.label}{done ? ` • ${done.totalPoints} pts` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              )}
             </div>
 
             <div className="flex items-center gap-3 font-mono-num text-xs font-semibold">
@@ -514,7 +614,7 @@ export function DeepCutGame({
                       : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
                     : isCurrent
                     ? 'border-[#141413] bg-[#FFEDD5] text-[#D9480F]'
-                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 {res ? (res.valid ? `+${res.points}` : '✕') : `${idx + 1}`}
@@ -658,6 +758,33 @@ export function DeepCutGame({
                       <div className="text-[10px] font-medium uppercase opacity-75">pts</div>
                     </div>
                   </div>
+
+                  {/* Visual Rarity Meter (Star -> Mythic) */}
+                  <div className="mt-3 pt-2.5 border-t border-[#141413]/10">
+                    <div className="mb-1 flex items-center justify-between font-mono-num text-[10px] font-medium opacity-80">
+                      <span>Common</span>
+                      <span>
+                        {lockedResult.valid ? `${lockedResult.points}/100 rarity` : 'Miss'}
+                      </span>
+                      <span>Mythic</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#141413]/12">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          !lockedResult.valid
+                            ? 'bg-[#B91C1C]'
+                            : lockedResult.points >= 86
+                            ? 'bg-[#7C3AED]'
+                            : lockedResult.points >= 62
+                            ? 'bg-[#15803D]'
+                            : lockedResult.points >= 38
+                            ? 'bg-[#141413]'
+                            : 'bg-[#D97706]'
+                        }`}
+                        style={{ width: `${lockedResult.valid ? Math.min(100, Math.max(6, lockedResult.points)) : 0}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {lockedResult.bestDeepCut && (
@@ -697,6 +824,9 @@ export function DeepCutGame({
                 >
                   {roundIdx >= 6 ? 'See scorecard' : `Next (${roundIdx + 2}/7)`}
                   <ArrowRight className="h-4 w-4" />
+                  <span className="hidden font-mono-num text-[11px] font-normal opacity-80 sm:inline">
+                    (Enter)
+                  </span>
                 </button>
               </div>
             )}
@@ -726,7 +856,7 @@ export function DeepCutGame({
                     ? 'border-[#141413] bg-[#DCFCE7]'
                     : totalPoints < challenge.pts
                     ? 'border-[#141413] bg-[#FEE2E2]'
-                    : 'border-[#141413] bg-[#F4F3EE]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE]'
                 }`}
               >
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
@@ -826,6 +956,15 @@ export function DeepCutGame({
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Endless
               </button>
+              {mode === 'daily' && (
+                <button
+                  type="button"
+                  onClick={() => startRun('daily', { dateKey: effectiveDateKey, forceFresh: true })}
+                  className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-medium text-[#57534E] hover:border-[#141413] hover:text-[#141413]"
+                >
+                  Replay
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onBackHome}

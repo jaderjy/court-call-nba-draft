@@ -46,7 +46,7 @@ function getRiskBadge(risk?: number) {
     case 2:
       return { label: 'Durable', cls: 'border-[#141413] bg-[#FEF3C7] text-[#141413]' };
     case 3:
-      return { label: 'Moderate', cls: 'border-[#141413] bg-[#E8E6DF] text-[#27272A]' };
+      return { label: 'Moderate', cls: 'border-[#D6D3CB] bg-[#E8E6DF] text-[#27272A]' };
     case 4:
       return { label: 'Fragile', cls: 'border-[#141413] bg-[#FEF3C7] text-[#141413]' };
     default:
@@ -256,7 +256,7 @@ export function PrepScreen({
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                   injuriesEnabled
                     ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 <HeartPulse className="h-3 w-3" />
@@ -266,7 +266,7 @@ export function PrepScreen({
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                   minutesEnabled
                     ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
-                    : 'border-[#141413] bg-[#F4F3EE] text-[#52525B]'
+                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
                 }`}
               >
                 <Clock className="h-3 w-3" />
@@ -472,7 +472,7 @@ export function PrepScreen({
               }`}
             >
               {/* Card Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413] bg-[#F4F3EE] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D6D3CB] bg-[#F4F3EE] px-4 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="truncate font-display text-2xl font-bold uppercase text-[#141413]">
@@ -516,7 +516,7 @@ export function PrepScreen({
                               ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
                               : m.metrics.synergy.bonus < 0
                               ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                              : 'border-[#141413] bg-[#E8E6DF] text-[#27272A]'
+                              : 'border-[#D6D3CB] bg-[#E8E6DF] text-[#27272A]'
                           }`}
                         >
                           Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
@@ -609,7 +609,7 @@ export function PrepScreen({
                       className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-[11px] font-bold uppercase ${
                         m.prepReady
                           ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                          : 'border-[#141413] bg-[#FFFFFF] text-[#52525B]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#52525B]'
                       }`}
                     >
                       {m.prepReady ? (
@@ -653,7 +653,7 @@ export function PrepScreen({
 
               {/* Minutes Presets & Budget Strip */}
               {minutesEnabled && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#141413] bg-[#F4F3EE] px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                       Rotation:
@@ -672,8 +672,8 @@ export function PrepScreen({
                         onClick={() => applyPreset(m, p.id)}
                         className={`min-h-[34px] rounded border px-2.5 py-1.5 text-[10px] font-semibold transition ${
                           canEdit
-                            ? 'border-[#141413] bg-[#FFFFFF] text-[#27272A] hover:border-[#F97316] hover:text-[#141413]'
-                            : 'border-[#141413] bg-[#F4F3EE] text-[#52525B] cursor-default'
+                            ? 'border-[#D6D3CB] bg-[#FFFFFF] text-[#27272A] hover:border-[#F97316] hover:text-[#141413]'
+                            : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] cursor-default'
                         }`}
                       >
                         {p.label}

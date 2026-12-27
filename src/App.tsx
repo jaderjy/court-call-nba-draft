@@ -886,10 +886,9 @@ export default function App() {
         />
       )}
 
-      {room && (
+      {room && room.phase !== 'lobby' && (
         <ReactionOverlay
           reactions={reactions}
-          raisedMobile={room.phase === 'lobby'}
           onSend={(emoji) => {
             const me = room.managers.find((m) => m.isYou && !m.isBot);
             getSocket().emit('room:reaction', { emoji, senderName: me?.name || '' });

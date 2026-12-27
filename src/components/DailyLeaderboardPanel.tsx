@@ -265,13 +265,13 @@ export function DailyLeaderboardPanel({
       )}
 
       {scope === 'group' && !groupCode ? (
-        <div className="rounded-md border border-dashed border-[#141413] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-xs">
+        <div className="rounded-md border border-dashed border-[#D6D3CB] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-xs">
           Enter a group code (e.g. <span className="font-mono-num text-[#141413]">BOYS</span>) and hit Save to share a private daily board.
         </div>
       ) : loading && !data ? (
         <div className="py-6 text-center text-xs text-[#52525B]">Loading...</div>
       ) : data && data.top.length === 0 ? (
-        <div className="rounded-md border border-dashed border-[#141413] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-xs">
+        <div className="rounded-md border border-dashed border-[#D6D3CB] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-xs">
           {scope === 'global' ? (
             <>No global scores yet today — finish a run to claim #1!</>
           ) : (
@@ -288,7 +288,7 @@ export function DailyLeaderboardPanel({
               className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs ${
                 row.isYou
                   ? 'border-[#141413] bg-[#FFEDD5]'
-                  : 'border-[#141413] bg-[#FFFFFF] text-[#141413]'
+                  : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413]'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">

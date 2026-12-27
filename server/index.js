@@ -467,6 +467,7 @@ app.get('/ads.txt', (_req, res) => {
 if (fs.existsSync(DIST)) {
   const indexHtmlPath = path.join(DIST, 'index.html');
   const cachedIndexHtml = fs.existsSync(indexHtmlPath) ? fs.readFileSync(indexHtmlPath, 'utf8') : '';
+  app.use('/caricatures', express.static(path.join(DIST, 'caricatures'), { maxAge: '30d', immutable: true }));
   app.use(express.static(DIST, { index: false }));
   app.get('/{*splat}', async (req, res) => {
     try {

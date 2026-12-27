@@ -1,4 +1,62 @@
+import { useState, useEffect } from 'react';
 import { PublicPlayer } from '../types';
+
+export type CaricatureSetId = 'legends-riso' | 'icons-gouache' | 'modern-cel';
+
+export const CARICATURE_SET_LABELS: Record<CaricatureSetId, string> = {
+  'legends-riso': '90s Risograph Set',
+  'icons-gouache': 'Editorial Gouache Set',
+  'modern-cel': 'Modern Indie Set',
+};
+
+export const ILLUSTRATED_CARICATURE_SETS: Record<string, CaricatureSetId> = {
+  // Set 1 — 80s/90s Legends (Style B: 90s Risograph / Halftone Zine Print)
+  'michael-jordan': 'legends-riso',
+  'magic-johnson': 'legends-riso',
+  'larry-bird': 'legends-riso',
+  'kareem-abdul-jabbar': 'legends-riso',
+  'hakeem-olajuwon': 'legends-riso',
+  'shaquille-oneal': 'legends-riso',
+  'charles-barkley': 'legends-riso',
+  'scottie-pippen': 'legends-riso',
+  'dennis-rodman': 'legends-riso',
+  'wilt-chamberlain': 'legends-riso',
+  'bill-russell': 'legends-riso',
+  'julius-erving': 'legends-riso',
+  'isiah-thomas': 'legends-riso',
+
+  // Set 2 — 2000s/2010s Icons (Style A: Editorial Ink & Flat Gouache)
+  'lebron-james': 'icons-gouache',
+  'kobe-bryant': 'icons-gouache',
+  'tim-duncan': 'icons-gouache',
+  'dirk-nowitzki': 'icons-gouache',
+  'stephen-curry': 'icons-gouache',
+  'james-harden': 'icons-gouache',
+
+  // Set 3 — Current 2020s Stars (Style C: Modern Cel-Shaded Indie)
+  'nikola-jokic': 'modern-cel',
+};
+
+function slugifyPlayerName(name?: string): string {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function resolveCaricatureArt(player: PublicPlayer): { id: string; set: CaricatureSetId } | null {
+  if (player.id && ILLUSTRATED_CARICATURE_SETS[player.id]) {
+    return { id: player.id, set: ILLUSTRATED_CARICATURE_SETS[player.id] };
+  }
+  const slug = slugifyPlayerName(player.name);
+  if (slug && ILLUSTRATED_CARICATURE_SETS[slug]) {
+    return { id: slug, set: ILLUSTRATED_CARICATURE_SETS[slug] };
+  }
+  return null;
+}
 
 type SkinTone = 'fair' | 'light' | 'tan' | 'medium' | 'brown' | 'deep';
 type FaceShape = 'oval' | 'wide' | 'long' | 'square' | 'round';
@@ -262,6 +320,40 @@ export function PlayerCaricature({
   player: PublicPlayer;
   size?: 'xs' | 'sm' | 'md' | 'lg';
 }) {
+  const art = resolveCaricatureArt(player);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [art?.id]);
+
+  const sizeClass =
+    size === 'xs'
+      ? 'h-8 w-8'
+      : size === 'sm'
+      ? 'h-10 w-10'
+      : size === 'lg'
+      ? 'h-32 w-32'
+      : 'h-20 w-20';
+
+  if (art && !imgFailed) {
+    return (
+      <div
+        className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F2EC] shadow-2xs ${sizeClass}`}
+        title={`${player.name || 'Player'} • ${CARICATURE_SET_LABELS[art.set]}`}
+      >
+        <img
+          src={`/caricatures/${art.id}.jpg`}
+          alt={player.name || 'Basketball Player'}
+          className="h-full w-full object-cover object-center"
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+        />
+      </div>
+    );
+  }
+
   const spec = getSpecForPlayer(player);
   const skin = SKIN_PALETTES[spec.skin];
   const hairCol = spec.hairColor || '#1A1715';
@@ -273,15 +365,6 @@ export function PlayerCaricature({
   const mouthStyle = (spec.mouth || 'smirk') as string;
   const acc = new Set(spec.accessories || []);
   const jerseyNum = (player.jersey || '').slice(0, 2);
-
-  const sizeClass =
-    size === 'xs'
-      ? 'h-8 w-8'
-      : size === 'sm'
-      ? 'h-10 w-10'
-      : size === 'lg'
-      ? 'h-32 w-32'
-      : 'h-20 w-20';
 
   const earX = dims.rx - 1;
   const headTop = dims.cy - dims.ry;

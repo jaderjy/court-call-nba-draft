@@ -1,37 +1,31 @@
-# Court Call — NBA Draft Arena
+# HoopDuel
 
-Real-time multiplayer NBA auction draft games inspired by viral Blind Clue and Open Auction drafts, with **5-player** and **7-player (Bench Mode)** rosters, **Pay to Force on Opponent**, real NBA headshots, and simulated **1-Game / Best-of-3 / Best-of-5 / Best-of-7** Finals plus friend voting.
+Live multiplayer NBA auction drafts and daily solo basketball games — built with React, TypeScript, Tailwind CSS, Express, Socket.IO, and Postgres.
 
-## Play With Friends Over the Internet (Instant)
+- **Live (Google Cloud Run, `us-central1`):** https://hoopduel-485273708777.us-central1.run.app *(auto-deploys on push to `main`)*
+- **Agent / Contributor Guide:** See [AGENTS.md](./AGENTS.md)
+- **Cloud Run & AdSense Setup:** See [DEPLOY_CLOUD_RUN.md](./DEPLOY_CLOUD_RUN.md)
 
-Run one command to start the server AND open a free public HTTPS link (via `localhost.run` over built-in OpenSSH — no account needed, full WebSocket support):
+## Modes
+- **Live Drafts (2–6 players or vs CPU bots):** Blind Clue Auction, Open Auction Draft, Team Spin Auction, Draft Class Auction, Mystery Stat Sheet, Secret Sealed-Bid, Salary Cap Board, Random Team Snake, and Shotclock Duel.
+- **Shotclock (`/shotclock`):** 7 daily or endless trivia prompts across 5,200+ NBA players with no autocomplete dropdown and `10–100` pt / `1x–100x` rarity scoring.
+- **$15 Endless Dynasty (`/daily`):** Build a PG–C five under `$15` (no visible OVR numbers), simulate best-of-7 playoffs with team synergy & chemistry, and defend your title round by round.
 
-```bash
-npm run share
-```
-
-On Windows PowerShell (if script policy blocks `npm`):
-
-```powershell
-npm.cmd run share
-```
-
-The terminal prints a `PUBLIC INTERNET URL: https://...lhr.life`, and the **Copy Invite** button inside the Lobby automatically copies that public link (`https://.../?room=CODE`) so friends on any phone or PC can join in one click. *(Note: free `localhost.run` URLs periodically rotate; for a permanent 24/7 URL, deploy with `render.yaml` below.)*
+Daily puzzles roll over at **midnight US Eastern Time (`America/New_York`)**.
 
 ## Local Development
 
-```powershell
-npm.cmd run build
-npm.cmd start
+```bash
+npm ci
+npm run build
+npm start
 # Open http://localhost:3001
 ```
 
-## Run Automated Tests
+## Automated Tests
 
-```powershell
-npm.cmd run test:engine
+```bash
+npm run test:engine
 ```
 
-## Deploy 24/7 (Optional)
-
-A ready-to-use `render.yaml` blueprint is included for free hosting on [Render](https://render.com) (push this folder to GitHub, connect the repo on Render, and it deploys with `npm install && npm run build` → `npm start` and health check `/api/health`). You can also deploy the same way on Railway or Fly.io.
+Runs all 24 engine and live Socket.IO verification suites in `scripts/verify-engine.mjs`. Remove `server/data/` afterward if created by local test runs.

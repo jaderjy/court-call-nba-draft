@@ -6,8 +6,6 @@ import {
   Copy,
   Crown,
   Download,
-  Eye,
-  EyeOff,
   FastForward,
   Flame,
   Infinity as InfinityIcon,
@@ -18,7 +16,6 @@ import {
   Trophy,
 } from 'lucide-react';
 import { buildSalaryCapBoard } from '../../shared/players.js';
-import { calculateTeamMetrics, createEmptyRoster } from '../../shared/gameEngine.js';
 import {
   getTodayDateKey,
   getDailyChallengeNumber,
@@ -125,7 +122,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
   const [mode, setMode] = useState<'daily' | 'random'>('daily');
   const [seedNonce, setSeedNonce] = useState(0);
-  const [hideOvr, setHideOvr] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [savedRuns, setSavedRuns] = useState<Record<string, SavedDynastyRun>>(() => loadDynastyRuns());
 
@@ -173,20 +169,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     () => buildDynastyBoss(roundIdx + 2, seedKey, userPickedIds),
     [roundIdx, seedKey, userPickedIds]
   );
-
-  const userPreviewOvr = useMemo(() => {
-    const r = createEmptyRoster(5, 'strict');
-    let filled = 0;
-    POS_COLS.forEach((pos, idx) => {
-      const p = squadByPos[pos];
-      if (p) {
-        r[idx].pick = { pickId: `prev_${pos}`, player: p, pricePaid: p.capCost ?? 0, revealed: true };
-        filled += 1;
-      }
-    });
-    if (filled === 0) return 0;
-    return Number((calculateTeamMetrics(r, true).teamOvr + userChemBonus).toFixed(1));
-  }, [squadByPos, userChemBonus]);
 
   const spent = POS_COLS.reduce((sum, pos) => sum + (squadByPos[pos]?.capCost || 0), 0);
   const cashLeft = budgetTotal - spent;
@@ -453,11 +435,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     <div className="truncate text-[11px] font-semibold text-[#141413] sm:mt-1">{p.name}</div>
                     <div className="truncate text-[10px] text-[#52525B]">
                       {p.team}
-                      {!hideOvr && (
-                        <>
-                          {' '}• <span className="font-mono-num text-[#141413]">{p.ovr}</span>
-                        </>
-                      )}
                     </div>
                   </div>
                 </button>
@@ -485,7 +462,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 </div>
                 {p && (
                   <div className="font-mono-num text-[8px] text-[#15803D] sm:text-[9px]">
-                    ${p.capCost}{!hideOvr ? ` • ${p.ovr}` : ''}
+                    ${p.capCost}
                   </div>
                 )}
               </div>
@@ -591,19 +568,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               }`}
             >
               <Trophy className="h-3.5 w-3.5" /> Board
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setHideOvr((v) => !v)}
-              className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold ${
-                hideOvr
-                  ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
-                  : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
-              }`}
-            >
-              {hideOvr ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              {hideOvr ? 'OVR off' : 'OVR on'}
             </button>
 
             <div className="flex gap-0.5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-0.5">
@@ -747,11 +711,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase text-[#52525B]">
                   <span>Your squad{userChemBonus > 0 ? ` (+${userChemBonus.toFixed(1)})` : ''}</span>
-                  {!hideOvr && (activeSeries || userPreviewOvr > 0) && (
-                    <span className="font-mono-num text-[#15803D]">
-                      {activeSeries ? activeSeries.userOvr : userPreviewOvr} OVR
-                    </span>
-                  )}
                 </div>
                 <div className="space-y-1.5">
                   {POS_COLS.map((pos) => {
@@ -762,8 +721,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                         {p && <PlayerAvatar player={p} size="xs" />}
                         <span className="flex-1 truncate text-xs font-semibold text-[#141413]">{p?.name}</span>
                         {p && (
-                          <span className="font-mono-num text-[11px] font-semibold text-[#141413]">
-                            {!hideOvr ? p.ovr : `$${p.capCost}`}
+                          <span className="font-mono-num text-[11px] font-semibold text-[#15803D]">
+                            ${p.capCost}
                           </span>
                         )}
                       </div>
@@ -775,11 +734,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <div className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase text-[#52525B]">
                   <span>{currentBoss.name}</span>
-                  {!hideOvr && (
-                    <span className="font-mono-num text-[#B91C1C]">
-                      {(currentBoss.metrics.teamOvr + (currentBoss.boost || 0)).toFixed(1)} OVR
-                    </span>
-                  )}
                 </div>
                 <div className="space-y-1.5">
                   {currentBoss.squad.map((p: any) => (
@@ -787,9 +741,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                       <span className="w-7 text-[10px] font-bold text-[#52525B]">{p.slotPos}</span>
                       <PlayerAvatar player={p} size="xs" />
                       <span className="flex-1 truncate text-xs font-semibold text-[#141413]">{p.name}</span>
-                      {!hideOvr && (
-                        <span className="font-mono-num text-[11px] font-semibold text-[#141413]">{p.ovr}</span>
-                      )}
                     </div>
                   ))}
                 </div>
@@ -892,7 +843,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 {rings} <span className="text-[#D9480F]">{rings === 1 ? 'ring' : 'rings'}</span>
               </h2>
               <p className="mt-1 font-mono-num text-xs text-[#52525B]">
-                {totalGameWins}-{totalGameLosses} playoffs • {finalOvr} final OVR
+                {totalGameWins}-{totalGameLosses} playoffs
                 {stats.bestRings > 0 ? ` • Best ${stats.bestRings}` : ''}
               </p>
             </div>
@@ -951,7 +902,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     <span className="mb-1 text-[10px] font-semibold text-[#52525B]">{pos}</span>
                     {p && <PlayerAvatar player={p} size="sm" />}
                     <div className="mt-1 line-clamp-1 text-[11px] font-semibold text-[#141413]">{p?.name}</div>
-                    {!hideOvr && p && <div className="font-mono-num text-[10px] text-[#141413]">{p.ovr}</div>}
                   </div>
                 );
               })}

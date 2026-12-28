@@ -3,6 +3,15 @@ import { DraftMode, MODE_META } from '../types';
 import { getTodayDateKey, getDailyChallengeNumber } from '../../shared/soloEngine.js';
 import { AdSlot } from './AdSlot';
 
+export interface PresenceInfo {
+  online: number;
+  inRooms: number;
+  queue: {
+    'open-auction': number;
+    'blind-clue': number;
+  };
+}
+
 interface HomeScreenProps {
   onCreateOnline: (name: string, defaultMode?: DraftMode) => Promise<void>;
   onCreateLocal: (name: string, defaultMode?: DraftMode) => Promise<void>;
@@ -10,6 +19,7 @@ interface HomeScreenProps {
   onFindMatch: (name: string, mode: 'open-auction' | 'blind-clue') => void;
   onCancelMatch: () => void;
   quickMatchMode: 'open-auction' | 'blind-clue' | null;
+  presence?: PresenceInfo | null;
   onOpenDeepCut: () => void;
   onOpenDailyCap: () => void;
   error: string | null;
@@ -39,6 +49,7 @@ export function HomeScreen({
   onFindMatch,
   onCancelMatch,
   quickMatchMode,
+  presence,
   onOpenDeepCut,
   onOpenDailyCap,
   error,
@@ -71,6 +82,8 @@ export function HomeScreen({
   const modes = Object.keys(MODE_META) as DraftMode[];
   const selectedMeta = MODE_META[selectedMode];
   const challengeNum = getDailyChallengeNumber(getTodayDateKey());
+  const selectedQueueCount = presence?.queue?.[qmPick] || 0;
+  const totalWaiting = presence ? presence.queue['open-auction'] + presence.queue['blind-clue'] : 0;
 
   return (
     <div className="min-h-[calc(100vh-56px)] overflow-x-hidden px-4 pb-16 pt-8 text-[#141413] sm:pt-10">
@@ -307,7 +320,7 @@ export function HomeScreen({
 
           {/* Quick 1v1 row */}
           <div className="mt-4 flex flex-col gap-2.5 border-t border-[#E6E4DC] pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-[#57534E]">Quick 1v1</span>
               <div className="inline-flex rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-0.5">
                 {(['open-auction', 'blind-clue'] as const).map((m) => (
@@ -326,6 +339,18 @@ export function HomeScreen({
                   </button>
                 ))}
               </div>
+              {presence && (
+                <span className="inline-flex items-center gap-1.5 font-mono-num text-[11px] text-[#78716C]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      selectedQueueCount > 0 ? 'bg-[#16A34A] animate-pulse' : 'bg-[#A8A29E]'
+                    }`}
+                  />
+                  {selectedQueueCount > 0
+                    ? `${selectedQueueCount} waiting`
+                    : `${presence.online} online${totalWaiting > 0 ? ` • ${totalWaiting} queued` : ''}`}
+                </span>
+              )}
             </div>
 
             {quickMatchMode ? (

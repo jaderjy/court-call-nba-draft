@@ -81,6 +81,27 @@ function removeFromQuickQueue(socketId) {
   }
 }
 
+function getPresenceSnapshot() {
+  pruneQuickQueue();
+  return {
+    online: io.sockets.sockets.size,
+    inRooms: socketRoomMap.size,
+    queue: {
+      'open-auction': (quickQueue.get('open-auction') || []).length,
+      'blind-clue': (quickQueue.get('blind-clue') || []).length,
+    },
+  };
+}
+
+let presenceTimer = null;
+function broadcastPresence() {
+  if (presenceTimer) return;
+  presenceTimer = setTimeout(() => {
+    presenceTimer = null;
+    io.emit('presence:update', getPresenceSnapshot());
+  }, 200);
+}
+
 const roomManager = new RoomManager(
   (room) => {
     // Broadcast individually sanitized snapshots per connected socket so blind clues never leak!
@@ -108,11 +129,14 @@ function replyOk(cb, payload = {}) {
 }
 
 app.get('/api/health', (_req, res) => {
+  const presence = getPresenceSnapshot();
   res.json({
     ok: true,
     players: PLAYERS.length,
     teams: NBA_TEAMS.length,
     rooms: roomManager.rooms.size,
+    online: presence.online,
+    queue: presence.queue,
     leaderboardStorage: leaderboardStore.storageMode,
     publicUrl: activePublicUrl,
   });
@@ -621,6 +645,13 @@ if (fs.existsSync(DIST)) {
 }
 
 io.on('connection', (socket) => {
+  socket.emit('presence:update', getPresenceSnapshot());
+  broadcastPresence();
+
+  socket.on('presence:get', (_payload, cb) => {
+    replyOk(cb, getPresenceSnapshot());
+  });
+
   function getActiveRoom() {
     const code = socketRoomMap.get(socket.id);
     return code ? roomManager.getRoom(code) : null;
@@ -632,6 +663,7 @@ io.on('connection', (socket) => {
       roomManager.leaveRoom(prev, socket.id);
       socket.leave(prev);
       socketRoomMap.delete(socket.id);
+      broadcastPresence();
     }
 
     let room;
@@ -647,6 +679,7 @@ io.on('connection', (socket) => {
     }
     socket.join(room.code);
     socketRoomMap.set(socket.id, room.code);
+    broadcastPresence();
 
     const state = withPublicMeta(roomManager.getPublicRoomState(room, socket.id));
     socket.emit('room:state', state);
@@ -669,6 +702,7 @@ io.on('connection', (socket) => {
 
     socket.join(result.room.code);
     socketRoomMap.set(socket.id, result.room.code);
+    broadcastPresence();
 
     const state = withPublicMeta(roomManager.getPublicRoomState(result.room, socket.id));
     socket.emit('room:state', state);
@@ -686,6 +720,7 @@ io.on('connection', (socket) => {
       roomManager.leaveRoom(prev, socket.id);
       socket.leave(prev);
       socketRoomMap.delete(socket.id);
+      broadcastPresence();
     }
     replyOk(cb);
   });
@@ -880,6 +915,7 @@ io.on('connection', (socket) => {
             state: myState,
             clientToken: joinRes.manager?.clientToken || null,
           });
+          broadcastPresence();
           replyOk(cb, {
             matched: true,
             code: room.code,
@@ -896,11 +932,13 @@ io.on('connection', (socket) => {
     const updated = quickQueue.get(queueMode) || [];
     updated.push({ socketId: socket.id, name: cleanName, joinedAt: Date.now() });
     quickQueue.set(queueMode, updated);
+    broadcastPresence();
     replyOk(cb, { queued: true, mode: queueMode, waitingCount: updated.length });
   });
 
   socket.on('queue:leave', (_payload, cb) => {
     removeFromQuickQueue(socket.id);
+    broadcastPresence();
     replyOk(cb, { left: true });
   });
 
@@ -1105,6 +1143,7 @@ io.on('connection', (socket) => {
     reactionRateMap.delete(socket.id);
     removeFromQuickQueue(socket.id);
     roomManager.handleDisconnect(socket.id);
+    broadcastPresence();
   });
 });
 

@@ -4,7 +4,7 @@ import { DraftMode, GameplanId, ReactionEvent, RoomSettings, RoomState } from '.
 import { emitAck, getSocket } from './utils/socket';
 import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
 import { TopBar } from './components/TopBar';
-import { HomeScreen } from './components/HomeScreen';
+import { HomeScreen, PresenceInfo } from './components/HomeScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { AuctionStage } from './components/AuctionStage';
 import { RosterBoard } from './components/RosterBoard';
@@ -133,6 +133,7 @@ export default function App() {
   const [logExpanded, setLogExpanded] = useState(false);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [quickMatchMode, setQuickMatchMode] = useState<'open-auction' | 'blind-clue' | null>(null);
+  const [presence, setPresence] = useState<PresenceInfo | null>(null);
   const [rejoining, setRejoining] = useState(false);
 
   const activeSessionRef = useRef<ActiveRoomSession | null>(null);
@@ -283,7 +284,24 @@ export default function App() {
       showToast(`Matched! Entering 1v1 room ${payload.code}`, 'emerald');
     };
 
+    const handlePresence = (info: PresenceInfo) => {
+      if (info && typeof info.online === 'number') setPresence(info);
+    };
+
+    const requestPresence = () => {
+      socket.emit('presence:get', {}, (res?: { ok?: boolean } & PresenceInfo) => {
+        if (res?.ok && typeof res.online === 'number') {
+          setPresence({
+            online: res.online,
+            inRooms: res.inRooms,
+            queue: res.queue,
+          });
+        }
+      });
+    };
+
     const handleConnect = () => {
+      requestPresence();
       if (!hasConnectedOnceRef.current) {
         hasConnectedOnceRef.current = true;
         return;
@@ -311,17 +329,22 @@ export default function App() {
       });
     };
 
-    if (socket.connected) hasConnectedOnceRef.current = true;
+    if (socket.connected) {
+      hasConnectedOnceRef.current = true;
+      requestPresence();
+    }
     socket.on('connect', handleConnect);
     socket.on('room:state', handleState);
     socket.on('room:reaction', handleReaction);
     socket.on('queue:matched', handleQueueMatched);
+    socket.on('presence:update', handlePresence);
 
     return () => {
       socket.off('connect', handleConnect);
       socket.off('room:state', handleState);
       socket.off('room:reaction', handleReaction);
       socket.off('queue:matched', handleQueueMatched);
+      socket.off('presence:update', handlePresence);
     };
   }, []);
 
@@ -575,6 +598,7 @@ export default function App() {
             onFindMatch={handleFindMatch}
             onCancelMatch={handleCancelMatch}
             quickMatchMode={quickMatchMode}
+            presence={presence}
             onOpenDeepCut={() => navigateSolo('deep-cut')}
             onOpenDailyCap={() => navigateSolo('daily-cap')}
             error={error}

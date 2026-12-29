@@ -91,6 +91,7 @@ interface SavedDynastyRun {
 
 const STORAGE_KEY = 'hd_dynasty_v1';
 const RUNS_STORAGE_KEY = 'hd_dynasty_runs_v1';
+const HINTS_STORAGE_KEY = 'hd_dynasty_hints_v1';
 
 function loadDynastyRuns(): Record<string, SavedDynastyRun> {
   try {
@@ -193,7 +194,18 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
   const [rankedRevision, setRankedRevision] = useState(0);
   const [rankedReceipt, setRankedReceipt] = useState<string | null>(null);
   const [rankedAlreadyDone, setRankedAlreadyDone] = useState(false);
+  const [showHints, setShowHints] = useState<boolean>(() => {
+    try { return local.getItem(HINTS_STORAGE_KEY) === '1'; } catch { return false; }
+  });
   const [stats, setStats] = useState<SavedDynastyStats>(() => loadStats());
+
+  const toggleHints = () => {
+    setShowHints((prev) => {
+      const next = !prev;
+      try { local.setItem(HINTS_STORAGE_KEY, next ? '1' : '0'); } catch {}
+      return next;
+    });
+  };
 
   const effectiveDateKey = selectedDateKey;
   const challengeNum = useMemo(() => getDailyChallengeNumber(effectiveDateKey), [effectiveDateKey]);
@@ -868,7 +880,7 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
     if (!boss) return null;
     const meta = getRoundMeta(boss.round || round);
     return (
-      <section className="dy-boss-scout" aria-label="Boss scouting report">
+      <section className="dy-boss-scout" aria-label="Opponent lineup">
         <div className="dy-boss-top">
           <div>
             <span className="dy-eyebrow">
@@ -876,22 +888,24 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
             </span>
             <h2 className="dy-boss-name">{boss.name}</h2>
           </div>
-          <span className="dy-arch-pill">{boss.archetypeName} · {boss.ruleName}</span>
-        </div>
-        <div className="dy-boss-facts">
-          <div className="dy-fact">
-            <small>Archetype Rule</small>
-            <span>{boss.ruleDesc}</span>
-          </div>
-          <div className="dy-fact">
-            <small>Strength</small>
-            <span>{boss.strength}</span>
-          </div>
-          <div className="dy-fact">
-            <small>Scouted Weakness</small>
-            <span>{boss.weakness}</span>
+          <div className="dy-boss-actions">
+            {showHints && <span className="dy-arch-pill">{boss.archetypeName}</span>}
+            <button
+              type="button"
+              className="dy-hint-toggle"
+              aria-pressed={showHints}
+              onClick={toggleHints}
+            >
+              {showHints ? 'Hide hints' : 'Show hints'}
+            </button>
           </div>
         </div>
+        {showHints && (
+          <div className="dy-boss-hint">
+            <div><strong>Threat:</strong> {boss.ruleDesc}</div>
+            <div><strong>Counter:</strong> {boss.weakness}</div>
+          </div>
+        )}
         {Array.isArray(boss.squad) && boss.squad.length > 0 && (
           <div className="dy-boss-roster">
             {boss.squad.map((bp: any) => (
@@ -1033,7 +1047,9 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
           <div className="dy-meta-grid">
             <div className="dy-rule-banner">
               <div className="dy-rule-title">
-                <span className="dy-rule-pill">House Rule</span>
+                <span className="dy-rule-pill">
+                  {mode === 'daily' ? "Today's Rule · All Rounds" : 'Run Rule · All Rounds'}
+                </span>
                 <span>{houseRule?.name}</span>
               </div>
               <p className="dy-rule-desc">{houseRule?.desc}</p>
@@ -1323,7 +1339,7 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
                               {fa.roleTag || fa.primaryPos} · ${fa.capCost}
                             </span>
                             {dual && <span className="dy-dual-pill">{dual}</span>}
-                            {fa.isCounter && <span className="dy-counter-pill">Counter</span>}
+                            {showHints && fa.isCounter && <span className="dy-counter-pill">Counter</span>}
                           </div>
                         </div>
                       </div>

@@ -30,30 +30,34 @@ export function LegalFooter({
   return (
     <footer className="eb-footer">
       <div className="eb-foot-inner">
-        <div className="eb-foot-left">
-          <span className="eb-foot-brand eb-display">
-            <HoopBrandMark className="eb-foot-mark" />
-            HoopDuel
-          </span>
-          <span>
-            Independent basketball game. Not affiliated with any league or players union.
-          </span>
+        <div className="eb-foot-top">
+          <div className="eb-foot-left">
+            <span className="eb-foot-brand eb-display">
+              <HoopBrandMark className="eb-foot-mark" />
+              HoopDuel
+            </span>
+            <span>© 2026 HoopDuel. All rights reserved.</span>
+          </div>
+
+          <nav aria-label="Footer navigation" className="eb-foot-links">
+            {links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={(e) => {
+                  e.preventDefault();
+                  link.onClick();
+                }}
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
         </div>
 
-        <nav aria-label="Footer navigation" className="eb-foot-links">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={(e) => {
-                e.preventDefault();
-                link.onClick();
-              }}
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
+        <p className="eb-foot-disclaimer">
+          HoopDuel is an independent fan site and is not affiliated with the NBA, NBPA, or any basketball league. All player names, statistics, and trademarks belong to their respective owners.
+        </p>
       </div>
     </footer>
   );

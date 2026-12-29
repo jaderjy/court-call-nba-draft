@@ -281,7 +281,7 @@ export function DeepCutGame({
       const attempt: RankedShotclockAttempt = body.attempt;
       setRanked(attempt);
       if (attempt.status === 'expired') {
-        setRankedError('You’ve already used today’s ranked run — you can still play it for fun in practice.');
+        setRankedError('You’ve already used today’s ranked run. You can still play in Free Play.');
         return;
       }
       const correct: string[] = [];
@@ -727,7 +727,7 @@ export function DeepCutGame({
               <button type="button" className="ledger-link mr-4 min-h-11" onClick={() => void sendRanked('sync')}>Reconnect</button>
             )}
             <button type="button" className="ledger-link min-h-11" onClick={() => startRun('daily', { dateKey: effectiveDateKey, forceFresh: true })}>
-              Play for fun
+              Free Play
             </button>
           </div>
         )}

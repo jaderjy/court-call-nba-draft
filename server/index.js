@@ -686,7 +686,7 @@ function getRuntimePublicConfig() {
   if (process.env.ADSENSE_SLOT_SHOWDOWN) adSlots.showdownBanner = String(process.env.ADSENSE_SLOT_SHOWDOWN).trim();
   if (process.env.ADSENSE_SLOT_DEEPCUT) adSlots.deepCutSummary = String(process.env.ADSENSE_SLOT_DEEPCUT).trim();
   if (process.env.ADSENSE_SLOT_DYNASTY) adSlots.dynastySummary = String(process.env.ADSENSE_SLOT_DYNASTY).trim();
-  const contactEmail = process.env.CONTACT_EMAIL ? String(process.env.CONTACT_EMAIL).trim() : undefined;
+  const contactEmail = process.env.CONTACT_EMAIL ? String(process.env.CONTACT_EMAIL).trim() : 'hoopduelapp@gmail.com';
   return {
     adsenseClient: process.env.HOOPDUEL_ADS_ENABLED === '1' ? adsense?.client : undefined,
     adSlots,

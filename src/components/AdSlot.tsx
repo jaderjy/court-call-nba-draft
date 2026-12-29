@@ -21,7 +21,7 @@ export function getRuntimeConfig(): HoopDuelRuntimeConfig {
   return {
     adsenseClient: runtime?.adsenseClient,
     adSlots: runtime?.adSlots || {},
-    contactEmail: runtime?.contactEmail || (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_CONTACT_EMAIL || undefined,
+    contactEmail: runtime?.contactEmail || (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_CONTACT_EMAIL || 'hoopduelapp@gmail.com',
   };
 }
 

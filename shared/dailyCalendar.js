@@ -35,3 +35,25 @@ export function nextDailyStreak(streak, previous, today) {
   if (gap === 0) return Math.max(1, streak || 0);
   return gap === 1 ? (streak || 0) + 1 : 1;
 }
+
+export function getEasternGraceDate(date = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23',
+  }).format(date));
+  const today = getTodayDateKey(date);
+  if (hour >= 3) return today;
+  const previous = new Date(`${today}T00:00:00Z`);
+  previous.setUTCDate(previous.getUTCDate() - 1);
+  return previous.toISOString().slice(0,10);
+}
+
+export function nextEasternMidnight(now = new Date()) {
+  const dateKey = getTodayDateKey(now);
+  let min = Math.floor(+now / 1000) * 1000, max = min + 27 * 3600_000;
+  while (max - min > 1000) {
+    const middle = Math.floor((min + max) / 2000) * 1000;
+    if (getTodayDateKey(new Date(middle)) === dateKey) min = middle;
+    else max = middle;
+  }
+  return max;
+}

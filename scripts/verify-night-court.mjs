@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { io } from 'socket.io-client';
-import { buildDailySalaryCapBoard } from '../shared/players.js';
+import { getDynastyV22Board } from '../server/dynastyDraft.js';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
 
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-nightcourt-'));
@@ -38,11 +38,13 @@ try {
   for(const asset of assets){const res=await fetch(origin+'/night-court/'+asset);assert.equal(res.status,200,asset);assert.match(res.headers.get('content-type'),/^image\//,asset);assert.ok((await res.arrayBuffer()).byteLength>100,asset);}
   console.log('Homepage, rankings route and all 13 production illustration assets served.');
   const response=await fetch(origin+'/api/daily-feature');assert.equal(response.status,200);
-  const feature=await response.json(), today=getTodayDateKey(), pos=['PG','SG','SF','PF','C'];
+  const feature=await response.json(), today=getTodayDateKey();
   assert.equal(feature.dateKey,today);assert.ok(feature.players.length<=3);
-  const board=buildDailySalaryCapBoard(today);
+  const board=getDynastyV22Board('daily',today).players;
   for(const p of feature.players){
-    const row=board.find(t=>t.cost===p.cost);const athlete=row.players[pos.indexOf(p.position)];
+    const athlete=board.find(candidate=>candidate.id===p.id);
+    assert.ok(athlete, 'Exact illustrated pick exists in the draft');
+    assert.equal(athlete.capCost,p.cost);assert.equal(athlete.boardPos,p.position);
     assert.equal(athlete.id,p.id);assert.equal(athlete.name,p.name);
     assert.ok(!('ovr' in p)&&!('ratings' in p),'No hidden Dynasty rating leakage');
     const image=await fetch(origin+'/caricatures/'+p.portrait+'.jpg');assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/^image\//);

@@ -86,32 +86,38 @@ const DIRECTORY_BY_ID = new Map(ALL_NBA_DIRECTORY.map((p) => [p.id, p]));
 
 function getPopularityWeight(p) {
   let w = 2;
-  if (p.curated) {
-    w += 40;
-    w += (p.mvps || 0) * 180;
-    w += (p.allStars || 0) * 26;
-    w += (p.rings || 0) * 24;
-    w += (p.dpoys || 0) * 28;
-    if (p.tier === 'S') w += 260;
-    else if (p.tier === 'A') w += 85;
-    else if (p.tier === 'B') w += 24;
-  }
   const ppg = p.ppg ?? 0;
   const rpg = p.rpg ?? 0;
   const apg = p.apg ?? 0;
-  w += Math.pow(Math.max(0, ppg), 1.45) * 1.1;
-  w += rpg * 2.2 + apg * 3.0;
+  if (p.curated) {
+    w += 140;
+    w += (p.mvps || 0) * 220;
+    w += (p.allStars || 0) * 32;
+    w += (p.rings || 0) * 26;
+    w += (p.dpoys || 0) * 30;
+    if (p.tier === 'S') w += 320;
+    else if (p.tier === 'A') w += 150;
+    else if (p.tier === 'B') w += 85;
+    if (p.ovr && p.ovr >= 80) w += (p.ovr - 78) * 14;
+    if (p.active) w += 55 + Math.max(0, ppg - 10) * 10;
+  } else {
+    if (p.active) w += 10;
+    if (p.toYear && p.toYear >= 2015) w += 4;
+  }
+  w += Math.pow(Math.max(0, ppg), 1.35) * 0.9;
+  w += rpg * 1.8 + apg * 2.4;
 
-  if (p.draftPick === 1) w += 65;
-  else if (p.draftPick && p.draftPick <= 5) w += 28;
+  if (p.draftPick === 1) w += 70;
+  else if (p.draftPick && p.draftPick <= 5) w += 30;
   else if (p.draftPick && p.draftPick <= 14) w += 10;
 
   const years = p.fromYear && p.toYear ? Math.max(1, p.toYear - p.fromYear + 1) : 1;
-  w += years * 2.5;
-  if (p.active) w += 12;
-  if (p.toYear && p.toYear >= 2015) w += 6;
-  return w;
+  w += years * 2.0;
+  return Math.max(6.5, w);
 }
+
+const POP_WEIGHT_BY_ID = new Map(ALL_NBA_DIRECTORY.map((p) => [p.id, getPopularityWeight(p)]));
+const weightOf = (p) => POP_WEIGHT_BY_ID.get(p.id) ?? getPopularityWeight(p);
 
 // Fast open-recall search across ALL 5,203 historical & active NBA players (never filters out wrong answers!)
 export function searchAllPlayers(query, excludeIds = [], limit = 10) {
@@ -640,6 +646,7 @@ export function getDeepCutRoundPrompts({ mode = 'daily', dateKey = getTodayDateK
   const versioned = prompt => ({
     ...prompt,
     scoreVersion: 3,
+    dateKey: mode === 'daily' ? dateKey : String(seed ?? 'endless'),
     ...(prompt.title === 'Active Player (2025–26)' ? {
       title: 'Active Player (2026–27)',
       explainMismatch: (p) =>
@@ -674,24 +681,14 @@ export function getDeepCutRoundPrompts({ mode = 'daily', dateKey = getTodayDateK
   return updated ? chosen.map(versioned) : chosen;
 }
 
-export function computePlayerRarity(player, matchingPlayers, scoreVersion = 2) {
-  const list = Array.isArray(matchingPlayers) && matchingPlayers.length > 0
-    ? matchingPlayers
-    : [player];
-  const weights = list.map((p) => getPopularityWeight(p));
-  const myWeight = getPopularityWeight(player);
-  const maxW = scoreVersion === 3 ? Math.max(...weights) : Math.max(...weights, 10);
-  const minW = scoreVersion === 3 ? Math.min(...weights) : Math.min(...weights, 1);
-
-  // Log-scaled fame score (0 = true deep cut / obscure player, 1 = household superstar)
-  // Keeps active role players like Daniss Jenkins in the rewarding "DEEP CUT" zone instead of punishing them against 1,000 1940s players!
+function rarityFromBounds(myWeight, minW, maxW) {
   const logMin = Math.log10(Math.max(1, minW));
   const logMax = Math.log10(Math.max(logMin + 0.5, maxW));
   const logMy = Math.log10(Math.max(1, myWeight));
   const fameFrac = logMax === logMin ? 0 : Math.max(0, Math.min(1, (logMy - logMin) / (logMax - logMin)));
 
   // Clean 10–100 integer points (max 700 across 7 prompts)
-  const points = Math.round(10 + Math.pow(1 - fameFrac, 0.72) * 90);
+  const points = Math.round(10 + Math.pow(1 - fameFrac, 1.05) * 90);
   // Exponential combo rarity multiplier (1x – 100x)
   const multiplier = Number((1 + Math.pow(1 - fameFrac, 2.15) * 99).toFixed(1));
   const pickPct = Number(Math.max(0.1, Math.min(45, (100 / multiplier) * 0.65)).toFixed(1));
@@ -712,15 +709,57 @@ export function computePlayerRarity(player, matchingPlayers, scoreVersion = 2) {
   return { points, multiplier, pickPct, rarityTier, rarityTone };
 }
 
+export function computePlayerRarity(player, matchingPlayers, scoreVersion = 2) {
+  const list = Array.isArray(matchingPlayers) && matchingPlayers.length > 0
+    ? matchingPlayers
+    : [player];
+  let minW = Infinity;
+  let maxW = -Infinity;
+  for (const p of list) {
+    const w = weightOf(p);
+    if (w < minW) minW = w;
+    if (w > maxW) maxW = w;
+  }
+  if (scoreVersion !== 3) {
+    maxW = Math.max(maxW, 10);
+    minW = Math.min(minW, 1);
+  }
+  return rarityFromBounds(weightOf(player), minW, maxW);
+}
+
 export function getRarestValidPlayer(prompt) {
   const matchingPlayers = ALL_NBA_DIRECTORY.filter((p) => prompt.matches(p));
   if (matchingPlayers.length === 0) {
     return { rarestAnswer: null, topRarest: [], matchCount: 0 };
   }
-  const sortedByRarity = [...matchingPlayers].sort(
-    (a, b) => getPopularityWeight(a) - getPopularityWeight(b)
-  );
-  const formatEntry = (cand) => {
+  let minW = Infinity;
+  let maxW = -Infinity;
+  let familiar = matchingPlayers[0];
+  for (const p of matchingPlayers) {
+    const w = weightOf(p);
+    if (w < minW) minW = w;
+    if (w > maxW) { maxW = w; familiar = p; }
+  }
+  if (prompt.scoreVersion !== 3) {
+    maxW = Math.max(maxW, 10);
+    minW = Math.min(minW, 1);
+  }
+
+  const scored = matchingPlayers.map((p) => ({
+    player: p,
+    rarity: rarityFromBounds(weightOf(p), minW, maxW),
+  }));
+  let maxPts = -1;
+  for (const entry of scored) {
+    if (entry.rarity.points > maxPts) maxPts = entry.rarity.points;
+  }
+  const topBand = scored.filter((entry) => entry.rarity.points === maxPts);
+  const withStats = topBand.filter((entry) => (entry.player.ppg ?? 0) > 0 || (entry.player.rpg ?? 0) > 0 || (entry.player.apg ?? 0) > 0);
+  const pool = withStats.length > 0 ? withStats : topBand;
+  const hashKey = `rarest:${prompt.id}:${prompt.dateKey || ''}:`;
+  pool.sort((a, b) => hashDateSeed(hashKey + a.player.id) - hashDateSeed(hashKey + b.player.id));
+
+  const formatEntry = (cand, rarity) => {
     const statParts = [];
     if (cand.ppg !== null && cand.ppg !== undefined) statParts.push(`${cand.ppg} PPG`);
     if (cand.rpg !== null && cand.rpg !== undefined) statParts.push(`${cand.rpg} RPG`);
@@ -733,14 +772,14 @@ export function getRarestValidPlayer(prompt) {
       pos: cand.pos,
       years: cand.fromYear ? `${cand.fromYear}–${cand.toYear || ''}` : '',
       statSummary,
-      ...computePlayerRarity(cand, matchingPlayers, prompt.scoreVersion),
+      ...rarity,
     };
   };
-  const topRarest = sortedByRarity.slice(0, 3).map(formatEntry);
+  const topRarest = pool.slice(0, 3).map((entry) => formatEntry(entry.player, entry.rarity));
   return {
     rarestAnswer: topRarest[0] || null,
     topRarest,
-    familiarAnswer: formatEntry(sortedByRarity.at(-1)),
+    familiarAnswer: formatEntry(familiar, rarityFromBounds(weightOf(familiar), minW, maxW)),
     matchCount: matchingPlayers.length,
   };
 }

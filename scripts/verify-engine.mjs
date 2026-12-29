@@ -572,11 +572,13 @@ const danissWrong = evaluateDeepCutAnswer(apgPrompt, 'nba_1642450', []);
 assert.equal(danissWrong.valid, false, 'Daniss Jenkins should fail 6+ APG');
 assert(danissWrong.reason && danissWrong.reason.includes('APG') && danissWrong.reason.includes('6.0') && !danissWrong.reason.includes('(need '), `Expected natural mismatch reason with exact APG, got "${danissWrong.reason}"`);
 
-// Verify Daniss Jenkins on Undrafted Player succeeds with high deep-cut score
-const undraftedPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'undrafted');
+// Verify Daniss Jenkins on Undrafted Player succeeds with high deep-cut score (v3 scoring)
+const undraftedPrompt = { ...DEEP_CUT_PROMPTS.find((p) => p.id === 'undrafted'), scoreVersion: 3 };
 const danissHit = evaluateDeepCutAnswer(undraftedPrompt, 'nba_1642450', []);
 assert.equal(danissHit.valid, true, 'Daniss Jenkins should match Undrafted Player');
-assert(danissHit.points >= 50, `Expected solid/deep-cut points for Daniss Jenkins, got ${danissHit.points}`);
+assert(danissHit.points >= 55, `Expected solid/deep-cut points for Daniss Jenkins, got ${danissHit.points}`);
+const reavesHit = evaluateDeepCutAnswer(undraftedPrompt, ALL_NBA_DIRECTORY.find(p => p.name === 'Austin Reaves').id, []);
+assert(reavesHit.valid && reavesHit.points <= 32, `Expected well-known Austin Reaves <= 32 pts, got ${reavesHit.points}`);
 
 // Verify every Deep Cut 7 prompt matches >= 20 players in the 5,200+ directory
 for (const pr of DEEP_CUT_PROMPTS) {

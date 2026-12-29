@@ -231,7 +231,7 @@ function chooseAdjustment({ botType, boss, slottedPlayers, perks, scheme, contin
     // Smart reads basic scouting: 50% chance to hit the boss's archetype weakness, else safe non-blunder
     const counterMap = {
       'paint-bruisers': 'push-pace',
-      'splash-dynasty': 'stay-course',
+      'splash-dynasty': 'chase-off-arc',
       'iso-superteam': 'double-star',
       'lockdown-factory': 'push-pace',
       'small-ball-chaos': 'crash-glass',
@@ -239,6 +239,7 @@ function chooseAdjustment({ botType, boss, slottedPlayers, perks, scheme, contin
     if (rng() < 0.25 && counterMap[boss.archetypeId]) return counterMap[boss.archetypeId];
     const good = MID_SERIES_ADJUSTMENTS.filter((a) => {
       if (boss.archetypeId === 'splash-dynasty' && (a.id === 'double-star' || a.id === 'push-pace')) return false;
+      if (boss.archetypeId === 'paint-bruisers' && a.id === 'chase-off-arc') return false;
       return true;
     });
     return good[Math.floor(rng() * good.length)].id;

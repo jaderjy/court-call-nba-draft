@@ -484,8 +484,8 @@ export const DYNASTY_PERKS = [
     icon: '🛡️',
     name: 'Wing Switch',
     short: '3+ Wings',
-    t1Desc: 'If 3+ SG/SF/PF-eligible: boosts switch D and cools their top scorer.',
-    t2Desc: 'Stronger wing closeouts and Wing Clamps pressure.',
+    t1Desc: 'If 3+ SG/SF/PF-eligible: closes out on 3PT shooters (cools Splash Dynasty) and slows their top scorer.',
+    t2Desc: 'Elite perimeter switching that smothers 3PT shooting and primary scorers.',
     conditional: true,
     condLabel: '3+ SG/SF/PF',
   },
@@ -547,8 +547,8 @@ export const DYNASTY_SCHEMES = [
     icon: '🧱',
     name: 'Grit & Grind',
     short: 'Half-Court D',
-    t1Desc: 'Locks down half-court defense and boards with steadier results; slows your offense.',
-    t2Desc: 'Elite half-court clamp and rebounding with fewer upset swings and a lighter offensive dip.',
+    t1Desc: 'Slows the pace, cools perimeter shooting bursts, and locks down boards; trims your offense.',
+    t2Desc: 'Elite half-court clamp that cools 3PT teams, wins the glass, and cuts upset swings.',
   },
   {
     id: 'switch-iso',
@@ -556,8 +556,8 @@ export const DYNASTY_SCHEMES = [
     icon: '👑',
     name: 'Switch-Everything Iso',
     short: 'Star Closer',
-    t1Desc: 'Elevates your top closer and switchable defense; slightly hurts off-ball flow.',
-    t2Desc: 'Stronger closer boost and switchable defense with almost no off-ball hit.',
+    t1Desc: 'Elevates your top closer and trims opponent 3PT bursts with switch D; slight off-ball dip.',
+    t2Desc: 'Stronger closer boost and perimeter switching with almost no off-ball hit.',
   },
 ];
 
@@ -634,9 +634,9 @@ export const BOSS_ARCHETYPES = [
     id: 'splash-dynasty',
     name: 'Splash Dynasty',
     ruleName: 'Rainmakers',
-    ruleDesc: 'Catches fire from three unless slowed by 2+ lockdown wing defenders or a slow half-court scheme.',
+    ruleDesc: 'Catches fire from three unless slowed by 2+ wing defenders, Grit & Grind, Wing Switch, or chasing them off the line.',
     strength: 'Relentless perimeter shooting',
-    weakness: 'Bring 2+ strong perimeter defenders or slow the pace.',
+    weakness: 'Chase Off the Line mid-series, Wing Switch, Grit & Grind, or 2+ wing stoppers.',
     teamNames: ['Arc Assassins', 'Three-Point Storm', 'Corner Pocket Crew', 'Deep Range Royals'],
   },
   {
@@ -1126,6 +1126,13 @@ export const MID_SERIES_ADJUSTMENTS = [
     risk: 'Opens up opponent 3PT shooting',
   },
   {
+    id: 'chase-off-arc',
+    name: 'Chase Off the Line',
+    short: 'Close Out 3s',
+    upside: 'Runs 3PT shooters off the arc & cools Splash Dynasty',
+    risk: 'Opens paint drives for Paint Bruisers & slashers',
+  },
+  {
     id: 'crash-glass',
     name: 'Crash the Glass',
     short: 'Crash Glass',
@@ -1455,13 +1462,25 @@ export function evaluateDynastyMatchup({
       bossOvr -= 0.5;
     }
   } else if (arch === 'splash-dynasty') {
-    const cooled = wingStoppers >= 2 || scheme?.id === 'grit-and-grind' || hasWingSwitch;
+    const cooledByAdj = gameNumber >= 3 && adjustment === 'chase-off-arc';
+    const cooled = wingStoppers >= 2 || scheme?.id === 'grit-and-grind' || hasWingSwitch || cooledByAdj;
     if (!cooled) {
-      bossOvr += 1.35;
-      addFactor('Splash Dynasty caught fire from deep without enough wing closeouts.', -1.35, 'negative');
+      if (scheme?.id === 'switch-iso') {
+        bossOvr += 0.65;
+        addFactor('Switching slowed their shooters some, though they still found tough threes.', -0.65, 'negative');
+      } else {
+        bossOvr += 1.35;
+        addFactor('Splash Dynasty caught fire from deep without enough wing closeouts.', -1.35, 'negative');
+      }
     } else {
       bossOvr -= 0.45;
-      addFactor('Your wing defense ran shooters off the three-point line.', 0.45, 'positive');
+      addFactor(
+        cooledByAdj
+          ? 'Chasing shooters off the arc cooled their three-point barrage.'
+          : 'Your perimeter defense ran shooters off the three-point line.',
+        0.45,
+        'positive'
+      );
     }
   } else if (arch === 'iso-superteam') {
     if (gameNumber >= 5) {
@@ -1496,6 +1515,17 @@ export function evaluateDynastyMatchup({
         arch === 'splash-dynasty'
           ? 'Doubling the star left Splash Dynasty shooters wide open.'
           : 'Doubling the star slowed their top scorer.',
+        gain + risk,
+        gain + risk >= 0 ? 'positive' : 'negative'
+      );
+    } else if (adjustment === 'chase-off-arc') {
+      const gain = arch === 'splash-dynasty' ? 1.55 : 0.65;
+      const risk = arch === 'paint-bruisers' ? -1.65 : arch === 'iso-superteam' ? -0.95 : -0.65;
+      userOvr += gain + risk;
+      addFactor(
+        gain + risk >= 0
+          ? 'Hard closeouts ran shooters off the three-point line.'
+          : 'Overplaying the arc opened driving lanes to the rim.',
         gain + risk,
         gain + risk >= 0 ? 'positive' : 'negative'
       );

@@ -63,7 +63,7 @@ import { daysBetween, nextDailyStreak } from '../../shared/dailyCalendar.js';
 import { useEasternDate } from '../utils/useEasternDate';
 
 type PosKey = (typeof BOARD_POS_COLS)[number];
-type Stage = 'build' | 'games12' | 'clutch' | 'offseason' | 'summary';
+type Stage = 'build' | 'games12' | 'clutch' | 'series-recap' | 'offseason' | 'summary';
 
 interface SavedDynastyStats {
   streak: number;
@@ -184,6 +184,7 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
   const [practiceReplay, setPracticeReplay] = useState(false);
   const [seedNonce, setSeedNonce] = useState(0);
   const [activePosTab, setActivePosTab] = useState<PosKey>('PG');
+  const [recapBoxTab, setRecapBoxTab] = useState<'user' | 'boss'>('user');
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [swapSourceIdx, setSwapSourceIdx] = useState<number | null>(null);
   const [pendingReplacePerkId, setPendingReplacePerkId] = useState<string | null>(null);
@@ -300,7 +301,7 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
   );
 
   const hydrateFromAttempt = useCallback(
-    (attempt: any) => {
+    (attempt: any, opts?: { showRecapOnFinish?: boolean }) => {
       if (!attempt) return;
       setRankedRevision(attempt.revision);
       setRound(attempt.round);
@@ -337,7 +338,6 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
       }
 
       if (attempt.status === 'complete') {
-        setStage('summary');
         const saved = loadDynastyRuns()[todayKey];
         if (!saved || saved.version !== 2) {
           saveDynastyRun(todayKey, {
@@ -371,6 +371,17 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
             setStats(updated);
           }
         }
+        if (opts?.showRecapOnFinish && attempt.activeSeries) {
+          setRecapBoxTab('user');
+          setStage('series-recap');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          setStage('summary');
+        }
+      } else if (opts?.showRecapOnFinish && attempt.status === 'offseason' && attempt.activeSeries) {
+        setRecapBoxTab('user');
+        setStage('series-recap');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         setStage(attempt.status as Stage);
       }
@@ -536,7 +547,9 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
     if (!finishedSeries.won) {
       const label = getStageReachedLabel(round);
       setStageLabel(label);
-      setStage('summary');
+      setRecapBoxTab('user');
+      setStage('series-recap');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       trackPlay('completed', 'dynasty');
       if (mode === 'daily' && !practiceReplay && !loadDynastyRuns()[effectiveDateKey]) {
         saveDynastyRun(effectiveDateKey, {
@@ -609,7 +622,9 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
       perkOffers: nextOffersRaw.perkOffers,
       faOffers: nextOffersRaw.faOffers.map((f: any) => sanitizePlayerForClient(f)),
     });
-    setStage('offseason');
+    setRecapBoxTab('user');
+    setStage('series-recap');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Beat 1: Submit Lineup & Sim Games 1-2
@@ -642,7 +657,7 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
     if (busy || !activeSeries) return;
     if (isRankedDaily) {
       const nextAttempt = await callRankedApi({ type: 'choose-adjustment', revision: rankedRevision, adjustmentId });
-      if (nextAttempt) hydrateFromAttempt(nextAttempt);
+      if (nextAttempt) hydrateFromAttempt(nextAttempt, { showRecapOnFinish: true });
       return;
     }
     const rng = createSeededRng(`hoopduel:dynasty:v2:${seedKey}:local:r${round}:b2:${adjustmentId}`);
@@ -660,7 +675,7 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
     if (busy || !activeSeries) return;
     if (isRankedDaily) {
       const nextAttempt = await callRankedApi({ type: 'choose-clutch', revision: rankedRevision, clutchCallId });
-      if (nextAttempt) hydrateFromAttempt(nextAttempt);
+      if (nextAttempt) hydrateFromAttempt(nextAttempt, { showRecapOnFinish: true });
       return;
     }
     const rng = createSeededRng(`hoopduel:dynasty:v2:${seedKey}:local:r${round}:b3:${clutchCallId}`);
@@ -1237,6 +1252,202 @@ export function DailyCapGame({ onBackHome: _onBackHome }: { onBackHome: () => vo
             </div>
           </section>
         )}
+
+        {/* STAGE 3.5: POST-SERIES RECAP & AVERAGE BOX SCORE */}
+        {stage === 'series-recap' && activeSeries && (() => {
+          const box = activeSeries.seriesBox;
+          const adjLabel = activeSeries.adjustment
+            ? MID_SERIES_ADJUSTMENTS.find((a: any) => a.id === activeSeries.adjustment)?.name
+            : null;
+          const clutchLabel = activeSeries.clutchCall
+            ? CLUTCH_CALLS.find((c: any) => c.id === activeSeries.clutchCall)?.name
+            : null;
+          const activeRows = box ? (recapBoxTab === 'user' ? box.userRows : box.bossRows) : [];
+          const isFinalsWin = Boolean(activeSeries.won && activeSeries.round === 4);
+          const isDefenseWin = Boolean(activeSeries.won && activeSeries.round >= 5);
+          const rewardAmt = getCapRewardForWin(activeSeries.round, houseRule);
+
+          const handleContinueRecap = async () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (!activeSeries.won) {
+              setStage('summary');
+              return;
+            }
+            if (isFinalsWin && championBannerPending) {
+              if (isRankedDaily) {
+                const next = await callRankedApi({ type: 'offseason-select', revision: rankedRevision, dismissBanner: true });
+                if (next) hydrateFromAttempt(next);
+              } else {
+                setChampionBannerPending(false);
+                setStage('offseason');
+              }
+              return;
+            }
+            setStage('offseason');
+          };
+
+          return (
+            <section className="dy-series-card" aria-label="Series recap and average box score">
+              <div className="dy-scoreboard">
+                <div>
+                  <div className={`dy-eyebrow ${isFinalsWin || isDefenseWin ? 'text-[var(--accent-gold)]' : activeSeries.won ? 'text-[var(--accent-success)]' : 'text-[var(--accent-led-red)]'}`}>
+                    Round {activeSeries.round} · {activeSeries.stage} · Final
+                  </div>
+                  <h2 className="font-display text-3xl font-extrabold uppercase sm:text-4xl">
+                    {isFinalsWin ? (
+                      <>🏆 Ring #1 · NBA Champions</>
+                    ) : isDefenseWin ? (
+                      <>🏆 Title Defended · Ring #{rings}</>
+                    ) : activeSeries.won ? (
+                      <>Series Won</>
+                    ) : (
+                      <>Series Lost</>
+                    )}
+                  </h2>
+                  {(adjLabel || clutchLabel) && (
+                    <p className="mt-1 font-mono-num text-[11px] text-[var(--text-tertiary)]">
+                      {adjLabel ? `Adj: ${adjLabel}` : ''}
+                      {adjLabel && clutchLabel ? ' · ' : ''}
+                      {clutchLabel ? `Clutch: ${clutchLabel}` : ''}
+                    </p>
+                  )}
+                </div>
+                <div className="dy-score-digits">
+                  <span className={activeSeries.won ? 'text-[var(--accent-success)]' : 'text-[var(--text-secondary)]'}>
+                    {activeSeries.userWins}
+                  </span>
+                  <span className="mx-2 text-[var(--text-tertiary)]">–</span>
+                  <span className={!activeSeries.won ? 'text-[var(--accent-led-red)]' : 'text-[var(--text-secondary)]'}>
+                    {activeSeries.bossWins}
+                  </span>
+                </div>
+              </div>
+
+              {activeSeries.won && (
+                <div className="dy-notice">
+                  <span>
+                    Beat <strong>{activeSeries.bossName}</strong>.
+                    {cap < MAX_CAP_LIMIT
+                      ? <> Cap increases to <strong className="font-mono-num">${cap}</strong> (+${rewardAmt}).</>
+                      : <> Cap maxed at <strong className="font-mono-num">$25</strong> — Momentum is now <strong className="font-mono-num">+{momentum.toFixed(2)}</strong>.</>}
+                    {' '}Returning starters keep their continuity stacks.
+                  </span>
+                </div>
+              )}
+
+              {/* Series MVP */}
+              {box?.mvp && (
+                <div className="dy-recap-mvp">
+                  <PlayerAvatar player={box.mvp} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="dy-eyebrow">
+                      {box.mvp.isUserTeam ? 'Series MVP · Your Squad' : `Series MVP · ${activeSeries.bossName}`}
+                    </div>
+                    <strong className="block truncate text-base font-bold text-[var(--text-primary)]">
+                      {box.mvp.name}
+                    </strong>
+                    <span className="font-mono-num text-xs text-[var(--text-secondary)]">
+                      {box.mvp.statLine}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Game-by-Game Results */}
+              <div className="space-y-1.5">
+                {activeSeries.games.map((g: any) => (
+                  <div key={g.game} className={`dy-game-row ${g.userWon ? 'is-win' : 'is-loss'}`}>
+                    <span className="font-mono-num font-semibold">
+                      G{g.game}{g.ot ? ' OT' : ''} · {g.userScore}–{g.bossScore}
+                    </span>
+                    <span className="text-[var(--text-secondary)]">{g.highlight}</span>
+                    <span className="font-mono-num text-xs font-bold">{g.userWon ? 'WIN' : 'LOSS'}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Average Box Score */}
+              {box && (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="dy-eyebrow">Series Averages ({box.gamesPlayed} {box.gamesPlayed === 1 ? 'Game' : 'Games'})</div>
+                    <div className="dy-box-tabs" role="tablist" aria-label="Series box score team">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-pressed={recapBoxTab === 'user'}
+                        onClick={() => setRecapBoxTab('user')}
+                      >
+                        Your Five ({box.userAvgPts})
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-pressed={recapBoxTab === 'boss'}
+                        onClick={() => setRecapBoxTab('boss')}
+                      >
+                        {activeSeries.bossName} ({box.bossAvgPts})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="dy-box-wrap">
+                    <table className="dy-box-table">
+                      <thead>
+                        <tr>
+                          <th>Player</th>
+                          <th>PPG</th>
+                          <th>RPG</th>
+                          <th>APG</th>
+                          <th>FG%</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeRows.map((row: any) => {
+                          const isMvp = box.mvp?.id === row.id;
+                          return (
+                            <tr key={row.id} className={isMvp ? 'is-mvp' : ''}>
+                              <td>
+                                <span className="dy-box-slot">{row.slot}</span>
+                                <span className="dy-box-name">{row.name}</span>
+                              </td>
+                              <td className="font-mono-num">{row.ppg.toFixed(1)}</td>
+                              <td className="font-mono-num">{row.rpg.toFixed(1)}</td>
+                              <td className="font-mono-num">{row.apg.toFixed(1)}</td>
+                              <td className="font-mono-num">{row.fgPct.toFixed(1)}%</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                {isFinalsWin && (
+                  <button type="button" className="eb-btn eb-btn-secondary" onClick={copyShare}>
+                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    {copied ? 'Copied' : 'Share Ring #1'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="eb-btn eb-btn-primary"
+                  onClick={handleContinueRecap}
+                >
+                  {isFinalsWin
+                    ? 'Defend Your Title'
+                    : activeSeries.won
+                    ? 'Continue to Offseason'
+                    : 'View Run Summary'}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </section>
+          );
+        })()}
 
         {/* STAGE 4: COMPACT OFFSEASON (BOSS SCOUT + PERK/SCHEME + 3-CHOOSE-1 FA + RETOOL) */}
         {stage === 'offseason' && offers && (

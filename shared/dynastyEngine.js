@@ -1657,6 +1657,93 @@ export function simulateSeriesBeat1(params, rng) {
   };
 }
 
+export function buildSeriesBoxScore(slottedPlayers, bossSquad, games, won) {
+  const safeGames = Array.isArray(games) && games.length > 0 ? games : [{ game: 1, userScore: 108, bossScore: 104, userWon: true }];
+  const gCount = safeGames.length;
+  const userAvgPts = Number((safeGames.reduce((s, g) => s + (g.userScore || 0), 0) / gCount).toFixed(1));
+  const bossAvgPts = Number((safeGames.reduce((s, g) => s + (g.bossScore || 0), 0) / gCount).toFixed(1));
+  const sig = safeGames.map((g) => `${g.game}:${g.userScore}-${g.bossScore}`).join('|');
+  const rng = createSeededRng(`hoopduel:dynasty:v2:box:${sig}`);
+
+  const buildTeamRows = (players, targetAvgPts, slots, isWinner) => {
+    const valid = (players || []).filter(Boolean).slice(0, 5);
+    if (valid.length === 0) return [];
+    const weights = valid.map((p) => {
+      const base = Math.max(6, Number(p.stats?.ppg ?? 14));
+      const offBoost = ((p.ratings?.offense ?? 82) - 80) * 0.14;
+      const jitter = 0.88 + rng() * 0.26;
+      return Math.max(4, (base + offBoost) * jitter);
+    });
+    const wSum = weights.reduce((s, w) => s + w, 0) || 1;
+    const rawRows = valid.map((p, idx) => {
+      const ppg = Number(((weights[idx] / wSum) * targetAvgPts).toFixed(1));
+      const baseRpg = Math.max(2.0, Number(p.stats?.rpg ?? 4.5));
+      const baseApg = Math.max(0.8, Number(p.stats?.apg ?? 2.8));
+      const rpg = Number((baseRpg * (0.88 + rng() * 0.26)).toFixed(1));
+      const apg = Number((baseApg * (0.86 + rng() * 0.28)).toFixed(1));
+      const defNorm = ((p.ratings?.defense ?? 80) - 75) / 25;
+      const spg = Number(Math.max(0.3, (0.8 + defNorm * 0.9) * (0.75 + rng() * 0.5)).toFixed(1));
+      const isBig = p.primaryPos === 'C' || p.primaryPos === 'PF';
+      const bpg = Number(Math.max(0.1, ((isBig ? 1.45 : 0.45) + defNorm * 0.55) * (0.7 + rng() * 0.55)).toFixed(1));
+      const baseFg = isBig ? 52.5 : 46.2;
+      const fgOff = ((p.ratings?.offense ?? 82) - 82) * 0.22 + (isWinner ? 1.8 : -1.5) + (rng() * 5.6 - 2.8);
+      const fgPct = Number(Math.max(38.0, Math.min(67.5, baseFg + fgOff)).toFixed(1));
+
+      return {
+        id: p.id,
+        nbaId: p.nbaId ?? null,
+        name: p.name,
+        team: p.team || '',
+        teamColor: p.teamColor || '#334155',
+        secondaryColor: p.secondaryColor || '#E5A93C',
+        jersey: p.jersey || '',
+        slot: slots[idx] || p.slotPos || p.primaryPos || '',
+        ppg,
+        rpg,
+        apg,
+        spg,
+        bpg,
+        fgPct,
+      };
+    });
+
+    // Reconcile top scorer by tiny rounding delta so sum(ppg) === targetAvgPts
+    const ppgSum = rawRows.reduce((s, r) => s + r.ppg, 0);
+    const diff = Number((targetAvgPts - ppgSum).toFixed(1));
+    if (Math.abs(diff) > 0 && rawRows.length > 0) {
+      let topIdx = 0;
+      for (let i = 1; i < rawRows.length; i++) {
+        if (rawRows[i].ppg > rawRows[topIdx].ppg) topIdx = i;
+      }
+      rawRows[topIdx].ppg = Number(Math.max(0, rawRows[topIdx].ppg + diff).toFixed(1));
+    }
+
+    return rawRows;
+  };
+
+  const userRows = buildTeamRows(slottedPlayers, userAvgPts, DYNASTY_SLOTS, Boolean(won));
+  const bossRows = buildTeamRows(bossSquad, bossAvgPts, BOARD_POS_COLS, !won);
+  const winRows = won ? userRows : bossRows;
+  const mvpRow = [...winRows].sort(
+    (a, b) => (b.ppg + b.rpg * 0.8 + b.apg * 1.2) - (a.ppg + a.rpg * 0.8 + a.apg * 1.2)
+  )[0] || null;
+
+  return {
+    gamesPlayed: gCount,
+    userAvgPts,
+    bossAvgPts,
+    userRows,
+    bossRows,
+    mvp: mvpRow
+      ? {
+          ...mvpRow,
+          isUserTeam: Boolean(won),
+          statLine: `${mvpRow.ppg.toFixed(1)} PPG · ${mvpRow.rpg.toFixed(1)} RPG · ${mvpRow.apg.toFixed(1)} APG · ${mvpRow.fgPct.toFixed(1)}% FG`,
+        }
+      : null,
+  };
+}
+
 export function simulateSeriesBeat2(beat1State, params, adjustmentId, rng) {
   const adj = ADJ_IDS.has(adjustmentId) ? adjustmentId : 'stay-course';
   const games = [...beat1State.games];
@@ -1682,6 +1769,7 @@ export function simulateSeriesBeat2(beat1State, params, adjustmentId, rng) {
   }
 
   if (userWins === 4 || bossWins === 4) {
+    const won = userWins === 4;
     return {
       ...beat1State,
       games,
@@ -1689,8 +1777,9 @@ export function simulateSeriesBeat2(beat1State, params, adjustmentId, rng) {
       bossWins,
       adjustment: adj,
       status: 'finished',
-      won: userWins === 4,
+      won,
       seriesScore: `${userWins}-${bossWins}`,
+      seriesBox: buildSeriesBoxScore(params.slottedPlayers, params.boss?.squad, games, won),
     };
   }
 
@@ -1723,6 +1812,7 @@ export function simulateSeriesBeat3(beat2State, params, clutchCallId, rng) {
     else bossWins += 1;
   }
 
+  const won = userWins === 4;
   return {
     ...beat2State,
     games,
@@ -1730,8 +1820,9 @@ export function simulateSeriesBeat3(beat2State, params, clutchCallId, rng) {
     bossWins,
     clutchCall: call,
     status: 'finished',
-    won: userWins === 4,
+    won,
     seriesScore: `${userWins}-${bossWins}`,
+    seriesBox: buildSeriesBoxScore(params.slottedPlayers, params.boss?.squad, games, won),
   };
 }
 

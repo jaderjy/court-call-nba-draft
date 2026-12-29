@@ -325,6 +325,16 @@ try {
   }
   assert.equal(cur.status, 'complete');
   assert.ok(cur.receipt && cur.receipt.length === 64);
+  assert.ok(cur.activeSeries?.seriesBox, 'Completed series must include seriesBox');
+  assert.equal(cur.activeSeries.seriesBox.userRows.length, 5);
+  assert.equal(cur.activeSeries.seriesBox.bossRows.length, 5);
+  assert.ok(cur.activeSeries.seriesBox.mvp?.statLine);
+  assert.ok(
+    [...cur.activeSeries.seriesBox.userRows, ...cur.activeSeries.seriesBox.bossRows].every(
+      (r) => !('ovr' in r) && !('ratings' in r)
+    ),
+    'seriesBox must never leak ovr or ratings'
+  );
 
   // Reject tampered leaderboard score
   const fakeLb = await fetch(`${origin}/api/leaderboard/dynasty`, {

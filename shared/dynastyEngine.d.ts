@@ -77,6 +77,7 @@ export function updateContinuityAfterRound(
   maxStacks?: number
 ): Record<string, number>;
 export function evaluateDynastyMatchup(params: any): any;
+export function buildSeriesBoxScore(slottedPlayers: any[], bossSquad: any[], games: any[], won: boolean): any;
 export function simulateSeriesBeat1(params: any, rng: () => number): any;
 export function simulateSeriesBeat2(beat1State: any, params: any, adjustmentId: string, rng: () => number): any;
 export function simulateSeriesBeat3(beat2State: any, params: any, clutchCallId: string, rng: () => number): any;

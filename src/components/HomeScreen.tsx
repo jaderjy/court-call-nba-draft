@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Cpu, Users, X } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
-import { DraftMode, MODE_META, PublicPlayer } from '../types';
+import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
 import { hasLocalStorage, local } from '../utils/browserStorage';
 import { useEasternDate } from '../utils/useEasternDate';
 import { buildChallengeUrl } from '../utils/challengeLink';
@@ -15,16 +15,21 @@ import {
 export interface PresenceInfo {
   online: number;
   inRooms: number;
-  queue: { 'open-auction': number; 'blind-clue': number };
+  queue: {
+    'open-auction': number;
+    'blind-clue': number;
+    'open-auction-pro'?: number;
+    'blind-clue-pro'?: number;
+  };
 }
 
 interface HomeScreenProps {
   onCreateOnline: (name: string, mode?: DraftMode, cpu?: boolean) => Promise<void>;
   onCreateLocal: (name: string, mode?: DraftMode) => Promise<void>;
   onJoinRoom: (code: string, name: string) => Promise<void>;
-  onFindMatch: (name: string, mode: 'open-auction' | 'blind-clue') => void;
+  onFindMatch: (name: string, mode: QuickMatchQueueKey) => void;
   onCancelMatch: () => void;
-  quickMatchMode: 'open-auction' | 'blind-clue' | null;
+  quickMatchMode: QuickMatchQueueKey | null;
   presence?: PresenceInfo | null;
   onOpenDeepCut: (endless?: boolean) => void;
   onOpenDailyCap: (random?: boolean, pick?: string) => void;
@@ -122,6 +127,7 @@ export function HomeScreen({
   const [format, setFormat] = useState<DraftMode>('open-auction');
   const [previewMode, setPreviewMode] = useState<DraftMode>('open-auction');
   const [queueMode, setQueueMode] = useState<'open-auction' | 'blind-clue'>('open-auction');
+  const [queueRuleset, setQueueRuleset] = useState<'standard' | 'ball-knower'>('standard');
   const [featured, setFeatured] = useState<FeaturedPlayer[]>([]);
   const [storageAvailable] = useState(hasLocalStorage);
   const [copied, setCopied] = useState('');
@@ -136,7 +142,10 @@ export function HomeScreen({
   const shotDone = shotStats.lastPlayedDate === today || !!shotRun;
   const dynastyDone = dynastyStats.lastPlayedDate === today || !!dynastyRun;
   const displayName = name.trim() || 'Guest';
-  const waiting = (mode: 'open-auction' | 'blind-clue') => Math.max(0, (presence?.queue[mode] || 0) - Number(quickMatchMode === mode));
+  const queueKeyFor = (mode: 'open-auction' | 'blind-clue', ruleset: 'standard' | 'ball-knower'): QuickMatchQueueKey =>
+    ruleset === 'ball-knower' ? `${mode}-pro` : mode;
+  const activeQueueKey = queueKeyFor(queueMode, queueRuleset);
+  const waiting = (key: QuickMatchQueueKey) => Math.max(0, (presence?.queue[key] || 0) - Number(quickMatchMode === key));
   const selected = FORMATS.find(item => item.id === format);
 
   useEffect(() => {
@@ -446,31 +455,61 @@ export function HomeScreen({
             </form>
           ) : dialog === 'quick' ? (
             <>
-              <p>Each player has $20 to draft five players. Your matchup is then simulated.</p>
-              <div className="nc-match-options">
-                {(['open-auction', 'blind-clue'] as const).map(mode => (
+              <div className="nc-queue-group">
+                <span className="nc-queue-label">Ruleset</span>
+                <div className="nc-match-options">
                   <button
                     type="button"
-                    key={mode}
                     className="nc-match-option"
-                    aria-pressed={queueMode === mode}
+                    aria-pressed={queueRuleset === 'standard'}
                     disabled={!!quickMatchMode}
-                    onClick={() => setQueueMode(mode)}
+                    onClick={() => setQueueRuleset('standard')}
                   >
-                    <strong>{mode === 'open-auction' ? 'Open Auction' : 'Blind Auction'}</strong>
-                    <span>{mode === 'open-auction' ? 'Bid on visible players.' : 'Bid on clues before the reveal.'}</span>
-                    <small>{presence ? waiting(mode) + ' compatible opponents waiting' : 'Checking queue…'}</small>
+                    <strong>Standard</strong>
+                    <span>5 starters · $20 · ratings shown · Best of 7</span>
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    className="nc-match-option"
+                    aria-pressed={queueRuleset === 'ball-knower'}
+                    disabled={!!quickMatchMode}
+                    onClick={() => setQueueRuleset('ball-knower')}
+                  >
+                    <strong>Ball Knower</strong>
+                    <span>7-man rotation · $24 · hidden OVR · Peak/Washed · 240-min</span>
+                  </button>
+                </div>
+              </div>
+              <div className="nc-queue-group">
+                <span className="nc-queue-label">Draft format</span>
+                <div className="nc-match-options">
+                  {(['open-auction', 'blind-clue'] as const).map(mode => {
+                    const key = queueKeyFor(mode, queueRuleset);
+                    return (
+                      <button
+                        type="button"
+                        key={mode}
+                        className="nc-match-option"
+                        aria-pressed={queueMode === mode}
+                        disabled={!!quickMatchMode}
+                        onClick={() => setQueueMode(mode)}
+                      >
+                        <strong>{mode === 'open-auction' ? 'Open Auction' : 'Blind Auction'}</strong>
+                        <span>{mode === 'open-auction' ? 'Bid on visible players.' : 'Bid on clues before the reveal.'}</span>
+                        <small>{presence ? `${waiting(key)} ${waiting(key) === 1 ? 'opponent' : 'opponents'} waiting` : 'Checking queue…'}</small>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               {nameField}
               {quickMatchMode ? (
                 <>
-                  <p role="status">Waiting for an opponent…</p>
+                  <p role="status">Looking for a {queueRuleset === 'ball-knower' ? 'Ball Knower' : 'Standard'} opponent…</p>
                   <button type="button" className="eb-btn eb-btn-secondary w-full" onClick={onCancelMatch}>Cancel search</button>
                 </>
               ) : (
-                <button type="button" className="eb-btn eb-btn-primary w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, queueMode)}>
+                <button type="button" className="eb-btn eb-btn-primary w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, activeQueueKey)}>
                   Find opponent
                 </button>
               )}

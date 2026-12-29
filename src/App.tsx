@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Flame, ScrollText } from 'lucide-react';
-import { DraftMode, GameplanId, ReactionEvent, RoomSettings, RoomState } from './types';
+import { DraftMode, GameplanId, QuickMatchQueueKey, ReactionEvent, RoomSettings, RoomState } from './types';
 import { emitAck, getSocket, waitForConnection } from './utils/socket';
 import { LeagueSaveNotice } from './components/LeagueSaveNotice';
 import { local, session as sessionStore } from './utils/browserStorage';
@@ -141,7 +141,7 @@ export default function App() {
   const [myVote, setMyVote] = useState<string | null>(null);
   const [logExpanded, setLogExpanded] = useState(false);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
-  const [quickMatchMode, setQuickMatchMode] = useState<'open-auction' | 'blind-clue' | null>(null);
+  const [quickMatchMode, setQuickMatchMode] = useState<QuickMatchQueueKey | null>(null);
   const [presence, setPresence] = useState<PresenceInfo | null>(null);
   const [rejoining, setRejoining] = useState(false);
 
@@ -513,7 +513,7 @@ export default function App() {
     onOpenTerms: () => navigateSolo('terms'),
   };
 
-  const handleFindMatch = async (name: string, mode: 'open-auction' | 'blind-clue') => {
+  const handleFindMatch = async (name: string, mode: QuickMatchQueueKey) => {
     setError(null);
     const previousRequestId = queueWantedRef.current;
     const requestId = crypto.randomUUID?.() || `queue_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -521,9 +521,12 @@ export default function App() {
     setQuickMatchMode(mode);
     await waitForConnection();
     if (queueWantedRef.current !== requestId) return;
+    const baseMode = mode.startsWith('blind-clue') ? 'blind-clue' : 'open-auction';
+    const ruleset = mode.endsWith('-pro') ? 'ball-knower' : 'standard';
     const res = await emitAck<{ queued?: boolean; matched?: boolean; code?: string; clientToken?: string | null; state?: RoomState }>('queue:join', {
       name,
-      mode,
+      mode: baseMode,
+      ruleset,
       requestId,
       previousRequestId,
       memberId: getOrCreateClientId(),
@@ -939,7 +942,7 @@ export default function App() {
       {room?.phase === 'showdown' && room.showdownPlayback && room.showdownPlayback.stage !== 'final' && (
         <LiveShowdown room={room} progress={room.showdownPlayback}
           onPlan={(managerId, gameplan, completedGames) => callAction('team:setGameplan', { managerId, gameplan, completedGames })}
-          onSkip={() => callAction('showdown:skip', { matchId: room.showdownPlayback?.matchId, completedGames: room.showdownPlayback?.completed })} />
+          onSkip={(skipAll) => callAction('showdown:skip', { matchId: room.showdownPlayback?.matchId, completedGames: room.showdownPlayback?.completed, skipAll: Boolean(skipAll) })} />
       )}
       {room?.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel' &&
         (!room.showdownPlayback || room.showdownPlayback.stage === 'final') && (

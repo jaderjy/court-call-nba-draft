@@ -163,6 +163,31 @@ export interface BenchSynergy {
   hasSpacerSub: boolean;
 }
 
+export type QuickMatchQueueKey =
+  | 'open-auction'
+  | 'blind-clue'
+  | 'open-auction-pro'
+  | 'blind-clue-pro';
+
+export interface LineupScoutingTrait {
+  label: string;
+  value: string;
+  detail?: string;
+  tone: 'good' | 'neutral' | 'warn';
+}
+
+export interface LineupScoutingReport {
+  verdict: string;
+  traits: LineupScoutingTrait[];
+  strengths: string[];
+  watchouts: string[];
+  recommendedPlan: {
+    id: GameplanId;
+    label: string;
+    reason: string;
+  };
+}
+
 export interface TeamMetrics {
   teamOvr: number;
   starterOvr: number;
@@ -179,6 +204,7 @@ export interface TeamMetrics {
   hasBench: boolean;
   synergy?: TeamSynergy;
   benchSynergy?: BenchSynergy;
+  scouting?: LineupScoutingReport;
 }
 
 export interface ManagerState {
@@ -676,6 +702,33 @@ export interface ShowdownPlayback {
   decisivePlay?: ShowdownPlayback['highlights'][number] | null;
   canSkip?: boolean;
   skipRequested?: boolean;
+  canSkipAll?: boolean;
+  skipAllRequested?: boolean;
+  playedGames?: {
+    game: number;
+    scoreA: number;
+    scoreB: number;
+    winnerId: string;
+    overtime: boolean;
+  }[];
+  quarterScores?: {
+    labels: string[];
+    a: number[];
+    b: number[];
+  } | null;
+  livePlays?: PlayEvent[];
+  liveBoxScore?: {
+    teamA: BoxScoreRow[];
+    teamB: BoxScoreRow[];
+  } | null;
+  runInfo?: {
+    teamId: string;
+    teamName: string;
+    text: string;
+  } | null;
+  leadersA?: { name: string; pts: number }[];
+  leadersB?: { name: string; pts: number }[];
+  awards?: AwardItem[] | null;
   lastGame: Pick<SimGame, 'game' | 'scoreA' | 'scoreB' | 'overtime' | 'gameMvp'> | null;
   qualifying: SimulationResult['standings'] | null;
   lockedTeams: string[];

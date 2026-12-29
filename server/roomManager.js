@@ -2433,7 +2433,7 @@ export class RoomManager {
   }
 
   beginManagedShowdown(room) {
-    room.showdownPlayback = { stage: 'tip', completed: 0, plans: new Map(), skipVotes: new Set(), deadlineAt: 0 };
+    room.showdownPlayback = { stage: 'tip', completed: 0, plans: new Map(), skipVotes: new Set(), skipAllVotes: new Set(), deadlineAt: 0 };
     this.beginHighlightReel(room);
   }
 
@@ -2464,14 +2464,31 @@ export class RoomManager {
       (manager.id === teamA.id || manager.id === teamB.id));
   }
 
-  voteShowdownSkip(room, socketId, { matchId, completedGames } = {}) {
+  voteShowdownSkip(room, socketId, { matchId, completedGames, skipAll } = {}) {
     const progress = room.showdownPlayback;
-    if (!progress || progress.stage !== 'tip' || room.matchId !== matchId || progress.completed !== completedGames) {
+    const validStage = skipAll ? ['tip', 'coach'].includes(progress?.stage) : progress?.stage === 'tip';
+    if (!progress || !validStage || room.matchId !== matchId || progress.completed !== completedGames) {
       return { error: 'That highlight reel has ended.' };
     }
     const controllers = this.showdownControllers(room);
     const mine = controllers.filter(manager => this.canControlManager(room, socketId, manager));
     if (!mine.length) return { error: 'Only finalists can skip a live reel.' };
+    if (skipAll) {
+      if (!progress.skipAllVotes) progress.skipAllVotes = new Set();
+      for (const manager of mine) progress.skipAllVotes.add(manager.id);
+      if (controllers.every(manager => progress.skipAllVotes.has(manager.id))) {
+        clearTimeout(room.timers.highlightTimeout);
+        clearTimeout(room.timers.phaseTimeout);
+        room.timers.highlightTimeout = null;
+        room.timers.phaseTimeout = null;
+        progress.completed = room.simulation.series.games.length;
+        progress.stage = 'final';
+        progress.deadlineAt = 0;
+        this.recordSessionResult(room);
+      }
+      this.emit(room);
+      return { ok: true };
+    }
     for (const manager of mine) progress.skipVotes.add(manager.id);
     if (controllers.every(manager => progress.skipVotes.has(manager.id))) this.advanceShowdown(room);
     else this.emit(room);
@@ -2545,7 +2562,7 @@ export class RoomManager {
   getShowdownPlayback(room, viewerSocketId) {
     const progress = room.showdownPlayback;
     if (!progress) return null;
-    const { series, matchups, standings } = room.simulation;
+    const { series, matchups, standings, awards } = room.simulation;
     const played = series.games.slice(0, progress.completed);
     const last = played.at(-1);
     const highlights = progress.stage === 'tip' ? progress.reel.slice(0, progress.visibleCuts) : [];
@@ -2554,6 +2571,167 @@ export class RoomManager {
       progress.reel.findLast(moment => ['Comeback', 'Clutch points', 'Scoring milestone', 'Scoring run'].includes(moment.label)) ?? null
       : null;
     const mine = this.showdownControllers(room).filter(manager => this.canControlManager(room, viewerSocketId, manager));
+
+    // Build spoiler-free live game state strictly from revealed plays (or completed last game during 'coach')
+    const currentGame = progress.stage === 'tip'
+      ? series.games[progress.completed]
+      : progress.stage === 'coach'
+        ? last
+        : null;
+    let revealedPlays = [];
+    if (currentGame && Array.isArray(currentGame.plays)) {
+      if (progress.stage === 'coach') {
+        revealedPlays = currentGame.plays;
+      } else {
+        const lastHighlightId = highlights.at(-1)?.play?.id;
+        if (lastHighlightId) {
+          const cutIdx = currentGame.plays.findIndex(p => p.id === lastHighlightId);
+          revealedPlays = cutIdx >= 0 ? currentGame.plays.slice(0, cutIdx + 1) : [];
+        }
+      }
+    }
+
+    // Quarter-by-quarter score deltas strictly from revealedPlays
+    const qLabels = ['Q1', 'Q2', 'Q3', 'Q4'];
+    const qA = new Map(qLabels.map(q => [q, 0]));
+    const qB = new Map(qLabels.map(q => [q, 0]));
+    let prevA = 0;
+    let prevB = 0;
+    for (const p of revealedPlays) {
+      const q = p.quarter || 'Q1';
+      if (!qA.has(q)) {
+        qLabels.push(q);
+        qA.set(q, 0);
+        qB.set(q, 0);
+      }
+      const dA = Math.max(0, (p.scoreA ?? prevA) - prevA);
+      const dB = Math.max(0, (p.scoreB ?? prevB) - prevB);
+      qA.set(q, qA.get(q) + dA);
+      qB.set(q, qB.get(q) + dB);
+      prevA = p.scoreA ?? prevA;
+      prevB = p.scoreB ?? prevB;
+    }
+    const quarterScores = currentGame
+      ? {
+          labels: qLabels,
+          a: qLabels.map(q => qA.get(q) || 0),
+          b: qLabels.map(q => qB.get(q) || 0),
+        }
+      : null;
+
+    // Live box score (final box for completed game during 'coach', accumulated from revealedPlays during 'tip')
+    let liveBoxScore = null;
+    if (currentGame && progress.stage === 'coach') {
+      liveBoxScore = {
+        teamA: currentGame.boxScoreA || [],
+        teamB: currentGame.boxScoreB || [],
+      };
+    } else if (currentGame) {
+      const seedRows = (rows) => (rows || []).map(r => ({
+        playerId: r.playerId,
+        name: r.name,
+        nbaId: r.nbaId,
+        teamColor: r.teamColor,
+        jersey: r.jersey,
+        slotType: r.slotType,
+        isBench: Boolean(r.isBench),
+        pts: 0,
+        reb: 0,
+        ast: 0,
+        stl: 0,
+        blk: 0,
+        fgm: 0,
+        fga: 0,
+        tpm: 0,
+        tpa: 0,
+      }));
+      const teamARows = seedRows(currentGame.boxScoreA);
+      const teamBRows = seedRows(currentGame.boxScoreB);
+      const mapA = new Map(teamARows.map(r => [r.playerId, r]));
+      const mapB = new Map(teamBRows.map(r => [r.playerId, r]));
+      for (const p of revealedPlays) {
+        const isA = p.teamId === series.teamA.id;
+        const ownMap = isA ? mapA : mapB;
+        const row = p.playerId ? ownMap.get(p.playerId) : null;
+        if (row) {
+          row.pts += p.points || 0;
+          row.fgm += p.fgDelta || 0;
+          row.fga += p.fgaDelta || 0;
+          row.tpm += p.tpDelta || 0;
+          row.tpa += p.tpaDelta || 0;
+          row.stl += p.stlDelta || 0;
+          row.blk += p.blkDelta || 0;
+        }
+        if (p.assistPlayerId && ownMap.has(p.assistPlayerId)) {
+          ownMap.get(p.assistPlayerId).ast += 1;
+        }
+        if (Array.isArray(p.boxDeltas)) {
+          for (const d of p.boxDeltas) {
+            const targetMap = d.side === 'A' ? mapA : mapB;
+            const tr = d.playerId ? targetMap.get(d.playerId) : null;
+            if (!tr) continue;
+            tr.reb += d.reb || 0;
+            tr.stl += d.stl || 0;
+            tr.blk += d.blk || 0;
+            tr.ast += d.ast || 0;
+            tr.fga += d.fga || 0;
+            tr.tpa += d.tpa || 0;
+          }
+        }
+      }
+      liveBoxScore = { teamA: teamARows, teamB: teamBRows };
+    }
+
+    // Recent scoring run & top scorers
+    let runInfo = null;
+    if (revealedPlays.length >= 2) {
+      let runTeamId = null;
+      let runTeamName = '';
+      let runPts = 0;
+      let prevMarginA = revealedPlays.length > 0 ? 0 : 0;
+      for (let i = revealedPlays.length - 1; i >= 0; i--) {
+        const cur = revealedPlays[i];
+        const prev = i > 0 ? revealedPlays[i - 1] : { scoreA: 0, scoreB: 0 };
+        const dA = (cur.scoreA ?? 0) - (prev.scoreA ?? 0);
+        const dB = (cur.scoreB ?? 0) - (prev.scoreB ?? 0);
+        if (dA === 0 && dB === 0) continue;
+        const sideId = dA > dB ? series.teamA.id : series.teamB.id;
+        const sideName = dA > dB ? series.teamA.name : series.teamB.name;
+        const pts = dA > dB ? dA : dB;
+        if (!runTeamId) {
+          runTeamId = sideId;
+          runTeamName = sideName;
+          runPts = pts;
+        } else if (runTeamId === sideId) {
+          runPts += pts;
+        } else {
+          break;
+        }
+      }
+      void prevMarginA;
+      if (runTeamId && runPts >= 4) {
+        runInfo = {
+          teamId: runTeamId,
+          teamName: runTeamName,
+          text: `${runPts}-0 run · ${runTeamName}`,
+        };
+      }
+    }
+    const leadersFor = (rows) =>
+      [...(rows || [])]
+        .filter(r => r.pts > 0)
+        .sort((a, b) => b.pts - a.pts || b.ast - a.ast)
+        .slice(0, 2)
+        .map(r => ({ name: r.name, pts: r.pts }));
+
+    const playedGames = played.map(g => ({
+      game: g.game,
+      scoreA: g.scoreA,
+      scoreB: g.scoreB,
+      winnerId: g.winnerId,
+      overtime: Boolean(g.overtime),
+    }));
+
     return {
       stage: progress.stage, matchId: room.matchId, completed: progress.completed,
       bestOf: series.bestOf, timeLeft: Math.max(0, progress.deadlineAt - Date.now()),
@@ -2562,8 +2740,18 @@ export class RoomManager {
       winsB: played.filter(game => game.winnerId === series.teamB.id).length,
       opening: highlights.filter(moment => moment.play.quarter === 'Q1').map(moment => moment.play),
       highlights, canSkip: progress.stage === 'tip' && mine.length > 0,
+      canSkipAll: ['tip', 'coach'].includes(progress.stage) && mine.length > 0,
       decisivePlay,
       skipRequested: mine.some(manager => progress.skipVotes.has(manager.id)),
+      skipAllRequested: mine.some(manager => progress.skipAllVotes?.has(manager.id)),
+      playedGames,
+      quarterScores,
+      livePlays: revealedPlays.slice(-40).reverse(),
+      liveBoxScore,
+      runInfo,
+      leadersA: liveBoxScore ? leadersFor(liveBoxScore.teamA) : [],
+      leadersB: liveBoxScore ? leadersFor(liveBoxScore.teamB) : [],
+      awards: Array.isArray(awards) ? awards : null,
       lastGame: last ? { game: last.game, scoreA: last.scoreA, scoreB: last.scoreB, overtime: last.overtime, gameMvp: last.gameMvp } : null,
       qualifying: matchups?.length ? standings : null,
       lockedTeams: [...progress.plans.keys()],

@@ -240,16 +240,16 @@ export function PrepScreen({
   return (
     <main className="prep-ledger mx-auto max-w-7xl space-y-4 px-4 py-6 pb-24">
       {/* Coaching Header Bar */}
-      <div className="border-b border-[#D6D3CB] pb-3">
+      <div className="prep-header border-b pb-3">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="ledger-eyebrow">
               Before tip-off · {formatLabel}
             </div>
-            <h1 className="font-display text-5xl font-bold leading-none text-[#141413] sm:text-6xl">
+            <h1 className="font-display text-5xl font-bold leading-none sm:text-6xl">
               {minutesEnabled ? 'Set your rotation' : 'Set your lineup'}
             </h1>
-            <p className="mt-1 text-xs text-[#57534E]">
+            <p className="mt-1 text-xs prep-muted">
               {minutesEnabled
                 ? 'Swap positions, set your minutes and choose how you want to play.'
                 : 'Check your starting five before you tip off.'}
@@ -770,24 +770,92 @@ export function PrepScreen({
                 })}
               </div>
 
-              {m.metrics && !isPureMode && (
-                <details className="prep-fit">
-                  <summary className="ledger-link">Read lineup fit</summary>
-                  <p>
-                    Chemistry {m.metrics.chemistry}
-                    {showRatings ? ` · Team rating ${m.metrics.teamOvr}` : ''}
-                    {m.metrics.totalPenalty < 0 ? ` · Position penalty ${m.metrics.totalPenalty}` : ''}
-                  </p>
-                  {m.metrics.synergy?.badges.length ? (
-                    <ul>{m.metrics.synergy.badges.map(badge => <li key={badge.label}>
-                      {badge.label} {badge.delta > 0 ? '+' : ''}{badge.delta.toFixed(1)}
-                    </li>)}</ul>
-                  ) : null}
-                  {m.metrics.benchSynergy?.badges.length ? (
-                    <p>Bench · {m.metrics.benchSynergy.badges.map(badge => badge.label).join(' · ')}</p>
-                  ) : null}
-                </details>
-              )}
+              {m.metrics && !isPureMode && (() => {
+                const report = m.metrics.scouting;
+                const currentPlan = m.gameplan || 'balanced';
+                const rec = report?.recommendedPlan;
+                const showApply = Boolean(canEdit && rec && rec.id !== currentPlan);
+                return (
+                  <details className="prep-fit">
+                    <summary className="prep-fit-summary">
+                      <span>Scouting report</span>
+                      {report && (
+                        <span className="prep-fit-verdict" data-tone={
+                          report.verdict === 'Strong fit' || report.verdict === 'Solid fit'
+                            ? 'good'
+                            : report.verdict === 'Balanced fit'
+                            ? 'neutral'
+                            : 'warn'
+                        }>
+                          {report.verdict}
+                        </span>
+                      )}
+                    </summary>
+                    <div className="prep-scouting">
+                      {(showRatings || m.metrics.totalPenalty < 0) && (
+                        <div className="prep-scouting-meta">
+                          {showRatings && <span className="font-mono-num">Team rating {m.metrics.teamOvr}</span>}
+                          {m.metrics.totalPenalty < 0 && (
+                            <span className="prep-scouting-warn font-mono-num">OOP {m.metrics.totalPenalty}</span>
+                          )}
+                        </div>
+                      )}
+
+                      {report?.traits.length ? (
+                        <div className="prep-trait-grid">
+                          {report.traits.map((trait) => (
+                            <div key={trait.label} className="prep-trait" data-tone={trait.tone}>
+                              <span className="prep-trait-label">{trait.label}</span>
+                              <strong className="prep-trait-value">{trait.value}</strong>
+                              {trait.detail && <span className="prep-trait-detail">{trait.detail}</span>}
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {report?.strengths.length ? (
+                        <div className="prep-scout-section">
+                          <h4>What works</h4>
+                          <ul>
+                            {report.strengths.map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+
+                      {report?.watchouts.length ? (
+                        <div className="prep-scout-section is-watch">
+                          <h4>Watch out</h4>
+                          <ul>
+                            {report.watchouts.map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+
+                      {rec && (
+                        <div className="prep-scout-plan">
+                          <div>
+                            <span className="prep-trait-label">Suggested game plan</span>
+                            <p><strong>{rec.label}:</strong> {rec.reason}</p>
+                          </div>
+                          {showApply && (
+                            <button
+                              type="button"
+                              className="eb-btn eb-btn-secondary prep-apply-plan"
+                              onClick={() => onSetGameplan(m.id, rec.id)}
+                            >
+                              Apply
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                );
+              })()}
 
               {minutesEnabled && hasBench && totalMins !== 240 && canEdit && (
                 <div className="border-t border-[#E6E4DC] bg-[#FEF3C7] px-4 py-1.5 text-center text-[10px] text-[#141413]">

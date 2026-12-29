@@ -119,6 +119,8 @@ function getPresenceSnapshot() {
     queue: {
       'open-auction': (quickQueue.get('open-auction') || []).length,
       'blind-clue': (quickQueue.get('blind-clue') || []).length,
+      'open-auction-pro': (quickQueue.get('open-auction-pro') || []).length,
+      'blind-clue-pro': (quickQueue.get('blind-clue-pro') || []).length,
     },
   };
 }
@@ -900,7 +902,6 @@ io.on('connection', (socket) => {
     socketRoomMap.set(socket.id, room.code);
     if (cpu === true && room.playStyle === 'online') {
       roomManager.addBot(room, socket.id);
-      roomManager.startDraft(room, socket.id);
     }
     broadcastPresence();
 
@@ -1104,14 +1105,36 @@ io.on('connection', (socket) => {
     replyOk(cb, res);
   });
 
-  socket.on('queue:join', ({ name, mode, memberId, requestId, previousRequestId } = {}, cb) => {
+  socket.on('queue:join', ({ name, mode, ruleset, memberId, requestId, previousRequestId } = {}, cb) => {
     withdrawQuickMatch(previousRequestId);
     pruneQuickQueue();
     removeFromQuickQueue(socket.id);
     if (socketRoomMap.has(socket.id)) {
       return replyErr(cb, 'Leave your current room before queueing.');
     }
-    const queueMode = mode === 'blind-clue' ? 'blind-clue' : 'open-auction';
+    const baseMode = mode === 'blind-clue' || mode === 'blind-clue-pro' ? 'blind-clue' : 'open-auction';
+    const isPro = ruleset === 'ball-knower' || String(mode || '').endsWith('-pro');
+    const queueMode = isPro ? `${baseMode}-pro` : baseMode;
+    const matchSettings = isPro
+      ? {
+          mode: baseMode,
+          rosterSize: 7,
+          startingBudget: 24,
+          shotClockSeconds: 20,
+          seriesLength: 7,
+          pureBallKnowledge: true,
+          showRatings: false,
+          minutesAllocationEnabled: true,
+          seasonVariantsEnabled: true,
+          allowForceDump: true,
+        }
+      : {
+          mode: baseMode,
+          rosterSize: 5,
+          startingBudget: 20,
+          shotClockSeconds: 18,
+          seriesLength: 7,
+        };
     const cleanName = String(name || 'Hooper').trim().slice(0, 20) || 'Hooper';
     const list = quickQueue.get(queueMode) || [];
 
@@ -1127,7 +1150,7 @@ io.on('connection', (socket) => {
             hostName: opp.name,
             memberId: opp.memberId,
             playStyle: 'online',
-            initialSettings: { mode: queueMode, rosterSize: 5, startingBudget: 20, shotClockSeconds: 18 },
+            initialSettings: matchSettings,
           });
           const joinRes = roomManager.joinRoom({
             code: room.code,

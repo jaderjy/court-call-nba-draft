@@ -52,6 +52,7 @@ const NON_SHOOTER_IDS = new Set([
   'karl-malone',
   'kevin-garnett',
   'bam-adebayo',
+  'evan-mobley',
   'ivica-zubac',
   'mitchell-robinson',
   'walker-kessler',
@@ -1021,6 +1022,228 @@ export function getMaxLegalBid(manager, budgetRule = 'shorts-zero') {
   return Math.max(0, manager.budget);
 }
 
+export function buildLineupScoutingReport(roster, oopPenaltyEnabled = true) {
+  const starters = (roster || []).filter((s) => !s.isBench && s.pick?.player && s.pick.revealed !== false);
+  if (starters.length < 3) {
+    return {
+      verdict: 'Incomplete lineup',
+      traits: [],
+      strengths: [],
+      watchouts: [],
+      recommendedPlan: { id: 'balanced', label: 'Balanced', reason: 'Fill out your starting five to get a game plan recommendation.' },
+    };
+  }
+
+  const lastName = (name) => {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'Player';
+    const suffix = /^(Jr\.?|Sr\.?|II|III|IV|V)$/i;
+    if (parts.length >= 2 && suffix.test(parts[parts.length - 1])) return parts[parts.length - 2];
+    return parts[parts.length - 1];
+  };
+  const joinNames = (list) => {
+    if (list.length === 0) return '';
+    if (list.length === 1) return list[0];
+    if (list.length === 2) return `${list[0]} and ${list[1]}`;
+    return `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`;
+  };
+  const parseInches = (h) => {
+    const m = String(h || '').match(/(\d+)'\s*(\d+)/);
+    return m ? Number(m[1]) * 12 + Number(m[2]) : 78;
+  };
+
+  const analyzed = starters.map((s) => {
+    const p = s.pick.player;
+    const info = getPlayerArchetype(p);
+    const ball = getPlayerBallProfile(p);
+    const fit = evaluateSlotFit(p, s.slotType, oopPenaltyEnabled);
+    return {
+      player: p,
+      name: p.name,
+      last: lastName(p.name),
+      slotType: s.slotType,
+      pos: p.primaryPos || s.slotType,
+      inches: parseInches(p.stats?.height),
+      off: p.ratings?.offense ?? 75,
+      def: p.ratings?.defense ?? 75,
+      ply: p.ratings?.playmaking ?? 70,
+      reb: p.ratings?.rebounding ?? 70,
+      clu: p.ratings?.clutch ?? 75,
+      tags: info.tags,
+      ball,
+      fit,
+    };
+  });
+
+  const n = analyzed.length;
+  const spacers = analyzed.filter((a) => a.tags.isSpacer);
+  const nonShooters = analyzed.filter((a) => a.tags.isNonShooter);
+  const rimProtectors = analyzed.filter((a) => a.tags.isRimProtector);
+  const stretchBigs = analyzed.filter((a) => a.tags.isStretchBig);
+  const wingStoppers = analyzed.filter((a) => a.tags.isWingStopper);
+  const creators = analyzed.filter((a) => a.tags.isPrimaryCreator || a.tags.isPlaymaker);
+  const helios = analyzed.filter((a) => a.ball.usageTier === 'heliocentric');
+  const ballDominant = analyzed.filter((a) => a.tags.isBallDominant);
+  const weakLinks = analyzed.filter((a) => a.ball.isWeakLink);
+  const guards = analyzed.filter((a) => a.slotType === 'PG' || a.slotType === 'SG' || a.pos === 'PG' || a.pos === 'SG');
+  const smallGuards = guards.filter((g) => g.inches <= 75);
+  const oopPlayers = analyzed.filter((a) => a.fit.penalty < 0);
+
+  const synergy = evaluateTeamSynergy(roster, oopPenaltyEnabled);
+  const bonus = synergy.bonus;
+  const verdict =
+    bonus >= 2.2
+      ? 'Strong fit'
+      : bonus >= 0.9
+      ? 'Solid fit'
+      : bonus > -0.8
+      ? 'Balanced fit'
+      : bonus > -2.0
+      ? 'Clunky fit'
+      : 'Rough fit';
+
+  // 4 tangible court trait pills (no fake decimals)
+  const spacingTone = spacers.length >= 4 && nonShooters.length === 0 ? 'good' : nonShooters.length >= 2 ? 'warn' : 'neutral';
+  const rimTone = rimProtectors.length >= 2 || (rimProtectors.length === 1 && wingStoppers.length >= 1) ? 'good' : rimProtectors.length === 0 ? 'warn' : 'neutral';
+  const rimValue = rimProtectors.length >= 2 ? 'Strong' : rimProtectors.length === 1 ? 'Solid' : 'Thin';
+  const rimDetail = rimProtectors.length ? joinNames(rimProtectors.slice(0, 2).map((a) => a.last)) : 'No rim anchor';
+
+  const ballTone = helios.length >= 3 || ballDominant.length >= 4 || creators.length === 0 ? 'warn' : creators.length >= 1 && helios.length <= 2 ? 'good' : 'neutral';
+  const ballValue = helios.length >= 3 || ballDominant.length >= 4 ? 'Ball-heavy' : creators.length === 0 ? 'Needs creator' : 'Balanced';
+  const ballDetail = creators.length ? joinNames(creators.slice(0, 2).map((a) => a.last)) : 'No floor general';
+
+  const weakTone = weakLinks.length >= 2 ? 'warn' : weakLinks.length === 1 ? 'neutral' : 'good';
+  const weakValue = weakLinks.length === 0 ? 'None' : `${weakLinks.length} target${weakLinks.length === 1 ? '' : 's'}`;
+  const weakDetail = weakLinks.length ? joinNames(weakLinks.slice(0, 2).map((a) => a.last)) : 'No easy mismatch';
+
+  const traits = [
+    {
+      label: 'Spacing',
+      value: `${spacers.length} of ${n} shooters`,
+      detail: nonShooters.length ? `${joinNames(nonShooters.slice(0, 2).map((a) => a.last))} non-shooter${nonShooters.length === 1 ? '' : 's'}` : 'Everyone stretches the floor',
+      tone: spacingTone,
+    },
+    { label: 'Rim defense', value: rimValue, detail: rimDetail, tone: rimTone },
+    { label: 'Ball movement', value: ballValue, detail: ballDetail, tone: ballTone },
+    { label: 'Weak links', value: weakValue, detail: weakDetail, tone: weakTone },
+  ];
+
+  // Max 2 concrete player-named strengths
+  const strengths = [];
+  if (rimProtectors.length >= 1 && wingStoppers.length >= 1) {
+    const rimNames = joinNames(rimProtectors.slice(0, 2).map((a) => a.last));
+    const wingOnly = wingStoppers.filter((w) => !rimProtectors.includes(w));
+    const wingNames = joinNames(wingOnly.slice(0, 2).map((a) => a.last));
+    strengths.push(
+      wingOnly.length
+        ? `${rimNames} anchor${rimProtectors.length === 1 ? 's' : ''} the paint while ${wingNames} lock${wingOnly.length === 1 ? 's' : ''} up the perimeter.`
+        : `${rimNames} give${rimProtectors.length === 1 ? 's' : ''} you reliable rim protection and switchable size.`
+    );
+  } else if (rimProtectors.length >= 2) {
+    strengths.push(`${joinNames(rimProtectors.slice(0, 2).map((a) => a.last))} protect the rim and control the defensive glass.`);
+  } else if (wingStoppers.length >= 2) {
+    strengths.push(`${joinNames(wingStoppers.slice(0, 2).map((a) => a.last))} can switch across wings and slow down opposing scorers.`);
+  }
+
+  if (strengths.length < 2 && creators.length >= 1 && stretchBigs.length >= 1) {
+    const cNames = joinNames(creators.slice(0, 2).map((a) => a.last));
+    const sNames = joinNames(stretchBigs.slice(0, 1).map((a) => a.last));
+    strengths.push(`${cNames} share creation cleanly while ${sNames} pulls bigs out of the paint.`);
+  } else if (strengths.length < 2 && spacers.length >= 4 && nonShooters.length === 0) {
+    strengths.push(`${joinNames(spacers.slice(0, 3).map((a) => a.last))} keep all four lanes open for clean driving angles.`);
+  } else if (strengths.length < 2 && creators.length >= 1 && helios.length <= 2) {
+    const topScorer = [...analyzed].sort((a, b) => b.off - a.off)[0];
+    const leadCreator = creators.find((c) => c.player.id !== topScorer?.player.id) || creators[0];
+    if (topScorer && leadCreator && topScorer.player.id !== leadCreator.player.id) {
+      strengths.push(`${leadCreator.last} sets the table cleanly for ${topScorer.last} without bogging down the offense.`);
+    } else if (topScorer) {
+      strengths.push(`${topScorer.last} carries a clear go-to scoring load with a steady supporting cast.`);
+    }
+  }
+
+  if (strengths.length === 0) {
+    const topTwo = [...analyzed].sort((a, b) => (b.off + b.def) - (a.off + a.def)).slice(0, 2);
+    strengths.push(`${joinNames(topTwo.map((a) => a.last))} lead your two-way core.`);
+  }
+
+  // Max 2 honest player-named watchouts (even strong lineups get a real tactical note when applicable)
+  const watchouts = [];
+  if (nonShooters.length >= 2) {
+    watchouts.push(`Crowded paint: defenders can sag off ${joinNames(nonShooters.slice(0, 2).map((a) => a.last))} to clog driving lanes.`);
+  } else if (nonShooters.length === 1) {
+    watchouts.push(`Half-court spacing: teams can help off ${nonShooters[0].last} on late-clock drives.`);
+  }
+  if (watchouts.length < 2 && (helios.length >= 3 || ballDominant.length >= 4)) {
+    const hNames = joinNames((helios.length >= 3 ? helios : ballDominant).slice(0, 3).map((a) => a.last));
+    watchouts.push(`Tough shot distribution: ${hNames} all prefer the ball in their hands.`);
+  }
+  if (watchouts.length < 2 && rimProtectors.length === 0) {
+    watchouts.push('Thin at the rim: paint-heavy teams will challenge you inside and on the glass.');
+  }
+  if (watchouts.length < 2 && weakLinks.length >= 1) {
+    watchouts.push(`Defensive target: opponents will look to hunt ${joinNames(weakLinks.slice(0, 2).map((a) => a.last))} in ball screens.`);
+  }
+  if (watchouts.length < 2 && creators.length === 0) {
+    watchouts.push('No true table-setter: late half-court possessions may turn into tough isolations.');
+  }
+  if (watchouts.length < 2 && oopPlayers.length >= 1) {
+    watchouts.push(`Playing out of position: ${joinNames(oopPlayers.slice(0, 2).map((a) => a.last))} take a fit hit in their current slot.`);
+  }
+  if (watchouts.length < 2 && smallGuards.length >= 2) {
+    watchouts.push(`Backcourt size: ${joinNames(smallGuards.slice(0, 2).map((a) => a.last))} give up height against bigger wings.`);
+  }
+  if (watchouts.length === 0) {
+    const lowestDef = [...analyzed].sort((a, b) => a.def - b.def)[0];
+    watchouts.push(`Smallest gap: ${lowestDef.last} is the likeliest spot opponents test on defense.`);
+  }
+
+  // Tie directly to a real GameplanId
+  const avgDef = analyzed.reduce((s, a) => s + a.def, 0) / n;
+  const avgOff = analyzed.reduce((s, a) => s + a.off, 0) / n;
+  const avgReb = analyzed.reduce((s, a) => s + a.reb, 0) / n;
+  const topStar = [...analyzed].sort((a, b) => (b.off + b.clu * 0.4) - (a.off + a.clu * 0.4))[0];
+  const secondStar = [...analyzed].sort((a, b) => (b.off + b.clu * 0.4) - (a.off + a.clu * 0.4))[1];
+
+  let recommendedPlan = {
+    id: 'balanced',
+    label: 'Balanced',
+    reason: 'Your five has no glaring tilt — keep your mix of shots and matchups flexible.',
+  };
+  if (rimProtectors.length >= 1 && (avgDef >= 86 || avgDef - avgOff >= 1.5)) {
+    recommendedPlan = {
+      id: 'lockdown',
+      label: 'Lockdown D',
+      reason: `${joinNames(rimProtectors.slice(0, 2).map((a) => a.last))} make you tougher in a physical half-court game than a track meet.`,
+    };
+  } else if (spacers.length >= 4 && nonShooters.length === 0 && avgOff >= 86) {
+    recommendedPlan = {
+      id: 'pace-and-space',
+      label: 'Pace & Space',
+      reason: `${spacers.length} shooters on the floor lets you push tempo and generate open threes.`,
+    };
+  } else if (rimProtectors.length >= 2 || (nonShooters.length >= 1 && avgReb >= 84)) {
+    recommendedPlan = {
+      id: 'paint-bully',
+      label: 'Paint Bully',
+      reason: 'Play through your interior size and punish smaller lineups on the glass.',
+    };
+  } else if (topStar && secondStar && topStar.off >= 94 && topStar.off - secondStar.off >= 5) {
+    recommendedPlan = {
+      id: 'feed-star',
+      label: 'Feed the Star',
+      reason: `Lean on ${topStar.last} down the stretch — they have a clear scoring edge over the rest of the group.`,
+    };
+  }
+
+  return {
+    verdict,
+    traits,
+    strengths: strengths.slice(0, 2),
+    watchouts: watchouts.slice(0, 2),
+    recommendedPlan,
+  };
+}
+
 export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
   const starterSlots = roster.filter((s) => !s.isBench);
   const benchSlots = roster.filter((s) => s.isBench);
@@ -1045,8 +1268,9 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
       chemistry: 0,
       hasBench: benchSlots.length > 0,
       synergy: { bonus: 0, label: 'Incomplete', badges: [], archetypes: [] },
-    };
-  }
+    scouting: buildLineupScoutingReport(roster, oopPenaltyEnabled),
+  };
+}
 
   const defaultMins = getDefaultMinutes(roster.length);
   const slotMinutes = (s) => {
@@ -1155,6 +1379,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
     hasBench: benchSlots.length > 0,
     synergy,
     benchSynergy,
+    scouting: buildLineupScoutingReport(roster, oopPenaltyEnabled),
   };
 }
 

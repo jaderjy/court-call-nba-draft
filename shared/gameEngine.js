@@ -1634,8 +1634,8 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatin
   return awards;
 }
 
-function randRange(min, max) {
-  return min + Math.random() * (max - min);
+function randRange(min, max, random = Math.random) {
+  return min + random() * (max - min);
 }
 
 function pickSeriesMvp(games, boxKey) {
@@ -1711,9 +1711,9 @@ function decomposeScoreToPossessions(totalPts, targetThrees = 12) {
   return list;
 }
 
-function shuffleInPlace(arr) {
+function shuffleInPlace(arr, random = Math.random) {
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
@@ -1759,7 +1759,8 @@ function overtimePlaySets(eventsA, eventsB, finalA, finalB, regulationScore) {
   return [new Set(eventsA.keys()), new Set(eventsB.keys())];
 }
 
-function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameInjuries = [], boxScoreA = [], boxScoreB = [], foulTroubleEvents = [], regulationScore = null) {
+function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameInjuries = [], boxScoreA = [], boxScoreB = [], foulTroubleEvents = [], regulationScore = null, random = Math.random) {
+  const shuffle = values => shuffleInPlace(values, random);
   const buildPlayerLookup = (team, boxRows) => {
     const map = new Map();
     for (const s of team.roster || []) {
@@ -1868,7 +1869,7 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
     }
 
     // Greedily attach exact assists onto teammate made field goals
-    const madeFgs = shuffleInPlace(events.filter((e) => e.shotKind === '3pt' || e.shotKind === '2pt'));
+    const madeFgs = shuffle(events.filter((e) => e.shotKind === '3pt' || e.shotKind === '2pt'));
     const remAst = new Map();
     for (const row of boxRows || []) {
       if (row && row.min > 0 && row.ast > 0) remAst.set(row.playerId, row.ast);
@@ -1941,8 +1942,8 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
 
     // Reconcile exact score fallback if boxRows were empty/incomplete
     return {
-      scoring: shuffleInPlace(events),
-      stops: shuffleInPlace(stops),
+      scoring: shuffle(events),
+      stops: shuffle(stops),
       leftoverStatDeltas,
     };
   };
@@ -2059,7 +2060,7 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
         units.push({ side: item.side, playerId: item.playerId, tpa: 1 });
       }
     }
-    return shuffleInPlace(units);
+    return shuffle(units);
   };
 
   const allUnitDeltas = expandUnitDeltas([
@@ -2076,7 +2077,7 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
 
   for (let qi = 0; qi < qDefs.length; qi++) {
     const seg = qDefs[qi];
-    const qEvents = shuffleInPlace([
+    const qEvents = shuffle([
       ...scoreBucketsA[qi],
       ...scoreBucketsB[qi],
       ...stopBucketsA[qi],
@@ -2128,7 +2129,7 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
         type = 'stop';
         const sk = ev.stopKind || 'stop';
         const bank = lines[sk] || lines.stop;
-        text = bank[Math.floor(Math.random() * bank.length)](actor.name);
+        text = bank[Math.floor(random() * bank.length)](actor.name);
       } else if (ev.isIntentionalFoul || (i === intentionalFoulIdx && ev.shotKind?.startsWith('ft'))) {
         type = 'clutch';
         text =
@@ -2138,18 +2139,18 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
       } else if (ev.shotKind === '3pt') {
         type = isCloseLate ? 'clutch' : ev.isBench && (seg.q === 'Q2' || seg.q === 'Q3') ? 'bench-spark' : 'three';
         const bank = isCloseLate ? lines.clutch : type === 'bench-spark' ? lines.bench : lines.three;
-        text = bank[Math.floor(Math.random() * bank.length)](actor.name);
+        text = bank[Math.floor(random() * bank.length)](actor.name);
       } else if (ev.shotKind === '2pt') {
-        const isDunk = Math.random() < 0.35;
+        const isDunk = random() < 0.35;
         type = isCloseLate ? 'clutch' : ev.isBench && (seg.q === 'Q2' || seg.q === 'Q3') ? 'bench-spark' : isDunk ? 'dunk' : 'midrange';
         const bank = isCloseLate ? lines.clutch : type === 'bench-spark' ? lines.bench : isDunk ? lines.dunk : lines.midrange;
-        text = bank[Math.floor(Math.random() * bank.length)](actor.name);
+        text = bank[Math.floor(random() * bank.length)](actor.name);
       } else if (ev.shotKind === 'ft2') {
         type = isCloseLate ? 'clutch' : 'free-throw';
-        text = lines.ft2[Math.floor(Math.random() * lines.ft2.length)](actor.name);
+        text = lines.ft2[Math.floor(random() * lines.ft2.length)](actor.name);
       } else {
         type = 'free-throw';
-        text = lines.ft1[Math.floor(Math.random() * lines.ft1.length)](actor.name);
+        text = lines.ft1[Math.floor(random() * lines.ft1.length)](actor.name);
       }
 
       if (ev.assistPlayerName) {
@@ -2295,7 +2296,7 @@ const INJURY_QUARTER_FRACS = [
   { quarter: 'Q4', frac: 0.85 },
 ];
 
-function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabled, injuriesEnabled) {
+function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabled, injuriesEnabled, random = Math.random) {
   const defaultMins = getDefaultMinutes(team.roster.length);
   const slotMeta = team.roster.map((slot) => {
     const rawMin = slot.minutes ?? defaultMins[slot.slotIndex] ?? (slot.isBench ? 24 : 38);
@@ -2338,7 +2339,7 @@ function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabl
           item.scheduledMin >= 39 ? 1.15 :
           item.scheduledMin <= 30 ? 0.75 : 1.0;
         const chance = baseChance * loadMult;
-        if (Math.random() < chance) {
+        if (random() < chance) {
           triggered = { item, risk };
           break; // Max 1 new injury per team per game
         }
@@ -2346,10 +2347,10 @@ function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabl
 
       if (triggered) {
         const { item, risk } = triggered;
-        const qInfo = INJURY_QUARTER_FRACS[Math.floor(Math.random() * INJURY_QUARTER_FRACS.length)];
-        const bodyPart = INJURY_BODY_PARTS[Math.floor(Math.random() * INJURY_BODY_PARTS.length)];
+        const qInfo = INJURY_QUARTER_FRACS[Math.floor(random() * INJURY_QUARTER_FRACS.length)];
+        const bodyPart = INJURY_BODY_PARTS[Math.floor(random() * INJURY_BODY_PARTS.length)];
         const exitMin = Math.max(2, Math.min(item.scheduledMin, Math.round(item.scheduledMin * qInfo.frac)));
-        const r = Math.random();
+        const r = random();
         let outGames = 0;
         if (risk >= 5) {
           outGames = r < 0.2 ? 0 : r < 0.5 ? 1 : r < 0.8 ? 2 : 99;
@@ -2371,7 +2372,7 @@ function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabl
         item.injuryNote = `Left ${qInfo.quarter} (${bodyPart})`;
 
         newInjuries.push({
-          id: `g${gameNum}_inj_${item.p.id}_${Math.random().toString(36).slice(2, 6)}`,
+          id: `g${gameNum}_inj_${item.p.id}_${random().toString(36).slice(2, 6)}`,
           game: gameNum,
           teamId: team.id,
           teamName: team.name,
@@ -2439,7 +2440,8 @@ function prepareGameTeamWithInjuries(team, injuryState, gameNum, oopPenaltyEnabl
   };
 }
 
-function generateTeamBoxScore(team, targetScore) {
+function generateTeamBoxScore(team, targetScore, random = Math.random) {
+  const roll = (min, max) => randRange(min, max, random);
   const filled = team.roster.filter((s) => s.pick?.player);
   if (filled.length === 0) return [];
 
@@ -2453,7 +2455,7 @@ function generateTeamBoxScore(team, targetScore) {
       min === 0
         ? 0
         : Math.max(1, ((p.ratings?.offense ?? 80) * 0.45 + (p.stats?.ppg ?? 12) * 2.1) * roleMult);
-    return { slot, p, min, roleMult, weight: scoreWeight * randRange(0.82, 1.22) };
+    return { slot, p, min, roleMult, weight: scoreWeight * roll(0.82, 1.22) };
   });
 
   const totalW = weighted.reduce((sum, x) => sum + x.weight, 0);
@@ -2486,22 +2488,22 @@ function generateTeamBoxScore(team, targetScore) {
 
     const pts = Math.max(0, Math.round((item.weight / totalW) * targetScore));
     assigned += pts;
-    const reb = Math.max(0, Math.round((p.stats?.rpg ?? 4) * item.roleMult * randRange(0.65, 1.35)));
-    const ast = Math.max(0, Math.round((p.stats?.apg ?? 2.5) * item.roleMult * randRange(0.6, 1.4)));
-    const stl = Math.max(0, Math.round(((p.ratings?.defense ?? 75) / 85) * item.roleMult * randRange(0, 2.4)));
+    const reb = Math.max(0, Math.round((p.stats?.rpg ?? 4) * item.roleMult * roll(0.65, 1.35)));
+    const ast = Math.max(0, Math.round((p.stats?.apg ?? 2.5) * item.roleMult * roll(0.6, 1.4)));
+    const stl = Math.max(0, Math.round(((p.ratings?.defense ?? 75) / 85) * item.roleMult * roll(0, 2.4)));
     const blk = Math.max(
       0,
-      Math.round((p.primaryPos === 'C' || p.primaryPos === 'PF' ? 1.4 : 0.45) * ((p.ratings?.defense ?? 75) / 80) * item.roleMult * randRange(0, 2.1))
+      Math.round((p.primaryPos === 'C' || p.primaryPos === 'PF' ? 1.4 : 0.45) * ((p.ratings?.defense ?? 75) / 80) * item.roleMult * roll(0, 2.1))
     );
     const tpm = p.primaryPos === 'C' && p.id !== 'nikola-jokic' && p.id !== 'karl-anthony-towns' && p.id !== 'brook-lopez'
-      ? Math.min(Math.floor(pts / 3), Math.round(randRange(0, 1)))
-      : Math.max(0, Math.min(Math.floor(pts / 3), Math.round(((p.ratings?.offense ?? 80) / 30) * item.roleMult * randRange(0.2, 2.1))));
-    const tpa = Math.max(tpm, tpm + Math.round(randRange(0, 4)));
+      ? Math.min(Math.floor(pts / 3), Math.round(roll(0, 1)))
+      : Math.max(0, Math.min(Math.floor(pts / 3), Math.round(((p.ratings?.offense ?? 80) / 30) * item.roleMult * roll(0.2, 2.1))));
+    const tpa = Math.max(tpm, tpm + Math.round(roll(0, 4)));
     const twoPts = Math.max(0, pts - tpm * 3);
-    const fts = Math.min(twoPts, Math.round(randRange(0, Math.min(8, Math.floor(twoPts * 0.35)))));
+    const fts = Math.min(twoPts, Math.round(roll(0, Math.min(8, Math.floor(twoPts * 0.35)))));
     const twoMade = Math.floor((twoPts - fts) / 2);
     const fgm = tpm + twoMade;
-    const fga = Math.max(fgm + (tpa - tpm), fgm + Math.round(randRange(2, 9)));
+    const fga = Math.max(fgm + (tpa - tpm), fgm + Math.round(roll(2, 9)));
 
     return {
       playerId: p.id,
@@ -2737,9 +2739,15 @@ function applyGameplanToMetrics(metrics, gameplanId) {
   };
 }
 
-function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null, playoffSeries = false } = {}) {
-  const prepA = prepareGameTeamWithInjuries(teamA, injuryStateA, gameNum, oopPenaltyEnabled, injuriesEnabled);
-  const prepB = prepareGameTeamWithInjuries(teamB, injuryStateB, gameNum, oopPenaltyEnabled, injuriesEnabled);
+// The Dynasty server provides an independent game stream and bounded tactical offsets.
+export function simulateDynastyMatchGame(teamA, teamB, game, options) {
+  return simulateSingleGame(teamA, teamB, game, { ...options, oopPenaltyEnabled: false, playoffSeries: true });
+}
+
+function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null, playoffSeries = false, random = Math.random, variance = 1, scoreOffsetA = 0, scoreOffsetB = 0 } = {}) {
+  const roll = (min, max) => randRange(min, max, random);
+  const prepA = prepareGameTeamWithInjuries(teamA, injuryStateA, gameNum, oopPenaltyEnabled, injuriesEnabled, random);
+  const prepB = prepareGameTeamWithInjuries(teamB, injuryStateB, gameNum, oopPenaltyEnabled, injuriesEnabled, random);
   const effA = {
     ...prepA.effectiveTeam,
     metrics: applyGameplanToMetrics(prepA.effectiveTeam.metrics, teamA.gameplan),
@@ -2797,12 +2805,12 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   // Occasional Q3 foul trouble against elite offenses — cushioned by natural backup subs!
   const foulTroubleEvents = [];
   const checkFoulTrouble = (defTeam, offTeam) => {
-    if ((offTeam.metrics.offense ?? 0) < 91 || Math.random() >= 0.14) return null;
+    if ((offTeam.metrics.offense ?? 0) < 91 || random() >= 0.14) return null;
     const candidates = (defTeam.roster || []).filter(
       (s) => !s.isBench && !s.injured && s.pick?.player && (s.minutes ?? 36) >= 24
     );
     if (candidates.length === 0) return null;
-    const slot = candidates[Math.floor(Math.random() * candidates.length)];
+    const slot = candidates[Math.floor(random() * candidates.length)];
     const p = slot.pick.player;
     let penalty = 1.2;
     let note = `FOUL TROUBLE: ${p.name} picks up his 4th personal foul in Q3 and heads to the bench.`;
@@ -2821,7 +2829,7 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     return {
       penalty,
       event: {
-        id: `g${gameNum}_foul_${p.id}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `g${gameNum}_foul_${p.id}_${random().toString(36).slice(2, 6)}`,
         quarter: 'Q3',
         teamId: defTeam.id,
         teamName: defTeam.name,
@@ -2846,8 +2854,8 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   }
 
   // Clutch edge for close games
-  let scoreA = Math.round(baseA + randRange(-11, 11));
-  let scoreB = Math.round(baseB + randRange(-11, 11));
+  let scoreA = Math.round(baseA + scoreOffsetA + roll(-11, 11) * variance);
+  let scoreB = Math.round(baseB + scoreOffsetB + roll(-11, 11) * variance);
 
   let overtime = false;
   const regulationScore = scoreA === scoreB ? scoreA : null;
@@ -2857,12 +2865,12 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
       (closingA.avgClutch - closingB.avgClutch) * 0.25 +
       (closingA.avgDefense - closingB.avgDefense) * 0.14 +
       (closingA.crunchBonus - closingB.crunchBonus) * 0.8 +
-      randRange(-5, 5);
-    const sharedPoints = Math.round(randRange(3, 8));
+      roll(-5, 5);
+    const sharedPoints = Math.round(roll(3, 8));
     scoreA += sharedPoints;
     scoreB += sharedPoints;
-    if (clutchEdge >= 0) scoreA += Math.round(randRange(1, 5));
-    else scoreB += Math.round(randRange(1, 5));
+    if (clutchEdge >= 0) scoreA += Math.round(roll(1, 5));
+    else scoreB += Math.round(roll(1, 5));
   }
 
   const winnerTeam = scoreA > scoreB ? effA : effB;
@@ -2877,8 +2885,8 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     ? `Statement blowout by ${winnerName}`
     : `Solid win for ${winnerName}`;
 
-  const boxScoreA = generateTeamBoxScore(effA, scoreA);
-  const boxScoreB = generateTeamBoxScore(effB, scoreB);
+  const boxScoreA = generateTeamBoxScore(effA, scoreA, random);
+  const boxScoreB = generateTeamBoxScore(effB, scoreB, random);
   const gameMinutes = overtime ? 53 : 48;
   function settleBoxMinutes(rows, foul) {
     const target = 5 * gameMinutes;
@@ -2899,7 +2907,7 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
 
   const uncoveredMinutesA = settleBoxMinutes(boxScoreA, ftA);
   const uncoveredMinutesB = settleBoxMinutes(boxScoreB, ftB);
-  const plays = buildPlayByPlay(effA, effB, scoreA, scoreB, overtime, gameNum, gameInjuries, boxScoreA, boxScoreB, foulTroubleEvents, regulationScore);
+  const plays = buildPlayByPlay(effA, effB, scoreA, scoreB, overtime, gameNum, gameInjuries, boxScoreA, boxScoreB, foulTroubleEvents, regulationScore, random);
   const winnerBox = winnerId === effA.id ? boxScoreA : boxScoreB;
   const topWinner = [...winnerBox].sort((a, b) => b.pts - a.pts || b.reb - a.reb || b.ast - a.ast)[0] || null;
   const gameMvp = topWinner

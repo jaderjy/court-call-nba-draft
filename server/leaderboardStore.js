@@ -67,7 +67,7 @@ function sanitizeMeta(mode, rawMeta) {
       out.rings = Math.max(0, Math.min(99, Math.round(Number(rawMeta.rings))));
     }
     if (Number.isFinite(Number(rawMeta.version))) {
-      out.version = Math.max(1, Math.min(9, Math.round(Number(rawMeta.version))));
+      out.version = rawMeta.version === 22 ? 22 : Math.max(1, Math.min(9, Math.round(Number(rawMeta.version))));
     }
     return out;
   }
@@ -580,6 +580,27 @@ export class LeaderboardStore {
       }
     }
     return result;
+  }
+
+  async getDynastyV22Distribution(dateKey) {
+    this.requireStorage();
+    const counts = Array(6).fill(0);
+    const add = (score, round, frequency = 1) => {
+      const band = Number(score) >= 2 ? 5 : Number(score) >= 1 ? 4 : Math.min(3, Math.max(0, Number(round) - 1));
+      counts[band] += Number(frequency);
+    };
+    if (this.pool) {
+      const { rows } = await this.pool.query(
+        "SELECT score, meta->>'furthestRound' AS round, count(*) AS frequency FROM daily_leaderboard_entries " +
+        "WHERE mode='dynasty' AND date_key=$1 AND scope_key='' AND meta->>'version'='22' GROUP BY score, meta->>'furthestRound'", [dateKey]
+      );
+      for (const row of rows) add(row.score, row.round, row.frequency);
+    } else {
+      for (const entry of this.data.dynasty?.[dateKey]?.[''] || []) {
+        if (entry.meta?.version === 22) add(entry.score, entry.meta.furthestRound);
+      }
+    }
+    return counts;
   }
 
   async updateDynastyAttempt(dateKey, clientId, initial, update) {

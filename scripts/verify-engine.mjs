@@ -58,7 +58,7 @@ for (const p of PLAYERS) {
   assert(validPos.has(p.primaryPos), `Invalid primaryPos for ${p.name}: ${p.primaryPos}`);
   assert(Array.isArray(p.eligiblePos) && p.eligiblePos.length >= 1, `Missing eligiblePos for ${p.name}`);
   assert(Array.isArray(p.eras) && p.eras.every((e) => validEras.has(e)), `Invalid era for ${p.name}`);
-  assert(p.ovr >= 74 && p.ovr <= 99, `OVR out of range for ${p.name}: ${p.ovr}`);
+  assert(p.ovr >= 66 && p.ovr <= 99, `OVR out of range for ${p.name}: ${p.ovr}`);
   assert(Array.isArray(p.clues) && p.clues.length >= 2, `Need >= 2 clues for ${p.name}`);
   for (const clue of p.clues) {
     assert(

@@ -5,11 +5,17 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import express from 'express';
 import { Server } from 'socket.io';
-import { PLAYERS, NBA_TEAMS, buildDailySalaryCapBoard } from '../shared/players.js';
-import { getTodayDateKey } from '../shared/dailyCalendar.js';
+import { PLAYERS, NBA_TEAMS } from '../shared/players.js';
+import { getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
 import { RoomManager } from './roomManager.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
+
+import { getDynastyV22Board } from './dynastyDraft.js';
+import { applyDynastyV22Action, blendDynastyDistribution, newDynastyV22Attempt, publicV22Board,
+  RUN_VERSION, updatePracticeV22, V22_ACTIONS, verifyDynastyV22Result } from './dynastyRun22.js';
+import { DYNASTY_VERSION, normalizeRandomSeed, parseDynastyDate } from './dynastyVariety.js';
+import { legacyDynastyAction, publicLegacyDynastyView } from './dynastyLegacyView.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -197,7 +203,7 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/daily-feature', (_req, res) => {
   const dateKey = getTodayDateKey();
-  const board = buildDailySalaryCapBoard(dateKey);
+  const board = getDynastyV22Board('daily', dateKey).rows;
   const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
   const portraitDir = fs.existsSync(path.join(DIST, 'caricatures')) ? path.join(DIST, 'caricatures') : path.join(ROOT, 'public', 'caricatures');
   const illustrated = new Set((fs.existsSync(portraitDir) ? fs.readdirSync(portraitDir) : []).filter(name => name.endsWith('.jpg')).map(name => name.slice(0, -4)));
@@ -227,7 +233,7 @@ app.get('/api/daily-feature', (_req, res) => {
       jersey: player.jersey || '',
       tag,
       position: positions[index],
-      cost: tier.cost,
+      cost: player.capCost,
       portrait,
     }] : [];
   })).sort((a, b) => b.cost - a.cost);
@@ -296,6 +302,70 @@ app.post('/api/shotclock/attempt', async (req, res) => {
   }
 });
 
+function dynastyContext(payload) {
+  const mode = payload?.mode;
+  if (!['daily', 'archive', 'practice', 'random'].includes(mode)) return null;
+  const today = getTodayDateKey();
+  if (mode === 'random') {
+    const seed = normalizeRandomSeed(payload.seed);
+    if (!seed || (payload.v && payload.v !== DYNASTY_VERSION)) return null;
+    return { mode, seed, dateKey: null };
+  }
+  const { dateKey } = payload;
+  if (!parseDynastyDate(dateKey) || dateKey > today ||
+      Date.parse(today) - Date.parse(dateKey) > 30 * 86_400_000 ||
+      (mode === 'daily' && dateKey !== today && dateKey !== getEasternGraceDate())) return null;
+  return { mode, seed: dateKey, dateKey };
+}
+
+app.get('/api/dynasty/v22/board', (req, res) => {
+  const args = dynastyContext(req.query);
+  if (!args) return res.status(400).json({ ok: false, error: 'Open a current board or a valid Dynasty seed.' });
+  if (!allowDynastyAction(req.ip, false, Date.now())) return res.status(429).json({ ok: false, error: 'Too many board requests. Try again shortly.' });
+  try {
+    const board = getDynastyV22Board(args.mode, args.seed);
+    res.json({ ok: true, board: publicV22Board(board) });
+  } catch {
+    res.status(503).json({ ok: false, error: 'The draft board is temporarily unavailable.' });
+  }
+});
+
+app.post('/api/dynasty/v22/attempt', async (req, res) => {
+  const action = req.body || {};
+  const context = dynastyContext(action);
+  const { clientId, sessionId, type } = action;
+  if (!context || !V22_ACTIONS.includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '') ||
+      (context.mode !== 'daily' && !/^[a-zA-Z0-9_-]{20,64}$/.test(sessionId || ''))) {
+    return res.status(400).json({ ok: false, error: 'That Dynasty request is unavailable. Check the date or seed.' });
+  }
+  if (!allowDynastyAction(req.ip, type === 'start', Date.now())) {
+    return res.status(429).json({ ok: false, error: 'Too many Dynasty requests. Try again shortly.' });
+  }
+  try {
+    const env = { ...context, clientId };
+    const initial = type === 'start' && (context.mode !== 'daily' || context.dateKey === getTodayDateKey()) ? newDynastyV22Attempt(env) : null;
+    const update = state => state?.version === 2
+      ? publicLegacyDynastyView(applyDynastyAction(state, legacyDynastyAction(action, state), env))
+      : applyDynastyV22Action(state, action, env);
+    const attempt = context.mode === 'daily'
+      ? await leaderboardStore.updateDynastyAttempt(context.dateKey, clientId, initial, update)
+      : updatePracticeV22(`${clientId}:${sessionId}:${context.mode}:${context.seed}`, initial, update);
+    if (attempt?.stale) return res.status(409).json({ ok: false, stale: true, attempt: attempt.attempt });
+    if (!attempt && type !== 'sync') return res.status(422).json({ ok: false, error: 'That move isn’t available. Check your lineup or reconnect.' });
+    if (attempt?.report) {
+      let counts = null;
+      if (context.mode === 'daily' && attempt.version === RUN_VERSION) {
+        try { counts = await leaderboardStore.getDynastyV22Distribution(context.dateKey); } catch { /* model comparison remains available */ }
+      }
+      attempt.report = blendDynastyDistribution(attempt.report, counts);
+    }
+    return res.json({ ok: true, attempt });
+  } catch (error) {
+    console.warn('Dynasty v2.2 action unavailable:', error?.name || 'Error');
+    return res.status(503).json({ ok: false, error: 'Dynasty is temporarily unavailable. Reconnect to resume.' });
+  }
+});
+
 app.post('/api/dynasty/attempt', async (req, res) => {
   const { type, dateKey, clientId, revision, lineupIds, adjustmentId, clutchCallId, perkId, replacePerkId, faId, dismissBanner } = req.body || {};
   const now = Date.now();
@@ -314,7 +384,7 @@ app.post('/api/dynasty/attempt', async (req, res) => {
       dateKey,
       clientId,
       type === 'start' ? newDynastyAttempt(dateKey, now) : null,
-      state => applyDynastyAction(state, {
+      state => state?.version === RUN_VERSION ? null : applyDynastyAction(state, {
         type, revision, lineupIds, adjustmentId, clutchCallId, perkId, replacePerkId, faId, dismissBanner,
       }, { dateKey, clientId, now: Date.now() })
     );
@@ -349,11 +419,14 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
     if (mode === 'deep-cut' && dateKey === getTodayDateKey()) {
       transcript = await leaderboardStore.updateShotclockAttempt(dateKey, clientId, null, state =>
         state?.status === 'complete' ? { answers: state.entries.map(entry => entry.valid ? entry.id : null) } : null);
-    } else if (mode === 'dynasty' && dateKey === getTodayDateKey()) {
+    } else if (mode === 'dynasty' && (dateKey === getTodayDateKey() || dateKey === getEasternGraceDate())) {
       transcript = await leaderboardStore.updateDynastyAttempt(dateKey, clientId, null, state =>
         state?.status === 'complete' ? state : null);
     }
-    const verified = verifyDailyResult(mode, dateKey, transcript);
+    const today = getTodayDateKey();
+    const verified = mode === 'dynasty' && transcript?.version === RUN_VERSION
+      ? verifyDynastyV22Result(dateKey, transcript, dateKey === getEasternGraceDate() ? dateKey : today)
+      : verifyDailyResult(mode, dateKey, transcript, today);
     if (!verified || verified.score !== score) {
       return res.status(422).json({ ok: false, error: 'This result could not be verified for today’s puzzle.' });
     }

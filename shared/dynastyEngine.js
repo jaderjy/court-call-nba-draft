@@ -475,7 +475,7 @@ export const DYNASTY_PERKS = [
     name: 'Ball Movement',
     short: 'No Clash',
     t1Desc: 'Erases Usage Clash and boosts off-ball chemistry.',
-    t2Desc: 'Bigger off-ball boost and cracks Lockdown Factory.',
+    t2Desc: 'Bigger off-ball boost and cracks lockdown defenses.',
     conditional: false,
   },
   {
@@ -484,7 +484,7 @@ export const DYNASTY_PERKS = [
     icon: '🛡️',
     name: 'Wing Switch',
     short: '3+ Wings',
-    t1Desc: 'If 3+ SG/SF/PF-eligible: closes out on 3PT shooters (cools Splash Dynasty) and slows their top scorer.',
+    t1Desc: 'If 3+ SG/SF/PF-eligible: closes out on 3PT shooters and slows their top scorer.',
     t2Desc: 'Elite perimeter switching that smothers 3PT shooting and primary scorers.',
     conditional: true,
     condLabel: '3+ SG/SF/PF',
@@ -1129,8 +1129,8 @@ export const MID_SERIES_ADJUSTMENTS = [
     id: 'chase-off-arc',
     name: 'Chase Off the Line',
     short: 'Close Out 3s',
-    upside: 'Runs 3PT shooters off the arc & cools Splash Dynasty',
-    risk: 'Opens paint drives for Paint Bruisers & slashers',
+    upside: 'Runs 3PT-heavy offenses off the arc',
+    risk: 'Opens paint drives for bigs & slashers',
   },
   {
     id: 'crash-glass',

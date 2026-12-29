@@ -29,6 +29,14 @@ export const ILLUSTRATED_CARICATURE_IDS = new Set<string>([
   'larry-bird',
   'hakeem-olajuwon',
   'kareem-abdul-jabbar',
+  'wilt-chamberlain',
+  'oscar-robertson',
+  'kevin-garnett',
+  'jerry-west',
+  'kawhi-leonard',
+  'dwyane-wade',
+  'charles-barkley',
+  'anthony-davis',
 ]);
 
 function slugifyPlayerName(name?: string): string {

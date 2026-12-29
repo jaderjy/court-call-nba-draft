@@ -57,6 +57,7 @@ export function DeepCutDuelStage({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'red' | 'amber'; title: string; message: string } | null>(null);
   const [localActiveId, setLocalActiveId] = useState<string>('');
+  const [shakeNonce, setShakeNonce] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const isLocal = room.playStyle === 'local';
@@ -105,12 +106,24 @@ export function DeepCutDuelStage({
     setSubmitting(false);
 
     if (!res.ok) {
-      setFeedback({
-        tone: res.feedbackTone === 'red' ? 'red' : 'amber',
-        title: res.feedbackTitle || 'Try again',
-        message: res.error || 'Could not submit answer.',
-      });
-      if (res.feedbackTone === 'red') setQuery('');
+      setShakeNonce((n) => n + 1);
+      try { navigator.vibrate?.(35); } catch {}
+      if (res.feedbackTone === 'red') {
+        setFeedback({
+          tone: 'red',
+          title: '',
+          message: res.error || 'Try again.',
+        });
+        setQuery('');
+      } else if (/not found/i.test(res.error || '') || /not found/i.test(res.feedbackTitle || '')) {
+        setFeedback(null);
+      } else {
+        setFeedback({
+          tone: 'amber',
+          title: '',
+          message: res.error || 'Could not submit answer.',
+        });
+      }
       inputRef.current?.focus();
       return;
     }
@@ -136,13 +149,8 @@ export function DeepCutDuelStage({
           {entry.isBot && <Bot className="h-3.5 w-3.5 text-[#52525B]" />}
           <span>{entry.managerName}</span>
           {entry.duplicatePick && (
-            <span className="rounded bg-[#D9480F] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+            <span className="rounded bg-[#E85D22] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0E1015]">
               Same pick
-            </span>
-          )}
-          {entry.autocorrected && entry.player && (
-            <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-[#fff6e7]">
-              autocorrected
             </span>
           )}
         </div>
@@ -317,7 +325,7 @@ export function DeepCutDuelStage({
 
             {activePlayer && !activePlayer.locked ? (
               <form onSubmit={handleSubmit} className="mt-6 space-y-2.5">
-                <div className="flex gap-2">
+                <div key={shakeNonce} className={`flex gap-2 ${shakeNonce > 0 ? 'eb-input-invalid' : ''}`}>
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b7bdbb]" />
                     <input
@@ -336,7 +344,7 @@ export function DeepCutDuelStage({
                           : 'Player name (hidden until reveal)'
                       }
                       style={{ paddingLeft: '2.5rem' }}
-                      className="w-full rounded-md border border-[#414d49] bg-[#141a1b] py-3 pr-4 text-base font-medium text-[#fff6e7] placeholder:text-[#98a29f] focus:border-[#ff7900] focus:outline-none"
+                      className="eb-sc-input w-full rounded-md border py-3 pr-4 text-base font-medium focus:outline-none"
                     />
                   </div>
                   <button

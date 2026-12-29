@@ -1424,3 +1424,130 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   color: var(--text-primary);
   border-color: var(--border-strong);
 }
+
+/* ===========================
+   SHOTCLOCK POLISH (KRILLION-STYLE UX)
+   =========================== */
+.eb-sc-input {
+  background: var(--surface-input);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.eb-sc-input::placeholder { color: var(--text-tertiary); }
+.eb-sc-input:focus { border-color: var(--accent-court); }
+
+@keyframes eb-shake {
+  0%, 100% { transform: translateX(0); }
+  14% { transform: translateX(-7px); }
+  28% { transform: translateX(7px); }
+  42% { transform: translateX(-5px); }
+  58% { transform: translateX(5px); }
+  74% { transform: translateX(-2.5px); }
+  88% { transform: translateX(2.5px); }
+}
+@keyframes eb-invalid-flash {
+  0% { border-color: var(--accent-led-red); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-led-red) 35%, transparent); }
+  100% { border-color: var(--border-strong); box-shadow: 0 0 0 0 transparent; }
+}
+.eb-input-invalid {
+  animation: eb-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+.eb-input-invalid .eb-sc-input {
+  animation: eb-invalid-flash 480ms ease-out both;
+}
+
+.eb-autocorrect-pill {
+  margin: 0 auto;
+  max-width: 420px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 9px 14px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+.eb-autocorrect-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+.eb-autocorrect-raw { color: var(--text-tertiary); }
+.eb-autocorrect-arrow { color: var(--text-tertiary); }
+.eb-autocorrect-sug { color: var(--accent-gold); font-weight: 600; }
+.eb-autocorrect-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.eb-rarity-track {
+  background: var(--border-subtle);
+}
+
+/* Pre-prompt transition card */
+.eb-shotclock-transition {
+  min-height: 224px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+.eb-trans-dots {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.eb-trans-dots span {
+  width: 24px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+}
+.eb-trans-dots span.is-hit { background: var(--accent-success); }
+.eb-trans-dots span.is-miss { background: var(--accent-led-red); opacity: 0.7; }
+.eb-trans-dots span.is-next { background: var(--accent-court); }
+.eb-trans-eyebrow {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent-gold);
+}
+.eb-trans-title {
+  font-size: clamp(2.1rem, 5vw, 3.1rem);
+  color: var(--text-primary);
+  margin: 0;
+}
+.eb-trans-track {
+  width: min(280px, 78%);
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-input);
+  overflow: hidden;
+  margin-top: 4px;
+}
+@keyframes eb-load-sweep {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.eb-trans-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-court), var(--accent-gold));
+  animation: eb-load-sweep 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.eb-trans-sub {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eb-input-invalid, .eb-input-invalid .eb-sc-input, .eb-trans-bar {
+    animation: none;
+  }
+  .eb-trans-bar { width: 100%; }
+}

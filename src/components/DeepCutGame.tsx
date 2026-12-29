@@ -195,6 +195,10 @@ export function DeepCutGame({
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [stats, setStats] = useState<SavedDailyDeepCut>(() => loadStats());
   const [shakeNonce, setShakeNonce] = useState(0);
+  const [invalidShakeNonce, setInvalidShakeNonce] = useState(0);
+  const [pendingCorrection, setPendingCorrection] = useState<{ raw: string; suggestion: string; playerId: string } | null>(null);
+  const [transitionTarget, setTransitionTarget] = useState<number | null>(null);
+  const transitionTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lockedAtRef = useRef<number>(0);
 
@@ -222,10 +226,22 @@ export function DeepCutGame({
 
   const hits = results.filter((r) => r.valid).length;
   const bestAnswer = [...results].filter(result => result.valid).sort((a, b) => b.points - a.points)[0];
-  const playing = started && !isFinished && !lockedResult;
+  const playing = started && !isFinished && !lockedResult && transitionTarget === null;
   const canRank = mode === 'daily' && effectiveDateKey === todayKey && !practiceReplay;
 
-  useEffect(() => () => rankedRequest.current?.abort(), []);
+  useEffect(() => () => {
+    rankedRequest.current?.abort();
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+  }, []);
+
+  const triggerInvalidShake = () => {
+    setInvalidShakeNonce((n) => n + 1);
+    try { navigator.vibrate?.(35); } catch {}
+    inputRef.current?.focus();
+  };
 
   useEffect(() => {
     if (!playing || !currentPrompt) return;
@@ -278,6 +294,7 @@ export function DeepCutGame({
       setStarted(true);
       setShowLeaderboard(false);
       setShowScoringHelp(false);
+      setTransitionTarget(null);
       setResults(entries);
       setRoundIdx(attempt.round);
       setTriedWrongIds(attempt.misses);
@@ -290,20 +307,26 @@ export function DeepCutGame({
       lockedAtRef.current = locked ? Date.now() : 0;
       setLockedResult(locked);
       setFeedback(null);
+      setPendingCorrection(null);
       setNameChoices([]);
       setQuery('');
       if (locked) inputRef.current?.blur();
+      else window.setTimeout(() => inputRef.current?.focus(), 20);
       if (showCard) saveFinishedRun(entries, true);
       if (type === 'guess' && attempt.status === 'question' && playerId && attempt.misses.includes(playerId)) {
         const wrong = evaluateDeepCutAnswer(prompts[attempt.round], playerId, correct);
         const remainingTries = 3 - attempt.misses.length;
-        setFeedback({ tone: 'red', title: 'Wrong', message: `${wrong.reason} ${remainingTries} ${remainingTries === 1 ? 'try' : 'tries'} left.` });
+        setShakeNonce((n) => n + 1);
+        setFeedback({ tone: 'red', title: '', message: `${wrong.reason} ${remainingTries} ${remainingTries === 1 ? 'try' : 'tries'} left.` });
       }
     } catch (error) {
-      if (rankedRequest.current === request) setRankedError(
-        request.signal.aborted ? 'The server didn’t answer. Reconnect to recover your attempt.' :
-          error instanceof Error ? error.message : 'Could not reach the ranked attempt.'
-      );
+      if (rankedRequest.current === request) {
+        setTransitionTarget(null);
+        setRankedError(
+          request.signal.aborted ? 'The server didn’t answer. Reconnect to recover your attempt.' :
+            error instanceof Error ? error.message : 'Could not reach the ranked attempt.'
+        );
+      }
     } finally {
       window.clearTimeout(timeout);
       if (rankedRequest.current === request) {
@@ -334,6 +357,7 @@ export function DeepCutGame({
     setLockedResult(entry);
     setResults((prev) => [...prev, entry]);
     setFeedback(null);
+    setPendingCorrection(null);
     setQuery('');
     setNameChoices([]);
   };
@@ -353,35 +377,89 @@ export function DeepCutGame({
     if (!raw) return;
     trackPlay('first_action', 'shotclock');
 
+    const commitResolvedPlayer = (playerId: string, wasAutocorrected: boolean) => {
+      if (ranked) {
+        void sendRanked('guess', playerId, wasAutocorrected);
+        return;
+      }
+
+      const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
+      if (evalRes.valid) {
+        const entry: DeepCutResult = {
+          prompt: currentPrompt,
+          ...evalRes,
+          autocorrected: wasAutocorrected,
+        };
+        lockedAtRef.current = Date.now();
+        inputRef.current?.blur();
+        setLockedResult(entry);
+        setResults((prev) => [...prev, entry]);
+        setFeedback(null);
+        setPendingCorrection(null);
+        setQuery('');
+        return;
+      }
+
+      setPendingCorrection(null);
+      setShakeNonce((n) => n + 1);
+      try { navigator.vibrate?.(35); } catch {}
+      if (triesLeft > 1) {
+        const nextTries = triesLeft - 1;
+        setTriesLeft(nextTries);
+        setTriedWrongIds((prev) => [...prev, playerId]);
+        setFeedback({
+          tone: 'red',
+          title: '',
+          message: `${evalRes.reason} ${nextTries} ${nextTries === 1 ? 'try' : 'tries'} left.`,
+        });
+        setQuery('');
+        inputRef.current?.focus();
+      } else {
+        setTriesLeft(0);
+        lockMiss(playerId, wasAutocorrected);
+      }
+    };
+
+    // Confirm pending Krillion-style inline autocorrect on second submit
+    if (pendingCorrection && raw.toLowerCase() === pendingCorrection.suggestion.toLowerCase()) {
+      const confirmed = pendingCorrection;
+      setPendingCorrection(null);
+      commitResolvedPlayer(confirmed.playerId, true);
+      return;
+    }
+
     const resolved = resolveTypedPlayer(raw, [...usedIds, ...triedWrongIds]);
 
     if (resolved.status === 'not-found') {
-      setFeedback({
-        tone: 'amber',
-        title: 'Player not found',
-        message: `Check the spelling for "${raw}" — no try lost.`,
-      });
+      setFeedback(null);
+      setPendingCorrection(null);
+      triggerInvalidShake();
       return;
     }
 
     if (resolved.status === 'ambiguous') {
       if (resolved.options?.length) {
+        setPendingCorrection(null);
         setNameChoices(resolved.options);
         return;
       }
+      setPendingCorrection(null);
+      triggerInvalidShake();
       setFeedback({
         tone: 'amber',
-        title: 'Use full name',
-        message: `${resolved.count} players share that last name.`,
+        title: '',
+        message: `${resolved.count} players share that last name — include a first name.`,
       });
       return;
     }
 
     if (resolved.status === 'duplicate' && resolved.player) {
+      setPendingCorrection(null);
+      triggerInvalidShake();
       setFeedback({
         tone: 'amber',
-        title: 'Already used',
-        message: `You already picked ${resolved.player.name}.`,
+        title: '',
+        message: `Already used ${resolved.player.name}.`,
       });
       setQuery('');
       return;
@@ -389,44 +467,17 @@ export function DeepCutGame({
 
     const player = resolved.player;
     if (!player) return;
-    if (ranked) {
-      void sendRanked('guess', player.id, Boolean(resolved.autocorrected));
-      return;
-    }
 
-    const evalRes = evaluateDeepCutAnswer(currentPrompt, player.id, usedIds) as Omit<DeepCutResult, 'prompt'>;
-    if (evalRes.valid) {
-      const entry: DeepCutResult = {
-        prompt: currentPrompt,
-        ...evalRes,
-        autocorrected: Boolean(resolved.autocorrected),
-      };
-      lockedAtRef.current = Date.now();
-      inputRef.current?.blur();
-      setLockedResult(entry);
-      setResults((prev) => [...prev, entry]);
+    // Krillion-style inline autocorrect: put the corrected name in the text box first and ask user to confirm
+    if (resolved.autocorrected && raw.toLowerCase() !== player.name.toLowerCase()) {
       setFeedback(null);
-      setQuery('');
+      setQuery(player.name);
+      setPendingCorrection({ raw, suggestion: player.name, playerId: player.id });
+      inputRef.current?.focus();
       return;
     }
 
-    const autoNote = resolved.autocorrected ? ` (matched "${player.name}")` : '';
-    setShakeNonce((n) => n + 1);
-    if (triesLeft > 1) {
-      const nextTries = triesLeft - 1;
-      setTriesLeft(nextTries);
-      setTriedWrongIds((prev) => [...prev, player.id]);
-      setFeedback({
-        tone: 'red',
-        title: 'Wrong',
-        message: `${evalRes.reason}${autoNote} ${nextTries} ${nextTries === 1 ? 'try' : 'tries'} left.`,
-      });
-      setQuery('');
-      inputRef.current?.focus();
-    } else {
-      setTriesLeft(0);
-      lockMiss(player.id, Boolean(resolved.autocorrected));
-    }
+    commitResolvedPlayer(player.id, Boolean(resolved.autocorrected));
   };
 
   const saveFinishedRun = (entries: DeepCutResult[], rankedRun: boolean) => {
@@ -463,22 +514,44 @@ export function DeepCutGame({
 
   const handleNext = () => {
     const nextIdx = roundIdx + 1;
-    if (ranked) {
-      void sendRanked('next');
+    if (transitionTarget !== null) return;
+    if (nextIdx >= 7) {
+      if (ranked) {
+        void sendRanked('next');
+        return;
+      }
+      lockedAtRef.current = 0;
+      setNameChoices([]);
+      setLockedResult(null);
+      setFeedback(null);
+      setPendingCorrection(null);
+      setTriedWrongIds([]);
+      saveFinishedRun(results, false);
       return;
     }
+
+    // Brief pre-prompt loading transition before starting the next 25s clock
     lockedAtRef.current = 0;
     setNameChoices([]);
     setLockedResult(null);
     setFeedback(null);
+    setPendingCorrection(null);
     setTriedWrongIds([]);
-    if (nextIdx >= 7) {
-      saveFinishedRun(results, false);
-      return;
-    }
-    setRoundIdx(nextIdx);
-    startClock();
-    setTriesLeft(3);
+    setQuery('');
+    setTransitionTarget(nextIdx);
+    if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = window.setTimeout(() => {
+      transitionTimerRef.current = null;
+      if (ranked) {
+        void sendRanked('next');
+      } else {
+        setTransitionTarget(null);
+        setRoundIdx(nextIdx);
+        startClock();
+        setTriesLeft(3);
+        window.setTimeout(() => inputRef.current?.focus(), 20);
+      }
+    }, 680);
   };
 
   useEffect(() => {
@@ -503,6 +576,12 @@ export function DeepCutGame({
     const targetDate = opts?.dateKey || selectedDateKey;
     rankedRequest.current?.abort();
     rankedRequest.current = null;
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+    setTransitionTarget(null);
+    setPendingCorrection(null);
     setRanked(null);
     setRankedBusy(false);
     setRankedError(null);
@@ -700,7 +779,34 @@ export function DeepCutGame({
         </div>
 
         {/* Active Round Card */}
-        {started && !isFinished && currentPrompt && (
+        {started && !isFinished && transitionTarget !== null && (
+          <div className="shotclock-round eb-shotclock-transition" role="status" aria-live="polite">
+            <div className="eb-trans-dots" aria-hidden="true">
+              {Array.from({ length: 7 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={
+                    idx < transitionTarget
+                      ? results[idx]?.valid
+                        ? 'is-hit'
+                        : 'is-miss'
+                      : idx === transitionTarget
+                      ? 'is-next'
+                      : ''
+                  }
+                />
+              ))}
+            </div>
+            <p className="eb-trans-eyebrow font-mono-num">Next prompt</p>
+            <h2 className="eb-display eb-trans-title">Prompt {transitionTarget + 1} of 7</h2>
+            <div className="eb-trans-track" aria-hidden="true">
+              <div className="eb-trans-bar" />
+            </div>
+            <p className="eb-trans-sub font-mono-num">25s · Type from memory</p>
+          </div>
+        )}
+
+        {started && !isFinished && currentPrompt && transitionTarget === null && (
           <div className="shotclock-round">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#52525B]">
@@ -744,9 +850,22 @@ export function DeepCutGame({
 
             {!lockedResult ? (
               <form onSubmit={handleGuessSubmit} className="mt-3 space-y-2.5">
-                <div key={shakeNonce} className={`flex gap-2 ${shakeNonce > 0 ? 'animate-shake' : ''}`}>
+                {pendingCorrection && (
+                  <div className="eb-autocorrect-pill" role="status" aria-live="polite">
+                    <div className="eb-autocorrect-main">
+                      <span className="eb-autocorrect-raw">“{pendingCorrection.raw}”</span>
+                      <span className="eb-autocorrect-arrow" aria-hidden="true">→</span>
+                      <strong className="eb-autocorrect-sug">“{pendingCorrection.suggestion}”</strong>
+                    </div>
+                    <div className="eb-autocorrect-sub font-mono-num">submit again to confirm · or edit</div>
+                  </div>
+                )}
+                <div
+                  key={`${shakeNonce}-${invalidShakeNonce}`}
+                  className={`flex gap-2 ${invalidShakeNonce > 0 || shakeNonce > 0 ? 'eb-input-invalid' : ''}`}
+                >
                   <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b7bdbb]" />
+                    <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#788292]" />
                     <input
                       ref={inputRef}
                       type="text"
@@ -754,12 +873,15 @@ export function DeepCutGame({
                       autoCorrect="off"
                       spellCheck={false}
                       value={query}
-                      onChange={(e) => setQuery(e.target.value)}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        if (pendingCorrection) setPendingCorrection(null);
+                      }}
                       aria-label="Player name"
                       enterKeyHint="send"
                       placeholder="Player name"
                       style={{ paddingLeft: '2.5rem' }}
-                      className="w-full rounded-md border border-[#414d49] bg-[#141a1b] py-3 pr-3 text-base font-medium text-[#fff6e7] placeholder:text-[#98a29f] focus:border-[#ff7900] focus:outline-none"
+                      className="eb-sc-input w-full rounded-md border py-3 pr-3 text-base font-medium focus:outline-none"
                     />
                   </div>
                   <button
@@ -782,7 +904,8 @@ export function DeepCutGame({
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
-                      <span className="font-semibold">{feedback.title}:</span> {feedback.message}
+                      {feedback.title ? <><span className="font-semibold">{feedback.title}:</span> </> : null}
+                      {feedback.message}
                     </div>
                   </div>
                 )}
@@ -816,11 +939,6 @@ export function DeepCutGame({
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider opacity-85">
                           <span>{lockedResult.rarityTier}</span>
-                          {lockedResult.autocorrected && lockedResult.player && (
-                            <span className="rounded bg-[#141413]/10 px-1.5 py-0.5 text-[10px]">
-                              autocorrected
-                            </span>
-                          )}
                         </div>
                         <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                           {lockedResult.player ? lockedResult.player.name : 'No answer'}
@@ -840,32 +958,30 @@ export function DeepCutGame({
                     </div>
                   </div>
 
-                  {/* Visual Rarity Meter (Star -> Mythic) */}
-                  <div className="mt-3 border-t border-[#E6E4DC]/80 pt-2.5">
-                    <div className="mb-1 flex items-center justify-between font-mono-num text-[10px] font-medium opacity-80">
-                      <span>Common</span>
-                      <span>
-                        {lockedResult.valid ? `${lockedResult.points}/100 rarity` : 'Miss'}
-                      </span>
-                      <span>Mythic</span>
+                  {/* Visual Rarity Meter — only shown for valid hits */}
+                  {lockedResult.valid && (
+                    <div className="mt-3 border-t border-[#E6E4DC]/80 pt-2.5">
+                      <div className="mb-1 flex items-center justify-between font-mono-num text-[10px] font-medium opacity-80">
+                        <span>Common</span>
+                        <span>{lockedResult.points}/100 rarity</span>
+                        <span>Mythic</span>
+                      </div>
+                      <div className="eb-rarity-track h-2 w-full overflow-hidden rounded-full">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            lockedResult.points >= 90
+                              ? 'bg-[#8B5CF6]'
+                              : lockedResult.points >= 70
+                              ? 'bg-[#34D399]'
+                              : lockedResult.points >= 40
+                              ? 'bg-[#E85D22]'
+                              : 'bg-[#E5A93C]'
+                          }`}
+                          style={{ width: `${Math.min(100, Math.max(6, lockedResult.points))}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#141413]/12">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          !lockedResult.valid
-                            ? 'bg-[#B91C1C]'
-                            : lockedResult.points >= 90
-                            ? 'bg-[#7C3AED]'
-                            : lockedResult.points >= 70
-                            ? 'bg-[#15803D]'
-                            : lockedResult.points >= 40
-                            ? 'bg-[#141413]'
-                            : 'bg-[#D97706]'
-                        }`}
-                        style={{ width: `${lockedResult.valid ? Math.min(100, Math.max(6, lockedResult.points)) : 0}%` }}
-                      />
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 {!lockedResult.valid && lockedResult.familiarAnswer && (

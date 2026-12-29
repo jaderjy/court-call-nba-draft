@@ -3,6 +3,7 @@ import { Trophy } from 'lucide-react';
 import { dynastyIdentity } from '../../../shared/dynastyLineup.js';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyScout } from './DynastyDraftBoard';
+import { SeriesTeamBox } from './DynastySeries';
 import type { Attempt, BoxRow, Game, Round } from './types';
 
 function SeriesCompactBox({ rows, label }: { rows: BoxRow[]; label: string }) {
@@ -25,33 +26,17 @@ function SeriesCompactBox({ rows, label }: { rows: BoxRow[]; label: string }) {
   );
 }
 
-function summarizeSeries(round: Round) {
-  const games = round.games || [];
-  const totals = new Map<string, { name: string; gp: number; pts: number; reb: number; ast: number }>();
+function summarizeFactors(round: Round) {
   const factors = { paint: 0, three: 0, tov: 0, glass: 0 };
-  for (const g of games) {
+  for (const g of round.games || []) {
     if (g.channels) {
       factors.paint += g.channels.paint || 0;
       factors.three += g.channels.three || 0;
       factors.tov += g.channels.tov || 0;
       factors.glass += g.channels.glass || 0;
     }
-    for (const r of g.yourBox || []) {
-      const prev = totals.get(r.playerId) || { name: r.name, gp: 0, pts: 0, reb: 0, ast: 0 };
-      prev.gp += 1; prev.pts += r.pts; prev.reb += r.reb; prev.ast += r.ast;
-      totals.set(r.playerId, prev);
-    }
   }
-  const leaders = [...totals.values()]
-    .map(l => ({
-      name: l.name,
-      ppg: l.pts / Math.max(1, l.gp),
-      rpg: l.reb / Math.max(1, l.gp),
-      apg: l.ast / Math.max(1, l.gp),
-    }))
-    .sort((a, b) => b.ppg - a.ppg)
-    .slice(0, 2);
-  return { leaders, factors };
+  return factors;
 }
 
 function GameChipStrip({ games, selectedGame, onSelect, oppLabel }: {
@@ -73,7 +58,7 @@ function GameChipStrip({ games, selectedGame, onSelect, oppLabel }: {
             aria-pressed={selectedGame === g.game}
             onClick={() => onSelect(selectedGame === g.game ? null : g.game)}
           >
-            <span className="dv-meta">G{g.game}{g.overtime ? ' · OT' : ''}</span>
+            <span className="dv-meta">Game {g.game}{g.overtime ? ' · OT' : ''}</span>
             <strong>{g.scoreFor}–{g.scoreAgainst}</strong>
             <em className="dv-chip-wl">{g.userWon ? 'W' : 'L'}</em>
           </button>
@@ -115,7 +100,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
   const openCash = Math.max(0, attempt.cap - spend);
 
   if (showRecap && lastRound) {
-    const { leaders, factors } = summarizeSeries(lastRound);
+    const factors = summarizeFactors(lastRound);
     const eyebrow = isChampion
       ? 'Act I Complete · Ring #1'
       : attempt.rings > 1
@@ -147,35 +132,24 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
           oppLabel={lastRound.stage || 'Opponent'}
         />
 
-        <div className="dv-recap-meta-row">
-          {leaders.length > 0 && (
-            <div className="dv-recap-leaders">
-              <span className="dv-meta">Series Leaders</span>
-              {leaders.map(l => (
-                <div key={l.name} className="dv-leader-line">
-                  <strong>{l.name}</strong>
-                  <span>{l.ppg.toFixed(1)} PPG · {l.rpg.toFixed(1)} RPG · {l.apg.toFixed(1)} APG</span>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="dv-recap-factors">
-            <span className="dv-meta">Series Net Margin</span>
-            <div className="dv-factor-pills">
-              {[
-                ['Paint', factors.paint],
-                ['3PT', factors.three],
-                ['TOV', factors.tov],
-                ['Glass', factors.glass],
-              ].map(([k, v]) => {
-                const n = Number(v);
-                return (
-                  <span key={k as string} className="dv-factor-pill" data-pos={n >= 0}>
-                    {k} {n >= 0 ? `+${Math.round(n)}` : Math.round(n)}
-                  </span>
-                );
-              })}
-            </div>
+        <SeriesTeamBox games={lastRound.games} oppLabel={lastRound.stage || 'Opponent'} />
+
+        <div className="dv-recap-factors">
+          <span className="dv-meta">Series Net Margin</span>
+          <div className="dv-factor-pills">
+            {[
+              ['Paint', factors.paint],
+              ['3PT', factors.three],
+              ['TOV', factors.tov],
+              ['Glass', factors.glass],
+            ].map(([k, v]) => {
+              const n = Number(v);
+              return (
+                <span key={k as string} className="dv-factor-pill" data-pos={n >= 0}>
+                  {k} {n >= 0 ? `+${Math.round(n)}` : Math.round(n)}
+                </span>
+              );
+            })}
           </div>
         </div>
 

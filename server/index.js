@@ -205,7 +205,8 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/daily-feature', (_req, res) => {
   const dateKey = getTodayDateKey();
-  const board = getDynastyV22Board('daily', dateKey).rows;
+  const fullBoard = getDynastyV22Board('daily', dateKey);
+  const board = fullBoard.rows;
   const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
   const portraitDir = fs.existsSync(path.join(DIST, 'caricatures')) ? path.join(DIST, 'caricatures') : path.join(ROOT, 'public', 'caricatures');
   const illustrated = new Set((fs.existsSync(portraitDir) ? fs.readdirSync(portraitDir) : []).filter(name => name.endsWith('.jpg')).map(name => name.slice(0, -4)));
@@ -241,7 +242,16 @@ app.get('/api/daily-feature', (_req, res) => {
   })).sort((a, b) => b.cost - a.cost);
   const players = [];
   for (const player of candidates) if (!players.some(p => p.position === player.position || p.id === player.id) && players.length < 3) players.push(player);
-  res.json({ dateKey, players });
+  res.json({
+    dateKey,
+    players,
+    brief: {
+      board: fullBoard.schedule.board.name,
+      rule: fullBoard.schedule.rule.name,
+      budget: fullBoard.schedule.rule.budget,
+      finals: fullBoard.schedule.finals.signature.name,
+    },
+  });
 });
 
 app.get('/api/teams', (_req, res) => {

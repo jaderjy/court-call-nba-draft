@@ -20,6 +20,7 @@ import '../dynasty-v22.css';
 
 const SEED_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ACTIVE_DATE = 'hd_dynasty_active_date_v22';
+const ACTIVE_FREEPLAY = 'hd_dynasty_active_freeplay_v3';
 type Context = { mode: Mode; dateKey: string; seed: string; sessionId: string };
 type ApiResponse = { ok: boolean; board?: Board; attempt?: Attempt | null; error?: string; stale?: boolean };
 
@@ -31,8 +32,35 @@ function practiceId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+function readActiveFreePlay(): { seed: string; sessionId: string } | null {
+  try {
+    const raw = local.getItem(ACTIVE_FREEPLAY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { seed?: string; sessionId?: string };
+    if (parsed?.seed && /^[A-HJ-NP-Z2-9]{6}$/.test(parsed.seed) && parsed?.sessionId) {
+      return { seed: parsed.seed, sessionId: parsed.sessionId };
+    }
+  } catch {}
+  return null;
+}
+
+function writeActiveFreePlay(seed: string, sessionId: string) {
+  try { local.setItem(ACTIVE_FREEPLAY, JSON.stringify({ seed, sessionId })); } catch {}
+}
+
+function clearActiveFreePlay() {
+  try { local.removeItem(ACTIVE_FREEPLAY); } catch {}
+}
+
 function makeContext(mode: Mode, dateKey: string, seed = '', fresh = false): Context {
   const key = `hd_dynasty_session_v3:${mode}:${dateKey}:${seed}`;
+  if (mode === 'random') {
+    const saved = !fresh ? local.getItem(key) : null;
+    const sessionId = saved || practiceId();
+    local.setItem(key, sessionId);
+    writeActiveFreePlay(seed, sessionId);
+    return { mode, dateKey, seed, sessionId };
+  }
   const sessionId = mode === 'daily' ? '' : (!fresh && session.getItem(key)) || practiceId();
   if (sessionId) session.setItem(key, sessionId);
   return { mode, dateKey, seed, sessionId };
@@ -43,7 +71,15 @@ function initialContext(today: string) {
   const incoming = readChallengeFromUrl<{ d?: string }>();
   if (params.get('mode') === 'random') {
     const value = params.get('seed')?.toUpperCase() || '';
-    return makeContext('random', '', /^[A-HJ-NP-Z2-9]{6}$/.test(value) ? value : randomSeed());
+    if (/^[A-HJ-NP-Z2-9]{6}$/.test(value)) {
+      return makeContext('random', '', value, false);
+    }
+    const activeFp = readActiveFreePlay();
+    if (activeFp) {
+      local.setItem(`hd_dynasty_session_v3:random::${activeFp.seed}`, activeFp.sessionId);
+      return { mode: 'random' as Mode, dateKey: '', seed: activeFp.seed, sessionId: activeFp.sessionId };
+    }
+    return makeContext('random', '', randomSeed(), true);
   }
   const day = params.get('date') || incoming?.d;
   if (day && getRecentArchiveDates(today, 31).some(item => item.dateKey === day)) {
@@ -218,6 +254,21 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   }, [context, clientId, retry]);
 
   useEffect(() => {
+    if (context.mode !== 'random' || !context.seed) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('mode') !== 'random' || url.searchParams.get('seed') !== context.seed) {
+      for (const name of ['c', 'pick', 'date', 'v']) url.searchParams.delete(name);
+      url.searchParams.set('mode', 'random');
+      url.searchParams.set('seed', context.seed);
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, [context.mode, context.seed]);
+
+  useEffect(() => {
+    if (attempt?.status === 'complete' && context.mode === 'random') {
+      clearActiveFreePlay();
+      return;
+    }
     if (!activeBoard || attempt?.status !== 'complete' || context.mode !== 'daily') return;
     setStats(saveOfficialDynasty(attempt, activeBoard));
     if (local.getItem(ACTIVE_DATE) === context.dateKey) local.removeItem(ACTIVE_DATE);
@@ -291,13 +342,31 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               {archiveDates.map(d => <option key={d.dateKey} value={d.dateKey}>{d.label}</option>)}
             </select>
           </label>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => switchContext(makeContext('random', '', randomSeed(), true))}
-          >
-            {context.mode === 'random' ? 'New board' : 'Free Play'}
-          </button>
+          {context.mode === 'random' && attempt && attempt.status !== 'complete' ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (attempt.rings > 0 && ['locker', 'champion'].includes(attempt.status)) {
+                  void action({ type: 'finish' });
+                } else {
+                  clearActiveFreePlay();
+                  try { local.removeItem(`hd_dynasty_session_v3:random::${context.seed}`); } catch {}
+                  switchContext(makeContext('random', '', randomSeed(), true));
+                }
+              }}
+            >
+              End run
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => switchContext(makeContext('random', '', randomSeed(), true))}
+            >
+              {context.mode === 'random' ? 'New board' : 'Free Play'}
+            </button>
+          )}
         </div>
       </header>
 

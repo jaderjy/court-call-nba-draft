@@ -642,6 +642,37 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* Full Series Team Box Score */
+.dv-series-team-box {
+  display: grid; gap: .45rem;
+  padding: .65rem .7rem;
+  margin: .35rem 0 .5rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  border-radius: .2rem;
+}
+.dv-series-box-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem;
+}
+.dv-series-box-tabs {
+  display: inline-flex; gap: .25rem;
+}
+.dv-series-box-tabs button {
+  min-height: 28px;
+  padding: .2rem .55rem;
+  font: 700 .66rem var(--font-mono);
+  text-transform: uppercase;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  border-radius: .16rem;
+}
+.dv-series-box-tabs button[aria-selected="true"] {
+  border-color: var(--accent-court);
+  color: var(--text-primary);
+  background: var(--surface-card);
+}
+
 /* Responsive tuning */
 @media (max-width: 720px) {
   .dv-role-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

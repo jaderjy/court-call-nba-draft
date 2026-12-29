@@ -121,7 +121,7 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
   ];
   const activeCov = coverages.find(c => c.id === coverage) || coverages[1];
   const changed = primaryId !== init.primaryId || stopperId !== init.stopperId || secondaryId !== init.secondaryId || coverage !== init.coverage || closingOutId !== (attempt.closingSwapOutId || null);
-  const pausePill = series.pauseReason?.pill || `G${series.games.length + 1} PIVOT`;
+  const pausePill = series.pauseReason?.pill || `GAME ${series.games.length + 1} PIVOT`;
   const ctaLabel = series.wins === 3 && series.losses === 3
     ? 'SIM GAME 7'
     : ((series.pausesUsed || 1) >= 2 || series.target < 4)
@@ -139,7 +139,7 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
         </div>
         <span className="dv-g2-pill">{pausePill}</span>
         <button type="button" className="dv-g2-boxbtn" onClick={() => setShowBox(true)}>
-          G1–G{series.games.length} Box
+          {series.games.length === 1 ? 'Game 1 Box Score' : `Games 1–${series.games.length} Box Score`}
         </button>
       </div>
 
@@ -163,7 +163,7 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
 
       {/* 3. Scout Adaptation Chyron (~68px) */}
       <div className="dv-chyron" role="status">
-        <span className="dv-meta">G{series.games.length + 1} Read</span>
+        <span className="dv-meta">Game {series.games.length + 1} Read</span>
         <p>{series.pauseReason?.note ? `${series.pauseReason.note} ` : ''}{analysis.adaptation.chyron}</p>
       </div>
 

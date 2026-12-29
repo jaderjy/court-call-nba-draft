@@ -629,7 +629,7 @@ html, body {
   flex: 1;
 }
 .eb-shotclock .eb-daily-copy { max-width: 56%; }
-.eb-dynasty-copy { max-width: 38%; }
+.eb-dynasty-copy { max-width: 46%; }
 .eb-daily-copy:only-child { max-width: 100%; }
 .eb-daily-copy h3 {
   font-size: clamp(2.15rem, 3.2vw, 2.875rem);
@@ -723,6 +723,127 @@ html, body {
 :root[data-theme="light"] .eb-hoop-tick { stroke: #B8B3A7; }
 :root[data-theme="light"] .eb-hoop-bracket { fill: #D2CFC6; }
 :root[data-theme="light"] .eb-hoop-net { stroke: #6B7280; }
+
+/* Daily Scouting Ticket + Mini Playoff Ladder ($15 Dynasty) */
+.eb-dynasty-ticket {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 15px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--accent-court);
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, background 160ms ease-out;
+}
+.eb-dynasty-ticket:hover {
+  border-color: var(--accent-court);
+  background: color-mix(in srgb, var(--surface-hover) 90%, var(--accent-court) 10%);
+}
+.eb-ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eb-ticket-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.eb-ticket-cap {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 7px;
+  border-radius: 4px;
+  color: var(--accent-court-hi);
+  border: 1px solid color-mix(in srgb, var(--accent-court) 55%, transparent);
+  background: color-mix(in srgb, var(--accent-court) 12%, transparent);
+  white-space: nowrap;
+}
+.eb-ticket-cap.is-ring {
+  color: var(--accent-gold);
+  border-color: color-mix(in srgb, var(--accent-gold) 65%, transparent);
+  background: color-mix(in srgb, var(--accent-gold) 14%, transparent);
+}
+.eb-ticket-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.eb-ticket-brief strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+.eb-ticket-brief span {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+.eb-ticket-ladder {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.eb-ladder-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--text-tertiary);
+}
+.eb-ladder-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.eb-ladder-step small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.eb-ladder-step.is-next {
+  border-color: var(--accent-court);
+  color: var(--text-primary);
+}
+.eb-ladder-step.is-next small { color: var(--accent-court-hi); }
+.eb-ladder-step.is-won {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+  color: #4ade80;
+}
+.eb-ladder-step.is-won small { color: #86efac; }
+:root[data-theme="light"] .eb-ladder-step.is-won { color: #15803d; }
+:root[data-theme="light"] .eb-ladder-step.is-won small { color: #166534; }
+.eb-ladder-step.is-lost {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+.eb-ladder-step.is-lost small { color: #fca5a5; }
+:root[data-theme="light"] .eb-ladder-step.is-lost { color: #b91c1c; }
+:root[data-theme="light"] .eb-ladder-step.is-lost small { color: #991b1b; }
 
 /* Typographic Jersey-Number Stat Cards ($15 Dynasty) */
 .eb-dynasty-cards {
@@ -1101,7 +1222,7 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
     grid-template-columns: 1fr;
   }
   .eb-shotclock .eb-daily-copy { max-width: 60%; }
-  .eb-dynasty-copy { max-width: 38%; }
+  .eb-dynasty-copy { max-width: 44%; }
 }
 
 @media (max-width: 960px) {
@@ -1160,7 +1281,7 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
   .eb-shotclock .eb-daily-copy, .eb-dynasty-copy { max-width: 100%; }
   .eb-scoreboard { width: 100%; margin-top: 6px; }
   .eb-hoop-svg { width: 180px; height: 142px; }
-  .eb-dynasty-cards { width: 100%; gap: 8px; }
+  .eb-dynasty-cards, .eb-dynasty-ticket { width: 100%; gap: 8px; }
   .eb-tcard { min-height: 138px; padding: 10px 9px 11px; }
   .eb-tcard-num { font-size: 74px; }
   .eb-tcard-bottom strong { font-size: 12px; }
@@ -1194,6 +1315,7 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
   .eb-brand-word { font-size: 18px; }
   .eb-daily-pill { display: none; }
   .eb-dynasty-cards { grid-template-columns: 1fr; }
+  .eb-ticket-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eb-tcard { min-height: 76px; flex-direction: row; align-items: center; padding: 10px 12px; gap: 12px; border-top: 1px solid var(--border-subtle); border-left: 3px solid var(--accent-gold); }
   .eb-tcard-num { font-size: 62px; right: 8px; top: 50%; transform: translateY(-50%); }
   .eb-tcard-top { flex-direction: column; align-items: flex-start; gap: 4px; flex-shrink: 0; }

@@ -23,10 +23,85 @@ function Score({ game }: { game: Game }) {
   </details>;
 }
 
+function aggregateSeriesRows(games: Game[], key: 'yourBox' | 'theirBox') {
+  const map = new Map<string, {
+    playerId: string; name: string; gp: number; min: number; pts: number; reb: number; ast: number;
+    stl: number; blk: number; tov: number; fgm: number; fga: number; tpm: number; tpa: number;
+  }>();
+  for (const g of games) {
+    for (const r of g[key] || []) {
+      const prev = map.get(r.playerId) || {
+        playerId: r.playerId, name: r.name, gp: 0, min: 0, pts: 0, reb: 0, ast: 0,
+        stl: 0, blk: 0, tov: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0,
+      };
+      prev.gp += 1;
+      prev.min += r.min || 0;
+      prev.pts += r.pts || 0;
+      prev.reb += r.reb || 0;
+      prev.ast += r.ast || 0;
+      prev.stl += r.stl || 0;
+      prev.blk += r.blk || 0;
+      prev.tov += r.tov || 0;
+      prev.fgm += r.fgm || 0;
+      prev.fga += r.fga || 0;
+      prev.tpm += r.tpm || 0;
+      prev.tpa += r.tpa || 0;
+      map.set(r.playerId, prev);
+    }
+  }
+  return [...map.values()].sort((a, b) => (b.pts / Math.max(1, b.gp)) - (a.pts / Math.max(1, a.gp)));
+}
+
+const fmtPct = (m: number, a: number) => (a > 0 ? `${Math.round((m / a) * 100)}%` : '—');
+
+export function SeriesTeamBox({ games, oppLabel = 'Opponent' }: { games: Game[]; oppLabel?: string }) {
+  const [side, setSide] = useState<'yourBox' | 'theirBox'>('yourBox');
+  if (!games.some(g => (g.yourBox?.length || 0) > 0 || (g.theirBox?.length || 0) > 0)) return null;
+  const rows = aggregateSeriesRows(games, side);
+  return (
+    <div className="dv-series-team-box">
+      <div className="dv-series-box-head">
+        <span className="dv-meta">Full Series Box Score (Per Game)</span>
+        <div className="dv-series-box-tabs" role="tablist" aria-label="Team box score">
+          <button type="button" role="tab" aria-selected={side === 'yourBox'} onClick={() => setSide('yourBox')}>Your team</button>
+          <button type="button" role="tab" aria-selected={side === 'theirBox'} onClick={() => setSide('theirBox')}>{oppLabel}</button>
+        </div>
+      </div>
+      <div className="dv-table-wrap" tabIndex={0} aria-label={side === 'yourBox' ? 'Your team series box score' : `${oppLabel} series box score`}>
+        <table className="dv-box">
+          <thead>
+            <tr>{['Player', 'MIN', 'PPG', 'RPG', 'APG', 'STL', 'BLK', 'FG%', '3PT%', 'TOV'].map(k => <th key={k} scope="col">{k}</th>)}</tr>
+          </thead>
+          <tbody>
+            {rows.map(r => {
+              const gp = Math.max(1, r.gp);
+              return (
+                <tr key={r.playerId}>
+                  <th scope="row">{r.name}</th>
+                  <td>{(r.min / gp).toFixed(1)}</td>
+                  <td>{(r.pts / gp).toFixed(1)}</td>
+                  <td>{(r.reb / gp).toFixed(1)}</td>
+                  <td>{(r.ast / gp).toFixed(1)}</td>
+                  <td>{(r.stl / gp).toFixed(1)}</td>
+                  <td>{(r.blk / gp).toFixed(1)}</td>
+                  <td>{fmtPct(r.fgm, r.fga)}</td>
+                  <td>{fmtPct(r.tpm, r.tpa)}</td>
+                  <td>{(r.tov / gp).toFixed(1)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function DynastyRoundStrip({ rounds, details = true }: { rounds: Round[]; details?: boolean }) {
   return <div className="dv-round-strip" aria-label="Round results">
     {rounds.map(round => <details key={round.round} open>
       <summary><span>{round.stage || round.round}</span><strong data-win={round.won}>{round.wins}–{round.losses}</strong></summary>
+      {details && <SeriesTeamBox games={round.games} oppLabel={round.stage || 'Opponent'} />}
       {details && round.games.map(game => <Score key={game.game} game={game} />)}
     </details>)}
   </div>;

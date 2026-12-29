@@ -194,10 +194,10 @@ function findTurningPointReason(state, rule) {
       const topOppPts = Math.max(0, ...(lastGame.theirBox || []).map(r => r.pts || 0));
       const marginLoss = lastGame.scoreAgainst - lastGame.scoreFor;
       if (!lastGame.userWon && (marginLoss >= 12 || topOppPts >= 35)) {
-        return { code: 'AMBUSH', pill: 'G1 AMBUSH', note: 'Dropped Game 1 hard — adjust before going down 0–2.' };
+        return { code: 'AMBUSH', pill: 'GAME 1 AMBUSH', note: 'Dropped Game 1 hard — adjust before going down 0–2.' };
       }
       if (rule.id === 'R17' && state.round <= 2) {
-        return { code: 'EARLY_READ', pill: 'G2 PIVOT', note: 'Short series adjustment.' };
+        return { code: 'EARLY_READ', pill: 'GAME 2 PIVOT', note: 'Short series adjustment.' };
       }
       return null;
     }
@@ -206,10 +206,10 @@ function findTurningPointReason(state, rule) {
       const g1 = series.games[1];
       const avgMargin = ((g0.scoreFor - g0.scoreAgainst) + (g1.scoreFor - g1.scoreAgainst)) / 2;
       if (series.wins === 2 && series.losses === 0 && avgMargin >= 10) return null;
-      return { code: 'EARLY_READ', pill: 'G3 PIVOT', note: 'Two games in — counter their Game 3 adjustment.' };
+      return { code: 'EARLY_READ', pill: 'GAME 3 PIVOT', note: 'Two games in — counter their Game 3 adjustment.' };
     }
     if (played >= 3 && series.losses >= 1) {
-      return { code: 'PUSHBACK', pill: `OPP PUSHBACK · G${played + 1}`, note: 'Opponent stole one — answer their counter.' };
+      return { code: 'PUSHBACK', pill: `OPP PUSHBACK · GAME ${played + 1}`, note: 'Opponent stole one — answer their counter.' };
     }
     return null;
   }
@@ -219,10 +219,10 @@ function findTurningPointReason(state, rule) {
       return { code: 'GAME_7', pill: 'GAME 7', note: 'Winner takes all — set your Game 7 call.' };
     }
     if (series.losses === series.target - 1) {
-      return { code: 'ELIMINATION', pill: `ELIMINATION · G${played + 1}`, note: 'Win or go home — make your final counter.' };
+      return { code: 'ELIMINATION', pill: `ELIMINATION · GAME ${played + 1}`, note: 'Win or go home — make your final counter.' };
     }
     if (series.wins === 2 && series.losses === 2 && played === 4 && series.firstPauseGame === 1) {
-      return { code: 'SWING_G5', pill: 'TIED 2–2 · G5', note: 'Pivotal Game 5 — adjust for the stretch run.' };
+      return { code: 'SWING_G5', pill: 'TIED 2–2 · GAME 5', note: 'Pivotal Game 5 — adjust for the stretch run.' };
     }
   }
   return null;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Cpu, Users, X } from 'lucide-react';
+import { ArrowRight, Cpu, Trophy, Users, X } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
-import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
+import { DraftMode, MODE_META, QuickMatchQueueKey } from '../types';
 import { hasLocalStorage, local } from '../utils/browserStorage';
 import { useEasternDate } from '../utils/useEasternDate';
 import { buildChallengeUrl } from '../utils/challengeLink';
@@ -39,13 +39,11 @@ interface HomeScreenProps {
   resume?: { code: string; name: string } | null;
 }
 
-type FeaturedPlayer = PublicPlayer & {
-  position: string;
-  cost: number;
-  portrait: string;
-  team?: string;
-  jersey?: string;
-  tag?: string;
+type DailyBrief = {
+  board: string;
+  rule: string;
+  budget: number;
+  finals: string;
 };
 
 const FORMATS: { id: DraftMode; title: string; desc: string; example: string; setup: string }[] = [
@@ -63,15 +61,9 @@ function readLocal<T>(key: string, fallback: T): T {
   try { return JSON.parse(local.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
 }
 type ShotRun = { totalPoints: number; hits: number; totalMultiplier: number; results?: { valid: boolean; points: number }[] };
-type DynastyRun = { rings: number; roundResults: { userWins?: number; bossWins?: number }[] };
+type DynastyRoundEntry = { round?: number; wins?: number; losses?: number; userWins?: number; bossWins?: number; won?: boolean };
+type DynastyRun = { rings: number; roundResults: DynastyRoundEntry[]; snapshot?: { roundResults?: DynastyRoundEntry[] } };
 type DailyStats = { streak?: number; lastPlayedDate?: string; todayPoints?: number; todayHits?: number };
-
-function displayLastName(fullName: string) {
-  const parts = (fullName || '').trim().split(/\s+/);
-  return parts.length > 1 && /^(Jr\.?|Sr\.?|II|III|IV)$/i.test(parts[parts.length - 1])
-    ? parts.slice(-2).join(' ')
-    : parts[parts.length - 1] || fullName;
-}
 
 function resetAt(now: number) {
   const key = getTodayDateKey(new Date(now));
@@ -128,7 +120,7 @@ export function HomeScreen({
   const [previewMode, setPreviewMode] = useState<DraftMode>('open-auction');
   const [queueMode, setQueueMode] = useState<'open-auction' | 'blind-clue'>('open-auction');
   const [queueRuleset, setQueueRuleset] = useState<'standard' | 'ball-knower'>('standard');
-  const [featured, setFeatured] = useState<FeaturedPlayer[]>([]);
+  const [brief, setBrief] = useState<DailyBrief | null>(null);
   const [storageAvailable] = useState(hasLocalStorage);
   const [copied, setCopied] = useState('');
   const [formatsOpen, setFormatsOpen] = useState(false);
@@ -149,11 +141,11 @@ export function HomeScreen({
   const selected = FORMATS.find(item => item.id === format);
 
   useEffect(() => {
-    setFeatured([]);
+    setBrief(null);
     const abort = new AbortController();
     fetch('/api/daily-feature', { signal: abort.signal })
       .then(response => response.ok ? response.json() : null)
-      .then(data => { if (data?.dateKey === today && Array.isArray(data.players)) setFeatured(data.players); })
+      .then(data => { if (data?.dateKey === today && data?.brief) setBrief(data.brief); })
       .catch(() => {});
     return () => abort.abort();
   }, [today]);
@@ -389,36 +381,69 @@ export function HomeScreen({
               )}
             </div>
 
-            <div className="eb-dynasty-cards" aria-label="Featured players on today's board">
-                {featured.length > 0 ? featured.map(p => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    className="eb-tcard"
-                    onClick={() => onOpenDailyCap(false, p.id)}
-                    aria-label={'Pick ' + p.name + ' for $' + p.cost}
-                  >
-                    {p.jersey && <span className="eb-tcard-num eb-display" aria-hidden="true">{p.jersey}</span>}
-                    <div className="eb-tcard-top">
-                      <span className="eb-team-pill font-mono-num">{p.team || p.position}</span>
-                      <span className="eb-price-pill font-mono-num">${p.cost}</span>
-                    </div>
-                    <div className="eb-tcard-bottom">
-                      <div className="eb-jnum-sm font-mono-num">{p.jersey ? `#${p.jersey} · ` : ''}{p.position}</div>
-                      <strong>{displayLastName(p.name || '')}</strong>
-                      <div className="eb-tcard-meta">
-                        <span>{p.tag || 'All-Time'}</span>
-                        <span aria-hidden="true">→</span>
-                      </div>
-                    </div>
-                  </button>
-                )) : (
-                  <div className="eb-five-board" aria-label="Five positions to fill">
-                    <span>PG</span><span>SG</span><span>SF</span><span>PF</span><span>C</span>
-                    <strong className="eb-display">5 picks · $15</strong>
-                  </div>
-                )}
-            </div>
+            <button
+              type="button"
+              className="eb-dynasty-ticket"
+              onClick={() => onOpenDailyCap(false)}
+              aria-label={dynastyDone ? 'Open today’s $15 Dynasty result' : 'Open today’s $15 Dynasty board'}
+            >
+              <div className="eb-ticket-top">
+                <span className="eb-ticket-eyebrow font-mono-num">
+                  {dynastyDone ? `Today’s Run · #${number}` : `Today’s Board · #${number}`}
+                </span>
+                <span className={'eb-ticket-cap font-mono-num' + (dynastyDone && (dynastyRun?.rings || 0) > 0 ? ' is-ring' : '')}>
+                  {dynastyDone && (dynastyRun?.rings || 0) > 0
+                    ? `${dynastyRun!.rings} ${dynastyRun!.rings === 1 ? 'RING' : 'RINGS'}`
+                    : `$${brief?.budget ?? 15} CAP`}
+                </span>
+              </div>
+
+              <div className="eb-ticket-brief">
+                <strong>{brief?.board || 'Daily $15 Board'}</strong>
+                <span className="font-mono-num">
+                  {brief ? `${brief.rule} · Finals: ${brief.finals}` : '4-round playoff bracket'}
+                </span>
+              </div>
+
+              <div className="eb-ticket-ladder" aria-label="Playoff bracket progress">
+                {(() => {
+                  const baseCap = brief?.budget ?? 15;
+                  const played = dynastyRun?.snapshot?.roundResults || dynastyRun?.roundResults || [];
+                  const stages = [
+                    { r: 1, label: 'R1' },
+                    { r: 2, label: 'SEMIS' },
+                    { r: 3, label: 'CONF' },
+                    { r: 4, label: 'FINALS' },
+                  ];
+                  return stages.map(s => {
+                    const rr = played.find((item, idx) => (item.round ?? idx + 1) === s.r);
+                    const state = !dynastyDone
+                      ? (s.r === 1 ? 'next' : 'idle')
+                      : rr?.won
+                        ? 'won'
+                        : rr
+                          ? 'lost'
+                          : (dynastyRun?.rings || 0) > 0
+                            ? 'won'
+                            : 'idle';
+                    const sub = dynastyDone && rr
+                      ? `${rr.wins ?? rr.userWins ?? 0}–${rr.losses ?? rr.bossWins ?? 0}`
+                      : !dynastyDone
+                        ? (s.r === 4 ? 'Ring #1' : `$${baseCap + (s.r - 1)}`)
+                        : '—';
+                    return (
+                      <span key={s.r} className={`eb-ladder-step is-${state}`}>
+                        <span className="eb-ladder-lbl font-mono-num">
+                          {s.label}
+                          {s.r === 4 && <Trophy size={11} aria-hidden="true" />}
+                        </span>
+                        <small className="font-mono-num">{sub}</small>
+                      </span>
+                    );
+                  });
+                })()}
+              </div>
+            </button>
           </article>
         </div>
       </section>

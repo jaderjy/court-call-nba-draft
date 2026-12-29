@@ -57,6 +57,18 @@ function sanitizeMeta(mode, rawMeta) {
     if (typeof rawMeta.gamesRecord === 'string') {
       out.gamesRecord = rawMeta.gamesRecord.trim().slice(0, 16);
     }
+    if (Number.isFinite(Number(rawMeta.furthestRound))) {
+      out.furthestRound = Math.max(1, Math.min(99, Math.round(Number(rawMeta.furthestRound))));
+    }
+    if (typeof rawMeta.stageLabel === 'string') {
+      out.stageLabel = rawMeta.stageLabel.trim().slice(0, 32);
+    }
+    if (Number.isFinite(Number(rawMeta.rings))) {
+      out.rings = Math.max(0, Math.min(99, Math.round(Number(rawMeta.rings))));
+    }
+    if (Number.isFinite(Number(rawMeta.version))) {
+      out.version = Math.max(1, Math.min(9, Math.round(Number(rawMeta.version))));
+    }
     return out;
   }
   return {};
@@ -148,6 +160,12 @@ export class LeaderboardStore {
           PRIMARY KEY (mode, date_key, client_id)
         );
         CREATE TABLE IF NOT EXISTS ranked_shotclock_attempts (
+          date_key TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          state JSONB NOT NULL,
+          PRIMARY KEY (date_key, client_id)
+        );
+        CREATE TABLE IF NOT EXISTS ranked_dynasty_attempts (
           date_key TEXT NOT NULL,
           client_id TEXT NOT NULL,
           state JSONB NOT NULL,
@@ -558,6 +576,54 @@ export class LeaderboardStore {
       } catch (error) {
         if (prior) this.data._shotclockAttempts[key] = prior;
         else delete this.data._shotclockAttempts[key];
+        throw error;
+      }
+    }
+    return result;
+  }
+
+  async updateDynastyAttempt(dateKey, clientId, initial, update) {
+    this.requireStorage();
+    if (this.pool) {
+      const connection = await this.pool.connect();
+      try {
+        await connection.query('BEGIN');
+        if (initial) await connection.query(
+          'INSERT INTO ranked_dynasty_attempts (date_key, client_id, state) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+          [dateKey, clientId, JSON.stringify(initial)]
+        );
+        const { rows } = await connection.query(
+          'SELECT state FROM ranked_dynasty_attempts WHERE date_key=$1 AND client_id=$2 FOR UPDATE', [dateKey, clientId]
+        );
+        const state = rows[0]?.state;
+        const revision = state?.revision;
+        const result = update(state);
+        if (state && revision !== state.revision) await connection.query(
+          'UPDATE ranked_dynasty_attempts SET state=$3 WHERE date_key=$1 AND client_id=$2',
+          [dateKey, clientId, JSON.stringify(state)]
+        );
+        await connection.query('COMMIT');
+        return result;
+      } catch (error) {
+        await connection.query('ROLLBACK');
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }
+
+    const key = `${dateKey}:${clientId}`;
+    this.data._dynastyAttempts ??= {};
+    const prior = this.data._dynastyAttempts[key];
+    const state = prior ? structuredClone(prior) : initial;
+    const result = update(state);
+    if (state && prior?.revision !== state.revision) {
+      this.data._dynastyAttempts[key] = state;
+      try {
+        this._save();
+      } catch (error) {
+        if (prior) this.data._dynastyAttempts[key] = prior;
+        else delete this.data._dynastyAttempts[key];
         throw error;
       }
     }

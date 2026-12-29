@@ -232,9 +232,15 @@ export function downloadDynastyCard(opts: {
   rings: number;
   totalWins: number;
   totalLosses: number;
-  squadByPos: Record<string, { name?: string; capCost?: number } | null>;
+  furthestRound?: number;
+  stageLabel?: string;
+  roundResults?: { round: number; userWins: number; bossWins: number; won: boolean }[];
+  perkIcons?: string[];
+  houseRuleName?: string;
+  squadByPos?: Record<string, { name?: string; capCost?: number } | null>;
 }) {
-  const posList = ['PG', 'SG', 'SF', 'PF', 'C'];
+  const rounds = (opts.roundResults || []).slice(0, 12);
+  const furthest = opts.furthestRound ?? Math.max(1, rounds.length);
   const H = 640;
   const canvas = document.createElement('canvas');
   canvas.width = 960;
@@ -242,68 +248,109 @@ export function downloadDynastyCard(opts: {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.fillStyle = '#070B0C';
+  // Editorial Broadcast dark slate canvas (zero pure #000000)
+  ctx.fillStyle = '#0E1015';
   ctx.fillRect(0, 0, 960, H);
-  ctx.strokeStyle = '#606a64';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(18, 18, 924, H - 36);
 
-  ctx.fillStyle = '#101516';
-  ctx.fillRect(18, 18, 924, 54);
-  ctx.fillStyle = '#FFB65F';
-  ctx.font = 'bold 20px "IBM Plex Mono", monospace';
+  ctx.fillStyle = '#161922';
+  ctx.fillRect(28, 28, 904, H - 56);
+  ctx.strokeStyle = '#272C3A';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, 904, H - 56);
+
+  // Top bar
+  ctx.fillStyle = '#E85D22';
+  ctx.fillRect(28, 28, 904, 6);
+
+  ctx.fillStyle = '#E5A93C';
+  ctx.font = '600 18px "IBM Plex Mono", monospace';
   ctx.textAlign = 'left';
   ctx.fillText(
     opts.mode === 'daily'
-      ? `HOOPDUEL // $15 ENDLESS DYNASTY #${opts.challengeNum}`
-      : 'HOOPDUEL // $15 ENDLESS DYNASTY (RANDOM)',
-    44,
-    52
+      ? `HOOPDUEL  ·  $15 DYNASTY #${opts.challengeNum}`
+      : 'HOOPDUEL  ·  $15 DYNASTY (RANDOM)',
+    56,
+    78
   );
 
-  ctx.fillStyle = '#FFF6E7';
-  ctx.font = 'bold 56px "Barlow Condensed", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`${opts.rings} ${opts.rings === 1 ? 'SERIES WIN' : 'SERIES WINS'}`, 480, 148);
-
-  ctx.fillStyle = '#55F5C4';
-  ctx.font = 'bold 20px "IBM Plex Mono", monospace';
-  ctx.fillText(`RECORD ${opts.totalWins}-${opts.totalLosses}`, 480, 190);
-
-  posList.forEach((pos, idx) => {
-    const y = 230 + idx * 64;
-    const p = opts.squadByPos[pos];
-    ctx.fillStyle = '#101516';
-    ctx.fillRect(86, y + 6, 796, 52);
-    ctx.fillStyle = '#141A1B';
-    ctx.fillRect(80, y, 796, 52);
-    ctx.strokeStyle = '#606a64';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(80, y, 796, 52);
-
-    ctx.fillStyle = '#FFB65F';
-    ctx.fillRect(80, y, 72, 52);
-    ctx.strokeRect(80, y, 72, 52);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#070B0C';
-    ctx.font = 'bold 18px "IBM Plex Mono", monospace';
-    ctx.fillText(pos, 116, y + 33);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#FFF6E7';
-    ctx.font = 'bold 22px "Inter", sans-serif';
-    ctx.fillText(p ? 'Selected' : 'Open', 172, y + 34, 480);
-
+  if (opts.houseRuleName) {
+    ctx.fillStyle = '#9BA3B0';
+    ctx.font = '400 16px "Inter", sans-serif';
     ctx.textAlign = 'right';
-    ctx.font = 'bold 18px "IBM Plex Mono", monospace';
-    ctx.fillStyle = '#55F5C4';
-    ctx.fillText(p ? `$${p.capCost ?? 0}` : '', 768, y + 33);
+    ctx.fillText(opts.houseRuleName, 904, 78);
+  }
+
+  // Headline
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#F0F2F5';
+  ctx.font = '800 72px "Barlow Condensed", sans-serif';
+  const headline = opts.rings > 0
+    ? `${opts.rings} ${opts.rings === 1 ? 'RING' : 'RINGS'}`
+    : (opts.stageLabel || `ROUND ${furthest}`).toUpperCase();
+  ctx.fillText(headline, 480, 178);
+
+  ctx.fillStyle = '#34D399';
+  ctx.font = '600 22px "IBM Plex Mono", monospace';
+  ctx.fillText(
+    opts.rings > 0
+      ? `R${furthest}  ·  ${opts.totalWins}–${opts.totalLosses} GAMES`
+      : `RECORD ${opts.totalWins}–${opts.totalLosses} GAMES`,
+    480,
+    224
+  );
+
+  // Spoiler-free Act I + Act II round tiles (no player names!)
+  const tileW = 128;
+  const tileH = 82;
+  const gap = 14;
+  const maxPerRow = 6;
+  const displayRounds = rounds.length > 0 ? rounds : [{ round: 1, userWins: opts.totalWins, bossWins: opts.totalLosses, won: false }];
+  const startY = 278;
+
+  displayRounds.forEach((res, idx) => {
+    const row = Math.floor(idx / maxPerRow);
+    const col = idx % maxPerRow;
+    const itemsInRow = Math.min(maxPerRow, displayRounds.length - row * maxPerRow);
+    const rowWidth = itemsInRow * tileW + (itemsInRow - 1) * gap;
+    const x = (960 - rowWidth) / 2 + col * (tileW + gap);
+    const y = startY + row * (tileH + gap);
+
+    ctx.fillStyle = res.won
+      ? (res.round >= 4 ? 'rgba(229,169,60,0.16)' : 'rgba(52,211,153,0.14)')
+      : 'rgba(239,68,68,0.14)';
+    ctx.fillRect(x, y, tileW, tileH);
+    ctx.strokeStyle = res.won
+      ? (res.round >= 4 ? '#E5A93C' : '#34D399')
+      : '#EF4444';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, tileW, tileH);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9BA3B0';
+    ctx.font = '600 13px "IBM Plex Mono", monospace';
+    ctx.fillText(res.round === 4 ? 'FINALS' : `R${res.round}`, x + tileW / 2, y + 28);
+
+    ctx.fillStyle = '#F0F2F5';
+    ctx.font = '600 26px "IBM Plex Mono", monospace';
+    ctx.fillText(`${res.won ? 'W' : 'L'} ${res.userWins}–${res.bossWins}`, x + tileW / 2, y + 60);
   });
 
-  ctx.fillStyle = '#FFF6E7';
-  ctx.font = 'bold 14px "IBM Plex Mono", monospace';
+  // Perk icons strip (spoiler-free)
+  if (opts.perkIcons && opts.perkIcons.length > 0) {
+    ctx.fillStyle = '#9BA3B0';
+    ctx.font = '600 14px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('PERKS & SCHEME', 480, 500);
+    ctx.fillStyle = '#F0F2F5';
+    ctx.font = '32px "Inter", sans-serif';
+    ctx.fillText(opts.perkIcons.join('   '), 480, 540);
+  }
+
+  // Footer
+  ctx.fillStyle = '#788292';
+  ctx.font = '400 15px "IBM Plex Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(`${window.location.host}/daily`, 480, H - 36, 852);
+  ctx.fillText('SPOILER-FREE  ·  HOOPDUEL.APP/DAILY', 480, H - 52);
 
   const link = document.createElement('a');
   link.download = `hoopduel-dynasty-${opts.mode === 'daily' ? opts.challengeNum : 'random'}.png`;

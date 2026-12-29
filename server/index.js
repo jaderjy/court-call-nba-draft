@@ -8,7 +8,7 @@ import { Server } from 'socket.io';
 import { PLAYERS, NBA_TEAMS, buildDailySalaryCapBoard } from '../shared/players.js';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
 import { RoomManager } from './roomManager.js';
-import { applyShotclockAction, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
+import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,6 +29,20 @@ app.use((req, res, next) => {
 const lbRateMap = new Map();
 const reactionRateMap = new Map();
 const shotclockRateMap = new Map();
+const dynastyRateMap = new Map();
+
+function allowDynastyAction(ip, starting, now) {
+  const window = Math.floor(now / 60_000);
+  if (dynastyRateMap.size > 500) {
+    for (const [key, limit] of dynastyRateMap) if (limit.window !== window) dynastyRateMap.delete(key);
+  }
+  const limit = dynastyRateMap.get(ip);
+  const current = limit?.window === window ? limit : { window, requests: 0, starts: 0 };
+  current.requests++;
+  if (starting) current.starts++;
+  dynastyRateMap.set(ip, current);
+  return current.requests <= 240 && current.starts <= 45;
+}
 
 function allowShotclockAction(ip, starting, now) {
   const window = Math.floor(now / 60_000);
@@ -280,6 +294,40 @@ app.post('/api/shotclock/attempt', async (req, res) => {
   }
 });
 
+app.post('/api/dynasty/attempt', async (req, res) => {
+  const { type, dateKey, clientId, revision, lineupIds, adjustmentId, clutchCallId, perkId, replacePerkId, faId, dismissBanner } = req.body || {};
+  const now = Date.now();
+  if (!['start', 'sync', 'submit-lineup', 'choose-adjustment', 'choose-clutch', 'offseason-select'].includes(type) ||
+      !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
+    return res.status(400).json({ ok: false, error: 'Invalid Dynasty action.' });
+  }
+  if (dateKey !== getTodayDateKey()) {
+    return res.status(409).json({ ok: false, error: 'It’s past midnight ET — today’s fresh $15 Dynasty board is live.' });
+  }
+  if (!allowDynastyAction(req.ip, type === 'start', now)) {
+    return res.status(429).json({ ok: false, error: 'Slow down a sec, then reconnect.' });
+  }
+  try {
+    const result = await leaderboardStore.updateDynastyAttempt(
+      dateKey,
+      clientId,
+      type === 'start' ? newDynastyAttempt(dateKey, now) : null,
+      state => applyDynastyAction(state, {
+        type, revision, lineupIds, adjustmentId, clutchCallId, perkId, replacePerkId, faId, dismissBanner,
+      }, { dateKey, clientId, now: Date.now() })
+    );
+    if (!result) {
+      if (type === 'sync') return res.json({ ok: true, attempt: null });
+      return res.status(409).json({ ok: false, error: 'That move isn’t legal for today’s ranked Dynasty run.' });
+    }
+    if (result.stale) return res.status(409).json({ ok: false, stale: true, error: 'Run state changed — synced to latest.', attempt: result.attempt });
+    return res.json({ ok: true, attempt: result });
+  } catch (err) {
+    console.error('POST /api/dynasty/attempt error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Ranked Dynasty is taking a breather — retry or play practice.' });
+  }
+});
+
 app.post('/api/leaderboard/:mode', async (req, res) => {
   try {
     if (!checkLeaderboardRateLimit(req.ip)) {
@@ -295,10 +343,14 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
         (audience === 'group' && !/^[A-Z0-9]{1,10}$/.test(groupCode))) {
       return res.status(400).json({ ok: false, error: 'Choose who can see your score before posting.' });
     }
-    const transcript = mode === 'deep-cut' && dateKey === getTodayDateKey()
-      ? await leaderboardStore.updateShotclockAttempt(dateKey, clientId, null, state =>
-          state?.status === 'complete' ? { answers: state.entries.map(entry => entry.valid ? entry.id : null) } : null)
-      : meta;
+    let transcript = meta;
+    if (mode === 'deep-cut' && dateKey === getTodayDateKey()) {
+      transcript = await leaderboardStore.updateShotclockAttempt(dateKey, clientId, null, state =>
+        state?.status === 'complete' ? { answers: state.entries.map(entry => entry.valid ? entry.id : null) } : null);
+    } else if (mode === 'dynasty' && dateKey === getTodayDateKey()) {
+      transcript = await leaderboardStore.updateDynastyAttempt(dateKey, clientId, null, state =>
+        state?.status === 'complete' ? state : null);
+    }
     const verified = verifyDailyResult(mode, dateKey, transcript);
     if (!verified || verified.score !== score) {
       return res.status(422).json({ ok: false, error: 'This result could not be verified for today’s puzzle.' });
@@ -441,9 +493,9 @@ app.get('/api/og.svg', (req, res) => {
   } else if (view === 'daily') {
     opts = {
       badge: 'DAILY CHALLENGE',
-      title: '$15 ENDLESS DYNASTY',
-      subtitle: 'Build a PG-C lineup under $15 and defend your title round by round.',
-      footerLeft: '+$1 PER RING',
+      title: '$15 DYNASTY',
+      subtitle: 'Build a G/G/F/F/FLEX five, coach mid-series calls, and chase rings.',
+      footerLeft: 'TWO-ACT RUN',
       footerRight: 'DAILY + RANDOM',
     };
   }
@@ -691,12 +743,12 @@ if (fs.existsSync(DIST)) {
       } else if (pathname === '/daily') {
         meta = {
           ...meta,
-          title: '$15 Endless Dynasty — Daily NBA Cap Builder | HoopDuel',
-          description: 'Build a PG–C squad under $15 and defend your title round by round.',
+          title: '$15 Dynasty — Tactical NBA Cap Builder | HoopDuel',
+          description: 'Build a G/G/F/F/FLEX five under $15, make mid-series coaching calls, win Ring #1, and defend your crown.',
           imageUrl: `${origin}/previews/dynasty.jpg`,
           noscriptHtml: buildNoscriptHtml({
-            heading: '$15 Endless Dynasty — Daily Salary Cap Challenge',
-            lead: 'Draft a balanced PG–C starting five under a $15 budget, win playoff series, earn +$1 cap space per series win, and defend your dynasty.',
+            heading: '$15 Dynasty — Daily Tactical Basketball Roguelike',
+            lead: 'Draft a G/G/F/F/FLEX starting five under a $15 cap, read the court without live OVR crutches, adjust mid-series, claim Ring #1, and defend your title through endless rounds.',
           }),
         };
       } else if (pathname === '/how-to-play') {

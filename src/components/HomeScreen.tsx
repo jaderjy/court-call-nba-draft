@@ -349,13 +349,20 @@ export function HomeScreen({
               <h3 className="eb-display">$15 Dynasty</h3>
               {dynastyDone ? (
                 <>
-                  <p className="eb-result">{dynastyRun ? dynastyRun.rings + ' rings · ' : ''}{dynastyStats.streak ?? 0} day streak</p>
+                  <p className="eb-result">
+                    {dynastyRun
+                      ? dynastyRun.rings > 0
+                        ? `${dynastyRun.rings} ${dynastyRun.rings === 1 ? 'ring' : 'rings'} · `
+                        : `${(dynastyRun as any).stageLabel || `R${dynastyRun.roundResults?.length || 1}`} · `
+                      : ''}
+                    {dynastyStats.streak ?? 0} day streak
+                  </p>
                   <ResetClock key={today} />
                 </>
               ) : (
                 <>
-                  <p>Pick five for $15. Win a series and unlock $1 upgrades.</p>
-                  <span className="eb-daily-sub font-mono-num">5 slots · $15 cap</span>
+                  <p>Draft five under $15, coach the series, and defend your crown.</p>
+                  <span className="eb-daily-sub font-mono-num">G/G/F/F/FLEX · 2-Act Run</span>
                 </>
               )}
               <div className="eb-daily-actions">

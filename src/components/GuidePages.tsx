@@ -141,7 +141,7 @@ export function HowToPlayPage({
                 $15 Dynasty
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                Draft a PG–C five under $15 from a balanced board. Win a playoff series to earn +$1 cap space and an upgrade pick, then keep defending until you lose.
+                Draft a G/G/F/F/FLEX five under $15 with live Team OVR hidden. Read the Games 1–2 diagnostic, make mid-series and clutch calls, claim Ring #1 after the Finals, then defend your crown with perks, coaching schemes, and seeded Free Agents.
               </p>
             </div>
           </div>

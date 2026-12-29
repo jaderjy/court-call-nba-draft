@@ -264,19 +264,19 @@ app.post('/api/shotclock/attempt', async (req, res) => {
   if (!['start', 'sync', 'guess', 'skip', 'next'].includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
     return res.status(400).json({ ok: false, error: 'Invalid Shotclock action.' });
   }
-  if (dateKey !== getTodayDateKey()) return res.status(409).json({ ok: false, error: 'Today’s ranked puzzle has rolled over.' });
+  if (dateKey !== getTodayDateKey()) return res.status(409).json({ ok: false, error: 'It’s past midnight ET — today’s fresh Shotclock is live.' });
   if (!allowShotclockAction(req.ip, type === 'start', now)) {
-    return res.status(429).json({ ok: false, error: 'Too many requests. Wait a moment and reconnect.' });
+    return res.status(429).json({ ok: false, error: 'Slow down a sec, then reconnect.' });
   }
   try {
     const attempt = await leaderboardStore.updateShotclockAttempt(
       dateKey, clientId, type === 'start' ? newShotclockAttempt(now) : null,
       state => applyShotclockAction(state, { type, revision, playerId, autocorrected }, { dateKey, now: Date.now(), receivedAt: now })
     );
-    if (!attempt) return res.status(409).json({ ok: false, error: 'This ranked attempt could not be recovered.' });
+    if (!attempt) return res.status(409).json({ ok: false, error: 'Couldn’t pick up that ranked run — try playing in practice instead.' });
     return res.json({ ok: true, attempt });
   } catch {
-    return res.status(503).json({ ok: false, error: 'Ranked Shotclock is temporarily unavailable. You can retry or play practice.' });
+    return res.status(503).json({ ok: false, error: 'Ranked Shotclock is taking a breather — retry or play for fun.' });
   }
 });
 

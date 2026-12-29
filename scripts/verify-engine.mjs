@@ -570,7 +570,7 @@ assert.equal(danissHits[0].id, 'nba_1642450');
 const apgPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'apg-6');
 const danissWrong = evaluateDeepCutAnswer(apgPrompt, 'nba_1642450', []);
 assert.equal(danissWrong.valid, false, 'Daniss Jenkins should fail 6+ APG');
-assert(danissWrong.reason && danissWrong.reason.includes('APG') && danissWrong.reason.includes('need 6.0+ APG'), `Expected mismatch reason with exact APG, got "${danissWrong.reason}"`);
+assert(danissWrong.reason && danissWrong.reason.includes('APG') && danissWrong.reason.includes('6.0') && !danissWrong.reason.includes('(need '), `Expected natural mismatch reason with exact APG, got "${danissWrong.reason}"`);
 
 // Verify Daniss Jenkins on Undrafted Player succeeds with high deep-cut score
 const undraftedPrompt = DEEP_CUT_PROMPTS.find((p) => p.id === 'undrafted');

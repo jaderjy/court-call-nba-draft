@@ -277,11 +277,11 @@ export function DeepCutGame({
       });
       const body = await response.json();
       if (rankedRequest.current !== request) return;
-      if (!response.ok) throw new Error(body.error || 'Could not reach the ranked attempt.');
+      if (!response.ok) throw new Error(body.error || 'Couldn’t reach the server — try reconnecting or hop into practice.');
       const attempt: RankedShotclockAttempt = body.attempt;
       setRanked(attempt);
       if (attempt.status === 'expired') {
-        setRankedError('Your ranked attempt expired. You can still play this puzzle in practice.');
+        setRankedError('That ranked run timed out — you can still play it in practice.');
         return;
       }
       const correct: string[] = [];
@@ -289,7 +289,7 @@ export function DeepCutGame({
         const result = evaluateDeepCutAnswer(prompts[index], entry.id, correct) as Omit<DeepCutResult, 'prompt'>;
         if (entry.valid && entry.id) correct.push(entry.id);
         return { ...result, prompt: prompts[index], autocorrected: entry.autocorrected,
-          ...(entry.skipped ? { reason: 'You skipped this prompt.', rarityTier: 'SKIPPED' } : {}) };
+          ...(entry.skipped ? { reason: 'Skipped this one.', rarityTier: 'SKIPPED' } : {}) };
       });
       setStarted(true);
       setShowLeaderboard(false);
@@ -323,8 +323,8 @@ export function DeepCutGame({
       if (rankedRequest.current === request) {
         setTransitionTarget(null);
         setRankedError(
-          request.signal.aborted ? 'The server didn’t answer. Reconnect to recover your attempt.' :
-            error instanceof Error ? error.message : 'Could not reach the ranked attempt.'
+          request.signal.aborted ? 'Lost connection for a sec — hit reconnect to pick up where you left off.' :
+            error instanceof Error ? error.message : 'Couldn’t reach the server — try reconnecting or hop into practice.'
         );
       }
     } finally {
@@ -351,7 +351,7 @@ export function DeepCutGame({
     }
     if (!currentPrompt || lockedResult || lockedAtRef.current) return;
     const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
-    const entry: DeepCutResult = { prompt: currentPrompt, ...evalRes, autocorrected, ...(skipped ? { reason: 'You skipped this prompt.', rarityTier: 'SKIPPED' } : {}) };
+    const entry: DeepCutResult = { prompt: currentPrompt, ...evalRes, autocorrected, ...(skipped ? { reason: 'Skipped this one.', rarityTier: 'SKIPPED' } : {}) };
     lockedAtRef.current = Date.now();
     inputRef.current?.blur();
     setLockedResult(entry);
@@ -721,13 +721,13 @@ export function DeepCutGame({
           </section>
         )}
         {rankedError && (
-          <div role="status" className="border-y border-[#D6D3CB] py-3 text-sm">
+          <div role="status" className="rounded-lg border border-[#272C3A] bg-[#161922] px-4 py-3 text-sm">
             <p>{rankedError}</p>
             {ranked?.status !== 'expired' && started && effectiveDateKey === todayKey && (
               <button type="button" className="ledger-link mr-4 min-h-11" onClick={() => void sendRanked('sync')}>Reconnect</button>
             )}
             <button type="button" className="ledger-link min-h-11" onClick={() => startRun('daily', { dateKey: effectiveDateKey, forceFresh: true })}>
-              Play practice
+              Play for fun
             </button>
           </div>
         )}

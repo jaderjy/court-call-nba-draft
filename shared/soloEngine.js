@@ -318,11 +318,30 @@ export function resolveTypedPlayer(rawInput, excludeIds = []) {
   return { status: 'not-found', query: rawInput };
 }
 
-const fmtStat = (v, label) => (v !== null && v !== undefined ? `${v} ${label}` : `no recorded ${label}`);
-const fmtDraft = (p) =>
-  p.draftYear && p.draftPick
-    ? `drafted #${p.draftPick} overall (Rd ${p.draftRound || '?'}) in ${p.draftYear}`
-    : 'undrafted';
+const fmtStatMiss = (p, v, label, shortfall) =>
+  v !== null && v !== undefined
+    ? `${p.name} averaged ${v} ${label}, ${shortfall}.`
+    : `No recorded ${label} for ${p.name}.`;
+const fmtDraft = (p) => {
+  if (!p.draftYear || !p.draftPick) return 'went undrafted';
+  return p.draftRound === 1
+    ? `drafted #${p.draftPick} overall in ${p.draftYear}`
+    : `taken in Round ${p.draftRound || '?'} (#${p.draftPick}) in ${p.draftYear}`;
+};
+const POS_NAMES = {
+  G: 'Guard',
+  F: 'Forward',
+  C: 'Center',
+  'G-F': 'Guard-Forward',
+  'F-G': 'Forward-Guard',
+  'F-C': 'Forward-Center',
+  'C-F': 'Center-Forward',
+};
+const fmtPos = (pos) => POS_NAMES[pos] || pos || 'another position';
+const fmtCollegeMiss = (p, school) =>
+  p.college ? `${p.name} attended ${p.college}, not ${school}.` : `${p.name} didn't attend ${school}.`;
+const fmtCountryMiss = (p, target) =>
+  p.country ? `${p.name} is from ${p.country}, not ${target}.` : `${p.name} isn't from ${target}.`;
 
 export const DEEP_CUT_PROMPTS = [
   {
@@ -332,7 +351,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Averaged at least 6.0 assists per game (career, or current season for active players)',
     badge: 'Playmaker',
     matches: (p) => p.apg !== null && p.apg >= 6.0,
-    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.apg, 'APG')} (need 6.0+ APG).`,
+    explainMismatch: (p) => fmtStatMiss(p, p.apg, 'APG', 'short of 6.0'),
   },
   {
     id: 'ppg-20',
@@ -341,7 +360,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Averaged at least 20.0 points per game',
     badge: 'Bucket Getter',
     matches: (p) => p.ppg !== null && p.ppg >= 20.0,
-    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.ppg, 'PPG')} (need 20.0+ PPG).`,
+    explainMismatch: (p) => fmtStatMiss(p, p.ppg, 'PPG', 'under 20.0'),
   },
   {
     id: 'ppg-15-19',
@@ -350,7 +369,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Solid scorer right between 15.0 and 19.9 PPG',
     badge: 'Scoring Range',
     matches: (p) => p.ppg !== null && p.ppg >= 15.0 && p.ppg < 20.0,
-    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.ppg, 'PPG')} (need 15.0–19.9 PPG).`,
+    explainMismatch: (p) => fmtStatMiss(p, p.ppg, 'PPG', 'outside 15.0–19.9'),
   },
   {
     id: 'rpg-9',
@@ -359,7 +378,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Averaged at least 9.0 rebounds per game',
     badge: 'Glass Cleaner',
     matches: (p) => p.rpg !== null && p.rpg >= 9.0,
-    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.rpg, 'RPG')} (need 9.0+ RPG).`,
+    explainMismatch: (p) => fmtStatMiss(p, p.rpg, 'RPG', 'under 9.0'),
   },
   {
     id: 'ppg-under-5',
@@ -368,7 +387,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Averaged fewer than 5.0 points per game (above 0.0)',
     badge: 'Deep Bench',
     matches: (p) => p.ppg !== null && p.ppg > 0 && p.ppg < 5.0,
-    explainMismatch: (p) => `${p.name} averages ${fmtStat(p.ppg, 'PPG')} (need 0.1–4.9 PPG).`,
+    explainMismatch: (p) => fmtStatMiss(p, p.ppg, 'PPG', 'not under 5.0'),
   },
   {
     id: 'undrafted',
@@ -377,7 +396,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Name any player who went undrafted',
     badge: 'Undrafted',
     matches: (p) => !p.draftYear || !p.draftPick,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need an undrafted player).`,
+    explainMismatch: (p) => `${p.name} wasn't undrafted — ${fmtDraft(p)}.`,
   },
   {
     id: 'second-round',
@@ -386,7 +405,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Selected in Round 2 of the Draft',
     badge: '2nd Rounder',
     matches: (p) => p.draftRound === 2,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need a Round 2 pick).`,
+    explainMismatch: (p) => `${p.name} wasn't a 2nd-round pick — ${fmtDraft(p)}.`,
   },
   {
     id: 'pick-1',
@@ -395,7 +414,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Selected 1st overall in any NBA Draft',
     badge: 'Top Pick',
     matches: (p) => p.draftPick === 1,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need a #1 overall pick).`,
+    explainMismatch: (p) => `${p.name} wasn't drafted #1 overall — ${fmtDraft(p)}.`,
   },
   {
     id: 'top-5-pick',
@@ -404,7 +423,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Selected between #1 and #5 overall',
     badge: 'Top 5 Pick',
     matches: (p) => p.draftPick !== null && p.draftPick >= 1 && p.draftPick <= 5,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need picks #1–#5).`,
+    explainMismatch: (p) => `${p.name} wasn't a top-5 pick — ${fmtDraft(p)}.`,
   },
   {
     id: 'late-first',
@@ -413,7 +432,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Drafted in Round 1 at pick #20 or later',
     badge: 'Late 1st',
     matches: (p) => p.draftRound === 1 && p.draftPick !== null && p.draftPick >= 20,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need Rd 1, pick #20+).`,
+    explainMismatch: (p) => `${p.name} wasn't a late 1st-round pick — ${fmtDraft(p)}.`,
   },
   {
     id: 'draft-1990s',
@@ -422,7 +441,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Drafted between 1990 and 1999',
     badge: '90s Draft',
     matches: (p) => p.draftYear !== null && p.draftYear >= 1990 && p.draftYear <= 1999,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 1990–1999).`,
+    explainMismatch: (p) => `${p.name} wasn't drafted in the 1990s — ${fmtDraft(p)}.`,
   },
   {
     id: 'draft-2000s',
@@ -431,7 +450,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Drafted between 2000 and 2009',
     badge: '2000s Draft',
     matches: (p) => p.draftYear !== null && p.draftYear >= 2000 && p.draftYear <= 2009,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 2000–2009).`,
+    explainMismatch: (p) => `${p.name} wasn't drafted in the 2000s — ${fmtDraft(p)}.`,
   },
   {
     id: 'draft-2010s',
@@ -440,7 +459,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Drafted between 2010 and 2019',
     badge: '2010s Draft',
     matches: (p) => p.draftYear !== null && p.draftYear >= 2010 && p.draftYear <= 2019,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 2010–2019).`,
+    explainMismatch: (p) => `${p.name} wasn't drafted in the 2010s — ${fmtDraft(p)}.`,
   },
   {
     id: 'draft-2020s',
@@ -449,7 +468,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Drafted in 2020 or later',
     badge: '2020s Draft',
     matches: (p) => p.draftYear !== null && p.draftYear >= 2020,
-    explainMismatch: (p) => `${p.name} was ${fmtDraft(p)} (need 2020+).`,
+    explainMismatch: (p) => `${p.name} wasn't drafted in the 2020s — ${fmtDraft(p)}.`,
   },
   {
     id: 'seven-footer',
@@ -458,7 +477,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: "Listed at 7'0\" or taller",
     badge: '7-Footer',
     matches: (p) => p.heightInches !== null && p.heightInches >= 84,
-    explainMismatch: (p) => `${p.name} is listed at ${p.heightDisplay} (need 7'0" or taller).`,
+    explainMismatch: (p) => `${p.name} is listed at ${p.heightDisplay || "under 7'0\""}, shy of 7 feet.`,
   },
   {
     id: 'short-guard',
@@ -467,7 +486,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: "Listed at 6'1\" or under",
     badge: 'Small Guard',
     matches: (p) => p.heightInches !== null && p.heightInches > 0 && p.heightInches <= 73,
-    explainMismatch: (p) => `${p.name} is listed at ${p.heightDisplay} (need 6'1" or shorter).`,
+    explainMismatch: (p) => `${p.name} is listed at ${p.heightDisplay || "over 6'1\""}, taller than 6'1".`,
   },
   {
     id: 'pos-center',
@@ -476,7 +495,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Listed with Center eligibility (C)',
     badge: 'Big Man',
     matches: (p) => String(p.pos || '').includes('C'),
-    explainMismatch: (p) => `${p.name} is listed as ${p.pos || 'unknown'} (need C).`,
+    explainMismatch: (p) => `${p.name} played ${fmtPos(p.pos)}, not Center.`,
   },
   {
     id: 'pos-forward',
@@ -485,7 +504,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Listed with Forward eligibility (F)',
     badge: 'Forward',
     matches: (p) => String(p.pos || '').includes('F'),
-    explainMismatch: (p) => `${p.name} is listed as ${p.pos || 'unknown'} (need F).`,
+    explainMismatch: (p) => `${p.name} played ${fmtPos(p.pos)}, not Forward.`,
   },
   {
     id: 'pos-guard',
@@ -494,7 +513,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Listed with Guard eligibility (G)',
     badge: 'Guard',
     matches: (p) => String(p.pos || '').includes('G'),
-    explainMismatch: (p) => `${p.name} is listed as ${p.pos || 'unknown'} (need G).`,
+    explainMismatch: (p) => `${p.name} played ${fmtPos(p.pos)}, not Guard.`,
   },
   {
     id: 'international',
@@ -503,7 +522,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Country listed as outside the United States',
     badge: 'Global Hoops',
     matches: (p) => Boolean(p.country && p.country !== 'USA'),
-    explainMismatch: (p) => `${p.name}'s listed country is ${p.country || 'USA'} (need non-USA).`,
+    explainMismatch: (p) => `${p.name} is from ${p.country || 'the USA'}, not international.`,
   },
   {
     id: 'canada',
@@ -512,7 +531,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Listed country: Canada',
     badge: 'Canada',
     matches: (p) => p.country === 'Canada',
-    explainMismatch: (p) => `${p.name}'s listed country is ${p.country || 'unknown'} (need Canada).`,
+    explainMismatch: (p) => fmtCountryMiss(p, 'Canada'),
   },
   {
     id: 'france',
@@ -521,7 +540,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Listed country: France',
     badge: 'France',
     matches: (p) => p.country === 'France',
-    explainMismatch: (p) => `${p.name}'s listed country is ${p.country || 'unknown'} (need France).`,
+    explainMismatch: (p) => fmtCountryMiss(p, 'France'),
   },
   {
     id: 'college-duke',
@@ -530,7 +549,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Attended Duke University',
     badge: 'College',
     matches: (p) => p.college === 'Duke',
-    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need Duke).`,
+    explainMismatch: (p) => fmtCollegeMiss(p, 'Duke'),
   },
   {
     id: 'college-kentucky',
@@ -539,7 +558,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Attended the University of Kentucky',
     badge: 'College',
     matches: (p) => p.college === 'Kentucky',
-    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need Kentucky).`,
+    explainMismatch: (p) => fmtCollegeMiss(p, 'Kentucky'),
   },
   {
     id: 'college-unc',
@@ -548,7 +567,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Attended UNC Chapel Hill',
     badge: 'College',
     matches: (p) => p.college === 'North Carolina',
-    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need North Carolina).`,
+    explainMismatch: (p) => fmtCollegeMiss(p, 'North Carolina'),
   },
   {
     id: 'college-ucla',
@@ -557,7 +576,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Attended UCLA',
     badge: 'College',
     matches: (p) => p.college === 'UCLA',
-    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need UCLA).`,
+    explainMismatch: (p) => fmtCollegeMiss(p, 'UCLA'),
   },
   {
     id: 'college-kansas',
@@ -566,7 +585,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Attended the University of Kansas',
     badge: 'College',
     matches: (p) => p.college === 'Kansas',
-    explainMismatch: (p) => `${p.name} attended ${p.college || 'no listed college'} (need Kansas).`,
+    explainMismatch: (p) => fmtCollegeMiss(p, 'Kansas'),
   },
   {
     id: 'active-2026',
@@ -575,7 +594,8 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Currently on an active roster this season',
     badge: 'Active Now',
     matches: (p) => Boolean(p.active),
-    explainMismatch: (p) => `${p.name} is not active in 2025–26 (played ${p.fromYear || '?'}–${p.toYear || '?'}).`,
+    explainMismatch: (p) =>
+      `${p.name} isn't active this season${p.fromYear ? ` (played ${p.fromYear}–${p.toYear || '?'})` : ''}.`,
   },
   {
     id: 'vet-15-seasons',
@@ -585,9 +605,9 @@ export const DEEP_CUT_PROMPTS = [
     badge: 'Ironman',
     matches: (p) => p.fromYear !== null && p.toYear !== null && p.toYear - p.fromYear >= 14,
     explainMismatch: (p) =>
-      `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'} (${
-        p.fromYear && p.toYear ? p.toYear - p.fromYear + 1 : '?'
-      } yrs, need 15+).`,
+      `${p.name} played ${
+        p.fromYear && p.toYear ? `${p.toYear - p.fromYear + 1} seasons (${p.fromYear}–${p.toYear})` : 'fewer than 15 seasons'
+      }, shy of 15.`,
   },
   {
     id: 'played-1990s',
@@ -596,7 +616,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Active during at least one season between 1990 and 1999',
     badge: '90s Era',
     matches: (p) => p.fromYear !== null && p.toYear !== null && p.fromYear <= 1999 && p.toYear >= 1990,
-    explainMismatch: (p) => `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'} (need overlap with 1990–99).`,
+    explainMismatch: (p) => `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'}, outside the 1990s.`,
   },
   {
     id: 'played-2000s',
@@ -605,7 +625,7 @@ export const DEEP_CUT_PROMPTS = [
     subtitle: 'Active during at least one season between 2000 and 2009',
     badge: '2000s Era',
     matches: (p) => p.fromYear !== null && p.toYear !== null && p.fromYear <= 2009 && p.toYear >= 2000,
-    explainMismatch: (p) => `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'} (need overlap with 2000–09).`,
+    explainMismatch: (p) => `${p.name} played ${p.fromYear || '?'}–${p.toYear || '?'}, outside the 2000s.`,
   },
 ];
 
@@ -622,7 +642,8 @@ export function getDeepCutRoundPrompts({ mode = 'daily', dateKey = getTodayDateK
     scoreVersion: 3,
     ...(prompt.title === 'Active Player (2025–26)' ? {
       title: 'Active Player (2026–27)',
-      explainMismatch: player => `${player.name} is not active in the 2026–27 directory.`,
+      explainMismatch: (p) =>
+        `${p.name} isn't active this season${p.fromYear ? ` (played ${p.fromYear}–${p.toYear || '?'})` : ''}.`,
     } : {}),
   });
   if (mode === 'daily' && updated) {

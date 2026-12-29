@@ -38,6 +38,11 @@ export const ILLUSTRATED_CARICATURE_IDS = new Set<string>([
   'charles-barkley',
   'anthony-davis',
   'moses-malone',
+  'julius-erving',
+  'john-havlicek',
+  'jayson-tatum',
+  'joel-embiid',
+  'david-robinson',
 ]);
 
 function slugifyPlayerName(name?: string): string {

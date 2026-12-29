@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { local } from '../utils/browserStorage';
+import { METRICS_PREFERENCE_KEY } from '../utils/playMetrics';
 import { ArrowLeft } from 'lucide-react';
 
 export interface LegalFooterProps {
@@ -65,6 +68,7 @@ export function LegalPage({
   kind: 'privacy' | 'terms';
   onBack: () => void;
 }) {
+  const [metrics, setMetrics] = useState(() => local.getItem(METRICS_PREFERENCE_KEY) === 'yes');
   const isPrivacy = kind === 'privacy';
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
@@ -84,6 +88,15 @@ export function LegalPage({
           Updated December 27, 2026
         </p>
 
+        {isPrivacy && window.__HOOPDUEL_CONFIG__?.metricsEnabled && (
+          <label className="flex items-start gap-3 border-y border-[#D6D3CB] py-3 text-sm">
+            <input type="checkbox" checked={metrics} onChange={event => {
+              setMetrics(event.target.checked);
+              local.setItem(METRICS_PREFERENCE_KEY, event.target.checked ? 'yes' : 'no');
+            }} />
+            <span>Send anonymous play counts and approximate timings. Names, answers, invitations and group codes stay out of these events.</span>
+          </label>
+        )}
         {isPrivacy ? (
           <div className="mt-6 space-y-5 text-sm leading-relaxed text-[#3F3E3A]">
             <p>
@@ -110,7 +123,7 @@ export function LegalPage({
                 2. Leaderboard, League &amp; Room Data
               </h2>
               <p className="mt-1">
-                Submitted daily scores store your display name, anonymous client ID, group code, and score. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms live in server memory only while in use and are cleared once idle.
+                Daily progress stays on your device unless you post a score. Public posts show your display name and score to everyone. Group posts can be seen by anyone with the group code. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms live in server memory only while in use and are cleared once idle.
               </p>
             </section>
             <section>

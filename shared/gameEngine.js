@@ -1218,6 +1218,7 @@ export function computeDraftReview(managers, settings = {}) {
     startingBudget: settings?.startingBudget || 20,
     rosterSize: settings?.rosterSize || 5,
   };
+  const usesPriceLadder = !['random-team-snake', 'salary-cap', 'team-auction', 'draft-class-auction'].includes(settings.mode);
   let bestSteal = null;
   let worstOverpay = null;
 
@@ -1233,7 +1234,10 @@ export function computeDraftReview(managers, settings = {}) {
       const p = slot.pick?.player;
       if (!p) continue;
       const pricePaid = Math.max(0, Number(slot.pick.pricePaid) || 0);
-      const graded = gradePickValue(p, pricePaid, gradeOpts);
+      const fit = evaluateSlotFit(p, slot.slotType, settings.oopPenaltyEnabled !== false);
+      const graded = usesPriceLadder
+        ? gradePickValue(p, pricePaid, gradeOpts)
+        : { expectedPrice: pricePaid, tag: fit.label, tone: fit.penalty ? 'amber' : 'slate' };
       const diff = graded.expectedPrice - pricePaid;
       spent += pricePaid;
       expectedTotal += graded.expectedPrice;
@@ -1258,6 +1262,7 @@ export function computeDraftReview(managers, settings = {}) {
         ovr: Number(p.ovr) || 0,
         tier: p.tier || 'B',
         pricePaid,
+        alternative: slot.pick.alternative || null,
         expectedPrice: graded.expectedPrice,
         diff,
         source: slot.pick.source || 'auction',
@@ -1307,17 +1312,19 @@ export function computeDraftReview(managers, settings = {}) {
     };
   });
 
-  if (bestSteal && bestSteal.diff <= 0) bestSteal = null;
+  if (!usesPriceLadder || bestSteal?.diff <= 0) bestSteal = null;
   if (worstOverpay && worstOverpay.diff >= 0 && worstOverpay.tag !== 'TRAP PICK!') worstOverpay = null;
 
   return {
+    usesPriceLadder,
     managers: reviewManagers,
     bestSteal,
     worstOverpay,
   };
 }
 
-export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatings = true) {
+export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatings = true, mode = null) {
+  const priceAwards = !['random-team-snake', 'salary-cap', 'team-auction', 'draft-class-auction'].includes(mode);
   const awards = [];
   let bestSteal = null;
   let worstOverpay = null;
@@ -1354,7 +1361,7 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatin
     }
   }
 
-  if (bestSteal) {
+  if (priceAwards && bestSteal) {
     awards.push({
       id: 'steal',
       title: 'Steal of the Draft',
@@ -1365,7 +1372,7 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatin
       tone: 'emerald',
     });
   }
-  if (worstOverpay) {
+  if (priceAwards && worstOverpay) {
     awards.push({
       id: 'overpay',
       title: 'Biggest Overpay',
@@ -1394,7 +1401,7 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatin
       managerId: topStar.managerId,
       managerName: topStar.managerName,
       playerName: topStar.player.name,
-      detail: showRatings ? `${topStar.player.ovr} OVR • $${topStar.pricePaid}` : `Franchise Cornerstone • $${topStar.pricePaid}`,
+      detail: showRatings ? `${topStar.player.ovr} OVR${priceAwards ? ` · $${topStar.pricePaid}` : ''}` : 'Best overall player',
       tone: 'blue',
     });
   }
@@ -1406,21 +1413,29 @@ function randRange(min, max) {
   return min + Math.random() * (max - min);
 }
 
-function pickSeriesMvp(roster) {
-  const filled = roster.filter((s) => s.pick?.player).map((s) => s.pick.player);
-  if (filled.length === 0) return null;
-  const sorted = [...filled].sort((a, b) => (b.ovr + b.ratings.clutch * 0.2) - (a.ovr + a.ratings.clutch * 0.2));
-  const mvp = sorted[0];
-  const ppg = (mvp.stats.ppg * randRange(0.95, 1.18)).toFixed(1);
-  const rpg = (mvp.stats.rpg * randRange(0.92, 1.15)).toFixed(1);
-  const apg = (mvp.stats.apg * randRange(0.92, 1.15)).toFixed(1);
+function pickSeriesMvp(games, boxKey) {
+  if (!games.length) return null;
+  const totals = new Map();
+  for (const game of games) {
+    for (const row of game[boxKey] || []) {
+      if (!totals.has(row.playerId)) totals.set(row.playerId, { ...row, pts: 0, reb: 0, ast: 0, played: 0 });
+      if (row.min === 0) continue;
+      const total = totals.get(row.playerId);
+      total.pts += row.pts;
+      total.reb += row.reb;
+      total.ast += row.ast;
+      total.played++;
+    }
+  }
+  const mvp = [...totals.values()].filter(player => player.played).sort((a, b) =>
+    (b.pts + b.reb * .8 + b.ast * 1.2) - (a.pts + a.reb * .8 + a.ast * 1.2)
+  )[0];
+  if (!mvp) return null;
+  const mean = stat => (mvp[stat] / mvp.played).toFixed(1);
   return {
-    playerId: mvp.id,
-    name: mvp.name,
-    nbaId: mvp.nbaId,
-    teamColor: mvp.teamColor,
-    jersey: mvp.jersey,
-    statLine: `${ppg} PPG • ${rpg} RPG • ${apg} APG`,
+    playerId: mvp.playerId, name: mvp.name, nbaId: mvp.nbaId,
+    teamColor: mvp.teamColor, jersey: mvp.jersey,
+    statLine: `${mean('pts')} PPG • ${mean('reb')} RPG • ${mean('ast')} APG`,
   };
 }
 
@@ -1498,7 +1513,28 @@ function pickWeightedPlayer(pool, boxRows, weightFn, fallbackTeam) {
   return items[items.length - 1].p;
 }
 
-function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameInjuries = [], boxScoreA = [], boxScoreB = [], foulTroubleEvents = []) {
+function overtimePlaySets(eventsA, eventsB, finalA, finalB, regulationScore) {
+  const possibleSets = events => {
+    const sums = new Map([[0, []]]);
+    for (const [index, event] of events.entries()) {
+      for (const [total, chosen] of [...sums]) {
+        const next = total + event.pts;
+        if (next <= 24 && !sums.has(next)) sums.set(next, [...chosen, index]);
+      }
+    }
+    return sums;
+  };
+  const a = possibleSets(eventsA);
+  const b = possibleSets(eventsB);
+  for (let score = regulationScore; score >= Math.max(finalA, finalB) - 24; score--) {
+    if (a.has(finalA - score) && b.has(finalB - score)) {
+      return [new Set(a.get(finalA - score)), new Set(b.get(finalB - score))];
+    }
+  }
+  return [new Set(eventsA.keys()), new Set(eventsB.keys())];
+}
+
+function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameInjuries = [], boxScoreA = [], boxScoreB = [], foulTroubleEvents = [], regulationScore = null) {
   const buildPlayerLookup = (team, boxRows) => {
     const map = new Map();
     for (const s of team.roster || []) {
@@ -1691,11 +1727,11 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
 
   const qDefs = overtime
     ? [
-        { q: 'Q1', share: 0.225, startSec: 708, endSec: 12 },
-        { q: 'Q2', share: 0.225, startSec: 704, endSec: 10 },
-        { q: 'Q3', share: 0.225, startSec: 708, endSec: 12 },
-        { q: 'Q4', share: 0.225, startSec: 705, endSec: 6 },
-        { q: 'OT', share: 0.1, startSec: 288, endSec: 3 },
+        { q: 'Q1', share: 0.25, startSec: 708, endSec: 12 },
+        { q: 'Q2', share: 0.25, startSec: 704, endSec: 10 },
+        { q: 'Q3', share: 0.25, startSec: 708, endSec: 12 },
+        { q: 'Q4', share: 0.25, startSec: 705, endSec: 6 },
+        { q: 'OT', share: 0, startSec: 288, endSec: 3 },
       ]
     : [
         { q: 'Q1', share: 0.25, startSec: 708, endSec: 12 },
@@ -1704,23 +1740,21 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
         { q: 'Q4', share: 0.25, startSec: 705, endSec: 2 },
       ];
 
-  const splitIntoQuarters = (events) => {
-    const buckets = qDefs.map(() => []);
-    let cursor = 0;
-    for (let qi = 0; qi < qDefs.length; qi++) {
-      const count =
-        qi === qDefs.length - 1
-          ? events.length - cursor
-          : Math.round(events.length * qDefs[qi].share);
-      const take = Math.max(0, Math.min(events.length - cursor, count));
-      buckets[qi] = events.slice(cursor, cursor + take);
-      cursor += take;
-    }
+  const splitIntoQuarters = (events, overtimeIndexes = null) => {
+    const regulation = overtimeIndexes ? events.filter((_, index) => !overtimeIndexes.has(index)) : events;
+    const buckets = Array.from({ length: 4 }, (_, index) => regulation.slice(
+      Math.round(index * regulation.length / 4),
+      Math.round((index + 1) * regulation.length / 4)
+    ));
+    if (overtime) buckets.push(overtimeIndexes ? events.filter((_, index) => overtimeIndexes.has(index)) : []);
     return buckets;
   };
 
-  const scoreBucketsA = splitIntoQuarters(builtA.scoring);
-  const scoreBucketsB = splitIntoQuarters(builtB.scoring);
+  const [otA, otB] = overtime
+    ? overtimePlaySets(builtA.scoring, builtB.scoring, finalA, finalB, regulationScore)
+    : [null, null];
+  const scoreBucketsA = splitIntoQuarters(builtA.scoring, otA);
+  const scoreBucketsB = splitIntoQuarters(builtB.scoring, otB);
   const stopBucketsA = splitIntoQuarters(builtA.stops);
   const stopBucketsB = splitIntoQuarters(builtB.stops);
 
@@ -1960,12 +1994,24 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
     for (const pl of plays) delete pl.boxDeltas;
   }
 
-  // Inject Q3 foul trouble alerts without disturbing scores or stats
+  function alertIndex(quarter, clock) {
+    const period = qDefs.findIndex(segment => segment.q === quarter);
+    const seconds = text => {
+      const [minutes, rest] = text.split(':').map(Number);
+      return minutes * 60 + rest;
+    };
+    const index = plays.findIndex(play => {
+      const playPeriod = qDefs.findIndex(segment => segment.q === play.quarter);
+      return playPeriod > period || (playPeriod === period && seconds(play.clock) <= seconds(clock));
+    });
+    return index < 0 ? plays.length : index;
+  }
+
+  // Place non-scoring events at their actual game clock.
   if (Array.isArray(foulTroubleEvents) && foulTroubleEvents.length > 0) {
     for (const ft of foulTroubleEvents) {
-      const insertIdx = plays.findIndex((p) => p.quarter === (ft.quarter || 'Q3') && p.type !== 'buzzer');
-      const at = insertIdx >= 0 ? Math.min(plays.length - 1, insertIdx + 2) : Math.max(0, plays.length - 2);
-      const refPlay = plays[Math.max(0, at - 1)] || { scoreA: 0, scoreB: 0 };
+      const at = alertIndex(ft.quarter || 'Q3', '6:24');
+      const refPlay = plays[at - 1] || { scoreA: 0, scoreB: 0 };
       plays.splice(at, 0, {
         id: ft.id,
         quarter: ft.quarter || 'Q3',
@@ -1989,10 +2035,9 @@ function buildPlayByPlay(teamA, teamB, finalA, finalB, overtime, gameNum, gameIn
   // Inject mid-game injury alerts cleanly into their matching quarter without disturbing scores
   if (Array.isArray(gameInjuries) && gameInjuries.length > 0) {
     for (const inj of gameInjuries) {
-      const insertIdx = plays.findIndex((p) => p.quarter === inj.quarter && p.type !== 'buzzer');
-      const at = insertIdx >= 0 ? Math.min(plays.length - 1, insertIdx + 3) : Math.max(0, plays.length - 2);
-      const refPlay = plays[Math.max(0, at - 1)] || { scoreA: 0, scoreB: 0 };
       const injClock = inj.quarter === 'Q1' ? '5:42' : inj.quarter === 'Q2' ? '4:18' : inj.quarter === 'Q3' ? '3:51' : '6:12';
+      const at = alertIndex(inj.quarter, injClock);
+      const refPlay = plays[at - 1] || { scoreA: 0, scoreB: 0 };
       plays.splice(at, 0, {
         id: inj.id,
         quarter: inj.quarter,
@@ -2580,6 +2625,7 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   let scoreB = Math.round(baseB + randRange(-11, 11));
 
   let overtime = false;
+  const regulationScore = scoreA === scoreB ? scoreA : null;
   if (scoreA === scoreB) {
     overtime = true;
     const clutchEdge =
@@ -2587,8 +2633,11 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
       (closingA.avgDefense - closingB.avgDefense) * 0.14 +
       (closingA.crunchBonus - closingB.crunchBonus) * 0.8 +
       randRange(-5, 5);
-    if (clutchEdge >= 0) scoreA += Math.round(randRange(2, 7));
-    else scoreB += Math.round(randRange(2, 7));
+    const sharedPoints = Math.round(randRange(3, 8));
+    scoreA += sharedPoints;
+    scoreB += sharedPoints;
+    if (clutchEdge >= 0) scoreA += Math.round(randRange(1, 5));
+    else scoreB += Math.round(randRange(1, 5));
   }
 
   const winnerTeam = scoreA > scoreB ? effA : effB;
@@ -2605,18 +2654,27 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
 
   const boxScoreA = generateTeamBoxScore(effA, scoreA);
   const boxScoreB = generateTeamBoxScore(effB, scoreB);
-  const applyFoulMinutes = (boxRows, ftResult) => {
-    if (!ftResult?.event) return;
-    const fouled = boxRows.find((r) => r.playerId === ftResult.event.playerId && r.min >= 8);
-    if (!fouled) return;
-    fouled.min -= 4;
-    const helper = boxRows.find((r) => r.playerId !== ftResult.event.playerId && r.min > 0 && r.min <= 44);
-    if (helper) helper.min += 4;
-  };
-  applyFoulMinutes(boxScoreA, ftA);
-  applyFoulMinutes(boxScoreB, ftB);
+  const gameMinutes = overtime ? 53 : 48;
+  function settleBoxMinutes(rows, foul) {
+    const target = 5 * gameMinutes;
+    const eligible = rows.filter(row => !row.injured && row.min > 0);
+    if (eligible.length > 5 && foul?.event) {
+      const fouled = eligible.find(row => row.playerId === foul.event.playerId);
+      if (fouled?.min >= 8) fouled.min -= 4;
+    }
+    let missing = target - rows.reduce((sum, row) => sum + row.min, 0);
+    while (missing > 0) {
+      const receiver = eligible.filter(row => row.min < gameMinutes).sort((a, b) => a.min - b.min)[0];
+      if (!receiver) break;
+      receiver.min++;
+      missing--;
+    }
+    return Math.max(0, missing);
+  }
 
-  const plays = buildPlayByPlay(effA, effB, scoreA, scoreB, overtime, gameNum, gameInjuries, boxScoreA, boxScoreB, foulTroubleEvents);
+  const uncoveredMinutesA = settleBoxMinutes(boxScoreA, ftA);
+  const uncoveredMinutesB = settleBoxMinutes(boxScoreB, ftB);
+  const plays = buildPlayByPlay(effA, effB, scoreA, scoreB, overtime, gameNum, gameInjuries, boxScoreA, boxScoreB, foulTroubleEvents, regulationScore);
   const winnerBox = winnerId === effA.id ? boxScoreA : boxScoreB;
   const topWinner = [...winnerBox].sort((a, b) => b.pts - a.pts || b.reb - a.reb || b.ast - a.ast)[0] || null;
   const gameMvp = topWinner
@@ -2640,6 +2698,8 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     gameMvp,
     boxScoreA,
     boxScoreB,
+    uncoveredMinutesA,
+    uncoveredMinutesB,
     injuries: gameInjuries,
     matchupEdges: matchup.matchupEdges,
   };
@@ -2757,7 +2817,7 @@ function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = tr
     games,
     injuries: allInjuries,
     matchupEdges,
-    mvp: pickSeriesMvp(winner.roster),
+    mvp: pickSeriesMvp(games, winner.id === teamA.id ? 'boxScoreA' : 'boxScoreB'),
   };
   result.takeaways = buildSeriesTakeaways(teamA, teamB, result, oopPenaltyEnabled);
   return result;
@@ -2843,7 +2903,7 @@ export function resimRemainingSeriesGames(
     bestOf === 1
       ? `${Math.max(nextGames[0].scoreA, nextGames[0].scoreB)}-${Math.min(nextGames[0].scoreA, nextGames[0].scoreB)}`
       : `${Math.max(winsA, winsB)}-${Math.min(winsA, winsB)}`;
-  const mvp = pickSeriesMvp(winner.roster);
+  const mvp = pickSeriesMvp(nextGames, winner.id === teamA.id ? 'boxScoreA' : 'boxScoreB');
   const nextSeries = {
     ...sim.series,
     winsA,
@@ -2865,6 +2925,13 @@ export function resimRemainingSeriesGames(
     championName: winner.name,
     mvp,
     series: nextSeries,
+    standings: sim.format === 'tournament' ? sim.standings : sim.standings.map(team => {
+      const isA = team.id === teamA.id;
+      return {
+        ...team, wins: isA ? winsA : winsB, losses: isA ? winsB : winsA,
+        pointsFor: nextGames.reduce((total, game) => total + (isA ? game.scoreA : game.scoreB), 0),
+      };
+    }).sort((a, b) => b.wins - a.wins || b.ovr - a.ovr),
   };
 }
 
@@ -2881,7 +2948,7 @@ export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLengt
     metrics: calculateTeamMetrics(m.roster, oopPenaltyEnabled),
   }));
 
-  const awards = computeDraftAwards(managers, oopPenaltyEnabled);
+  const awards = computeDraftAwards(managers, oopPenaltyEnabled, true, options.mode);
 
   if (teams.length === 2) {
     const series = simulateBestOfSeries(teams[0], teams[1], bestOf, { oopPenaltyEnabled, injuriesEnabled });

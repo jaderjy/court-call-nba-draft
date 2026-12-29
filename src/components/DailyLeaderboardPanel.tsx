@@ -1,3 +1,4 @@
+import { local } from '../utils/browserStorage';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Globe, RefreshCw, Trophy, Users } from 'lucide-react';
 import { getOrCreateClientId } from '../utils/challengeLink';
@@ -50,14 +51,14 @@ export function DailyLeaderboardPanel({
   const [scope, setScope] = useState<'global' | 'group'>('global');
   const [gmName, setGmName] = useState(() => {
     try {
-      return localStorage.getItem(NAME_STORAGE_KEY) || '';
+      return local.getItem(NAME_STORAGE_KEY) || '';
     } catch {
       return '';
     }
   });
   const [groupCode, setGroupCode] = useState(() => {
     try {
-      return localStorage.getItem(GROUP_STORAGE_KEY) || '';
+      return local.getItem(GROUP_STORAGE_KEY) || '';
     } catch {
       return '';
     }
@@ -68,107 +69,95 @@ export function DailyLeaderboardPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const requestRef = useRef(0);
 
   const clientIdRef = useRef<string>(getOrCreateClientId());
-  const lastSubmittedKeyRef = useRef<string>('');
-
   const activeGroup = scope === 'group' ? groupCode : '';
+  const viewKey = [mode, dateKey, scope, activeGroup].join('|');
+  const currentView = useRef(viewKey);
+  currentView.current = viewKey;
 
-  const fetchBoard = useCallback(async (targetGroup: string) => {
-    setLoading(true);
+  const fetchBoard = useCallback(async () => {
+    const request = ++requestRef.current;
+    setData(null);
     setError(null);
-    try {
-      const params = new URLSearchParams({
-        dateKey,
-        clientId: clientIdRef.current,
-      });
-      if (targetGroup) params.set('group', targetGroup);
-      const res = await fetch(`/api/leaderboard/${mode}?${params.toString()}`);
-      if (!res.ok) throw new Error('Could not load leaderboard.');
-      const json = await res.json();
-      if (json.ok) setData(json);
-      else throw new Error(json.error || 'Could not load leaderboard.');
-    } catch (err: any) {
-      setError(err?.message || 'Leaderboard unavailable.');
-    } finally {
+    setStatusMsg(null);
+    if (scope === 'group' && !activeGroup) {
       setLoading(false);
-    }
-  }, [mode, dateKey]);
-
-  const submitScore = useCallback(
-    async (sub: LeaderboardSubmission, targetName: string, targetGroup: string, force = false) => {
-      const key = `${mode}|${dateKey}|${targetGroup}|${targetName}|${sub.score}|${sub.tiebreaker}`;
-      if (!force && lastSubmittedKeyRef.current === key) return;
-      lastSubmittedKeyRef.current = key;
-      setSaving(true);
-      setError(null);
-      try {
-        const res = await fetch(`/api/leaderboard/${mode}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dateKey,
-            name: targetName.trim() || 'Hooper',
-            groupCode: targetGroup,
-            score: sub.score,
-            tiebreaker: sub.tiebreaker,
-            meta: sub.meta,
-            clientId: clientIdRef.current,
-          }),
-        });
-        if (!res.ok) throw new Error('Could not save score.');
-        const json = await res.json();
-        if (json.ok) {
-          setData(json);
-          if (force) {
-            setStatusMsg(json.improved ? 'Updated.' : 'Saved.');
-            setTimeout(() => setStatusMsg(null), 2000);
-          }
-        }
-      } catch (err: any) {
-        setError(err?.message || 'Failed to save score.');
-      } finally {
-        setSaving(false);
-      }
-    },
-    [mode, dateKey]
-  );
-
-  useEffect(() => {
-    if (scope === 'group' && !groupCode) {
-      setData(null);
       return;
     }
-    if (mySubmission) {
-      submitScore(mySubmission, gmName, activeGroup);
-    } else {
-      fetchBoard(activeGroup);
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ dateKey, clientId: clientIdRef.current });
+      if (activeGroup) params.set('group', activeGroup);
+      const res = await fetch(`/api/leaderboard/${mode}?${params}`);
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Could not load standings.');
+      if (requestRef.current === request && currentView.current === viewKey) setData(json);
+    } catch (error) {
+      if (requestRef.current === request && currentView.current === viewKey) {
+        setError(error instanceof Error ? error.message : 'Standings unavailable.');
+      }
+    } finally {
+      if (requestRef.current === request) setLoading(false);
     }
-  }, [scope, groupCode, mode, dateKey, mySubmission?.score, mySubmission?.tiebreaker]);
+  }, [activeGroup, dateKey, mode, scope, viewKey]);
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    void fetchBoard();
+    return () => { requestRef.current++; };
+  }, [fetchBoard]);
+
+  const handleSaveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
     const cleanName = gmName.replace(/\s+/g, ' ').trim().slice(0, 20);
     const cleanGroup = draftGroup.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+    if (scope === 'group' && !cleanGroup) {
+      setError('Enter the code for this group.');
+      return;
+    }
     setGmName(cleanName);
-    setGroupCode(cleanGroup);
-    setDraftGroup(cleanGroup);
     try {
-      localStorage.setItem(NAME_STORAGE_KEY, cleanName);
-      localStorage.setItem(GROUP_STORAGE_KEY, cleanGroup);
+      local.setItem(NAME_STORAGE_KEY, cleanName);
+      if (scope === 'group') local.setItem(GROUP_STORAGE_KEY, cleanGroup);
     } catch {}
-
-    if (mySubmission) {
-      await submitScore(mySubmission, cleanName, cleanGroup, true);
-      if (scope === 'global' && cleanGroup) {
-        await fetchBoard('');
+    if (!mySubmission) {
+      if (scope === 'group') setGroupCode(cleanGroup);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setStatusMsg(null);
+    const request = ++requestRef.current;
+    try {
+      const res = await fetch(`/api/leaderboard/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dateKey, name: cleanName || 'Guest', audience: scope,
+          groupCode: scope === 'group' ? cleanGroup : '',
+          score: mySubmission.score, meta: mySubmission.meta, clientId: clientIdRef.current,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.ok) throw new Error(result.error || 'Could not post score.');
+      if (currentView.current === viewKey && request === requestRef.current) {
+        if (scope === 'group' && cleanGroup !== groupCode) setGroupCode(cleanGroup);
+        else {
+          setData(result);
+          setStatusMsg('Score posted.');
+        }
       }
-    } else if (scope === 'group' && cleanGroup) {
-      await fetchBoard(cleanGroup);
-    } else {
-      await fetchBoard('');
+    } catch (error) {
+      if (currentView.current === viewKey) setError(error instanceof Error ? error.message : 'Score could not be posted.');
+    } finally {
+      setSaving(false);
+      if (request === requestRef.current) setLoading(false);
     }
   };
+
+  const visibleData = data?.mode === mode && data?.dateKey === dateKey && data?.groupCode === activeGroup ? data : null;
 
   const rankColor = (rank: number) => {
     if (rank === 1) return 'text-[#D9480F]';
@@ -186,11 +175,11 @@ export function DailyLeaderboardPanel({
             <Trophy className="h-3.5 w-3.5 text-[#D9480F]" />
             {scope === 'global' ? 'Daily Leaderboard' : `Group: ${groupCode || '—'}`}
           </div>
-          {data?.myRank && (
+          {visibleData?.myRank && (
             <div className="mt-0.5 text-xs font-medium text-[#27272A]">
-              Rank <span className="font-mono-num font-bold text-[#D9480F]">#{data.myRank}</span> of{' '}
-              <span className="font-mono-num">{data.totalEntries}</span>
-              {data.percentile ? ` (Top ${data.percentile}%)` : ''}
+              Rank <span className="font-mono-num font-bold text-[#D9480F]">#{visibleData.myRank}</span> of{' '}
+              <span className="font-mono-num">{visibleData.totalEntries}</span>
+              {visibleData.percentile ? ` (Top ${visibleData.percentile}%)` : ''}
             </div>
           )}
         </div>
@@ -219,7 +208,7 @@ export function DailyLeaderboardPanel({
 
           <button
             type="button"
-            onClick={() => (scope === 'group' && !groupCode ? null : fetchBoard(activeGroup))}
+            onClick={() => (scope === 'group' && !groupCode ? null : fetchBoard())}
             title="Refresh"
             className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-1.5 text-[#52525B] hover:border-[#141413] hover:text-[#141413]"
           >
@@ -230,29 +219,32 @@ export function DailyLeaderboardPanel({
 
       {/* Name & Group Code */}
       <form onSubmit={handleSaveProfile} className="mb-3 flex flex-wrap items-center gap-2">
-        <input
+        {mySubmission && <input
           type="text"
           maxLength={20}
           value={gmName}
           onChange={(e) => setGmName(e.target.value)}
+          aria-label="Name shown beside score"
           placeholder="Display name"
           className="min-w-[120px] flex-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
-        />
-        <input
+        />}
+        {scope === 'group' && <input
           type="text"
           maxLength={10}
           value={draftGroup}
           onChange={(e) => setDraftGroup(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+          aria-label="Group code"
           placeholder="Group code"
           className="w-32 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 font-mono-num text-xs font-semibold uppercase tracking-wider text-[#141413] placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
-        />
-        <button
+        />}
+        {(mySubmission || scope === 'group') && <button
           type="submit"
           disabled={saving}
           className="rounded-md border border-[#141413] bg-[#141413] px-3.5 py-1.5 text-xs font-bold uppercase text-[#F7F6F2] transition hover:bg-[#D9480F] hover:text-white disabled:opacity-50"
         >
-          {saving ? 'Saving' : 'Save'}
-        </button>
+          {saving ? 'Posting…' : mySubmission ? scope === 'global' ? 'Post publicly' : 'Post to group' : 'Open group'}
+        </button>}
+        {mySubmission && <p className="w-full text-xs text-[#514b43]">{scope === 'global' ? 'Your name and score will be public.' : 'Anyone with the group code can see your name and score.'}</p>}
       </form>
 
       {statusMsg && (
@@ -266,14 +258,14 @@ export function DailyLeaderboardPanel({
 
       {scope === 'group' && !groupCode ? (
         <div className="rounded-md border border-dashed border-[#D6D3CB] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-xs">
-          Enter a group code (e.g. <span className="font-mono-num text-[#141413]">BOYS</span>) and hit Save to share a private daily board.
+          Enter a group code to see its standings.
         </div>
-      ) : loading && !data ? (
+      ) : loading && !visibleData ? (
         <div className="py-6 text-center text-xs text-[#52525B]">Loading...</div>
-      ) : data && data.top.length === 0 ? (
+      ) : visibleData && visibleData.top.length === 0 ? (
         <div className="rounded-md border border-dashed border-[#D6D3CB] bg-[#FFFFFF] p-4 text-center text-xs text-[#52525B] shadow-xs">
           {scope === 'global' ? (
-            <>No global scores yet today — finish a run to claim #1!</>
+            <>No scores have been posted for this puzzle.</>
           ) : (
             <>
               No scores in <span className="font-mono-num text-[#141413]">{groupCode}</span> yet today.
@@ -282,7 +274,7 @@ export function DailyLeaderboardPanel({
         </div>
       ) : (
         <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
-          {(data?.top || []).map((row) => (
+          {(visibleData?.top || []).map((row) => (
             <div
               key={`${row.rank}-${row.name}-${row.updatedAt || ''}`}
               className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs ${
@@ -306,8 +298,8 @@ export function DailyLeaderboardPanel({
                   </div>
                   <div className="text-[11px] text-[#52525B]">
                     {mode === 'deep-cut'
-                      ? `${row.meta?.hits ?? '?'}/7 • ${row.meta?.comboOddsText || '—'}`
-                      : `${row.meta?.gamesRecord || '0-0'} • ${row.meta?.finalOvr ?? '—'} OVR`}
+                      ? `${row.meta?.hits ?? '?'}/7 correct`
+                      : `Games ${row.meta?.gamesRecord || '0-0'}`}
                   </div>
                 </div>
               </div>
@@ -319,7 +311,7 @@ export function DailyLeaderboardPanel({
                   </>
                 ) : (
                   <>
-                    {row.score} <span className="text-[10px] font-normal text-[#52525B]">{row.score === 1 ? 'ring' : 'rings'}</span>
+                    {row.score} <span className="text-[10px] font-normal text-[#52525B]">{row.score === 1 ? 'series win' : 'series wins'}</span>
                   </>
                 )}
               </div>

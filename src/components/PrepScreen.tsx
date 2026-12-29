@@ -2,10 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
-  Bot,
   Check,
-  Clock,
-  HeartPulse,
   Play,
   X,
 } from 'lucide-react';
@@ -34,6 +31,8 @@ interface PrepScreenProps {
     fromSlotIndex: number;
     toManagerId: string;
     toSlotIndex: number;
+    fromPickId?: string;
+    toPickId?: string;
   }) => void;
   onRespondTrade: (tradeId: string, accept: boolean) => void;
 }
@@ -239,34 +238,25 @@ export function PrepScreen({
       : 'md:grid-cols-2 xl:grid-cols-3';
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 pb-24">
+    <main className="prep-ledger mx-auto max-w-7xl space-y-4 px-4 py-6 pb-24">
       {/* Coaching Header Bar */}
-      <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
+      <div className="border-b border-[#D6D3CB] pb-3">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <div className="mb-1 font-mono-num text-[11px] font-medium uppercase tracking-wider text-[#57534E]">
-              {formatLabel} · {minutesEnabled ? 'Custom minutes' : 'Auto-rotation'} ·{' '}
-              {injuriesEnabled ? 'Injuries on' : 'Injuries off'}
+            <div className="ledger-eyebrow">
+              Before tip-off · {formatLabel}
             </div>
-            <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
-              {minutesEnabled ? 'Pre-Game Lineup & Minutes' : 'Pre-Game Lineup Check'}
+            <h1 className="font-display text-5xl font-bold leading-none text-[#141413] sm:text-6xl">
+              {minutesEnabled ? 'Set your rotation' : 'Set your lineup'}
             </h1>
             <p className="mt-1 text-xs text-[#57534E]">
               {minutesEnabled
-                ? `Tap two slots to swap positions, dial in rotation minutes (>38m fatigue, >42m heavy${injuriesEnabled ? ' & injury risk' : ''}), then Ready Up.`
-                : 'Tap two slots to swap positions, then Ready Up for tip-off.'}
+                ? 'Swap positions, set your minutes and choose how you want to play.'
+                : 'Check your starting five before you tip off.'}
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-start rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-3 sm:items-end">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
-              Tip-Off Status
-            </div>
-            <div className="font-mono-num text-2xl font-bold text-[#141413]">
-              {readyCount} <span className="text-[#52525B]">/ {drafters.length}</span>{' '}
-              <span className="text-sm font-semibold text-[#15803D]">Ready</span>
-            </div>
-          </div>
+          <p role="status" className="font-mono-num text-sm font-semibold">{readyCount}/{drafters.length} teams ready</p>
         </div>
       </div>
 
@@ -281,12 +271,12 @@ export function PrepScreen({
             return (
               <div
                 key={tr.id}
-                className="flex flex-wrap items-center justify-between gap-2 border border-[#D97706]/50 bg-[#FEF3C7] px-4 py-2.5 text-xs"
+                className="prep-offer flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
               >
                 <div className="flex items-center gap-2 font-bold text-[#141413]">
                   <ArrowLeftRight className="h-4 w-4 text-[#D9480F]" />
                   <span>
-                    {tr.fromManagerName} offers <u>{tr.fromPlayerName}</u> ({tr.fromSlotType}) to {tr.toManagerName} for <u>{tr.toPlayerName}</u> ({tr.toSlotType})
+                    {tr.fromManagerName} sends {tr.fromPlayerName} ({tr.fromSlotType}) to {tr.toManagerName}, who sends {tr.toPlayerName} ({tr.toSlotType}) back.
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -294,16 +284,16 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => onRespondTrade(tr.id, true)}
-                      className="border border-[#D6D3CB] bg-[#16A34A] px-3 py-1 font-mono-num text-[11px] font-bold uppercase text-white hover:bg-[#15803D]"
+                      className="ledger-button ledger-primary"
                     >
-                      Accept
+                      Accept trade
                     </button>
                   )}
                   {(canAccept || canCancel) && (
                     <button
                       type="button"
                       onClick={() => onRespondTrade(tr.id, false)}
-                      className="border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-mono-num text-[11px] font-bold uppercase text-[#B91C1C] hover:bg-[#FEE2E2]"
+                      className="ledger-button"
                     >
                       <X className="inline h-3 w-3" /> {canAccept ? 'Decline' : 'Cancel'}
                     </button>
@@ -329,32 +319,31 @@ export function PrepScreen({
         const effToSlot = toSlots.find((s) => s.slotIndex === tradeToSlot) || toSlots[0];
 
         return (
-          <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-3.5 shadow-xs">
+          <section className="prep-trades">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-mono-num text-xs font-bold uppercase text-[#141413]">
-                <ArrowLeftRight className="h-4 w-4 text-[#D9480F]" />
-                Pre-Game 1-for-1 Trade Block
-              </div>
+              <h2 className="font-display text-2xl font-bold">Trade a player</h2>
               <button
                 type="button"
                 onClick={() => setTradeOpen((v) => !v)}
-                className="min-h-[36px] rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-1.5 font-mono-num text-[10px] font-semibold uppercase text-[#141413] hover:border-[#141413]"
+                aria-expanded={tradeOpen}
+                className="ledger-button"
               >
-                {tradeOpen ? 'Hide' : 'Propose Swap'}
+                {tradeOpen ? 'Close trade' : 'Propose trade'}
               </button>
             </div>
             {tradeOpen && toMgr && effFromSlot && effToSlot && (
               <div className="mt-3 grid gap-2 border-t border-[#E6E4DC] pt-3 sm:grid-cols-12 sm:items-end">
                 <div className="sm:col-span-4">
-                  <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
-                    {room.playStyle === 'local' ? 'Send From' : 'Your Player'}
+                  <label htmlFor="trade-send" className="mb-1 block text-sm font-semibold">
+                    Send
                   </label>
                   <div className="flex gap-1.5">
                     {room.playStyle === 'local' && (
                       <select
+                        aria-label="Sending team"
                         value={fromMgr.id}
                         onChange={(e) => setTradeFromMgrId(e.target.value)}
-                        className="w-28 border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
+                        className="ledger-input w-28"
                       >
                         {drafters.filter((d) => !d.isBot).map((d) => (
                           <option key={d.id} value={d.id}>{d.name}</option>
@@ -362,9 +351,10 @@ export function PrepScreen({
                       </select>
                     )}
                     <select
+                      id="trade-send"
                       value={effFromSlot.slotIndex}
                       onChange={(e) => setTradeFromSlot(Number(e.target.value))}
-                      className="min-w-0 flex-1 border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
+                      className="ledger-input min-w-0 flex-1"
                     >
                       {fromSlots.map((s) => (
                         <option key={s.slotIndex} value={s.slotIndex}>
@@ -376,13 +366,14 @@ export function PrepScreen({
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
-                    With Team
+                  <label htmlFor="trade-team" className="mb-1 block text-sm font-semibold">
+                    Trade partner
                   </label>
                   <select
+                    id="trade-team"
                     value={toMgr.id}
                     onChange={(e) => setTradeToMgrId(e.target.value)}
-                    className="w-full border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
+                    className="ledger-input w-full"
                   >
                     {targetOptions.map((d) => (
                       <option key={d.id} value={d.id}>{d.name}{d.isBot ? ' (CPU)' : ''}</option>
@@ -391,13 +382,14 @@ export function PrepScreen({
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="mb-1 block font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
-                    For Player
+                  <label htmlFor="trade-receive" className="mb-1 block text-sm font-semibold">
+                    Receive
                   </label>
                   <select
+                    id="trade-receive"
                     value={effToSlot.slotIndex}
                     onChange={(e) => setTradeToSlot(Number(e.target.value))}
-                    className="w-full border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1.5 text-xs font-bold text-[#141413]"
+                    className="ledger-input w-full"
                   >
                     {toSlots.map((s) => (
                       <option key={s.slotIndex} value={s.slotIndex}>
@@ -414,18 +406,24 @@ export function PrepScreen({
                       onProposeTrade({
                         fromManagerId: fromMgr.id,
                         fromSlotIndex: effFromSlot.slotIndex,
+                        fromPickId: effFromSlot.pick?.pickId,
                         toManagerId: toMgr.id,
                         toSlotIndex: effToSlot.slotIndex,
+                        toPickId: effToSlot.pick?.pickId,
                       })
                     }
-                    className="zine-btn w-full bg-[#D9480F] px-3 py-1.5 font-mono-num text-[11px] font-bold uppercase text-white"
+                    className="ledger-button ledger-primary w-full"
                   >
-                    Send Offer
+                    Send offer
                   </button>
                 </div>
+                <p aria-live="polite" className="sm:col-span-12 text-sm">
+                  <strong>{fromMgr.name}</strong> sends {effFromSlot.pick?.player.name} for {effToSlot.pick?.player.name} from <strong>{toMgr.name}</strong>.
+                </p>
               </div>
             )}
-          </div>
+            {tradeOpen && (!effFromSlot || !effToSlot) && <p className="text-sm">Both teams need a player available to trade.</p>}
+          </section>
         );
       })()}
 
@@ -442,98 +440,18 @@ export function PrepScreen({
           return (
             <section
               key={m.id}
-              className={`flex flex-col rounded-md border bg-[#FFFFFF] transition ${
-                m.prepReady ? 'border-[#141413]' : 'border-[#141413]'
-              }`}
+              className="prep-team"
+              data-own-team={canControl}
             >
-              {/* Card Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D6D3CB] bg-[#F4F3EE] px-4 py-3">
+              <div className="prep-team-heading">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="truncate font-display text-2xl font-bold uppercase text-[#141413]">
-                      {m.name}
-                    </h2>
-                    {m.isBot && (
-                      <span className="inline-flex items-center gap-1 rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#141413]">
-                        <Bot className="h-3 w-3" /> CPU
-                      </span>
-                    )}
-                    {m.isYou && room.playStyle === 'online' && !m.isBot && (
-                      <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#D9480F]">
-                        You
-                      </span>
-                    )}
-                  </div>
-                  {m.metrics && (
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono-num text-[11px] text-[#52525B]">
-                      {showRatings && (
-                        <>
-                          <span>
-                            OVR <strong className="text-[#141413]">{m.metrics.teamOvr}</strong>
-                          </span>
-                          <span>
-                            Start <strong className="text-[#141413]">{m.metrics.starterOvr}</strong>
-                          </span>
-                          {m.metrics.hasBench && (
-                            <span>
-                              Bench <strong className="text-[#141413]">{m.metrics.benchOvr}</strong>
-                            </span>
-                          )}
-                        </>
-                      )}
-                      <span>
-                        Chem <strong className="text-[#15803D]">{m.metrics.chemistry}</strong>
-                      </span>
-                      {m.metrics.synergy && m.metrics.synergy.label !== 'Incomplete' && (
-                        <span
-                          className={`rounded border px-1.5 py-px font-bold ${
-                            m.metrics.synergy.bonus > 0
-                              ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                              : m.metrics.synergy.bonus < 0
-                              ? 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                              : 'border-[#D6D3CB] bg-[#E8E6DF] text-[#27272A]'
-                          }`}
-                        >
-                          Syn {m.metrics.synergy.bonus > 0 ? `+${m.metrics.synergy.bonus.toFixed(1)}` : m.metrics.synergy.bonus.toFixed(1)}
-                        </span>
-                      )}
-                      {m.metrics.totalPenalty < 0 && (
-                        <span className="text-[#141413]">OOP {m.metrics.totalPenalty}</span>
-                      )}
-                    </div>
+                  <p className="ledger-eyebrow">{m.isBot ? 'CPU opponent' : canControl ? 'Your rotation' : 'Opponent'}</p>
+                  <h2>{m.name}</h2>
+                  {m.metrics && m.metrics.totalPenalty < 0 && (
+                    <p className="prep-lineup-warning">Check players listed out of position.</p>
                   )}
-                  {!isPureMode && m.metrics?.synergy && m.metrics.synergy.label !== 'Incomplete' && m.metrics.synergy.badges.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {m.metrics.synergy.badges.slice(0, 4).map((bg) => (
-                        <span
-                          key={bg.label}
-                          className={`rounded border px-1.5 py-px text-[10px] font-medium ${
-                            bg.tone === 'emerald'
-                              ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                              : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                          }`}
-                        >
-                          {bg.label} {bg.delta > 0 ? `+${bg.delta.toFixed(1)}` : bg.delta.toFixed(1)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {!isPureMode && m.metrics?.benchSynergy && m.metrics.benchSynergy.badges.length > 0 && (
-                    <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <span className="font-mono-num text-[9px] font-bold uppercase text-[#52525B]">Bench:</span>
-                      {m.metrics.benchSynergy.badges.slice(0, 3).map((bg) => (
-                        <span
-                          key={`b_${bg.label}`}
-                          className={`rounded border px-1.5 py-px text-[9px] font-bold ${
-                            bg.tone === 'emerald'
-                              ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                              : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                          }`}
-                        >
-                          {bg.label}
-                        </span>
-                      ))}
-                    </div>
+                  {injuriesEnabled && mins.some(value => value > 42) && (
+                    <p className="prep-lineup-warning">Heavy minutes increase fatigue and injury risk.</p>
                   )}
                 </div>
 
@@ -592,38 +510,22 @@ export function PrepScreen({
                           <Check className="h-3.5 w-3.5" /> Ready
                         </>
                       ) : (
-                        'Setting Rotation...'
+                        m.connected ? 'Setting lineup' : 'Reconnecting'
                       )}
                     </span>
                   )}
                 </div>
               </div>
 
-              {/* Coaching Gameplan Strip */}
-              <div className="flex flex-wrap items-center gap-1 border-b border-[#E6E4DC] bg-[#F4F3EE] px-4 py-2">
-                <span className="mr-1 font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
-                  Plan:
-                </span>
-                {GAMEPLAN_OPTIONS.map((gp) => {
-                  const active = (m.gameplan || 'balanced') === gp.id;
-                  const canPlan = (room.playStyle === 'local' || m.isYou) && !m.isBot;
-                  return (
-                    <button
-                      key={gp.id}
-                      type="button"
-                      disabled={!canPlan}
-                      onClick={() => onSetGameplan(m.id, gp.id)}
-                      title={gp.tip}
-                      className={`min-h-[34px] border border-[#141413] px-2.5 py-1.5 font-mono-num text-[10px] font-bold uppercase transition ${
-                        active
-                          ? 'bg-[#141413] text-[#FDE68A]'
-                          : 'bg-[#FFFFFF] text-[#141413] hover:bg-[#FEF3C7]'
-                      } disabled:opacity-60`}
-                    >
-                      {gp.label}
-                    </button>
-                  );
-                })}
+              <div className="prep-plan">
+                <label htmlFor={`plan_${m.id}`}>Game plan</label>
+                {canEdit ? (
+                  <select id={`plan_${m.id}`} className="ledger-input" value={m.gameplan || 'balanced'}
+                    onChange={event => onSetGameplan(m.id, event.target.value as GameplanId)}>
+                    {GAMEPLAN_OPTIONS.map(plan => <option key={plan.id} value={plan.id}>{plan.label}</option>)}
+                  </select>
+                ) : <strong id={`plan_${m.id}`}>{GAMEPLAN_OPTIONS.find(plan => plan.id === (m.gameplan || 'balanced'))?.label}</strong>}
+                {canEdit && <span>{GAMEPLAN_OPTIONS.find(plan => plan.id === (m.gameplan || 'balanced'))?.tip}</span>}
               </div>
 
               {/* Minutes Presets & Budget Strip */}
@@ -688,7 +590,7 @@ export function PrepScreen({
               })()}
 
               {/* Slot & Minutes Rows */}
-              <div className="divide-y divide-[#141413] p-2">
+              <div className="prep-roster divide-y divide-[#e5e1d8]">
                 {m.roster.map((slot) => {
                   const player = slot.pick?.player;
                   const slotMin = mins[slot.slotIndex] ?? 30;
@@ -717,8 +619,8 @@ export function PrepScreen({
                   return (
                     <div
                       key={slot.slotIndex}
-                      className={`flex flex-col gap-2 rounded-md p-2 transition sm:flex-row sm:items-center ${
-                        isSelected ? 'bg-[#FEF3C7] ring-1 ring-[#D9480F]' : 'hover:bg-[#FEF3C7]'
+                      className={`prep-player flex flex-col gap-1 px-3 py-1.5 sm:flex-row sm:items-center ${
+                        isSelected ? 'bg-[#FBF0E9] ring-1 ring-[#D9480F]' : 'hover:bg-[#FAF8F2]'
                       }`}
                     >
                       {/* Clickable Slot Info (swap positions) */}
@@ -726,7 +628,8 @@ export function PrepScreen({
                         type="button"
                         disabled={!canEdit}
                         onClick={() => handleSlotClick(m, slot.slotIndex)}
-                        className={`flex min-w-0 flex-1 items-center gap-2.5 text-left ${
+                        aria-pressed={canEdit ? isSelected : undefined}
+                        className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left ${
                           canEdit ? 'cursor-pointer' : 'cursor-default'
                         }`}
                       >
@@ -745,7 +648,7 @@ export function PrepScreen({
                             <PlayerAvatar player={player} size="xs" />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="truncate text-xs font-bold text-[#141413] sm:text-sm">
+                                <span className="break-words text-sm font-semibold leading-tight text-[#141413]">
                                   {player.name}
                                 </span>
                                 {player.seasonLabel && (
@@ -760,7 +663,7 @@ export function PrepScreen({
                                 )}
                                 {fit && fit.penalty < 0 && (
                                   <span className="inline-flex items-center gap-0.5 rounded bg-[#FEF3C7] px-1 py-0.5 text-[9px] font-bold text-[#141413]">
-                                    <AlertTriangle className="h-2.5 w-2.5" /> {fit.penalty}
+                                    <AlertTriangle className="h-2.5 w-2.5" /> Out of position
                                   </span>
                                 )}
                                 {injuriesEnabled && (
@@ -771,7 +674,7 @@ export function PrepScreen({
                                   </span>
                                 )}
                               </div>
-                              <div className="truncate text-[10px] text-[#52525B]">
+                              <div className="text-[11px] text-[#52525B]">
                                 {player.team} • {(player.eligiblePos || [player.primaryPos]).join('/')}
                                 {isSelected && (
                                   <span className="ml-1.5 font-semibold text-[#D9480F]">
@@ -815,6 +718,7 @@ export function PrepScreen({
                             <div className={`flex flex-1 items-center gap-2 sm:w-44 ${!(hasBench && player) ? 'pl-12 sm:pl-0' : ''}`}>
                               <input
                                 type="range"
+                                aria-label={`Minutes for ${player?.name || slot.slotType}`}
                                 min={minLo}
                                 max={48}
                                 value={slotMin}
@@ -822,7 +726,7 @@ export function PrepScreen({
                                 onChange={(e) => updateLocalMinute(m, slot.slotIndex, Number(e.target.value))}
                                 onPointerUp={() => commitMinutes(m, getActiveMinutes(m))}
                                 onKeyUp={() => commitMinutes(m, getActiveMinutes(m))}
-                                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[#D9480F] disabled:cursor-default disabled:opacity-50"
+                                className="h-6 min-w-0 flex-1 cursor-pointer accent-[#D9480F] disabled:cursor-default disabled:opacity-50"
                               />
                               <div className="w-12 shrink-0 text-right font-mono-num text-xs font-bold">
                                 <span
@@ -865,6 +769,25 @@ export function PrepScreen({
                   );
                 })}
               </div>
+
+              {m.metrics && !isPureMode && (
+                <details className="prep-fit">
+                  <summary className="ledger-link">Read lineup fit</summary>
+                  <p>
+                    Chemistry {m.metrics.chemistry}
+                    {showRatings ? ` · Team rating ${m.metrics.teamOvr}` : ''}
+                    {m.metrics.totalPenalty < 0 ? ` · Position penalty ${m.metrics.totalPenalty}` : ''}
+                  </p>
+                  {m.metrics.synergy?.badges.length ? (
+                    <ul>{m.metrics.synergy.badges.map(badge => <li key={badge.label}>
+                      {badge.label} {badge.delta > 0 ? '+' : ''}{badge.delta.toFixed(1)}
+                    </li>)}</ul>
+                  ) : null}
+                  {m.metrics.benchSynergy?.badges.length ? (
+                    <p>Bench · {m.metrics.benchSynergy.badges.map(badge => badge.label).join(' · ')}</p>
+                  ) : null}
+                </details>
+              )}
 
               {minutesEnabled && hasBench && totalMins !== 240 && canEdit && (
                 <div className="border-t border-[#E6E4DC] bg-[#FEF3C7] px-4 py-1.5 text-center text-[10px] text-[#141413]">

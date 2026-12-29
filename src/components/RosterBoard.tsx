@@ -6,7 +6,7 @@ import { AutoSetMenu } from './AutoSetMenu';
 
 interface RosterBoardProps {
   room: RoomState;
-  onSwapSlots: (managerId: string, idxA: number, idxB: number) => void;
+  onSwapSlots?: (managerId: string, idxA: number, idxB: number) => void;
   onAutoOptimize?: (managerId: string, scope?: AutoSetScope) => void;
   onSetMinutes?: (managerId: string, minutesBySlot: number[]) => void;
   compact?: boolean;
@@ -112,7 +112,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
     : 'md:grid-cols-2 lg:grid-cols-3';
 
   const handleSlotClick = (m: ManagerState, slotIndex: number) => {
-    const canSwap = room.playStyle === 'local' || m.isYou;
+    const canSwap = Boolean(onSwapSlots) && (room.playStyle === 'local' || m.isYou);
     if (!canSwap || m.isBot) return;
 
     if (!selected || selected.managerId !== m.id) {
@@ -123,7 +123,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
       setSelected(null);
       return;
     }
-    onSwapSlots(m.id, selected.slotIndex, slotIndex);
+    onSwapSlots?.(m.id, selected.slotIndex, slotIndex);
     setSelected(null);
   };
 
@@ -132,7 +132,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
       {drafters.map((m) => {
         const starterSlots = m.roster.filter((s) => !s.isBench);
         const benchSlots = m.roster.filter((s) => s.isBench);
-        const canSwap = (room.playStyle === 'local' || m.isYou) && !m.isBot;
+        const canSwap = Boolean(onSwapSlots) && (room.playStyle === 'local' || m.isYou) && !m.isBot;
         const budgetClass =
           m.budget === 0
             ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#FCA5A5]'

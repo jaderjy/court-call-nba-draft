@@ -306,10 +306,12 @@ export function PlayerCard({
       />
 
       <div className={`flex ${variant === 'compact' ? 'items-center gap-2.5' : 'items-start gap-3.5'}`}>
-        <PlayerAvatar player={player} size={variant === 'compact' ? 'sm' : 'md'} />
+        <div className={variant === 'stage' ? 'auction-portrait' : 'shrink-0'}>
+          <PlayerAvatar player={player} size={variant === 'compact' ? 'sm' : 'md'} />
+        </div>
 
         <div className="min-w-0 flex-1 text-left">
-          <div className="mb-1 flex flex-wrap items-center gap-1">
+          <div className={`mb-1 flex flex-wrap items-center gap-1 ${variant === 'stage' ? 'auction-player-meta' : ''}`}>
             <span
               className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                 isLightHex(accent) ? 'border border-[#D6D3CB] text-[#141413]' : 'text-white'
@@ -345,7 +347,7 @@ export function PlayerCard({
 
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className={`font-display font-bold uppercase leading-tight text-[#141413] ${variant === 'compact' ? 'truncate text-lg' : 'line-clamp-2 text-xl sm:truncate sm:text-[26px]'}`}>
+              <h3 className={`font-display font-bold leading-tight text-[#141413] ${variant === 'stage' ? 'auction-player-name' : variant === 'compact' ? 'truncate text-lg uppercase' : 'line-clamp-2 text-xl uppercase sm:truncate sm:text-[26px]'}`}>
                 {player.name}
               </h3>
               {variant !== 'compact' && (
@@ -374,7 +376,7 @@ export function PlayerCard({
 
           {variant !== 'compact' && !hideStats && player.stats && (
             <>
-              <div className="mt-2.5 grid grid-cols-4 gap-1 sm:gap-1.5">
+              <div className={`mt-2.5 grid grid-cols-4 gap-1 sm:gap-1.5 ${variant === 'stage' ? 'auction-stat-line' : ''}`}>
                 {[
                   { label: 'PPG', val: player.stats.ppg.toFixed(1) },
                   { label: 'RPG', val: player.stats.rpg.toFixed(1) },

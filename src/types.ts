@@ -244,7 +244,7 @@ export interface BidEvent {
 export interface SealedResultEntry {
   managerId: string;
   managerName: string;
-  amount: number;
+  amount: number | null;
   openSlots: number;
   budget: number;
 }
@@ -410,6 +410,7 @@ export interface DeepCutDuelState {
   players: DeepCutDuelPlayer[];
   lastRoundReveal: DeepCutDuelReveal | null;
   standings: DeepCutDuelStanding[];
+  winnerId?: string | null;
   roundRarestAnswers?: ({
     id: string;
     name: string;
@@ -660,6 +661,26 @@ export interface CatalogItem {
   clue: string;
 }
 
+export interface ShowdownPlayback {
+  stage: 'tip' | 'coach' | 'final';
+  matchId: string;
+  completed: number;
+  bestOf: number;
+  timeLeft: number;
+  teamA: { id: string; name: string };
+  teamB: { id: string; name: string };
+  winsA: number;
+  winsB: number;
+  opening: PlayEvent[];
+  highlights: { play: PlayEvent; label: string; context: string }[];
+  decisivePlay?: ShowdownPlayback['highlights'][number] | null;
+  canSkip?: boolean;
+  skipRequested?: boolean;
+  lastGame: Pick<SimGame, 'game' | 'scoreA' | 'scoreB' | 'overtime' | 'gameMvp'> | null;
+  qualifying: SimulationResult['standings'] | null;
+  lockedTeams: string[];
+}
+
 export interface RoomState {
   code: string;
   publicUrl?: string | null;
@@ -679,6 +700,23 @@ export interface RoomState {
   deepCut?: DeepCutDuelState | null;
   sessionLeaderboard: SessionLeaderEntry[];
   leagueStandings?: LeagueStandingEntry[];
+  showdownPlayback?: ShowdownPlayback | null;
+  leagueSave?: 'pending' | 'saved' | 'failed' | null;
+  leagueReceipts?: {
+    matchId: string;
+    leagueCode: string;
+    status: 'pending' | 'saved' | 'failed';
+    createdAt: number;
+    retryScheduled: boolean;
+  }[];
+  rematchVotes?: string[];
+  rematch?: {
+    matchId: string | null;
+    canAct: boolean;
+    accepted: boolean;
+    waiting: { id: string; name: string; connected: boolean }[];
+    expiresSeats: boolean;
+  } | null;
   pendingTrades?: PendingTrade[];
   feed: FeedItem[];
   lastSoldBanner: LastSoldBanner | null;
@@ -695,6 +733,7 @@ export interface RoomState {
 }
 
 export interface DraftReviewPick {
+  alternative?: string | null;
   managerId: string;
   managerName: string;
   slotType: string;
@@ -733,6 +772,7 @@ export interface DraftReviewManager {
 }
 
 export interface DraftReview {
+  usesPriceLadder?: boolean;
   managers: DraftReviewManager[];
   bestSteal: DraftReviewPick | null;
   worstOverpay: DraftReviewPick | null;

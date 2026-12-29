@@ -7,7 +7,6 @@ import {
   HeartPulse,
   Pause,
   Play,
-  RotateCcw,
   Share2,
   SkipForward,
   ThumbsUp,
@@ -19,6 +18,7 @@ import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
 import { AdSlot } from './AdSlot';
+import { RematchControls } from './RematchControls';
 
 const COACHING_PLANS: { id: GameplanId; label: string }[] = [
   { id: 'balanced', label: 'Balanced' },
@@ -27,6 +27,9 @@ const COACHING_PLANS: { id: GameplanId; label: string }[] = [
   { id: 'paint-bully', label: 'Paint' },
   { id: 'feed-star', label: 'Feed Star' },
 ];
+
+import { copyText } from '../utils/copyText';
+import { local } from '../utils/browserStorage';
 
 interface ShowdownScreenProps {
   room: RoomState;
@@ -37,7 +40,7 @@ interface ShowdownScreenProps {
   onAutoOptimize: (managerId: string, scope?: AutoSetScope) => void;
   onSetMinutes: (managerId: string, minutesBySlot: number[]) => void;
   onSetGameplan: (managerId: string, gameplan: GameplanId, completedGames?: number) => void;
-  onRematch: () => void;
+  onRematch: (accept: boolean) => Promise<void>;
   onReturnToLobby: () => void;
 }
 
@@ -75,23 +78,25 @@ export function ShowdownScreen({
 
   // 2-stage broadcast state: Regular Season (for 3–6 player tournaments) -> Finals Series
   const isTournament = Boolean(sim && sim.format === 'tournament' && (sim.matchups?.length || 0) > 0);
-  const [stage, setStage] = useState<'regular' | 'finals'>(() => (isTournament ? 'regular' : 'finals'));
-  const [gameIdx, setGameIdx] = useState(0);
+  const official = room.showdownPlayback?.stage === 'final';
+  const [stage, setStage] = useState<'regular' | 'finals'>(() => (isTournament && !official ? 'regular' : 'finals'));
+  const [gameIdx, setGameIdx] = useState(() => official ? Math.max(0, (sim?.series.games.length ?? 1) - 1) : 0);
   const [playIdx, setPlayIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState<1 | 2 | 4 | 8>(1);
   const [gameEndedPause, setGameEndedPause] = useState(false);
-  const [seriesFinished, setSeriesFinished] = useState(false);
-  const [feedTab, setFeedTab] = useState<'pbp' | 'box'>('pbp');
+  const [seriesFinished, setSeriesFinished] = useState(official);
+  const [feedTab, setFeedTab] = useState<'pbp' | 'box'>(official ? 'box' : 'pbp');
   const [sharing, setSharing] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
 
   // Desktop keyboard shortcuts: Space (Play/Pause), 1/2/4/8 (Speed)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName || '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag) || target?.isContentEditable) {
         return;
       }
       if (e.code === 'Space' && !seriesFinished && !gameEndedPause) {
@@ -109,76 +114,24 @@ export function ShowdownScreen({
   const handleShareRecap = async () => {
     if (!sim || sharing) return;
     setSharing(true);
+    setShareError(null);
     try {
-      const stripGame = (g: any) => ({
-        game: g.game,
-        scoreA: g.scoreA,
-        scoreB: g.scoreB,
-        winnerId: g.winnerId,
-        overtime: g.overtime,
-        note: g.note,
-        matchupEdges: g.matchupEdges || [],
-        gameMvp: g.gameMvp || null,
-        boxScoreA: g.boxScoreA || [],
-        boxScoreB: g.boxScoreB || [],
-      });
-      const payload = {
-        mode: room.settings.mode,
-        poolPreset: room.settings.poolPreset,
-        seriesLength: sim.seriesLength,
-        formatLabel: sim.formatLabel,
-        championId: sim.championId,
-        championName: sim.championName,
-        mvp: sim.mvp,
-        teams: drafters.map((m) => ({
-          id: m.id,
-          name: m.name,
-          budget: m.budget,
-          metrics: m.metrics,
-          roster: m.roster
-            .filter((s) => s.pick?.player)
-            .map((s) => ({
-              slotType: s.slotType,
-              isBench: s.isBench,
-              pricePaid: s.pick!.pricePaid,
-              playerName: s.pick!.player.name || '',
-              nbaId: s.pick!.player.nbaId ?? null,
-              teamColor: s.pick!.player.teamColor || '#141413',
-              jersey: s.pick!.player.jersey || '0',
-              ovr: showRatings ? s.pick!.player.ovr ?? null : null,
-              archetype: s.pick!.player.archetype || null,
-            })),
-        })),
-        series: {
-          bestOf: sim.series.bestOf,
-          formatLabel: sim.series.formatLabel,
-          teamA: sim.series.teamA,
-          teamB: sim.series.teamB,
-          winsA: sim.series.winsA,
-          winsB: sim.series.winsB,
-          winnerId: sim.series.winnerId,
-          winnerName: sim.series.winnerName,
-          loserName: sim.series.loserName,
-          seriesScore: sim.series.seriesScore,
-          matchupEdges: sim.series.matchupEdges || [],
-          takeaways: sim.series.takeaways || [],
-          games: (sim.series.games || []).map(stripGame),
-        },
-        standings: sim.standings,
-        awards: room.awards,
-      };
       const res = await fetch('/api/match', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          matchId: room.showdownPlayback?.matchId, roomCode: room.code,
+          clientToken: local.getItem(`cc_tok_${room.code}`),
+        }),
       });
       const data = await res.json();
-      if (res.ok && data.ok && data.id) {
-        const url = `${window.location.origin}/match/${data.id}`;
-        await navigator.clipboard?.writeText(url).catch(() => {});
+      if (!res.ok || !data.id) throw new Error(data.error || 'Could not save recap.');
+      if (await copyText(`${window.location.origin}/match/${data.id}`)) {
         setShareCopied(true);
         setTimeout(() => setShareCopied(false), 2600);
       }
+    } catch (error) {
+      setShareError(error instanceof Error ? error.message : 'Could not save recap.');
     } finally {
       setSharing(false);
     }
@@ -186,13 +139,13 @@ export function ShowdownScreen({
 
   // Reset to live play-by-play whenever a new simulation runs
   useEffect(() => {
-    setStage(isTournament ? 'regular' : 'finals');
-    setGameIdx(0);
+    setStage(isTournament && !official ? 'regular' : 'finals');
+    setGameIdx(official ? Math.max(0, (sim?.series.games.length || 1) - 1) : 0);
     setPlayIdx(0);
-    setIsPlaying(true);
+    setIsPlaying(!official);
     setGameEndedPause(false);
-    setSeriesFinished(false);
-  }, [sim?.simulatedAt, isTournament]);
+    setSeriesFinished(official);
+  }, [sim?.simulatedAt, isTournament, official]);
 
   const regGames = sim?.matchups || [];
   const finalsGames = sim?.series.games || [];
@@ -496,18 +449,68 @@ export function ShowdownScreen({
     return { qLabels, qA, qB, runTeam, runPts, topA, topB, liveBoxA, liveBoxB };
   }, [revealedPlays, activeGame, activeTeamA.id, seriesFinished, gameEndedPause]);
   const displayScoreA = seriesFinished
-    ? games[games.length - 1]?.scoreA ?? 0
+    ? activeGame?.scoreA ?? 0
     : currentPlay?.scoreA ?? 0;
   const displayScoreB = seriesFinished
-    ? games[games.length - 1]?.scoreB ?? 0
+    ? activeGame?.scoreB ?? 0
     : currentPlay?.scoreB ?? 0;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-24">
+      {shareError && <p role="alert" className="text-sm text-[#991B1B]">{shareError}</p>}
+      {official && seriesFinished && sim && (
+        <header className="result-ledger">
+          <div className="result-outcome">
+            <p className="ledger-eyebrow">Final · {sim.formatLabel}</p>
+            <h1>{sim.championName} wins</h1>
+            <p>{sim.seriesLength > 1 ? `${sim.series.seriesScore} over ${sim.series.loserName}` : `Final against ${sim.series.loserName}`}</p>
+          </div>
+          {sim.mvp && (
+            <div className="result-mvp">
+              <PlayerAvatar player={{ id: sim.mvp.playerId, name: sim.mvp.name, nbaId: sim.mvp.nbaId,
+                teamColor: sim.mvp.teamColor, jersey: sim.mvp.jersey }} size="md" />
+              <div>
+                <p className="ledger-eyebrow">{sim.seriesLength === 1 ? 'Game MVP' : 'Finals MVP'}</p>
+                <h2>{sim.mvp.name}</h2>
+                <p className="font-mono-num text-xs">{sim.mvp.statLine}</p>
+              </div>
+            </div>
+          )}
+          <div className="result-actions">
+            <RematchControls room={room} onRematch={onRematch} />
+            <details>
+              <summary className="ledger-link cursor-pointer">Share result</summary>
+              <div className="flex flex-wrap gap-x-4">
+                {room.managers.some(manager => manager.isYou && !manager.isBot) &&
+                  <button type="button" className="ledger-link" disabled={sharing} onClick={handleShareRecap}>
+                    {shareCopied ? 'Link copied' : sharing ? 'Saving recap…' : 'Copy recap link'}
+                  </button>
+                }
+                <button type="button" className="ledger-link" onClick={() => downloadMatchupCard(room)}>Download image</button>
+              </div>
+            </details>
+            <button type="button" className="ledger-link" onClick={() => {
+              setStage(isTournament ? 'regular' : 'finals');
+              setGameIdx(0);
+              setPlayIdx(0);
+              setSeriesFinished(false);
+              setFeedTab('pbp');
+              setIsPlaying(true);
+            }}>Watch full broadcast</button>
+          </div>
+          {room.showdownPlayback?.decisivePlay && (() => {
+            const { label, context, play } = room.showdownPlayback.decisivePlay;
+            return <div className="result-turn">
+              <span className="ledger-eyebrow">{label} · {play.quarter} {play.clock}</span>
+              <p>{play.text} {context}.</p>
+            </div>;
+          })()}
+        </header>
+      )}
       {sim && activeGame && (
-        <div className="relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs">
+        <div className={official && seriesFinished ? 'result-final-score' : 'relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs'}>
 
-          {/* Header Bar */}
+          {(!official || !seriesFinished) && (
           <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="min-w-0">
               <div className="mb-1 flex flex-wrap items-center gap-2 font-mono-num text-[11px] font-medium uppercase tracking-wider text-[#57534E]">
@@ -592,14 +595,7 @@ export function ShowdownScreen({
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {room.isHost && (
-                    <button
-                      onClick={onRematch}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#D9480F] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B83B0B]"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> Rematch
-                    </button>
-                  )}
+                  <RematchControls room={room} onRematch={onRematch} />
                   <button
                     type="button"
                     disabled={sharing}
@@ -649,9 +645,11 @@ export function ShowdownScreen({
             )}
           </div>
 
+          )}
+
           {/* Live Broadcast Scorebug + Controls */}
-          <div className="relative mt-5 border border-[#D6D3CB] bg-[#F4F3EE] p-4 shadow-xs">
-            <div className="grid items-center gap-4 border border-[#141413] bg-[#141413] p-4 text-[#F7F6F2] md:grid-cols-3">
+          <div className="result-score-section relative mt-5 border border-[#D6D3CB] bg-[#F4F3EE] p-4 shadow-xs">
+            <div className="result-scoreboard grid items-center gap-4 border border-[#141413] bg-[#141413] p-4 text-[#F7F6F2] md:grid-cols-3">
               {/* Team A */}
               <div className="flex items-center justify-between gap-2 md:justify-end">
                 <div className="text-left md:text-right">
@@ -901,7 +899,7 @@ export function ShowdownScreen({
               </div>
             )}
 
-            {gameEndedPause && !isLastGame && stage === 'finals' && sim.seriesLength > 1 && (
+            {!official && gameEndedPause && !isLastGame && stage === 'finals' && sim.seriesLength > 1 && (
               <div className="mt-2.5 border border-[#D97706]/50 bg-[#FEF3C7] p-3">
                 <div className="mb-2 font-mono-num text-[10px] font-bold uppercase text-[#141413]">
                   Between-Game Coaching Adjustment (applies to Game {activeGame.game + 1}+)
@@ -1436,7 +1434,7 @@ export function ShowdownScreen({
                 Draft Review
               </h2>
               <p className="text-xs text-[#57534E]">
-                Post-draft OVR reveal, fair-value estimates, steals, and overpays.
+                {room.draftReview.usesPriceLadder === false ? 'Lineup fit and the choices available when you picked.' : 'What you paid and which bids got the most for your money.'}
               </p>
             </div>
             <span className="font-mono-num text-[11px] text-[#64625D]">
@@ -1536,14 +1534,16 @@ export function ShowdownScreen({
                         {gm.managerName}
                       </div>
                       <div className="font-mono-num text-[10px] text-[#57534E]">
-                        Avg {gm.avgOvr} OVR · Spent ${gm.spent} · Fair ${gm.expectedTotal} ·{' '}
+                        Avg {gm.avgOvr} OVR · {room.draftReview?.usesPriceLadder === false
+                          ? room.settings.mode === 'random-team-snake' ? 'Team draw picks' : `$${gm.spent} spent · $${Math.max(0, room.settings.startingBudget - gm.spent)} left`
+                          : `$${gm.spent} spent · Fair $${gm.expectedTotal}`} {room.draftReview?.usesPriceLadder !== false && (
                         <span className={gm.netValue >= 0 ? 'font-semibold text-[#15803D]' : 'font-semibold text-[#B91C1C]'}>
                           {gm.netValue >= 0 ? `+$${gm.netValue}` : `-$${Math.abs(gm.netValue)}`}
-                        </span>
+                        </span>)}
                       </div>
                     </div>
                     <span className={`shrink-0 rounded-md border px-2.5 py-1 font-display text-lg font-bold leading-none ${gradeStyle}`}>
-                      {gm.grade}
+                      {room.draftReview?.usesPriceLadder === false ? `${gm.picks.length} picks` : gm.grade}
                     </span>
                   </div>
 
@@ -1594,7 +1594,11 @@ export function ShowdownScreen({
                               {pk.playerName}
                             </div>
                             <div className="font-mono-num text-[10px] text-[#57534E]">
-                              ${pk.pricePaid} paid · Fair ${pk.expectedPrice}
+                              {room.draftReview?.usesPriceLadder === false
+                                ? pk.alternative ? `Other option: ${pk.alternative}`
+                                  : room.settings.mode === 'random-team-snake' ? 'Only player available'
+                                  : `$${pk.pricePaid} paid`
+                                : `$${pk.pricePaid} paid · Fair $${pk.expectedPrice}`}
                               {pk.forcedByName ? ` · Forced` : ''}
                             </div>
                           </div>
@@ -1673,7 +1677,7 @@ export function ShowdownScreen({
       </div>
 
       {/* Persistent Friend League Standings (Neon Postgres) */}
-      {room.settings.leagueCode && room.leagueStandings && room.leagueStandings.length > 0 && (
+      {seriesFinished && room.settings.leagueCode && room.leagueStandings && room.leagueStandings.length > 0 && (
         <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -1683,7 +1687,7 @@ export function ShowdownScreen({
               </h2>
             </div>
             <span className="border border-[#141413] bg-[#DCFCE7] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#15803D]">
-              Saved Permanently
+              {room.leagueSave === 'saved' ? 'Match saved' : 'Prior results'}
             </span>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -1712,7 +1716,7 @@ export function ShowdownScreen({
       )}
 
       {/* Session Leaderboard */}
-      {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
+      {seriesFinished && room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
         <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
           <div className="mb-3 flex items-center gap-2">
             <Trophy className="h-5 w-5 text-[#141413]" />
@@ -1748,13 +1752,13 @@ export function ShowdownScreen({
       {/* Final Squads */}
       <div>
         <h2 className="mb-3 font-display text-2xl font-bold uppercase text-[#141413]">
-          Final Squads (Swap Slots, Allocate Minutes, Or Auto-Fix)
+          Final squads
         </h2>
         <RosterBoard
           room={room}
-          onSwapSlots={onSwapSlots}
-          onAutoOptimize={onAutoOptimize}
-          onSetMinutes={onSetMinutes}
+          onSwapSlots={official ? undefined : onSwapSlots}
+          onAutoOptimize={official ? undefined : onAutoOptimize}
+          onSetMinutes={official ? undefined : onSetMinutes}
         />
       </div>
 

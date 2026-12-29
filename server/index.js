@@ -5,8 +5,10 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import express from 'express';
 import { Server } from 'socket.io';
-import { PLAYERS, NBA_TEAMS } from '../shared/players.js';
+import { PLAYERS, NBA_TEAMS, buildDailySalaryCapBoard } from '../shared/players.js';
+import { getTodayDateKey } from '../shared/dailyCalendar.js';
 import { RoomManager } from './roomManager.js';
+import { applyShotclockAction, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -26,6 +28,20 @@ app.use((req, res, next) => {
 // Lightweight in-memory rate limiters
 const lbRateMap = new Map();
 const reactionRateMap = new Map();
+const shotclockRateMap = new Map();
+
+function allowShotclockAction(ip, starting, now) {
+  const window = Math.floor(now / 60_000);
+  if (shotclockRateMap.size > 500) {
+    for (const [key, limit] of shotclockRateMap) if (limit.window !== window) shotclockRateMap.delete(key);
+  }
+  const limit = shotclockRateMap.get(ip);
+  const current = limit?.window === window ? limit : { window, requests: 0, starts: 0 };
+  current.requests++;
+  if (starting) current.starts++;
+  shotclockRateMap.set(ip, current);
+  return current.requests <= 240 && current.starts <= 45;
+}
 
 function checkLeaderboardRateLimit(ip) {
   const now = Date.now();
@@ -73,9 +89,9 @@ function pruneQuickQueue() {
   }
 }
 
-function removeFromQuickQueue(socketId) {
+function removeFromQuickQueue(socketId, requestId) {
   for (const [mode, list] of quickQueue.entries()) {
-    const filtered = list.filter((item) => item.socketId !== socketId);
+    const filtered = list.filter(item => item.socketId !== socketId || (requestId && item.requestId !== requestId));
     if (filtered.length === 0) quickQueue.delete(mode);
     else quickQueue.set(mode, filtered);
   }
@@ -115,7 +131,8 @@ const roomManager = new RoomManager(
     }
   },
   {
-    onLeagueRecord: (leagueCode, entries) => leaderboardStore.recordLeagueMatch(leagueCode, entries),
+    managedShowdown: true,
+    onLeagueRecord: (leagueCode, entries, matchId) => leaderboardStore.recordLeagueMatch(leagueCode, entries, matchId),
     onLeagueFetch: (leagueCode) => leaderboardStore.getLeagueStandings(leagueCode),
   }
 );
@@ -128,10 +145,30 @@ function replyOk(cb, payload = {}) {
   if (typeof cb === 'function') cb({ ok: true, ...payload });
 }
 
+const playMetrics = new Map();
+const metricsEnabled = process.env.HOOPDUEL_PLAY_METRICS === '1';
+if (metricsEnabled) {
+  const flushMetrics = setInterval(() => {
+    if (playMetrics.size) console.log('HoopDuel play metrics', JSON.stringify(Object.fromEntries(playMetrics)));
+    playMetrics.clear();
+  }, 60_000);
+  flushMetrics.unref();
+}
+app.post('/api/play-metric', (req, res) => {
+  if (!metricsEnabled) return res.status(404).end();
+  const { event, surface, time, device } = req.body || {};
+  if (!['entry', 'first_action', 'completed', 'rematch', 'share'].includes(event) ||
+      !['home', 'draft', 'shotclock', 'dynasty'].includes(surface) ||
+      !['10s', '60s', 'later'].includes(time) || !['compact', 'wide'].includes(device)) return res.status(400).end();
+  const bucket = `${event}:${surface}:${device}:${time}`;
+  playMetrics.set(bucket, (playMetrics.get(bucket) || 0) + 1);
+  return res.status(204).end();
+});
+
 app.get('/api/health', (_req, res) => {
   const presence = getPresenceSnapshot();
-  res.json({
-    ok: true,
+  res.status(leaderboardStore.storageMode === 'degraded' ? 503 : 200).json({
+    ok: leaderboardStore.storageMode !== 'degraded',
     players: PLAYERS.length,
     teams: NBA_TEAMS.length,
     rooms: roomManager.rooms.size,
@@ -142,14 +179,28 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+app.get('/api/daily-feature', (_req, res) => {
+  const dateKey = getTodayDateKey();
+  const tier = buildDailySalaryCapBoard(dateKey).find(row => row.cost === 5);
+  const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
+  const players = [0, 2, 4].flatMap(index => {
+    const player = tier?.players[index];
+    return player ? [{
+      id: player.id, name: player.name, teamColor: player.teamColor,
+      secondaryColor: player.secondaryColor, position: positions[index],
+    }] : [];
+  });
+  res.json({ dateKey, players });
+});
+
 app.get('/api/teams', (_req, res) => {
   res.json({ teams: NBA_TEAMS });
 });
 
 app.get('/api/league/:code', async (req, res) => {
   try {
-    const code = String(req.params.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-    if (!code) return res.status(400).json({ ok: false, error: 'Invalid league code.' });
+    const code = String(req.params.code || '').toUpperCase();
+    if (!/^[A-Z0-9]{1,10}$/.test(code)) return res.status(400).json({ ok: false, error: 'League codes have up to 10 letters or digits.' });
     const standings = await leaderboardStore.getLeagueStandings(code);
     res.json({ ok: true, leagueCode: code, standings });
   } catch (err) {
@@ -164,6 +215,9 @@ app.get('/api/leaderboard/:mode', async (req, res) => {
     if (!VALID_LEADERBOARD_MODES.has(mode)) {
       return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
     }
+    if (req.query.group && !/^[A-Za-z0-9]{1,10}$/.test(String(req.query.group))) {
+      return res.status(400).json({ ok: false, error: 'Enter a group code of up to 10 letters or digits.' });
+    }
     const board = await leaderboardStore.getBoard({
       mode,
       dateKey: req.query.dateKey,
@@ -177,6 +231,28 @@ app.get('/api/leaderboard/:mode', async (req, res) => {
   }
 });
 
+app.post('/api/shotclock/attempt', async (req, res) => {
+  const { type, dateKey, clientId, revision, playerId, autocorrected } = req.body || {};
+  const now = Date.now();
+  if (!['start', 'sync', 'guess', 'skip', 'next'].includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
+    return res.status(400).json({ ok: false, error: 'Invalid Shotclock action.' });
+  }
+  if (dateKey !== getTodayDateKey()) return res.status(409).json({ ok: false, error: 'Today’s ranked puzzle has rolled over.' });
+  if (!allowShotclockAction(req.ip, type === 'start', now)) {
+    return res.status(429).json({ ok: false, error: 'Too many requests. Wait a moment and reconnect.' });
+  }
+  try {
+    const attempt = await leaderboardStore.updateShotclockAttempt(
+      dateKey, clientId, type === 'start' ? newShotclockAttempt(now) : null,
+      state => applyShotclockAction(state, { type, revision, playerId, autocorrected }, { dateKey, now: Date.now(), receivedAt: now })
+    );
+    if (!attempt) return res.status(409).json({ ok: false, error: 'This ranked attempt could not be recovered.' });
+    return res.json({ ok: true, attempt });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Ranked Shotclock is temporarily unavailable. You can retry or play practice.' });
+  }
+});
+
 app.post('/api/leaderboard/:mode', async (req, res) => {
   try {
     if (!checkLeaderboardRateLimit(req.ip)) {
@@ -186,17 +262,26 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
     if (!VALID_LEADERBOARD_MODES.has(mode)) {
       return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
     }
-    const { dateKey, name, groupCode, score, tiebreaker, meta, clientId } = req.body || {};
+    const { dateKey, name, groupCode = '', score, meta, clientId, audience } = req.body || {};
+    if (!/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '') ||
+        (audience !== 'global' && audience !== 'group') ||
+        (audience === 'group' && !/^[A-Z0-9]{1,10}$/.test(groupCode))) {
+      return res.status(400).json({ ok: false, error: 'Choose who can see your score before posting.' });
+    }
+    const transcript = mode === 'deep-cut' && dateKey === getTodayDateKey()
+      ? await leaderboardStore.updateShotclockAttempt(dateKey, clientId, null, state =>
+          state?.status === 'complete' ? { answers: state.entries.map(entry => entry.valid ? entry.id : null) } : null)
+      : meta;
+    const verified = verifyDailyResult(mode, dateKey, transcript);
+    if (!verified || verified.score !== score) {
+      return res.status(422).json({ ok: false, error: 'This result could not be verified for today’s puzzle.' });
+    }
     const result = await leaderboardStore.submit({
-      mode,
-      dateKey,
-      name,
-      groupCode,
-      score,
-      tiebreaker,
-      meta,
-      clientId,
+      mode, dateKey, name, groupCode: audience === 'group' ? groupCode : '', clientId, scoped: true, ...verified,
     });
+    if (result.conflict) {
+      return res.status(409).json({ ok: false, error: 'You already posted your ranked result for this puzzle.' });
+    }
     res.json({ ok: true, ...result });
   } catch (err) {
     console.error('POST /api/leaderboard error:', err?.message || err);
@@ -209,10 +294,29 @@ app.post('/api/match', express.json({ limit: '128kb' }), async (req, res) => {
     if (!checkLeaderboardRateLimit(req.ip)) {
       return res.status(429).json({ ok: false, error: 'Too many requests. Please wait a bit.' });
     }
-    const saved = await leaderboardStore.saveMatchRecap(req.body);
-    if (!saved) {
-      return res.status(400).json({ ok: false, error: 'Invalid match recap payload.' });
+    const room = roomManager.getRoom(req.body?.roomCode);
+    if (!room || room.showdownPlayback?.stage !== 'final' ||
+        room.matchId !== req.body?.matchId ||
+        !room.managers.some(manager => !manager.isBot && manager.clientToken === req.body?.clientToken)) {
+      return res.status(409).json({ ok: false, error: 'Open a finished match in its room to share a recap.' });
     }
+    const simulation = room.simulation;
+    const state = roomManager.getPublicRoomState(room, room.hostSocketId);
+    const saved = await leaderboardStore.saveMatchRecap({
+      ...simulation,
+      mode: room.settings.mode,
+      poolPreset: room.settings.poolPreset,
+      teams: state.managers.filter(manager => !manager.isHostOnly).map(manager => ({
+        ...manager,
+        roster: manager.roster.filter(slot => slot.pick).map(slot => ({
+          slotType: slot.slotType, isBench: slot.isBench, pricePaid: slot.pick.pricePaid,
+          playerName: slot.pick.player.name, nbaId: slot.pick.player.nbaId,
+          teamColor: slot.pick.player.teamColor, jersey: slot.pick.player.jersey,
+          ovr: slot.pick.player.ovr, archetype: slot.pick.player.archetype,
+        })),
+      })),
+    }, room.matchId);
+    if (!saved) return res.status(400).json({ ok: false, error: 'Could not create a recap for this match.' });
     res.json({ ok: true, id: saved.id });
   } catch (err) {
     console.error('POST /api/match error:', err?.message || err);
@@ -374,9 +478,10 @@ function getRuntimePublicConfig() {
   if (process.env.ADSENSE_SLOT_DYNASTY) adSlots.dynastySummary = String(process.env.ADSENSE_SLOT_DYNASTY).trim();
   const contactEmail = process.env.CONTACT_EMAIL ? String(process.env.CONTACT_EMAIL).trim() : undefined;
   return {
-    adsenseClient: adsense?.client || undefined,
+    adsenseClient: process.env.HOOPDUEL_ADS_ENABLED === '1' ? adsense?.client : undefined,
     adSlots,
     contactEmail,
+    metricsEnabled,
   };
 }
 
@@ -407,7 +512,7 @@ function buildNoscriptHtml({ heading, lead, bodyParagraphs = [] }) {
 
 function injectMetaTags(
   html,
-  { title, description, imageUrl, pageUrl, canonicalUrl, noscriptHtml, runtimeConfig, adsenseClient }
+  { title, description, imageUrl, pageUrl, canonicalUrl, noscriptHtml, runtimeConfig, noIndex }
 ) {
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
@@ -428,12 +533,12 @@ function injectMetaTags(
     `<meta name="twitter:image" content="${safeImg}" />`,
     `<script>window.__HOOPDUEL_CONFIG__=${safeConfigJson};</script>`,
   ];
-  if (adsenseClient) {
-    const safeClient = escapeHtml(adsenseClient);
-    headExtras.push(
-      `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${safeClient}" crossorigin="anonymous"></script>`
-    );
-  }
+  headExtras.push(
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    '<meta property="og:image:alt" content="HoopDuel basketball artwork" />',
+  );
+  if (noIndex) headExtras.push('<meta name="robots" content="noindex,follow" />');
   out = out.replace('</head>', `    ${headExtras.join('\n    ')}\n  </head>`);
   if (noscriptHtml) {
     out = out.replace('<div id="root"></div>', `<div id="root"></div>\n    ${noscriptHtml}`);
@@ -496,18 +601,19 @@ if (fs.existsSync(DIST)) {
   app.get('/{*splat}', async (req, res) => {
     try {
       const origin = getSiteOrigin(req);
-      const pathname = req.path || '/';
-      const pageUrl = `${origin}${req.originalUrl || pathname}`;
+      const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
+      const pageUrl = `${origin}${pathname}`;
+      let status = 200;
       const runtimeConfig = getRuntimePublicConfig();
-      const canonicalUrl = `${origin}${pathname}`;
+      const canonicalUrl = `${origin}${pathname === '/deep-cut' ? '/shotclock' : pathname}`;
       let meta = {
         title: 'HoopDuel — Basketball Drafts & Daily Trivia',
         description: 'Live basketball auction drafts, Shotclock trivia, and $15 Endless Dynasty. Play solo or with friends in your browser.',
-        imageUrl: `${origin}/api/og.svg`,
+        imageUrl: `${origin}/previews/home.jpg`,
         pageUrl,
         canonicalUrl,
         runtimeConfig,
-        adsenseClient: runtimeConfig.adsenseClient,
+        noIndex: false,
         noscriptHtml: buildNoscriptHtml({
           heading: 'HoopDuel — Live Basketball Drafts & Daily Trivia',
           lead: 'Play real-time multiplayer NBA auction drafts, Blind Clue drafts, Team Roulette, Shotclock trivia, and $15 Endless Dynasty right in your browser.',
@@ -531,22 +637,25 @@ if (fs.existsSync(DIST)) {
             ...meta,
             title: `${a} vs ${b}${score} — HoopDuel Match Recap`,
             description: `Champion: ${p.championName || p.series.winnerName || a} • ${p.formatLabel || 'Finals'} • Vote who drafted the better squad!`,
-            imageUrl: `${origin}/api/og/match/${id}.svg`,
+            imageUrl: `${origin}/previews/recap.jpg`,
             noscriptHtml: buildNoscriptHtml({
               heading: `${a} vs ${b}${score} — Match Recap`,
               lead: `Champion: ${p.championName || p.series.winnerName || a}. Enable JavaScript to view full box scores and vote on who drafted better.`,
             }),
           };
+        } else {
+          status = 404;
+          meta = { ...meta, noIndex: true, title: 'Match recap unavailable | HoopDuel' };
         }
       } else if (pathname === '/shotclock' || pathname === '/deep-cut') {
         meta = {
           ...meta,
           title: 'Shotclock — Daily NBA Trivia | HoopDuel',
           description: '7 trivia prompts across NBA history. No autocomplete.',
-          imageUrl: `${origin}/api/og.svg?view=shotclock`,
+          imageUrl: `${origin}/previews/shotclock.jpg`,
           noscriptHtml: buildNoscriptHtml({
             heading: 'Shotclock — Daily Basketball Trivia',
-            lead: 'Answer 7 daily basketball prompts with no dropdown across NBA history. Obscure role players earn higher points and rarity odds.',
+            lead: 'Answer 7 daily basketball prompts with no dropdown across NBA history. Obscure role players earn higher points.',
             bodyParagraphs: [
               'Rarity tiers: Star (10–39 pts), Solid (40–69 pts), Deep Cut (70–89 pts), and Mythic (90–100 pts).',
             ],
@@ -557,10 +666,10 @@ if (fs.existsSync(DIST)) {
           ...meta,
           title: '$15 Endless Dynasty — Daily NBA Cap Builder | HoopDuel',
           description: 'Build a PG–C squad under $15 and defend your title round by round.',
-          imageUrl: `${origin}/api/og.svg?view=daily`,
+          imageUrl: `${origin}/previews/dynasty.jpg`,
           noscriptHtml: buildNoscriptHtml({
             heading: '$15 Endless Dynasty — Daily Salary Cap Challenge',
-            lead: 'Draft a balanced PG–C starting five under a $15 budget, win playoff series, earn +$1 cap space per ring, and defend your dynasty.',
+            lead: 'Draft a balanced PG–C starting five under a $15 budget, win playoff series, earn +$1 cap space per series win, and defend your dynasty.',
           }),
         };
       } else if (pathname === '/how-to-play') {
@@ -572,7 +681,7 @@ if (fs.existsSync(DIST)) {
             heading: 'How to Play HoopDuel',
             lead: 'Learn every multiplayer draft mode (Open Auction, Blind Clue, Mystery Stat Sheet, Sealed-Bid, Team Roulette, Salary Cap Board, Random Team Snake, and Shotclock Duel), plus roster synergy and minute management.',
             bodyParagraphs: [
-              'Shotclock rewards obscure basketball knowledge across NBA history with no autocomplete. $15 Endless Dynasty challenges you to build a championship five under $15 and earn +$1 per ring.',
+              'Shotclock rewards obscure basketball knowledge across NBA history with no autocomplete. $15 Endless Dynasty challenges you to build a championship five under $15 and earn +$1 per series win.',
             ],
           }),
         };
@@ -585,7 +694,7 @@ if (fs.existsSync(DIST)) {
             heading: 'About HoopDuel',
             lead: 'HoopDuel is an independent fan-built basketball draft and trivia web game designed for fast group-chat debates with no accounts or downloads.',
             bodyParagraphs: [
-              'Custom SVG basketball jerseys are displayed by default. HoopDuel is not affiliated with or endorsed by the NBA, NBPA, or any professional basketball franchise.',
+              'Editorial basketball portraits are displayed by default. HoopDuel is not affiliated with or endorsed by the NBA, NBPA, or any professional basketball franchise.',
             ],
           }),
         };
@@ -596,7 +705,7 @@ if (fs.existsSync(DIST)) {
           description: 'Report bugs, request player stat corrections, or send partnership and advertising inquiries to HoopDuel.',
           noscriptHtml: buildNoscriptHtml({
             heading: 'Contact HoopDuel',
-            lead: 'Report bugs, suggest player stat or nickname fixes, or reach out about partnerships via GitHub Issues or direct email.',
+            lead: 'Report bugs and suggest player-stat corrections through GitHub Issues. Use the contact email when one is listed on the page.',
           }),
         };
       } else if (pathname === '/privacy') {
@@ -619,23 +728,28 @@ if (fs.existsSync(DIST)) {
             lead: 'Virtual budgets and simulations have no real-world monetary value. HoopDuel is an independent fan-built basketball game not affiliated with any league or players union.',
           }),
         };
-      } else if (roomCode) {
+      } else if (pathname === '/' && roomCode) {
         meta = {
           ...meta,
-          title: `Join HoopDuel Draft Room ${roomCode}`,
+          title: 'Join a HoopDuel draft',
+          noIndex: true,
           description: 'Live NBA auction draft & simulated playoff series — jump in now.',
-          imageUrl: `${origin}/api/og.svg?room=${encodeURIComponent(roomCode)}`,
+          imageUrl: `${origin}/previews/room.jpg`,
           noscriptHtml: buildNoscriptHtml({
-            heading: `Join HoopDuel Draft Room ${roomCode}`,
+            heading: `Join a HoopDuel draft`,
             lead: 'Enable JavaScript to enter this live multiplayer basketball draft room.',
           }),
         };
+      } else if (pathname !== '/') {
+        status = 404;
+        meta = { ...meta, noIndex: true, title: 'Page not found | HoopDuel',
+          noscriptHtml: buildNoscriptHtml({ heading: 'Page not found', lead: 'Return to HoopDuel to start a game.' }) };
       }
-      if (!cachedIndexHtml) return res.sendFile(indexHtmlPath);
+      if (!cachedIndexHtml) return res.status(status).sendFile(indexHtmlPath);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.send(injectMetaTags(cachedIndexHtml, meta));
+      res.status(status).send(injectMetaTags(cachedIndexHtml, meta));
     } catch {
-      res.sendFile(indexHtmlPath);
+      res.status(503).sendFile(indexHtmlPath);
     }
   });
 } else {
@@ -657,7 +771,27 @@ io.on('connection', (socket) => {
     return code ? roomManager.getRoom(code) : null;
   }
 
-  socket.on('room:create', ({ hostName, playStyle, initialSettings } = {}, cb) => {
+  socket.on('room:create', ({ hostName, playStyle, initialSettings, cpu, memberId, requestId } = {}, cb) => {
+    removeFromQuickQueue(socket.id);
+    const validRequest = typeof requestId === 'string' && /^[a-zA-Z0-9_-]{20,64}$/.test(requestId);
+    const existing = validRequest
+      ? [...roomManager.rooms.values()].find(room => room.creationRequestId === requestId && room.managers[0]?.memberId === memberId)
+      : null;
+    if (existing) {
+      const code = existing.code;
+      const oldRoom = socketRoomMap.get(socket.id);
+      if (oldRoom && oldRoom !== code) {
+        roomManager.leaveRoom(oldRoom, socket.id);
+        socket.leave(oldRoom);
+      }
+      const clientToken = existing.managers[0].clientToken;
+      roomManager.joinRoom({ code, socketId: socket.id, name: hostName, clientToken });
+      socket.join(code);
+      socketRoomMap.set(socket.id, code);
+      const state = withPublicMeta(roomManager.getPublicRoomState(existing, socket.id));
+      socket.emit('room:state', state);
+      return replyOk(cb, { code, clientToken, state });
+    }
     const prev = socketRoomMap.get(socket.id);
     if (prev) {
       roomManager.leaveRoom(prev, socket.id);
@@ -671,14 +805,20 @@ io.on('connection', (socket) => {
       room = roomManager.createRoom({
         hostSocketId: socket.id,
         hostName,
+        memberId,
         playStyle,
         initialSettings,
       });
     } catch (err) {
       return replyErr(cb, err?.message || 'Could not create room.');
     }
+    if (validRequest) room.creationRequestId = requestId;
     socket.join(room.code);
     socketRoomMap.set(socket.id, room.code);
+    if (cpu === true && room.playStyle === 'online') {
+      roomManager.addBot(room, socket.id);
+      roomManager.startDraft(room, socket.id);
+    }
     broadcastPresence();
 
     const state = withPublicMeta(roomManager.getPublicRoomState(room, socket.id));
@@ -690,8 +830,9 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('room:join', ({ code, name, clientToken } = {}, cb) => {
-    const result = roomManager.joinRoom({ code, socketId: socket.id, name, clientToken });
+  socket.on('room:join', ({ code, name, clientToken, memberId } = {}, cb) => {
+    removeFromQuickQueue(socket.id);
+    const result = roomManager.joinRoom({ code, socketId: socket.id, name, clientToken, memberId });
     if (result.error) return replyErr(cb, result.error);
 
     const prev = socketRoomMap.get(socket.id);
@@ -709,14 +850,15 @@ io.on('connection', (socket) => {
     replyOk(cb, {
       code: result.room.code,
       role: result.role,
+      reconnected: Boolean(result.reconnected),
       clientToken: result.manager?.clientToken || null,
       state,
     });
   });
 
-  socket.on('room:leave', (_payload, cb) => {
+  socket.on('room:leave', (payload, cb) => {
     const prev = socketRoomMap.get(socket.id);
-    if (prev) {
+    if (prev && (!payload?.code || payload.code === prev)) {
       roomManager.leaveRoom(prev, socket.id);
       socket.leave(prev);
       socketRoomMap.delete(socket.id);
@@ -724,6 +866,16 @@ io.on('connection', (socket) => {
     }
     replyOk(cb);
   });
+
+  function withdrawQuickMatch(requestId) {
+    const match = socket.data.quickMatch;
+    if (!requestId || match?.requestId !== requestId) return;
+    delete socket.data.quickMatch;
+    if (socketRoomMap.get(socket.id) !== match.code) return;
+    roomManager.leaveRoom(match.code, socket.id);
+    socket.leave(match.code);
+    socketRoomMap.delete(socket.id);
+  }
 
   socket.on('room:updateSettings', (patch = {}, cb) => {
     const room = getActiveRoom();
@@ -869,7 +1021,8 @@ io.on('connection', (socket) => {
     replyOk(cb, res);
   });
 
-  socket.on('queue:join', ({ name, mode } = {}, cb) => {
+  socket.on('queue:join', ({ name, mode, memberId, requestId, previousRequestId } = {}, cb) => {
+    withdrawQuickMatch(previousRequestId);
     pruneQuickQueue();
     removeFromQuickQueue(socket.id);
     if (socketRoomMap.has(socket.id)) {
@@ -889,6 +1042,7 @@ io.on('connection', (socket) => {
           const room = roomManager.createRoom({
             hostSocketId: opp.socketId,
             hostName: opp.name,
+            memberId: opp.memberId,
             playStyle: 'online',
             initialSettings: { mode: queueMode, rosterSize: 5, startingBudget: 20, shotClockSeconds: 18 },
           });
@@ -896,6 +1050,7 @@ io.on('connection', (socket) => {
             code: room.code,
             socketId: socket.id,
             name: cleanName,
+            memberId,
           });
           oppSock.join(room.code);
           socket.join(room.code);
@@ -905,23 +1060,23 @@ io.on('connection', (socket) => {
 
           const oppState = withPublicMeta(roomManager.getPublicRoomState(room, opp.socketId));
           const myState = withPublicMeta(roomManager.getPublicRoomState(room, socket.id));
+          if (opp.requestId) oppSock.data.quickMatch = { requestId: opp.requestId, code: room.code };
+          if (requestId) socket.data.quickMatch = { requestId, code: room.code };
           oppSock.emit('queue:matched', {
             code: room.code,
             state: oppState,
             clientToken: room.managers[0]?.clientToken || null,
+            requestId: opp.requestId,
           });
-          socket.emit('queue:matched', {
+          const match = {
             code: room.code,
             state: myState,
             clientToken: joinRes.manager?.clientToken || null,
-          });
+            requestId,
+          };
+          socket.emit('queue:matched', match);
           broadcastPresence();
-          replyOk(cb, {
-            matched: true,
-            code: room.code,
-            state: myState,
-            clientToken: joinRes.manager?.clientToken || null,
-          });
+          replyOk(cb, { matched: true, ...match });
           return;
         } catch (err) {
           return replyErr(cb, err?.message || 'Could not start match.');
@@ -930,16 +1085,22 @@ io.on('connection', (socket) => {
     }
 
     const updated = quickQueue.get(queueMode) || [];
-    updated.push({ socketId: socket.id, name: cleanName, joinedAt: Date.now() });
+    updated.push({ socketId: socket.id, name: cleanName, memberId, requestId, joinedAt: Date.now() });
     quickQueue.set(queueMode, updated);
     broadcastPresence();
     replyOk(cb, { queued: true, mode: queueMode, waitingCount: updated.length });
   });
 
-  socket.on('queue:leave', (_payload, cb) => {
-    removeFromQuickQueue(socket.id);
+  socket.on('queue:leave', (payload, cb) => {
+    removeFromQuickQueue(socket.id, payload?.requestId);
+    withdrawQuickMatch(payload?.requestId);
     broadcastPresence();
     replyOk(cb, { left: true });
+  });
+
+  socket.on('queue:claim', (payload, cb) => {
+    if (socket.data.quickMatch?.requestId === payload?.requestId) delete socket.data.quickMatch;
+    replyOk(cb);
   });
 
   socket.on('auction:bonusClue', (_payload, cb) => {
@@ -1017,10 +1178,10 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
-  socket.on('deepcut:next', (_payload, cb) => {
+  socket.on('deepcut:next', (payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.advanceDeepCutRound(room, socket.id);
+    const res = roomManager.advanceDeepCutRound(room, socket.id, false, payload?.roundIdx);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb);
   });
@@ -1114,6 +1275,22 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
+  socket.on('showdown:skip', (payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const result = roomManager.voteShowdownSkip(room, socket.id, payload || {});
+    if (result.error) return replyErr(cb, result.error);
+    replyOk(cb);
+  });
+
+  socket.on('league:retry', (payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const result = roomManager.retryLeague(room, socket.id, payload?.matchId);
+    if (result.error) return replyErr(cb, result.error);
+    replyOk(cb);
+  });
+
   socket.on('showdown:vote', ({ managerId } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
@@ -1130,12 +1307,12 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
-  socket.on('room:instantRematch', (_payload, cb) => {
+  socket.on('room:instantRematch', (payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.instantRematch(room, socket.id);
+    const res = roomManager.instantRematch(room, socket.id, { accept: payload?.accept !== false, matchId: payload?.matchId });
     if (res.error) return replyErr(cb, res.error);
-    replyOk(cb);
+    replyOk(cb, { waiting: Boolean(res.waiting) });
   });
 
   socket.on('disconnect', () => {
@@ -1214,6 +1391,13 @@ process.on('SIGTERM', shutdown);
 async function startServer() {
   try {
     await leaderboardStore.init();
+    if (leaderboardStore.storageMode === 'degraded') {
+      const retry = setInterval(async () => {
+        await leaderboardStore.init();
+        if (leaderboardStore.storageMode !== 'degraded') clearInterval(retry);
+      }, 30_000);
+      retry.unref();
+    }
   } catch (err) {
     console.warn('LeaderboardStore init error:', err?.message || err);
   }

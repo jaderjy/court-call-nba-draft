@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { PublicPlayer } from '../types';
 
 export const ILLUSTRATED_CARICATURE_IDS = new Set<string>([
@@ -11,6 +11,24 @@ export const ILLUSTRATED_CARICATURE_IDS = new Set<string>([
   'kobe-bryant',
   'tim-duncan',
   'dirk-nowitzki',
+  'shaquille-oneal',
+  'kevin-durant',
+  'giannis-antetokounmpo',
+  'shai-gilgeous-alexander',
+  'anthony-edwards',
+  'luka-doncic',
+  'victor-wembanyama',
+  'scottie-pippen',
+  'bill-russell',
+  'muggsy-bogues',
+  'stephon-marbury',
+  'reggie-miller',
+  'allen-iverson',
+  'ray-allen',
+  'magic-johnson',
+  'larry-bird',
+  'hakeem-olajuwon',
+  'kareem-abdul-jabbar',
 ]);
 
 function slugifyPlayerName(name?: string): string {
@@ -27,7 +45,7 @@ function resolveCaricatureId(player: PublicPlayer): string | null {
   if (player.id && ILLUSTRATED_CARICATURE_IDS.has(player.id)) {
     return player.id;
   }
-  const slug = slugifyPlayerName(player.name);
+  const slug = slugifyPlayerName(player.name?.replace(/\s*\([^)]*\)\s*$/, ''));
   if (slug && ILLUSTRATED_CARICATURE_IDS.has(slug)) {
     return slug;
   }
@@ -218,62 +236,6 @@ function normalizeLookupName(name = '') {
     .trim();
 }
 
-function hashStr(str: string) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
-
-function getSpecForPlayer(player: PublicPlayer): CaricatureSpec {
-  const key = normalizeLookupName(player.name || '');
-  if (key && CURATED_SPECS[key]) return CURATED_SPECS[key];
-
-  // Deterministic editorial fallback for any of the 5,200+ historical/modern players
-  const h = hashStr(key || player.id || 'hooper');
-  const skins: SkinTone[] = ['fair', 'light', 'tan', 'medium', 'brown', 'deep'];
-  const bigPos = player.primaryPos === 'C' || player.primaryPos === 'PF';
-  const faces: FaceShape[] = bigPos
-    ? ['wide', 'long', 'square', 'oval']
-    : ['oval', 'round', 'long', 'square'];
-  const hairs: HairStyle[] = [
-    'short-fade',
-    'buzz',
-    'curly-top',
-    'bald',
-    'braids',
-    'dreads',
-    'parted-classic',
-    'high-top',
-    'afro',
-    'euro-flop',
-  ];
-  const beards: FacialHair[] = ['none', 'stubble', 'goatee', 'full-beard', 'mustache', 'chinstrap'];
-  const brows: BrowStyle[] = ['focused', 'intense', 'arched', 'chill'];
-  const mouths: MouthStyle[] = ['smirk', 'grin', 'stoic', 'intense'];
-  const skin = skins[h % skins.length];
-  const hairColor =
-    skin === 'fair' && (h >> 5) % 3 === 0
-      ? '#7C583B'
-      : skin === 'fair' && (h >> 6) % 4 === 0
-      ? '#B48850'
-      : '#1B1816';
-  const accessories: Accessory[] = (h >> 12) % 6 === 0 ? ['headband'] : [];
-
-  return {
-    skin,
-    face: faces[(h >> 3) % faces.length],
-    hair: hairs[(h >> 7) % hairs.length],
-    hairColor,
-    beard: beards[(h >> 10) % beards.length],
-    brow: brows[(h >> 14) % brows.length],
-    mouth: mouths[(h >> 16) % mouths.length],
-    accessories,
-  };
-}
-
 function getFaceDimensions(shape: FaceShape) {
   switch (shape) {
     case 'wide':
@@ -298,6 +260,7 @@ export function PlayerCaricature({
 }) {
   const artId = resolveCaricatureId(player);
   const [imgFailed, setImgFailed] = useState(false);
+  const safeId = useId();
 
   useEffect(() => {
     setImgFailed(false);
@@ -330,7 +293,19 @@ export function PlayerCaricature({
     );
   }
 
-  const spec = getSpecForPlayer(player);
+  const spec = CURATED_SPECS[normalizeLookupName(player.name)];
+  if (!spec) {
+    return (
+      <div className={`relative shrink-0 overflow-hidden bg-[#F4F2EC] ${sizeClass}`} title={player.name || 'Player'}>
+        <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+          <circle cx="50" cy="48" r="33" fill="#ECE6DB" stroke="#C3B7A4" />
+          <path d="M17 48h66M50 15v66M28 23c19 14 19 36 0 50m44-50c-19 14-19 36 0 50" fill="none" stroke="#C3B7A4" strokeWidth="1.1" />
+          <path d="m35 45 8-3c3 9 11 9 14 0l8 3c0 10 4 16 10 19l-4 26H29l-4-26c6-3 10-9 10-19Z" fill="#79574A" stroke="#382C26" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="m38 46 5-2m14 0 5 2M28 63l5 24m39-24-5 24" fill="none" stroke="#D8B5A2" strokeWidth="1.6" />
+        </svg>
+      </div>
+    );
+  }
   const skin = SKIN_PALETTES[spec.skin];
   const hairCol = spec.hairColor || '#1A1715';
   const teamBg = player.teamColor && /^#[0-9a-fA-F]{6}$/.test(player.teamColor) ? player.teamColor : '#334155';
@@ -344,8 +319,6 @@ export function PlayerCaricature({
   const earX = dims.rx - 1;
   const headTop = dims.cy - dims.ry;
   const jawY = dims.cy + dims.ry;
-
-  const safeId = `pc_${hashStr(player.id || player.name || 'x').toString(36)}_${size}`;
 
   return (
     <div

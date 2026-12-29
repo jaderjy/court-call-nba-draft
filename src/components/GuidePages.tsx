@@ -1,3 +1,4 @@
+import { copyText } from '../utils/copyText';
 import { useState } from 'react';
 import { ArrowLeft, Check, Copy, ExternalLink, Mail } from 'lucide-react';
 import { getRuntimeConfig } from './AdSlot';
@@ -35,6 +36,12 @@ export function HowToPlayPage({
           </p>
         </header>
 
+        <section className="game-guide-example">
+          <h2 className="font-display text-3xl font-bold">One bid, two roster spots</h2>
+          <p>You have $6 and two spots to fill. With the $1 reserve rule, you can bid up to $5 and still have $1 for your last pick. If you win at $5, you pay $5. If you pass, you sit out that player and keep your cash.</p>
+          <p>Send your friend the room link, or give them the code to enter on the home page.</p>
+        </section>
+
         <section className="space-y-3">
           <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
             Multiplayer Draft Modes
@@ -46,7 +53,7 @@ export function HowToPlayPage({
             {[
               {
                 name: 'Open Auction',
-                desc: 'Players go on the block face-up. Turn-based bidding with a shared budget and optional pay-to-force dumps.',
+                desc: 'Take turns bidding on a player everyone can see. The winner pays their own bid.',
               },
               {
                 name: 'Blind Clue Auction',
@@ -74,7 +81,7 @@ export function HowToPlayPage({
               },
               {
                 name: 'Random Team Snake',
-                desc: 'Snake draft order where each pick spins a franchise wheel. Includes one wildcard re-spin.',
+                desc: 'Snake draft order where each pick spins a franchise draw. Includes one wildcard re-spin.',
               },
               {
                 name: 'Shotclock Duel',
@@ -216,7 +223,7 @@ export function AboutPage({ onBack, onOpenContact, onOpenPrivacy }: AboutPagePro
               Independence &amp; Artwork
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-              By default, HoopDuel displays original SVG player caricatures and jersey graphics generated in code rather than league imagery or logos. Player names and statistics are public factual records referenced for gameplay. HoopDuel is an independent fan project and is not affiliated with the NBA, NBPA, or any team.
+              HoopDuel defaults to editorial player illustrations, with a blank-jersey graphic when artwork is unavailable. Player names and statistics are public records used in the game. HoopDuel is an independent fan project.
             </p>
           </div>
         </div>
@@ -246,9 +253,9 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
   const [copied, setCopied] = useState(false);
   const contactEmail = getRuntimeConfig().contactEmail;
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!contactEmail) return;
-    navigator.clipboard?.writeText(contactEmail).catch(() => {});
+    if (!await copyText(contactEmail)) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -273,13 +280,13 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
           </p>
         </header>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={contactEmail ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4'}>
           <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
             <h2 className="text-sm font-semibold text-[#141413]">
               Bugs &amp; Stat Fixes
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-              Open an issue on GitHub with the mode, player name, and what went wrong.
+              Open a public issue with the game mode and what went wrong. Keep personal information and room codes out of the report.
             </p>
             <a
               href={GITHUB_ISSUES_URL}
@@ -322,7 +329,7 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
               </>
             ) : (
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                Direct email isn&apos;t set on this deployment yet. Use GitHub Issues above for now.
+                A private contact address is currently unavailable.
               </p>
             )}
           </div>

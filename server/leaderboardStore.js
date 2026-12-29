@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { getTodayDateKey } from '../shared/dailyCalendar.js';
 
 const { Pool } = pg;
 
@@ -15,25 +16,7 @@ export const VALID_LEADERBOARD_MODES = new Set(['deep-cut', 'dynasty']);
 export function sanitizeDateKey(dateKey) {
   const s = String(dateKey || '').trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const now = new Date();
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(now);
-    const y = parts.find((p) => p.type === 'year')?.value;
-    const m = parts.find((p) => p.type === 'month')?.value;
-    const d = parts.find((p) => p.type === 'day')?.value;
-    if (y && m && d) return `${y}-${m}-${d}`;
-  } catch {
-    // fallback below
-  }
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(now.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return getTodayDateKey();
 }
 
 export function sanitizeName(name) {
@@ -74,23 +57,21 @@ function sanitizeMeta(mode, rawMeta) {
     if (typeof rawMeta.gamesRecord === 'string') {
       out.gamesRecord = rawMeta.gamesRecord.trim().slice(0, 16);
     }
-    if (Number.isFinite(Number(rawMeta.finalOvr))) {
-      out.finalOvr = Number(Math.max(0, Math.min(120, Number(rawMeta.finalOvr))).toFixed(1));
-    }
     return out;
   }
   return {};
 }
 
 export class LeaderboardStore {
-  constructor({ databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '' } = {}) {
+  constructor({ databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || '', dataFile = process.env.HOOPDUEL_LOCAL_DATA_FILE || DATA_FILE } = {}) {
     // Map structure for file/memory fallback:
     // { [mode]: { [dateKey]: { [scopeKey]: Array<Entry> } } }
     this.databaseUrl = String(databaseUrl || '').trim();
-    this.storageMode = 'file';
+    this.dataFile = dataFile;
+    this.storageMode = this.databaseUrl ? 'degraded' : 'file';
     this.pool = null;
     this.data = {};
-    this._load();
+    if (!this.databaseUrl) this._load();
   }
 
   async init() {
@@ -105,6 +86,7 @@ export class LeaderboardStore {
       pool = new Pool({
         connectionString: this.databaseUrl,
         max: 5,
+        connectionTimeoutMillis: 5000,
         ssl: isLocal ? false : { rejectUnauthorized: false },
       });
 
@@ -150,13 +132,35 @@ export class LeaderboardStore {
         );
       `);
 
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS recorded_league_matches (
+          league_code TEXT NOT NULL,
+          match_id TEXT NOT NULL,
+          PRIMARY KEY (league_code, match_id)
+        );
+        CREATE TABLE IF NOT EXISTS ranked_daily_runs (
+          mode TEXT NOT NULL,
+          date_key TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          tiebreaker DOUBLE PRECISION NOT NULL,
+          meta JSONB NOT NULL,
+          PRIMARY KEY (mode, date_key, client_id)
+        );
+        CREATE TABLE IF NOT EXISTS ranked_shotclock_attempts (
+          date_key TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          state JSONB NOT NULL,
+          PRIMARY KEY (date_key, client_id)
+        );
+      `);
       this.pool = pool;
       this.storageMode = 'postgres';
       console.log('LeaderboardStore connected to Postgres.');
       return this.storageMode;
     } catch (err) {
       console.warn(
-        `LeaderboardStore Postgres init failed (${err?.message || err}); falling back to file/memory storage.`
+        'LeaderboardStore database is unavailable. Durable saves are disabled until it reconnects.'
       );
       if (pool) {
         try {
@@ -164,9 +168,13 @@ export class LeaderboardStore {
         } catch {}
       }
       this.pool = null;
-      this.storageMode = 'file';
+      this.storageMode = 'degraded';
       return this.storageMode;
     }
+  }
+
+  requireStorage() {
+    if (this.databaseUrl && !this.pool) throw new Error('Leaderboard database unavailable.');
   }
 
   async close() {
@@ -180,8 +188,8 @@ export class LeaderboardStore {
 
   _load() {
     try {
-      if (fs.existsSync(DATA_FILE)) {
-        const raw = fs.readFileSync(DATA_FILE, 'utf8');
+      if (fs.existsSync(this.dataFile)) {
+        const raw = fs.readFileSync(this.dataFile, 'utf8');
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           this.data = parsed;
@@ -193,12 +201,10 @@ export class LeaderboardStore {
   }
 
   _save() {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2), 'utf8');
-    } catch {
-      // Read-only or ephemeral filesystem: gracefully remain in memory
-    }
+    fs.mkdirSync(path.dirname(this.dataFile), { recursive: true });
+    const temporary = `${this.dataFile}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(this.data, null, 2), 'utf8');
+    fs.renameSync(temporary, this.dataFile);
   }
 
   _getBucket(mode, dateKey, scopeKey) {
@@ -217,7 +223,8 @@ export class LeaderboardStore {
       (a, b) =>
         b.score - a.score ||
         (b.tiebreaker || 0) - (a.tiebreaker || 0) ||
-        (a.updatedAt || 0) - (b.updatedAt || 0)
+        (a.updatedAt || 0) - (b.updatedAt || 0) ||
+        String(a.clientId).localeCompare(String(b.clientId), 'en')
     );
   }
 
@@ -244,14 +251,17 @@ export class LeaderboardStore {
     return improved;
   }
 
-  _buildBoardPayload(mode, dateKey, scopeKey, clientId, rawEntries) {
+  _buildBoardPayload(mode, dateKey, scopeKey, clientId, rawEntries, boundedBoard = null) {
     const cleanClientId = clientId ? sanitizeClientId(clientId) : '';
-    const sorted = this._sortEntries(rawEntries);
-    const totalEntries = sorted.length;
+    const sorted = boundedBoard ? rawEntries : this._sortEntries(rawEntries);
+    const totalEntries = boundedBoard?.total ?? sorted.length;
 
     let myRank = null;
     let myEntry = null;
-    if (cleanClientId) {
+    if (boundedBoard) {
+      myRank = boundedBoard.rank;
+      myEntry = boundedBoard.own;
+    } else if (cleanClientId) {
       const myIdx = sorted.findIndex((e) => e.clientId === cleanClientId && !e.seeded);
       if (myIdx !== -1) {
         myRank = myIdx + 1;
@@ -264,12 +274,17 @@ export class LeaderboardStore {
         ? Math.max(1, Math.min(100, Math.ceil((myRank / totalEntries) * 100)))
         : null;
 
+    const publicMeta = meta => mode === 'dynasty' ? sanitizeMeta(mode, meta) : meta || {};
+    if (myEntry) {
+      const { clientId: _clientId, ...entry } = myEntry;
+      myEntry = { ...entry, rank: myRank, isYou: true, tiebreaker: mode === 'dynasty' ? 0 : entry.tiebreaker, meta: publicMeta(entry.meta) };
+    }
     const top = sorted.slice(0, 20).map((e, i) => ({
       rank: i + 1,
       name: e.name,
       score: e.score,
-      tiebreaker: e.tiebreaker || 0,
-      meta: e.meta || {},
+      tiebreaker: mode === 'dynasty' ? 0 : e.tiebreaker || 0,
+      meta: publicMeta(e.meta),
       seeded: Boolean(e.seeded),
       isYou: Boolean(cleanClientId && !e.seeded && e.clientId === cleanClientId),
       updatedAt: e.updatedAt,
@@ -288,8 +303,8 @@ export class LeaderboardStore {
     };
   }
 
-  async _pgUpsertScope(mode, dateKey, scopeKey, candidate) {
-    const prevRes = await this.pool.query(
+  async _pgUpsertScope(mode, dateKey, scopeKey, candidate, connection = this.pool) {
+    const prevRes = await connection.query(
       `SELECT score, tiebreaker FROM daily_leaderboard_entries
        WHERE mode = $1 AND date_key = $2 AND scope_key = $3 AND client_id = $4`,
       [mode, dateKey, scopeKey, candidate.clientId]
@@ -301,7 +316,7 @@ export class LeaderboardStore {
       candidate.score > Number(prev.score) ||
       (candidate.score === Number(prev.score) && candidate.tiebreaker > Number(prev.tiebreaker || 0));
 
-    await this.pool.query(
+    await connection.query(
       `INSERT INTO daily_leaderboard_entries
          (mode, date_key, scope_key, client_id, name, score, tiebreaker, meta, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
@@ -347,28 +362,41 @@ export class LeaderboardStore {
     return improved;
   }
 
-  async _pgGetEntries(mode, dateKey, scopeKey) {
+  async _pgGetBoard(mode, dateKey, scopeKey, clientId) {
+    const cleanId = clientId ? sanitizeClientId(clientId) : '';
     const res = await this.pool.query(
-      `SELECT client_id, name, score, tiebreaker, meta, updated_at
-       FROM daily_leaderboard_entries
-       WHERE mode = $1 AND date_key = $2 AND scope_key = $3`,
-      [mode, dateKey, scopeKey]
+      `WITH own AS (
+         SELECT * FROM daily_leaderboard_entries
+         WHERE mode = $1 AND date_key = $2 AND scope_key = $3 AND client_id = $4
+       ),
+       leaders AS (
+         SELECT * FROM daily_leaderboard_entries
+         WHERE mode = $1 AND date_key = $2 AND scope_key = $3
+         ORDER BY score DESC, tiebreaker DESC, updated_at ASC, client_id COLLATE "C"
+         LIMIT 20
+       )
+       SELECT
+         (SELECT count(*) FROM daily_leaderboard_entries WHERE mode = $1 AND date_key = $2 AND scope_key = $3) AS total,
+         (SELECT 1 + count(*) FROM daily_leaderboard_entries e, own o
+          WHERE e.mode = $1 AND e.date_key = $2 AND e.scope_key = $3
+          AND (-e.score, -e.tiebreaker, e.updated_at, e.client_id COLLATE "C") <
+              (-o.score, -o.tiebreaker, o.updated_at, o.client_id COLLATE "C")) AS rank,
+         (SELECT to_jsonb(own) FROM own) AS own,
+         (SELECT jsonb_agg(leaders ORDER BY score DESC, tiebreaker DESC, updated_at ASC, client_id COLLATE "C") FROM leaders) AS leaders`,
+      [mode, dateKey, scopeKey, cleanId]
     );
-
-    const realRows = res.rows.map((r) => ({
-      clientId: r.client_id,
-      name: r.name,
-      score: Number(r.score),
-      tiebreaker: Number(r.tiebreaker || 0),
-      meta: r.meta && typeof r.meta === 'object' ? r.meta : {},
-      seeded: false,
-      updatedAt: Number(r.updated_at || 0),
-    }));
-
-    return realRows;
+    const row = res.rows[0];
+    const entry = value => ({
+      clientId: value.client_id, name: value.name, score: Number(value.score),
+      tiebreaker: Number(value.tiebreaker), meta: value.meta, updatedAt: Number(value.updated_at),
+    });
+    return this._buildBoardPayload(mode, dateKey, scopeKey, cleanId, (row.leaders || []).map(entry), {
+      total: Number(row.total), own: row.own ? entry(row.own) : null, rank: row.own ? Number(row.rank) : null,
+    });
   }
 
-  async submit({ mode, dateKey, name, groupCode = '', score, tiebreaker = 0, meta = {}, clientId }) {
+  async submit({ mode, dateKey, name, groupCode = '', score, tiebreaker = 0, meta = {}, clientId, scoped = false }) {
+    this.requireStorage();
     const cleanDate = sanitizeDateKey(dateKey);
     const cleanName = sanitizeName(name);
     const cleanGroup = sanitizeGroupCode(groupCode);
@@ -391,21 +419,50 @@ export class LeaderboardStore {
     let improvedGroup = false;
     let board = null;
 
+    const sameRun = existing => existing.score === entry.score && existing.tiebreaker === entry.tiebreaker &&
+      Object.keys(cleanMeta).every(key => existing.meta?.[key] === cleanMeta[key]);
     if (this.pool) {
-      improvedGlobal = await this._pgUpsertScope(mode, cleanDate, '', entry);
-      if (cleanGroup) {
-        improvedGroup = await this._pgUpsertScope(mode, cleanDate, cleanGroup, entry);
+      const connection = await this.pool.connect();
+      try {
+        await connection.query('BEGIN');
+        if (scoped) {
+          await connection.query(
+            `INSERT INTO ranked_daily_runs (mode, date_key, client_id, score, tiebreaker, meta)
+             VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT DO NOTHING`,
+            [mode, cleanDate, cleanClientId, entry.score, entry.tiebreaker, JSON.stringify(cleanMeta)]
+          );
+          const confirmed = await connection.query(
+            'SELECT score, tiebreaker, meta FROM ranked_daily_runs WHERE mode = $1 AND date_key = $2 AND client_id = $3',
+            [mode, cleanDate, cleanClientId]
+          );
+          if (!sameRun(confirmed.rows[0])) {
+            await connection.query('ROLLBACK');
+            return { conflict: true };
+          }
+        }
+        if (!cleanGroup || !scoped) improvedGlobal = await this._pgUpsertScope(mode, cleanDate, '', entry, connection);
+        if (cleanGroup) improvedGroup = await this._pgUpsertScope(mode, cleanDate, cleanGroup, entry, connection);
+        await connection.query('COMMIT');
+      } catch (error) {
+        await connection.query('ROLLBACK');
+        throw error;
+      } finally {
+        connection.release();
       }
-      const entries = await this._pgGetEntries(mode, cleanDate, cleanGroup);
-      board = this._buildBoardPayload(mode, cleanDate, cleanGroup, cleanClientId, entries);
+      board = await this._pgGetBoard(mode, cleanDate, cleanGroup, cleanClientId);
     } else {
-      improvedGlobal = this._upsertIntoScope(mode, cleanDate, '', entry);
-      if (cleanGroup) {
-        improvedGroup = this._upsertIntoScope(mode, cleanDate, cleanGroup, entry);
+      const snapshot = structuredClone(this.data);
+      const key = [mode, cleanDate, cleanClientId].join(':');
+      if (scoped) {
+        this.data._rankedRuns ??= {};
+        const existing = this.data._rankedRuns[key];
+        if (existing && !sameRun(existing)) return { conflict: true };
+        this.data._rankedRuns[key] ??= { score: entry.score, tiebreaker: entry.tiebreaker, meta: cleanMeta };
       }
-      this._save();
-      const bucket = this._getBucket(mode, cleanDate, cleanGroup);
-      board = this._buildBoardPayload(mode, cleanDate, cleanGroup, cleanClientId, bucket);
+      if (!cleanGroup || !scoped) improvedGlobal = this._upsertIntoScope(mode, cleanDate, '', entry);
+      if (cleanGroup) improvedGroup = this._upsertIntoScope(mode, cleanDate, cleanGroup, entry);
+      try { this._save(); } catch (error) { this.data = snapshot; throw error; }
+      board = this._buildBoardPayload(mode, cleanDate, cleanGroup, cleanClientId, this._getBucket(mode, cleanDate, cleanGroup));
     }
 
     return {
@@ -423,17 +480,16 @@ export class LeaderboardStore {
   }
 
   async getBoard({ mode, dateKey, groupCode = '', clientId = '' }) {
+    this.requireStorage();
     const cleanDate = sanitizeDateKey(dateKey);
     const cleanGroup = sanitizeGroupCode(groupCode);
-    if (this.pool) {
-      const entries = await this._pgGetEntries(mode, cleanDate, cleanGroup);
-      return this._buildBoardPayload(mode, cleanDate, cleanGroup, clientId, entries);
-    }
+    if (this.pool) return this._pgGetBoard(mode, cleanDate, cleanGroup, clientId);
     const bucket = this._getBucket(mode, cleanDate, cleanGroup);
     return this._buildBoardPayload(mode, cleanDate, cleanGroup, clientId, bucket);
   }
 
   async getLeagueStandings(leagueCode) {
+    this.requireStorage();
     const code = sanitizeGroupCode(leagueCode);
     if (!code) return [];
     if (this.pool) {
@@ -460,53 +516,124 @@ export class LeaderboardStore {
       .slice(0, 25);
   }
 
-  async recordLeagueMatch(leagueCode, entries = []) {
+  async updateShotclockAttempt(dateKey, clientId, initial, update) {
+    this.requireStorage();
+    if (this.pool) {
+      const connection = await this.pool.connect();
+      try {
+        await connection.query('BEGIN');
+        if (initial) await connection.query(
+          'INSERT INTO ranked_shotclock_attempts (date_key, client_id, state) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+          [dateKey, clientId, JSON.stringify(initial)]
+        );
+        const { rows } = await connection.query(
+          'SELECT state FROM ranked_shotclock_attempts WHERE date_key=$1 AND client_id=$2 FOR UPDATE', [dateKey, clientId]
+        );
+        const state = rows[0]?.state;
+        const revision = state?.revision;
+        const result = update(state);
+        if (state && revision !== state.revision) await connection.query(
+          'UPDATE ranked_shotclock_attempts SET state=$3 WHERE date_key=$1 AND client_id=$2',
+          [dateKey, clientId, JSON.stringify(state)]
+        );
+        await connection.query('COMMIT');
+        return result;
+      } catch (error) {
+        await connection.query('ROLLBACK');
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }
+
+    const key = `${dateKey}:${clientId}`;
+    this.data._shotclockAttempts ??= {};
+    const prior = this.data._shotclockAttempts[key];
+    const state = prior ? structuredClone(prior) : initial;
+    const result = update(state);
+    if (state && prior?.revision !== state.revision) {
+      this.data._shotclockAttempts[key] = state;
+      try {
+        this._save();
+      } catch (error) {
+        if (prior) this.data._shotclockAttempts[key] = prior;
+        else delete this.data._shotclockAttempts[key];
+        throw error;
+      }
+    }
+    return result;
+  }
+
+  async recordLeagueMatch(leagueCode, entries = [], matchId = null) {
+    this.requireStorage();
     const code = sanitizeGroupCode(leagueCode);
     if (!code || !Array.isArray(entries) || entries.length === 0) return [];
     const now = Date.now();
+    const playerKey = entry => entry.playerKey ? `member:${sanitizeClientId(entry.playerKey)}` : sanitizeName(entry.name).toLowerCase().replace(/\s+/g, '');
+    const uniqueEntries = new Map();
+    for (const entry of entries) {
+      const key = playerKey(entry);
+      const prior = uniqueEntries.get(key);
+      const ovr = Number.isFinite(Number(entry.ovr)) ? Number(Math.max(0, Math.min(100, Number(entry.ovr))).toFixed(1)) : 0;
+      uniqueEntries.set(key, { name: sanitizeName(entry.name), won: Boolean(entry.won || prior?.won), ovr: Math.max(ovr, prior?.ovr ?? 0) });
+    }
     if (this.pool) {
-      for (const e of entries) {
-        const name = sanitizeName(e.name);
-        const key = name.toLowerCase().replace(/\s+/g, '');
-        const titleInc = e.won ? 1 : 0;
-        const bestOvr = Number.isFinite(Number(e.ovr)) ? Number(Math.max(0, Math.min(100, Number(e.ovr))).toFixed(1)) : 0;
-        await this.pool.query(
-          `INSERT INTO league_standings (league_code, player_key, display_name, titles, drafts_played, best_ovr, updated_at)
-           VALUES ($1, $2, $3, $4, 1, $5, $6)
-           ON CONFLICT (league_code, player_key) DO UPDATE SET
-             display_name = EXCLUDED.display_name,
-             titles = league_standings.titles + EXCLUDED.titles,
-             drafts_played = league_standings.drafts_played + 1,
-             best_ovr = GREATEST(league_standings.best_ovr, EXCLUDED.best_ovr),
-             updated_at = EXCLUDED.updated_at`,
-          [code, key, name, titleInc, bestOvr, now]
-        );
+      const connection = await this.pool.connect();
+      try {
+        await connection.query('BEGIN');
+        const receipt = matchId ? await connection.query(
+          'INSERT INTO recorded_league_matches (league_code, match_id) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING match_id',
+          [code, matchId]
+        ) : null;
+        if (!receipt || receipt.rowCount > 0) {
+          for (const [key, entry] of uniqueEntries) {
+            await connection.query(
+              `INSERT INTO league_standings (league_code, player_key, display_name, titles, drafts_played, best_ovr, updated_at)
+               VALUES ($1, $2, $3, $4, 1, $5, $6)
+               ON CONFLICT (league_code, player_key) DO UPDATE SET
+                 display_name = EXCLUDED.display_name,
+                 titles = league_standings.titles + EXCLUDED.titles,
+                 drafts_played = league_standings.drafts_played + 1,
+                 best_ovr = GREATEST(league_standings.best_ovr, EXCLUDED.best_ovr),
+                 updated_at = EXCLUDED.updated_at`,
+              [code, key, entry.name, entry.won ? 1 : 0, entry.ovr, now]
+            );
+          }
+        }
+        await connection.query('COMMIT');
+      } catch (error) {
+        await connection.query('ROLLBACK');
+        throw error;
+      } finally {
+        connection.release();
       }
       return this.getLeagueStandings(code);
     }
 
+    const snapshot = structuredClone(this.data);
+    const receipt = matchId ? `${code}:${matchId}` : null;
+    this.data._leagueMatches ??= {};
+    if (receipt && this.data._leagueMatches[receipt]) return this.getLeagueStandings(code);
+    if (receipt) this.data._leagueMatches[receipt] = true;
     if (!this.data._leagues) this.data._leagues = {};
     if (!this.data._leagues[code]) this.data._leagues[code] = {};
-    for (const e of entries) {
-      const name = sanitizeName(e.name);
-      const key = name.toLowerCase().replace(/\s+/g, '');
+    for (const [key, e] of uniqueEntries) {
       const prev = this.data._leagues[code][key] || {
         playerKey: key,
-        name,
+        name: e.name,
         titles: 0,
         draftsPlayed: 0,
         bestOvr: 0,
         updatedAt: now,
       };
-      prev.name = name;
+      prev.name = e.name;
       prev.titles += e.won ? 1 : 0;
       prev.draftsPlayed += 1;
-      const ovr = Number.isFinite(Number(e.ovr)) ? Number(Math.max(0, Math.min(100, Number(e.ovr))).toFixed(1)) : 0;
-      if (ovr > prev.bestOvr) prev.bestOvr = ovr;
+      prev.bestOvr = Math.max(e.ovr, prev.bestOvr);
       prev.updatedAt = now;
       this.data._leagues[code][key] = prev;
     }
-    this._save();
+    try { this._save(); } catch (error) { this.data = snapshot; throw error; }
     return this.getLeagueStandings(code);
   }
 
@@ -664,25 +791,28 @@ export class LeaderboardStore {
     return { voteCounts: counts, totalVotes: Object.keys(votesObj || {}).length };
   }
 
-  async saveMatchRecap(rawPayload) {
+  async saveMatchRecap(rawPayload, matchId = null) {
+    this.requireStorage();
     const payload = this._sanitizeRecapPayload(rawPayload);
     if (!payload) return null;
-    const id = this._makeMatchId();
+    const id = matchId || this._makeMatchId();
+    if (matchId && !this.pool && this.data.__matchRecaps?.[id]) return this.getMatchRecap(id);
     const createdAt = Date.now();
     const votes = {};
 
     if (this.pool) {
       await this.pool.query(
         `INSERT INTO match_recaps (id, payload, votes, created_at)
-         VALUES ($1, $2::jsonb, $3::jsonb, $4)`,
+         VALUES ($1, $2::jsonb, $3::jsonb, $4) ON CONFLICT (id) DO NOTHING`,
         [id, JSON.stringify(payload), JSON.stringify(votes), createdAt]
       );
-      return { id, payload, createdAt, ...this._tallyVotes(votes) };
+      return this.getMatchRecap(id);
     }
 
     if (!this.data.__matchRecaps || typeof this.data.__matchRecaps !== 'object') {
       this.data.__matchRecaps = {};
     }
+    const snapshot = structuredClone(this.data);
     this.data.__matchRecaps[id] = { id, payload, votes, createdAt };
     const keys = Object.keys(this.data.__matchRecaps);
     if (keys.length > 200) {
@@ -691,11 +821,12 @@ export class LeaderboardStore {
         .slice(0, keys.length - 200)
         .forEach((oldKey) => delete this.data.__matchRecaps[oldKey]);
     }
-    this._save();
+    try { this._save(); } catch (error) { this.data = snapshot; throw error; }
     return { id, payload, createdAt, ...this._tallyVotes(votes) };
   }
 
   async getMatchRecap(rawId) {
+    this.requireStorage();
     const id = String(rawId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
     if (!id) return null;
 
@@ -726,6 +857,7 @@ export class LeaderboardStore {
   }
 
   async voteMatchRecap(rawId, rawClientId, rawManagerId) {
+    this.requireStorage();
     const id = String(rawId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
     const clientId = sanitizeClientId(rawClientId);
     const managerId = String(rawManagerId || '').slice(0, 40);
@@ -733,16 +865,15 @@ export class LeaderboardStore {
 
     if (this.pool) {
       const res = await this.pool.query(
-        `SELECT payload, votes FROM match_recaps WHERE id = $1`,
-        [id]
+        `UPDATE match_recaps
+         SET votes = votes || jsonb_build_object($2::text, $3::text)
+         WHERE id = $1 AND EXISTS (
+           SELECT 1 FROM jsonb_array_elements(payload->'teams') team WHERE team->>'id' = $3
+         ) RETURNING votes`,
+        [id, clientId, managerId]
       );
-      const row = res.rows[0];
-      if (!row) return { error: 'Match recap not found.' };
-      const validTeam = Array.isArray(row.payload?.teams) && row.payload.teams.some((t) => t.id === managerId);
-      if (!validTeam) return { error: 'Invalid team.' };
-      const votes = { ...(row.votes && typeof row.votes === 'object' ? row.votes : {}), [clientId]: managerId };
-      await this.pool.query(`UPDATE match_recaps SET votes = $2::jsonb WHERE id = $1`, [id, JSON.stringify(votes)]);
-      return { ...this._tallyVotes(votes), myVote: managerId };
+      if (!res.rows[0]) return { error: 'Match recap or team not found.' };
+      return { ...this._tallyVotes(res.rows[0].votes), myVote: managerId };
     }
 
     const row = this.data.__matchRecaps?.[id];
@@ -750,8 +881,13 @@ export class LeaderboardStore {
     const validTeam = Array.isArray(row.payload?.teams) && row.payload.teams.some((t) => t.id === managerId);
     if (!validTeam) return { error: 'Invalid team.' };
     if (!row.votes || typeof row.votes !== 'object') row.votes = {};
+    const previousVote = row.votes[clientId];
     row.votes[clientId] = managerId;
-    this._save();
+    try { this._save(); } catch (error) {
+      if (previousVote) row.votes[clientId] = previousVote;
+      else delete row.votes[clientId];
+      throw error;
+    }
     return { ...this._tallyVotes(row.votes), myVote: managerId };
   }
 }

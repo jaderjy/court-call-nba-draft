@@ -1,3 +1,4 @@
+import { local } from './browserStorage';
 import { useState, useEffect } from 'react';
 
 export type AvatarMode = 'caricatures' | 'jerseys' | 'headshots';
@@ -8,7 +9,7 @@ const PREFS_EVENT = 'hoopduel:prefs';
 
 export function getAvatarMode(): AvatarMode {
   if (typeof window === 'undefined') return 'caricatures';
-  const raw = localStorage.getItem(AVATAR_KEY);
+  const raw = local.getItem(AVATAR_KEY);
   if (raw === 'jerseys') return 'jerseys';
   if (raw === 'headshots') return 'headshots';
   return 'caricatures';
@@ -16,18 +17,18 @@ export function getAvatarMode(): AvatarMode {
 
 export function setAvatarMode(mode: AvatarMode) {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(AVATAR_KEY, mode);
+  local.setItem(AVATAR_KEY, mode);
   window.dispatchEvent(new Event(PREFS_EVENT));
 }
 
 export function getStreamerMode(): boolean {
   if (typeof window === 'undefined') return false;
-  return localStorage.getItem(STREAMER_KEY) === '1';
+  return local.getItem(STREAMER_KEY) === '1';
 }
 
 export function setStreamerMode(enabled: boolean) {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(STREAMER_KEY, enabled ? '1' : '0');
+  local.setItem(STREAMER_KEY, enabled ? '1' : '0');
   window.dispatchEvent(new Event(PREFS_EVENT));
 }
 

@@ -191,72 +191,35 @@ export function downloadDeepCutCard(opts: {
   totalPoints: number;
   hits: number;
   totalRounds: number;
-  comboOddsText: string;
-  results: { prompt: { title: string }; valid: boolean; points: number; player?: { name: string } | null; multiplier?: number }[];
+  results: { valid: boolean; points: number }[];
 }) {
-  const rowH = 54;
-  const H = 260 + opts.results.length * rowH + 64;
   const canvas = document.createElement('canvas');
   canvas.width = 960;
-  canvas.height = H;
+  canvas.height = 480;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-
   ctx.fillStyle = '#F7F6F2';
-  ctx.fillRect(0, 0, 960, H);
-  ctx.strokeStyle = '#141413';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(18, 18, 924, H - 36);
-
+  ctx.fillRect(0, 0, 960, 480);
   ctx.fillStyle = '#141413';
-  ctx.fillRect(18, 18, 924, 54);
-  ctx.fillStyle = '#FEF3C7';
-  ctx.font = 'bold 20px "IBM Plex Mono", monospace';
-  ctx.textAlign = 'left';
-  ctx.fillText(
-    opts.mode === 'daily' ? `HOOPDUEL // SHOTCLOCK #${opts.challengeNum}` : 'HOOPDUEL // SHOTCLOCK (ENDLESS)',
-    44,
-    52
-  );
-
-  ctx.fillStyle = '#141413';
-  ctx.font = 'bold 54px "Barlow Condensed", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`${opts.totalPoints} / 700 PTS`, 480, 140);
-
-  ctx.fillStyle = '#D9480F';
-  ctx.font = 'bold 20px "IBM Plex Mono", monospace';
-  ctx.fillText(`${opts.hits}/${opts.totalRounds} HIT  •  ODDS: ${opts.comboOddsText}`, 480, 182);
-
-  opts.results.forEach((r, idx) => {
-    const y = 216 + idx * rowH;
-    ctx.fillStyle = r.valid ? '#DCFCE7' : '#FEE2E2';
-    ctx.fillRect(52, y, 856, rowH - 10);
-    ctx.strokeStyle = '#141413';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(52, y, 856, rowH - 10);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#141413';
-    ctx.font = 'bold 15px "IBM Plex Mono", monospace';
-    ctx.fillText(`${idx + 1}. ${r.prompt.title.toUpperCase()}`, 70, y + 27, 420);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = r.valid ? '#15803D' : '#B91C1C';
-    ctx.font = 'bold 16px "Inter", sans-serif';
-    ctx.fillText(
-      r.valid && r.player ? `${r.player.name} (${r.multiplier}x)  +${r.points}` : 'MISSED  0',
-      888,
-      y + 27,
-      360
-    );
+  ctx.font = 'bold 28px "IBM Plex Mono", monospace';
+  ctx.fillText(opts.mode === 'daily' ? `HOOPDUEL   SHOTCLOCK #${opts.challengeNum}` : 'HOOPDUEL   ENDLESS SHOTCLOCK', 54, 72);
+  ctx.font = 'bold 100px "Barlow Condensed", sans-serif';
+  ctx.fillText(`${opts.totalPoints} pts`, 50, 188);
+  ctx.font = 'bold 28px "Inter", sans-serif';
+  ctx.fillText(`${opts.hits} of ${opts.totalRounds} correct`, 54, 246);
+  opts.results.forEach((result, index) => {
+    const x = 54 + index * 120;
+    ctx.fillStyle = result.valid ? '#b83b0b' : '#e8e3d8';
+    ctx.fillRect(x, 278, 105, 65);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = result.valid ? '#fff' : '#141413';
+    ctx.font = 'bold 29px "IBM Plex Mono", monospace';
+    ctx.fillText(result.valid ? `+${result.points}` : '·', x + 52, 320);
   });
-
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#141413';
-  ctx.font = 'bold 14px "IBM Plex Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('PLAY AT HOOPDUEL', 480, H - 36);
-
+  ctx.font = '22px "IBM Plex Mono", monospace';
+  ctx.fillText(`${window.location.host}/shotclock`, 54, 421, 852);
   const link = document.createElement('a');
   link.download = `hoopduel-shotclock-${opts.mode === 'daily' ? opts.challengeNum : 'endless'}.png`;
   link.href = canvas.toDataURL('image/png');
@@ -269,8 +232,7 @@ export function downloadDynastyCard(opts: {
   rings: number;
   totalWins: number;
   totalLosses: number;
-  finalOvr: number;
-  squadByPos: Record<string, { name?: string; ovr?: number; capCost?: number } | null>;
+  squadByPos: Record<string, { name?: string; capCost?: number } | null>;
 }) {
   const posList = ['PG', 'SG', 'SF', 'PF', 'C'];
   const H = 640;
@@ -302,11 +264,11 @@ export function downloadDynastyCard(opts: {
   ctx.fillStyle = '#141413';
   ctx.font = 'bold 56px "Barlow Condensed", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`${opts.rings} ${opts.rings === 1 ? 'RING' : 'RINGS'}`, 480, 148);
+  ctx.fillText(`${opts.rings} ${opts.rings === 1 ? 'SERIES WIN' : 'SERIES WINS'}`, 480, 148);
 
   ctx.fillStyle = '#15803D';
   ctx.font = 'bold 20px "IBM Plex Mono", monospace';
-  ctx.fillText(`RECORD ${opts.totalWins}-${opts.totalLosses}  •  FINAL ${opts.finalOvr} OVR`, 480, 190);
+  ctx.fillText(`RECORD ${opts.totalWins}-${opts.totalLosses}`, 480, 190);
 
   posList.forEach((pos, idx) => {
     const y = 230 + idx * 64;
@@ -329,20 +291,18 @@ export function downloadDynastyCard(opts: {
 
     ctx.textAlign = 'left';
     ctx.font = 'bold 22px "Inter", sans-serif';
-    ctx.fillText(p?.name || '—', 172, y + 34, 480);
+    ctx.fillText(p ? 'Selected' : 'Open', 172, y + 34, 480);
 
     ctx.textAlign = 'right';
     ctx.font = 'bold 18px "IBM Plex Mono", monospace';
     ctx.fillStyle = '#15803D';
     ctx.fillText(p ? `$${p.capCost ?? 0}` : '', 768, y + 33);
-    ctx.fillStyle = '#141413';
-    ctx.fillText(p?.ovr !== undefined ? `${p.ovr} OVR` : '', 856, y + 33);
   });
 
   ctx.fillStyle = '#141413';
   ctx.font = 'bold 14px "IBM Plex Mono", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('PLAY AT HOOPDUEL', 480, H - 36);
+  ctx.fillText(`${window.location.host}/daily`, 480, H - 36, 852);
 
   const link = document.createElement('a');
   link.download = `hoopduel-dynasty-${opts.mode === 'daily' ? opts.challengeNum : 'random'}.png`;

@@ -1,3 +1,5 @@
+import { local } from './browserStorage';
+
 export interface DeepCutChallenge {
   n: string;
   d: string;
@@ -13,20 +15,20 @@ export interface DynastyChallenge {
   r: number;
   w: number;
   l: number;
-  ovr: number;
+  ovr?: number; // Read compatibility for older links.
 }
 
 const CLIENT_ID_KEY = 'hd_cid';
 
 export function getOrCreateClientId(): string {
   try {
-    const existing = localStorage.getItem(CLIENT_ID_KEY);
+    const existing = local.getItem(CLIENT_ID_KEY);
     if (existing && existing.length >= 8) return existing;
     const generated =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `hd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(CLIENT_ID_KEY, generated);
+    local.setItem(CLIENT_ID_KEY, generated);
     return generated;
   } catch {
     return `hd_tmp_${Math.random().toString(36).slice(2, 10)}`;

@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Crown,
   Lock,
-  RotateCcw,
   Search,
   Swords,
   Timer,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DeepCutDuelRoundEntry, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
+import { RematchControls } from './RematchControls';
 
 interface GuessResponse {
   ok: boolean;
@@ -29,7 +29,7 @@ interface DeepCutDuelStageProps {
   onGuess: (managerId: string, guess: string) => Promise<GuessResponse>;
   onSkip: (managerId: string) => Promise<void>;
   onNextRound: () => Promise<void>;
-  onRematch: () => Promise<void>;
+  onRematch: (accept: boolean) => Promise<void>;
   onReturnToLobby: () => Promise<void>;
   onLeave: () => void;
 }
@@ -158,7 +158,7 @@ export function DeepCutDuelStage({
           </div>
           <div className="text-[11px] opacity-85">
             {entry.valid
-              ? `${entry.rarityTier} • ${entry.multiplier}x (~${entry.pickPct}% pick)`
+              ? `${entry.rarityTier}`
               : entry.reason || 'Missed'}
           </div>
         </div>
@@ -210,7 +210,7 @@ export function DeepCutDuelStage({
                       )}
                     </div>
                     <div className="text-[10px] text-[#52525B]">
-                      {p.hits}/{dc.status === 'finished' ? dc.totalRounds : dc.roundIdx + (dc.status === 'round-reveal' ? 1 : 0)} hit • {p.comboOddsText}
+                      {p.locked && dc.status === 'playing' ? 'Locked' : `${p.hits} correct`}
                     </div>
                   </div>
                 </div>
@@ -325,6 +325,8 @@ export function DeepCutDuelStage({
                       autoComplete="off"
                       autoCorrect="off"
                       spellCheck={false}
+                      aria-label="Player name"
+                      enterKeyHint="send"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder={
@@ -332,13 +334,13 @@ export function DeepCutDuelStage({
                           ? `${activePlayer.name}: player name`
                           : 'Player name (hidden until reveal)'
                       }
-                      className="w-full rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-3 pl-10 pr-4 text-sm font-medium text-[#141413] placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
+                      className="w-full rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-3 pl-10 pr-4 text-base font-medium text-[#141413] placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={!query.trim() || submitting}
-                    className="rounded-md bg-[#D9480F] px-6 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:opacity-35"
+                    className="ledger-button ledger-primary shrink-0"
                   >
                     Lock
                   </button>
@@ -421,16 +423,15 @@ export function DeepCutDuelStage({
                     )}
                   </div>
                   <div className="border border-[#141413] bg-[#141413] px-2.5 py-1 text-right font-mono-num text-[#FDE68A]">
-                    <div className="text-xs font-bold">{dc.lastRoundReveal.bestDeepCut.multiplier}x</div>
                     <div className="text-[9px] text-[#F7F6F2]">
-                      {dc.lastRoundReveal.bestDeepCut.points} pts • ~{dc.lastRoundReveal.bestDeepCut.pickPct}%
+                      {dc.lastRoundReveal.bestDeepCut.points} pts
                     </div>
                   </div>
                 </div>
               </div>
             )}
 
-            <button
+            {(isLocal ? room.isHost : room.managers.some(manager => manager.isYou && !manager.isBot && !manager.isHostOnly)) && <button
               type="button"
               onClick={onNextRound}
               className="flex w-full items-center justify-center gap-2 rounded-md bg-[#D9480F] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
@@ -439,7 +440,7 @@ export function DeepCutDuelStage({
                 ? `Final standings (${dc.timeLeft}s)`
                 : `Next (${dc.roundIdx + 2}/${dc.totalRounds}) • ${dc.timeLeft}s`}
               <ArrowRight className="h-4 w-4" />
-            </button>
+            </button>}
           </div>
         )}
 
@@ -449,13 +450,13 @@ export function DeepCutDuelStage({
             {dc.standings[0] && (
               <div className="text-center">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#52525B]">
-                  Winner
+                  {dc.winnerId ? 'Winner' : 'Draw'}
                 </div>
                 <h2 className="font-display text-4xl font-bold uppercase text-[#141413] sm:text-5xl">
-                  {dc.standings[0].name}
+                  {dc.winnerId ? dc.standings[0].name : dc.standings[0].hits === 0 ? 'No correct answers' : 'Tied at the buzzer'}
                 </h2>
                 <p className="mt-1 font-mono-num text-xs text-[#52525B]">
-                  {dc.standings[0].totalPoints} / 700 pts • {dc.standings[0].hits}/7 hit • {dc.standings[0].comboOddsText}
+                  {dc.standings[0].totalPoints} pts · {dc.standings[0].hits}/7 correct
                 </p>
               </div>
             )}
@@ -480,7 +481,7 @@ export function DeepCutDuelStage({
                         {st.name}
                       </div>
                       <div className="text-[11px] text-[#52525B]">
-                        {st.hits}/7 hit • {st.comboOddsText}
+                        {st.hits}/7 correct
                       </div>
                     </div>
                   </div>
@@ -506,7 +507,7 @@ export function DeepCutDuelStage({
                       </span>
                       {rarest && (
                         <span className="font-mono-num text-[10px] font-bold text-[#52525B]">
-                          Rarest: <span className="text-[#141413]">{rarest.name}</span> ({rarest.multiplier}x)
+                          Rarest: <span className="text-[#141413]">{rarest.name}</span> ({rarest.points} pts)
                         </span>
                       )}
                     </div>
@@ -520,7 +521,7 @@ export function DeepCutDuelStage({
                           >
                             <span className="truncate text-[#27272A]">
                               <strong className="text-[#141413]">{st.name}:</strong>{' '}
-                              {h?.valid && h.player ? `${h.player.name} (${h.multiplier}x)` : 'Missed'}
+                              {h?.valid && h.player ? `${h.player.name}` : 'Missed'}
                             </span>
                             <span
                               className={`ml-2 shrink-0 rounded px-1.5 py-0.5 font-mono-num text-[10px] font-bold ${
@@ -539,15 +540,8 @@ export function DeepCutDuelStage({
             </div>
 
             <div className="flex flex-wrap gap-2 pt-1">
+              <RematchControls room={room} onRematch={onRematch} />
               {room.isHost && (
-                <>
-                  <button
-                    type="button"
-                    onClick={onRematch}
-                    className="zine-btn flex flex-1 items-center justify-center gap-2 bg-[#D9480F] px-5 py-3 font-display text-lg uppercase text-white"
-                  >
-                    <RotateCcw className="h-4 w-4" /> Rematch
-                  </button>
                   <button
                     type="button"
                     onClick={onReturnToLobby}
@@ -555,7 +549,6 @@ export function DeepCutDuelStage({
                   >
                     Return to Lobby
                   </button>
-                </>
               )}
               <button
                 type="button"

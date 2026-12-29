@@ -7,6 +7,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        onlyExplicitManualChunks: true,
         manualChunks(id) {
           if (id.includes('shared/allPlayers')) return 'nba-directory';
           if (id.includes('shared/soloEngine')) return 'solo-engine';

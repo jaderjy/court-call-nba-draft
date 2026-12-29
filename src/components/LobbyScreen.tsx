@@ -1,3 +1,4 @@
+import { copyText } from '../utils/copyText';
 import { useState } from 'react';
 import {
   Bot,
@@ -96,8 +97,8 @@ export function LobbyScreen({
   const hasPublicInternetUrl = Boolean(room.publicUrl) || isRemoteOrigin;
   const inviteUrl = `${shareBaseUrl}/?room=${room.code}`;
 
-  const copyLink = () => {
-    navigator.clipboard?.writeText(inviteUrl).catch(() => {});
+  const copyLink = async () => {
+    if (!await copyText(inviteUrl)) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -111,7 +112,7 @@ export function LobbyScreen({
             Draft Lobby
           </h1>
           <p className="text-xs text-[#57534E]">
-            {room.playStyle === 'online' ? 'Online lobby' : 'Local / vs Bots'} ·{' '}
+            {room.playStyle === 'online' ? 'Online lobby' : 'One screen'} ·{' '}
             {isHost ? 'Pick a mode and rules below.' : `Waiting for ${room.hostName} to start.`}
           </p>
         </div>
@@ -129,7 +130,7 @@ export function LobbyScreen({
             className="flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Copy className="h-3.5 w-3.5 text-[#57534E]" />}
-            {copied ? 'Copied link' : 'Copy invite link'}
+            {copied ? 'Copied link' : room.playStyle === 'local' || room.managers.length >= 6 ? 'Copy spectator link' : 'Copy invite link'}
           </button>
         </div>
       </div>
@@ -137,41 +138,24 @@ export function LobbyScreen({
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Mode & Rules Configurator */}
         <div className="space-y-6 lg:col-span-8">
-          {/* 1. Draft Mode */}
-          <section className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold uppercase text-[#141413]">
-                1. Draft Mode
-              </h2>
-              {!isHost && (
-                <span className="text-[11px] font-semibold text-[#52525B]">Host controls rules</span>
-              )}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {(Object.keys(MODE_META) as DraftMode[]).map((key) => {
-                const meta = MODE_META[key];
-                const active = s.mode === key;
-                return (
-                  <button
-                    key={key}
-                    disabled={!isHost}
-                    onClick={() => onUpdateSettings({ mode: key })}
-                    className={`flex flex-col rounded-md border px-3.5 py-3 text-left transition ${
-                      active
-                        ? 'border-[#141413] bg-[#FEF3C7]'
-                        : 'border-[#D6D3CB] bg-[#FAF9F6] hover:border-[#141413]'
-                    } ${!isHost ? 'cursor-default opacity-80' : ''}`}
-                  >
-                    <div className="font-display text-base font-bold uppercase text-[#141413]">
-                      {meta.title}
-                    </div>
-                    <div className="mt-0.5 text-[11px] leading-snug text-[#57534E]">
-                      {meta.inspiration}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+          <section className="lobby-format">
+            <p className="ledger-eyebrow">Draft format</p>
+            <h2 className="font-display text-4xl font-bold">{MODE_META[s.mode].title}</h2>
+            <p className="mt-1 max-w-prose text-sm text-[#514b43]">{MODE_META[s.mode].desc}</p>
+            {s.mode === 'open-auction' && <p className="mt-2 text-sm text-[#514b43]">
+              With $6 and two roster spots, a $5 bid leaves $1 for your last player.
+            </p>}
+            {isHost && (
+              <label className="mt-3 flex flex-wrap items-center gap-3 text-sm font-semibold">
+                Format
+                <select aria-label="Draft format" className="ledger-input min-w-0 max-w-full" value={s.mode}
+                  onChange={event => onUpdateSettings({ mode: event.target.value as DraftMode })}>
+                  {(Object.keys(MODE_META) as DraftMode[]).map(mode => (
+                    <option key={mode} value={mode}>{MODE_META[mode].title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
           </section>
 
           {/* 2. Roster Format & Player Pool (hidden in Deep Cut Duel) */}
@@ -215,6 +199,8 @@ export function LobbyScreen({
             </section>
           ) : (
           <>
+          <details className="lobby-rules space-y-4">
+          <summary className="ledger-link cursor-pointer">Draft settings</summary>
           <section className="grid gap-4 sm:grid-cols-2">
             {/* Roster Size */}
             <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
@@ -970,27 +956,26 @@ export function LobbyScreen({
               )}
             </div>
           </section>
+          </details>
           </>
           )}
         </div>
 
         {/* Right: Managers Panel & Tip Off */}
         <div className="lg:col-span-4">
-          <div className="sticky top-20 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
+          <div className="lobby-seats sticky top-20 p-4">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold uppercase text-[#141413] sm:text-2xl">
-                Managers ({room.managers.length}/6)
+                Seats ({room.managers.length}/6)
               </h2>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-[#E8E6DF] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#27272A]">
-                Min 2 to Start
-              </span>
+              {room.managers.length < 2 && <span className="text-xs">Add one opponent</span>}
             </div>
 
             <div className="space-y-2.5">
               {room.managers.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-2 border-b border-[#D6D3CB] py-2.5"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <div
@@ -1101,7 +1086,7 @@ export function LobbyScreen({
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-md border border-[#B83B0B] bg-[#D9480F] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:cursor-not-allowed disabled:bg-[#D6D3CB] disabled:text-[#52525B]"
               >
                 <Play className="h-6 w-6 fill-current" />
-                {s.mode === 'deep-cut-duel' ? 'Tip Off Duel' : 'Tip Off Draft'}
+                {s.mode === 'deep-cut-duel' ? 'Tip Off Duel' : 'Start draft'}
               </button>
             ) : (
               <div className="mt-5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4 text-center text-sm font-semibold text-[#27272A]">
@@ -1136,8 +1121,9 @@ export function LobbyScreen({
                     )}
                   </div>
                   <input
+                    aria-label="Friend league code"
                     type="text"
-                    maxLength={12}
+                    maxLength={10}
                     disabled={!isHost}
                     value={s.leagueCode || ''}
                     onChange={(e) =>
@@ -1217,7 +1203,7 @@ export function LobbyScreen({
             className="zine-btn flex min-h-[40px] shrink-0 items-center gap-1.5 bg-[#D9480F] px-4 py-2 font-display text-sm font-bold uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-[#D6D3CB] disabled:text-[#52525B]"
           >
             <Play className="h-4 w-4 fill-current" />
-            {s.mode === 'deep-cut-duel' ? 'Tip Off' : 'Tip Off Draft'}
+            {s.mode === 'deep-cut-duel' ? 'Tip Off' : 'Start draft'}
           </button>
         ) : (
           <span className="shrink-0 border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 font-mono-num text-[10px] font-bold uppercase text-[#52525B]">

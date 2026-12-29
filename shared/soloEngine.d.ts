@@ -8,7 +8,9 @@ export function resolveTypedPlayer(rawInput: string, excludeIds?: string[]): {
   distance?: number;
   count?: number;
   query?: string;
+  options?: any[];
 };
+export const SHOTCLOCK_V3_START: string;
 export function getTodayDateKey(date?: Date): string;
 export function getDailyChallengeNumber(dateKey?: string): number;
 export function parseHeightInches(h?: string): number;

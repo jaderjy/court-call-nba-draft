@@ -1,3 +1,5 @@
+import { local } from '../utils/browserStorage';
+import { trackPlay } from '../utils/playMetrics';
 import { useState, useMemo, useEffect } from 'react';
 import {
   ArrowRight,
@@ -34,6 +36,9 @@ import {
   readChallengeFromUrl,
 } from '../utils/challengeLink';
 import { getRecentArchiveDates } from '../utils/dailyArchive';
+import { copyText } from '../utils/copyText';
+import { daysBetween, nextDailyStreak } from '../../shared/dailyCalendar.js';
+import { useEasternDate } from '../utils/useEasternDate';
 
 const POS_COLS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 type PosKey = typeof POS_COLS[number];
@@ -59,7 +64,7 @@ interface SavedDynastyRun {
 
 function loadDynastyRuns(): Record<string, SavedDynastyRun> {
   try {
-    const raw = localStorage.getItem(RUNS_STORAGE_KEY);
+    const raw = local.getItem(RUNS_STORAGE_KEY);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
@@ -74,15 +79,15 @@ function saveDynastyRun(dateKey: string, run: SavedDynastyRun) {
     if (keys.length > 35) {
       for (const k of keys.slice(0, keys.length - 35)) delete map[k];
     }
-    localStorage.setItem(RUNS_STORAGE_KEY, JSON.stringify(map));
+    local.setItem(RUNS_STORAGE_KEY, JSON.stringify(map));
   } catch {}
 }
 
 function loadStats(): SavedDynastyStats {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = local.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
-    const oldRaw = localStorage.getItem('hd_gauntlet_v1');
+    const oldRaw = local.getItem('hd_gauntlet_v1');
     if (oldRaw) {
       const old = JSON.parse(oldRaw);
       return {
@@ -98,29 +103,40 @@ function loadStats(): SavedDynastyStats {
 
 function saveStats(s: SavedDynastyStats) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    local.setItem(STORAGE_KEY, JSON.stringify(s));
   } catch {}
 }
 
 type Stage = 'build' | 'matchup' | 'simming' | 'upgrade' | 'summary';
 
 export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
-  const todayKey = useMemo(() => getTodayDateKey(), []);
-  const challenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
+  useEffect(() => trackPlay('entry', 'dynasty'), []);
+  const todayKey = useEasternDate();
+  const incoming = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const initialDateKey =
-    challenge?.d && /^\d{4}-\d{2}-\d{2}$/.test(challenge.d) ? challenge.d : todayKey;
+    incoming?.d && /^\d{4}-\d{2}-\d{2}$/.test(incoming.d) && incoming.d <= todayKey ? incoming.d : todayKey;
   const [selectedDateKey, setSelectedDateKey] = useState<string>(initialDateKey);
   const effectiveDateKey = selectedDateKey;
   const challengeNum = useMemo(() => getDailyChallengeNumber(effectiveDateKey), [effectiveDateKey]);
   const archiveDates = useMemo(() => getRecentArchiveDates(todayKey, 30), [todayKey]);
 
+  const [mode, setMode] = useState<'daily' | 'random'>(() => params.get('mode') === 'random' ? 'random' : 'daily');
+  const [practiceReplay, setPracticeReplay] = useState(false);
+  const challenge = mode === 'daily' && !practiceReplay && incoming?.d === effectiveDateKey ? incoming : null;
   const initialSavedRun = useMemo(
-    () => (challenge ? null : loadDynastyRuns()[initialDateKey] || null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => mode === 'daily' ? loadDynastyRuns()[initialDateKey] || null : null,
     []
   );
-
-  const [mode, setMode] = useState<'daily' | 'random'>('daily');
+  const featuredPick = useMemo(() => {
+    if (initialSavedRun || mode !== 'daily' || !params.has('pick')) return null;
+    for (const tier of buildDailySalaryCapBoard(initialDateKey)) {
+      const index = tier.players.findIndex((player: { id: string }) => player.id === params.get('pick'));
+      if (index !== -1) return { position: POS_COLS[index], player: { ...tier.players[index], capCost: tier.cost } };
+    }
+    return null;
+  }, []);
+  const [activePosition, setActivePosition] = useState<PosKey>(() => featuredPick?.position ?? 'PG');
   const [seedNonce, setSeedNonce] = useState(0);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [savedRuns, setSavedRuns] = useState<Record<string, SavedDynastyRun>>(() => loadDynastyRuns());
@@ -136,6 +152,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         SF: null,
         PF: null,
         C: null,
+        ...(featuredPick ? { [featuredPick.position]: featuredPick.player } : {}),
       }
   );
 
@@ -183,11 +200,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     () => roundResults.reduce((s, r) => s + (r.bossWins || 0), 0),
     [roundResults]
   );
-  const finalOvr = useMemo(() => {
-    const last = roundResults[roundResults.length - 1];
-    return last?.userOvr ?? 0;
-  }, [roundResults]);
-
   useEffect(() => {
     if (stage === 'matchup' || stage === 'upgrade' || stage === 'summary') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -211,6 +223,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       }
       return;
     }
+    trackPlay('first_action', 'dynasty');
     const newSpent = spent - (existing?.capCost || 0) + cost;
     if (newSpent > budgetTotal) return;
     setSquadByPos((prev) => ({ ...prev, [colPos]: { ...player, capCost: cost, boardPos: colPos } }));
@@ -218,7 +231,10 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
   const handlePlaySeries = () => {
     if (filledCount !== 5) return;
-    const sim = simulateDynastySeries(squadByPos, currentBoss, roundIdx + 1, seedKey, userChemBonus);
+    const sim = {
+      ...simulateDynastySeries(squadByPos, currentBoss, roundIdx + 1, seedKey, userChemBonus),
+      lineup: POS_COLS.map(position => squadByPos[position].id),
+    };
     setActiveSeries(sim);
     setRevealedGames(1);
     setStage('simming');
@@ -238,7 +254,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       setStage('upgrade');
     } else {
       const finalRings = nextResults.filter((r) => r.won).length;
-      if (mode === 'daily') {
+      if (mode === 'daily' && !practiceReplay && !loadDynastyRuns()[effectiveDateKey]) {
         const record: SavedDynastyRun = {
           roundResults: nextResults,
           squadByPos,
@@ -253,7 +269,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           const prev = loadStats();
           const alreadyToday = prev.lastPlayedDate === todayKey;
           const updated: SavedDynastyStats = {
-            streak: alreadyToday ? prev.streak : prev.streak + 1,
+            streak: nextDailyStreak(prev.streak, prev.lastPlayedDate, todayKey),
             lastPlayedDate: todayKey,
             bestRings: Math.max(prev.bestRings || 0, finalRings),
             totalRings: (prev.totalRings || 0) + finalRings,
@@ -262,6 +278,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           setStats(updated);
         }
       }
+      trackPlay('completed', 'dynasty');
       setStage('summary');
     }
   };
@@ -272,6 +289,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       setSelectedDateKey(targetDate);
     }
     setMode(nextMode);
+    setPracticeReplay(nextMode === 'daily' && Boolean(opts?.forceFresh));
+    setActivePosition('PG');
     setSeedNonce((n) => n + 1);
     setActiveSeries(null);
     setRevealedGames(0);
@@ -300,7 +319,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const buildCurrentChallengeUrl = () => {
     const myName = (() => {
       try {
-        return localStorage.getItem('cc_name') || 'Hooper';
+        return local.getItem('cc_name') || 'Hooper';
       } catch {
         return 'Hooper';
       }
@@ -311,216 +330,133 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       r: rings,
       w: totalGameWins,
       l: totalGameLosses,
-      ovr: finalOvr,
     };
     return buildChallengeUrl('/daily', payload);
   };
 
-  const copyShare = () => {
+  const copyShare = async () => {
     const text = buildDynastyShareText({
       mode,
       challengeNum,
       rings,
       totalWins: totalGameWins,
       totalLosses: totalGameLosses,
-      finalOvr,
-      challengeUrl: mode === 'daily' ? buildCurrentChallengeUrl() : undefined,
+      challengeUrl: mode === 'daily' && !practiceReplay ? buildCurrentChallengeUrl() : new URL('/daily?mode=random', location.origin).href,
     });
-    navigator.clipboard?.writeText(text).catch(() => {});
+    if (!await copyText(text)) return;
+    trackPlay('share', 'dynasty');
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const copyChallengeLink = () => {
-    const url = buildCurrentChallengeUrl();
-    navigator.clipboard?.writeText(url).catch(() => {});
+  const copyChallengeLink = async () => {
+    if (!await copyText(buildCurrentChallengeUrl())) return;
     setCopiedChallenge(true);
     setTimeout(() => setCopiedChallenge(false), 2000);
   };
 
   const myLeaderboardSubmission = useMemo(() => {
-    if (stage !== 'summary' || mode !== 'daily' || effectiveDateKey !== todayKey) return null;
+    if (stage !== 'summary' || mode !== 'daily' || effectiveDateKey !== todayKey || practiceReplay || roundResults.some(result => !result.lineup)) return null;
     return {
       score: rings,
-      tiebreaker: totalGameWins * 1000 + Math.round(finalOvr * 10),
+      tiebreaker: totalGameWins * 1000,
       meta: {
         gamesRecord: `${totalGameWins}-${totalGameLosses}`,
-        finalOvr,
+        lineups: roundResults.map(result => result.lineup),
       },
     };
-  }, [stage, mode, effectiveDateKey, todayKey, rings, totalGameWins, totalGameLosses, finalOvr]);
+  }, [stage, mode, effectiveDateKey, todayKey, rings, totalGameWins, totalGameLosses, practiceReplay, roundResults]);
 
   const atMaxCap = budgetTotal >= 25;
 
-  const renderBalancedBoard = (upgradeMode: boolean) => (
-    <div className="space-y-3 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:p-5 shadow-xs">
-      {upgradeMode && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-4 py-2.5">
-          <div>
-            <div className="text-xs font-semibold text-[#15803D]">
-              Ring #{rings} won
-            </div>
-            <div className="text-xs text-[#27272A]">
-              {atMaxCap && userChemBonus > 0
-                ? `Cap maxed at $25. +0.6 chem added (+${userChemBonus.toFixed(1)} total). Swap a slot or play ${nextBoss.stage}.`
-                : '+$1 cap added. Swap any position (outgoing cost refunded) or save it.'}
-            </div>
-          </div>
-          <span className="rounded-md bg-[#DCFCE7] px-2.5 py-1 font-mono-num text-xs font-bold text-[#15803D]">
-            ${cashLeft} left
-          </span>
-        </div>
-      )}
-
-      {/* PG | SG | SF | PF | C Headers */}
-      <div className="hidden grid-cols-[64px_repeat(5,minmax(0,1fr))] gap-2 px-1 sm:grid">
-        <div className="text-center text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
-          Cost
-        </div>
-        {POS_COLS.map((pos) => (
-          <div
-            key={pos}
-            className={`rounded-md border py-1 text-center font-display text-xs font-bold uppercase ${
-              squadByPos[pos]
-                ? 'border-[#141413] bg-[#FFEDD5] text-[#D9480F]'
-                : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
-            }`}
-          >
-            {pos}
-          </div>
-        ))}
-      </div>
-
-      {/* 5 Price Rows */}
-      <div className="space-y-2">
-        {tiers.map((tier) => (
-          <div
-            key={tier.cost}
-            className="grid grid-cols-2 gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2 sm:grid-cols-[64px_repeat(5,minmax(0,1fr))] sm:items-stretch"
-          >
-            <div className="col-span-2 flex items-center justify-between rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 sm:col-span-1 sm:flex-col sm:justify-center sm:px-1">
-              <span className="font-mono-num text-base font-bold text-[#141413]">${tier.cost}</span>
-              <span className="text-[9px] font-medium uppercase text-[#52525B] sm:text-center">
-                {tier.label.split(' ')[0]}
-              </span>
-            </div>
-
-            {POS_COLS.map((colPos, cIdx) => {
-              const p = tier.players[cIdx];
-              if (!p) return <div key={colPos} />;
-              const selected = squadByPos[colPos]?.id === p.id;
-              const currentAtPosCost = squadByPos[colPos]?.capCost || 0;
-              const wouldSpend = spent - currentAtPosCost + tier.cost;
-              const canAfford = selected || wouldSpend <= budgetTotal;
-
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={!canAfford}
-                  onClick={() => selectPlayerAtPos(p, tier.cost, colPos)}
-                  className={`flex flex-row items-center gap-2 rounded-md border p-2 text-left transition sm:flex-col sm:justify-between sm:text-center ${
-                    cIdx === 4 ? 'col-span-2 sm:col-span-1' : ''
-                  } ${
-                    selected
-                      ? 'border-[#141413] bg-[#FFEDD5] ring-1 ring-[#D9480F]'
-                      : 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413]'
-                  } disabled:cursor-not-allowed disabled:opacity-30`}
-                >
-                  <PlayerAvatar player={p} size="xs" />
-                  <div className="min-w-0 flex-1 sm:w-full sm:flex-none">
-                    <div className="text-[9px] font-bold uppercase text-[#52525B] sm:hidden">
-                      {colPos}
-                    </div>
-                    <div className="truncate text-[11px] font-semibold text-[#141413] sm:mt-1">{p.name}</div>
-                    <div className="truncate text-[10px] text-[#52525B]">
-                      {p.team}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-
-      {/* Selected Lineup Footer (sticky bottom bar on mobile while drafting!) */}
-      <div className="sticky bottom-0 z-20 -mx-4 border-t border-[#E6E4DC] bg-[#F4F3EE] px-3 py-2.5 shadow-[0_-2px_8px_rgba(20,20,19,0.06)] sm:static sm:mx-0 sm:rounded-md sm:border sm:border-[#D6D3CB] sm:p-3 sm:shadow-none">
-        <div className="mb-2 grid grid-cols-5 gap-1 sm:mb-3 sm:gap-1.5">
-          {POS_COLS.map((pos) => {
-            const p = squadByPos[pos];
-            return (
-              <div
-                key={pos}
-                className={`rounded-md border px-1 py-1 text-center sm:px-2 sm:py-1.5 ${
-                  p ? 'border-[#D6D3CB] bg-[#FFFFFF]' : 'border-dashed border-[#C8C4BA]'
-                }`}
-              >
-                <div className="text-[8px] font-bold uppercase text-[#52525B] sm:text-[9px]">{pos}</div>
-                <div className="truncate text-[10px] font-semibold text-[#141413] sm:text-[11px]">
-                  {p ? p.name.split(' ').slice(-1)[0] : '—'}
-                </div>
-                {p && (
-                  <div className="font-mono-num text-[8px] text-[#15803D] sm:text-[9px]">
-                    ${p.capCost}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#52525B]">
-            <span>
-              <strong className="text-[#141413]">{filledCount}/5</strong> filled
-            </span>
-            <span className="font-mono-num font-bold text-[#15803D]">
-              ${cashLeft} left
-            </span>
-            {userChemBonus > 0 && (
-              <span className="font-mono-num font-semibold text-[#141413]">
-                +{userChemBonus.toFixed(1)} chem
-              </span>
-            )}
-            {!upgradeMode && filledCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setSquadByPos({ PG: null, SG: null, SF: null, PF: null, C: null })}
-                className="font-semibold text-[#52525B] underline hover:text-[#141413]"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-
-          {upgradeMode ? (
-            <button
-              type="button"
-              onClick={() => {
-                setRoundIdx((r) => r + 1);
-                setActiveSeries(null);
-                setRevealedGames(0);
-                setStage('matchup');
-              }}
-              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-md border border-[#B83B0B] bg-[#D9480F] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] sm:w-auto"
-            >
-              Round {roundIdx + 2} <ArrowRight className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={filledCount !== 5 || spent > budgetTotal}
-              onClick={() => setStage('matchup')}
-              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-md border border-[#B83B0B] bg-[#D9480F] px-5 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:opacity-35 sm:w-auto"
-            >
-              Start run <ArrowRight className="h-4 w-4" />
-            </button>
+  const renderBalancedBoard = (upgradeMode: boolean) => {
+    const renderCandidate = (position: PosKey, tier: any) => {
+      const player = tier.players[POS_COLS.indexOf(position)];
+      if (!player) return null;
+      const previous = squadByPos[position];
+      const selected = previous?.id === player.id;
+      const affordable = spent - (previous?.capCost || 0) + tier.cost <= budgetTotal;
+      return (
+        <button key={player.id} type="button" aria-pressed={selected} disabled={!affordable}
+          aria-label={`${player.name}, ${position}, $${tier.cost}`}
+          className="dynasty-candidate" onClick={() => {
+            selectPlayerAtPos(player, tier.cost, position);
+            if (!upgradeMode && !selected) {
+              const next = POS_COLS.find(pos => pos !== position && !squadByPos[pos]);
+              if (next) setActivePosition(next);
+            }
+          }}>
+          <PlayerAvatar player={player} size="sm" />
+          <span className="dynasty-candidate-name"><strong>{player.name}</strong><small>{player.team}</small></span>
+          <span className="dynasty-price font-mono-num">${tier.cost}{selected && ' ✓'}</span>
+        </button>
+      );
+    };
+    return (
+      <section className="dynasty-board" aria-label="Build your starting five">
+        {upgradeMode && <p className="dynasty-upgrade">Series won. {atMaxCap && userChemBonus > 0
+          ? 'Team chemistry improved. You can keep your five or make a swap.'
+          : 'You have an extra dollar. Keep your five or spend it on an upgrade.'}</p>}
+        <div className="dynasty-budget" aria-live="polite">
+          <strong className="font-mono-num">${cashLeft} left</strong>
+          <span>${spent} spent · {5 - filledCount} open</span>
+          {filledCount > 0 && !upgradeMode && (
+            <button type="button" className="ledger-link" onClick={() => {
+              setSquadByPos({ PG: null, SG: null, SF: null, PF: null, C: null });
+              setActivePosition('PG');
+            }}>Clear</button>
           )}
         </div>
-      </div>
-    </div>
-  );
+        <div className="dynasty-mobile">
+          <div className="dynasty-position-tabs" aria-label="Lineup positions">
+            {POS_COLS.map(position => (
+              <button key={position} type="button" className="ledger-button" aria-pressed={activePosition === position}
+                onClick={() => setActivePosition(position)}>
+                <span>{position}</span>
+                {squadByPos[position] && <small className="font-mono-num">${squadByPos[position].capCost}</small>}
+              </button>
+            ))}
+          </div>
+          <div className="dynasty-mobile-list">
+            {tiers.map(tier => renderCandidate(activePosition, tier))}
+          </div>
+        </div>
+        <div className="dynasty-desktop">
+          {POS_COLS.map(position => (
+            <div key={position}>
+              <h2 className="dynasty-position-label font-mono-num">{position}</h2>
+              {tiers.map(tier => renderCandidate(position, tier))}
+            </div>
+          ))}
+        </div>
+        <div className="dynasty-lineup">
+          {filledCount > 0 && <ul aria-label="Selected lineup">
+            {POS_COLS.map(position => <li key={position}><span>{position}</span> {squadByPos[position]?.name || 'Open'}</li>)}
+          </ul>}
+          <button type="button" className="ledger-button ledger-primary" disabled={filledCount !== 5 || spent > budgetTotal}
+            onClick={() => {
+              if (upgradeMode) setRoundIdx(value => value + 1);
+              setStage('matchup');
+            }}>
+            {upgradeMode ? 'Next series' : 'Review lineup'} <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    );
+  };
+
+  const latest = activeSeries || roundResults.at(-1);
+  const weakness: PosKey | undefined = latest?.weakestPosition;
+  const swap = weakness && latest?.fitStat ? tiers
+    .flatMap(tier => {
+      const position = POS_COLS.indexOf(weakness);
+      const player = tier.players[position];
+      const current = squadByPos[weakness];
+      if (!player || player.id === current?.id || spent - (current?.capCost || 0) + tier.cost > budgetTotal ||
+          player.ratings?.[latest.fitStat] <= current?.ratings?.[latest.fitStat]) return [];
+      return [{ player, cost: tier.cost }];
+    })
+    .sort((a, b) => b.player.ratings[latest.fitStat] - a.player.ratings[latest.fitStat])[0] : null;
 
   const seriesDone = activeSeries && revealedGames >= activeSeries.games.length;
   const liveUserWins = activeSeries
@@ -531,85 +467,27 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     : 0;
 
   return (
-    <main className="min-h-[calc(100vh-56px)] overflow-x-clip px-3 pb-24 pt-5 sm:px-4 sm:pt-8">
+    <main className="min-h-[calc(100vh-56px)] px-3 pb-12 pt-3 sm:px-4 sm:pt-6">
       <div className="mx-auto max-w-5xl space-y-4">
-        {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:items-center sm:p-5 shadow-xs">
+        <header className="solo-ledger-heading">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#52525B]">
-              <span>{mode === 'daily' ? `Daily #${challengeNum}` : 'Random board'}</span>
-              {stats.streak > 0 && (
-                <span className="inline-flex items-center gap-1 font-mono-num text-[#141413]">
-                  <Flame className="h-3 w-3" /> {stats.streak}d
-                </span>
-              )}
-              {stats.bestRings > 0 && (
-                <span className="inline-flex items-center gap-1 font-mono-num text-[#27272A]">
-                  <Crown className="h-3 w-3 text-[#141413]" /> Best {stats.bestRings}
-                </span>
-              )}
-            </div>
-            <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
-              $15 Endless Dynasty
-            </h1>
-            <p className="text-xs text-[#52525B]">
-              PG–C lineup under $15. +$1 per ring until eliminated.
-            </p>
+            <p className="ledger-eyebrow">{mode === 'random' ? 'Random practice' : practiceReplay || effectiveDateKey !== todayKey ? `Archive practice · #${challengeNum}` : `Daily · #${challengeNum}`}</p>
+            <h1 className="font-display font-bold">$15 Dynasty</h1>
+            {daysBetween(stats.lastPlayedDate, todayKey) <= 1 && stats.streak > 0 && <p className="text-sm">{stats.streak}-day streak</p>}
           </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setShowLeaderboard((v) => !v)}
-              className={`flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
-                showLeaderboard
-                  ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#141413]'
-                  : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B] hover:border-[#141413] hover:text-[#141413]'
-              }`}
-            >
-              <Trophy className="h-3.5 w-3.5" /> Board
-            </button>
-
-            <div className="flex gap-0.5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-0.5">
-              <button
-                type="button"
-                onClick={() => resetRun('daily')}
-                className={`flex min-h-[30px] items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-                  mode === 'daily' ? 'bg-[#FFFFFF] text-[#141413] shadow-xs' : 'text-[#57534E] hover:text-[#141413]'
-                }`}
-              >
-                <Calendar className="h-3 w-3" /> Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => resetRun('random')}
-                className={`flex min-h-[30px] items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition ${
-                  mode === 'random' ? 'bg-[#FFFFFF] text-[#141413] shadow-xs' : 'text-[#57534E] hover:text-[#141413]'
-                }`}
-              >
-                <InfinityIcon className="h-3 w-3" /> Random
-              </button>
-            </div>
+          <div className="solo-ledger-tools">
+            <button type="button" className="ledger-link" onClick={() => resetRun('daily', { dateKey: todayKey })}>Today</button>
+            <button type="button" className="ledger-link" onClick={() => resetRun('random')}>Random</button>
             {mode === 'daily' && archiveDates.length > 1 && (
-              <select
-                aria-label="Daily dynasty archive"
-                value={selectedDateKey}
-                onChange={(e) => resetRun('daily', { dateKey: e.target.value })}
-                className="min-h-[36px] rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2.5 py-1 font-mono-num text-[11px] font-medium text-[#141413] focus:border-[#141413] focus:outline-none"
-              >
-                {archiveDates.map((d) => {
-                  const done = savedRuns[d.dateKey];
-                  return (
-                    <option key={d.dateKey} value={d.dateKey}>
-                      {d.label}{done ? ` • ${done.rings}R` : ''}
-                    </option>
-                  );
-                })}
+              <select aria-label="Daily dynasty archive" value={selectedDateKey} className="ledger-input"
+                onChange={event => resetRun('daily', { dateKey: event.target.value })}>
+                {archiveDates.map(date => <option key={date.dateKey} value={date.dateKey}>{date.label}</option>)}
               </select>
             )}
           </div>
-        </div>
-
+        </header>
+        {mode === 'daily' && effectiveDateKey !== todayKey && <button type="button" className="ledger-link"
+          onClick={() => resetRun('daily', { dateKey: todayKey })}>Open today’s board</button>}
         {/* Friend Challenge Banner */}
         {challenge && stage !== 'summary' && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#D6D3CB] bg-[#FFEDD5] px-4 py-2.5 text-xs font-medium text-[#9A3412]">
@@ -618,7 +496,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               <span>
                 Challenge from <strong className="text-[#141413]">{challenge.n}</strong>: beat{' '}
                 <strong className="font-mono-num">
-                  {challenge.r} {challenge.r === 1 ? 'ring' : 'rings'}
+                  {challenge.r} {challenge.r === 1 ? 'series win' : 'series wins'}
                 </strong>{' '}
                 ({challenge.w}-{challenge.l})
               </span>
@@ -627,52 +505,15 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           </div>
         )}
 
-        {/* Header Leaderboard Peek */}
-        {showLeaderboard && stage !== 'summary' && (
-          <DailyLeaderboardPanel
-            mode="dynasty"
-            dateKey={effectiveDateKey}
-            compact
-          />
-        )}
-
-        {/* Streak Status Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-            <span className="inline-flex items-center gap-1.5 font-mono-num text-[#141413]">
-              <Trophy className="h-3.5 w-3.5" /> {rings} {rings === 1 ? 'ring' : 'rings'}
-            </span>
-            <span className="font-mono-num text-[#27272A]">
-              {totalGameWins}-{totalGameLosses}
-            </span>
-            <span className="font-mono-num text-[#15803D]">
-              ${budgetTotal} cap{userChemBonus > 0 ? ` • +${userChemBonus.toFixed(1)} chem` : ''}
-            </span>
-          </div>
-
-          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto py-0.5">
-            {roundResults.map((res) => (
-              <span
-                key={res.round}
-                className={`shrink-0 rounded-md border px-2 py-0.5 font-mono-num text-[10px] font-semibold ${
-                  res.won
-                    ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
-                    : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
-                }`}
-              >
-                R{res.round} {res.won ? 'W' : 'L'} {res.seriesScore}
-              </span>
-            ))}
-            {stage !== 'summary' && (
-              <span className="shrink-0 rounded-md border border-[#D6D3CB] bg-[#FFEDD5] px-2 py-0.5 font-mono-num text-[10px] font-semibold text-[#D9480F]">
-                R{stage === 'upgrade' ? roundIdx + 2 : roundIdx + 1}
-              </span>
-            )}
-          </div>
-        </div>
-
         {/* STAGE 1: Build Board */}
         {stage === 'build' && renderBalancedBoard(false)}
+        {stage === 'build' && mode === 'daily' && !practiceReplay && (
+          <div>
+            <button type="button" className="ledger-link" aria-expanded={showLeaderboard}
+              onClick={() => setShowLeaderboard(value => !value)}>Daily standings</button>
+            {showLeaderboard && <DailyLeaderboardPanel mode="dynasty" dateKey={effectiveDateKey} compact />}
+          </div>
+        )}
 
         {/* STAGE 2: Matchup & Series */}
         {(stage === 'matchup' || stage === 'simming') && currentBoss && (
@@ -801,8 +642,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     <div>
                       <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                         {activeSeries.won
-                          ? `Ring #${rings + 1} (${activeSeries.seriesScore})`
-                          : `Out in Round ${roundIdx + 1} (${activeSeries.seriesScore})`}
+                          ? `Series win #${rings + 1} (${activeSeries.userWins}–${activeSeries.bossWins})`
+                          : `You lost (${activeSeries.userWins}–${activeSeries.bossWins})`}
                       </div>
                       {activeSeries.mvp && (
                         <div className="text-xs text-[#27272A]">
@@ -840,14 +681,19 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 {rings >= 1 ? `Reached Round ${roundResults.length}` : 'Eliminated Round 1'}
               </div>
               <h2 className="font-display text-4xl font-bold uppercase text-[#141413] sm:text-6xl">
-                {rings} <span className="text-[#D9480F]">{rings === 1 ? 'ring' : 'rings'}</span>
+                {rings} <span className="text-[#D9480F]">{rings === 1 ? 'series win' : 'series wins'}</span>
               </h2>
               <p className="mt-1 font-mono-num text-xs text-[#52525B]">
-                {totalGameWins}-{totalGameLosses} playoffs
+                {totalGameWins}–{totalGameLosses} in games
                 {stats.bestRings > 0 ? ` • Best ${stats.bestRings}` : ''}
               </p>
             </div>
 
+            {latest?.fit && (
+              <p className="mx-auto max-w-prose border-y border-[#D6D3CB] py-3 text-sm text-[#514b43]">
+                {latest.fit} {swap && `One affordable option was ${swap.player.name} at ${weakness} for $${swap.cost}.`}
+              </p>
+            )}
             {challenge && (
               <div
                 className={`rounded-md border p-4 text-center ${
@@ -888,7 +734,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                 >
                   <div className="text-[10px] font-medium uppercase opacity-80">R{res.round}</div>
                   <div className="font-mono-num font-bold">
-                    {res.won ? 'W' : 'L'} {res.seriesScore}
+                    {res.won ? 'W' : 'L'} {res.userWins}–{res.bossWins}
                   </div>
                 </div>
               ))}
@@ -908,14 +754,14 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             </div>
 
             <div className="flex flex-wrap justify-center gap-2 pt-1">
-              <button
+              {mode === 'daily' && !practiceReplay && <button
                 type="button"
                 onClick={copyChallengeLink}
                 className="flex items-center gap-1.5 rounded-md bg-[#D9480F] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#B83B0B]"
               >
                 {copiedChallenge ? <Check className="h-3.5 w-3.5" /> : <Swords className="h-3.5 w-3.5" />}
                 {copiedChallenge ? 'Link copied' : 'Challenge friend'}
-              </button>
+              </button>}
               <button
                 type="button"
                 onClick={copyShare}
@@ -933,7 +779,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     rings,
                     totalWins: totalGameWins,
                     totalLosses: totalGameLosses,
-                    finalOvr,
                     squadByPos,
                   })
                 }
@@ -955,7 +800,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   onClick={() => resetRun('daily', { dateKey: effectiveDateKey, forceFresh: true })}
                   className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-medium text-[#57534E] hover:border-[#141413] hover:text-[#141413]"
                 >
-                  Replay
+                  Practise this board
                 </button>
               )}
               <button
@@ -967,11 +812,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               </button>
             </div>
 
-            <DailyLeaderboardPanel
-              mode="dynasty"
-              dateKey={effectiveDateKey}
-              mySubmission={myLeaderboardSubmission}
-            />
+            {mode === 'daily' && !practiceReplay && <DailyLeaderboardPanel mode="dynasty" dateKey={effectiveDateKey} mySubmission={myLeaderboardSubmission} />}
 
             <AdSlot slotKey="dynastySummary" />
           </div>

@@ -35,7 +35,7 @@ interface AuctionStageProps {
   onUsePowerUp: (payload: { managerId: string; type: 'respin' | 'freeze'; targetManagerId?: string }) => void;
   onSubmitSalaryCap: (managerId: string, playerIds: string[]) => void;
   onPickExclusiveCap: (managerId: string, playerId: string) => void;
-  onSealedBid: (managerId: string, amount: number, slotIndex?: number | null) => void;
+  onSealedBid: (managerId: string, amount: number | null, slotIndex?: number | null) => void;
   onHostPutPlayer: (payload: { playerId?: string; customName?: string; customPos?: string; customClue?: string }) => void;
   onSpinWheel: (managerId?: string) => void;
   onPickSnake: (playerId: string, slotIndex?: number | null) => void;
@@ -68,6 +68,7 @@ export function AuctionStage({
   const [bidAmount, setBidAmount] = useState<number>(1);
   const [showAcceptOverride, setShowAcceptOverride] = useState(false);
   const [sealedInputs, setSealedInputs] = useState<Record<string, string>>({});
+  const [sealedSeat, setSealedSeat] = useState<string | null>(null);
   const [forceTargetId, setForceTargetId] = useState<string>('');
   const [capSelection, setCapSelection] = useState<Record<string, string[]>>({});
   const [localCapMgrId, setLocalCapMgrId] = useState<string>('');
@@ -75,7 +76,7 @@ export function AuctionStage({
   const [hostCustomClue, setHostCustomClue] = useState('');
   const [hostCustomName, setHostCustomName] = useState('');
   const [hostCustomPos, setHostCustomPos] = useState('SF');
-  const [wheelLabel, setWheelLabel] = useState('SPIN');
+
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
   const [localSlotByMgr, setLocalSlotByMgr] = useState<Record<string, number | null>>({});
   const [mobileSquadOpen, setMobileSquadOpen] = useState(false);
@@ -94,6 +95,7 @@ export function AuctionStage({
   // Reset per-round bid inputs when a new lot starts or room changes
   useEffect(() => {
     setSealedInputs({});
+    setSealedSeat(null);
     setBidIntentTab('take');
     setShowAcceptOverride(false);
     setBidAmount(1);
@@ -128,25 +130,7 @@ export function AuctionStage({
     }
   }, [myManager?.id, room.managers, forceTargetId, auction?.isPackageDeal]);
 
-  // Fun spinning ticker for Random Team Snake, Team Spin Auction & Draft Class Auction
-  useEffect(() => {
-    const isTeamSpinning = Boolean(snake?.spinning || auction?.status === 'team-spinning');
-    if (!isTeamSpinning) {
-      if (auction?.spunTeam) setWheelLabel(auction.spunTeam.code);
-      else if (snake?.currentTeam) setWheelLabel(snake.currentTeam.code);
-      return;
-    }
-    const isClass = room.settings.mode === 'draft-class-auction';
-    const codes = isClass
-      ? ['1984', '1996', '1999', '2003', '2007', '2009', '2011', '2014', '2017', '2018', '2021']
-      : ['LAL', 'BOS', 'CHI', 'GSW', 'MIA', 'SAS', 'NYK', 'PHI', 'DAL', 'PHX', 'DEN', 'OKC', 'MIL', 'HOU'];
-    let i = 0;
-    const id = setInterval(() => {
-      setWheelLabel(codes[i % codes.length]);
-      i++;
-    }, 80);
-    return () => clearInterval(id);
-  }, [snake?.spinning, snake?.spinNonce, snake?.currentTeam, auction?.status, auction?.spinNonce, auction?.spunTeam, room.settings.mode]);
+
 
   const slotMatchesPlayer = (slotType: string, player?: any | null) => {
     if (!player || player.isHidden) return 'neutral';
@@ -518,34 +502,18 @@ export function AuctionStage({
               onClick={onWildcard}
               className="flex items-center gap-1.5 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-2 text-xs font-extrabold uppercase text-[#141413] transition hover:bg-[#FDE68A]"
             >
-              <Shuffle className="h-3.5 w-3.5" /> Wildcard Re-Spin (1x)
+              <Shuffle className="h-3.5 w-3.5" /> Draw again · once per draft
             </button>
           )}
         </div>
 
-        {/* Wheel Display */}
-        <div className="flex flex-col items-center justify-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-6">
-          <div
-            className={`flex h-36 w-36 flex-col items-center justify-center rounded-full border-4 transition-all duration-300 ${
-              snake.spinning ? 'scale-105 animate-pulse' : ''
-            }`}
-            style={{
-              borderColor: snake.currentTeam && !snake.spinning ? snake.currentTeam.accent : '#F59E0B',
-              background:
-                snake.currentTeam && !snake.spinning
-                  ? `radial-gradient(circle, ${snake.currentTeam.color}, #0B1120 90%)`
-                  : 'radial-gradient(circle, #1E293B, #090D16 90%)',
-            }}
-          >
-            <span className="font-display text-4xl font-bold tracking-wider text-white">
-              {snake.status === 'awaiting-spin' ? 'NBA' : wheelLabel}
-            </span>
-            {snake.currentTeam && !snake.spinning && (
-              <span className="text-[11px] font-bold uppercase tracking-widest text-white/85">
-                {snake.currentTeam.name}
-              </span>
-            )}
-          </div>
+        <div className="draw-surface">
+          {snake.spinning ? <p role="status">Drawing a team…</p> : snake.currentTeam ? (
+            <>
+              <h2 className="font-display text-4xl font-bold">{snake.currentTeam.name}</h2>
+              <p>{snake.availablePlayers.length} {snake.availablePlayers.length === 1 ? 'player' : 'players'} available</p>
+            </>
+          ) : <h2 className="font-display text-4xl font-bold">Draw an NBA team</h2>}
 
           {snake.status === 'awaiting-spin' && (
             <button
@@ -554,7 +522,7 @@ export function AuctionStage({
               className="mt-5 flex items-center gap-2 rounded-md bg-[#D9480F] px-8 py-3.5 font-display text-xl font-bold uppercase tracking-wider text-white transition hover:bg-[#B83B0B] disabled:opacity-45"
             >
               <Shuffle className="h-5 w-5" />
-              {canAct ? 'Spin NBA Team Wheel' : `Waiting for ${activeTurn?.managerName}...`}
+              {canAct ? 'Draw team' : `Waiting for ${activeTurn?.managerName}...`}
             </button>
           )}
         </div>
@@ -742,15 +710,7 @@ export function AuctionStage({
     room.settings.budgetRule === 'reserve-one' ? Math.max(0, m.budget - m.openSlots) : m.budget;
 
   return (
-    <div
-      className={`relative overflow-hidden rounded-md border bg-[#FFFFFF] p-4 transition-all sm:p-5 shadow-xs ${
-        urgent
-          ? 'border-[#141413] animate-urgent'
-          : isForceActive
-          ? 'border-[#141413]'
-          : 'border-[#141413]'
-      }`}
-    >
+    <div className="auction-stage relative border-y border-[#D6D3CB] bg-white p-4 sm:p-5">
       {/* Top Status + Shot Clock */}
       {room.clockPaused && (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-2 font-mono-num text-xs font-bold uppercase text-[#141413]">
@@ -888,7 +848,7 @@ export function AuctionStage({
 
       {/* Player / Mystery Card */}
       {!auction.isPackageDeal && auction.player && (
-        <div key={`lot_${auction.roundNumber}_${auction.player.id || 'mystery'}`} className="animate-card-reveal">
+        <div key={`lot_${auction.roundNumber}_${auction.player.id || 'mystery'}`} className="auction-lot">
           <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} hideStats={!showStats} />
         </div>
       )}
@@ -897,9 +857,9 @@ export function AuctionStage({
       {(room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') &&
         auction.status === 'team-spinning' && (
         <div className="flex flex-col items-center justify-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-10">
-          <div className="flex h-36 w-36 animate-pulse flex-col items-center justify-center rounded-full border-4 border-[#141413]">
+          <div className="draw-surface">
             <span className="font-display text-4xl font-bold tracking-wider text-[#141413]">
-              {wheelLabel}
+              {room.settings.mode === 'draft-class-auction' ? 'Drawing a draft class…' : 'Drawing a team…'}
             </span>
             <span className="text-[10px] font-bold uppercase tracking-widest text-[#52525B]">
               Spinning
@@ -1132,8 +1092,16 @@ export function AuctionStage({
             },
           };
 
+          const mobileBidStatus = deskMgr && (
+            <div className="auction-mobile-status">
+              <strong className="font-mono-num">{room.clockPaused ? 'Paused' : `${auction.timeLeft}s`} · ${deskMgr.budget} left</strong>
+              <span>{isWaitingOnline ? `${auction.activeTurnManagerName}’s turn` :
+                auction.highBidderName ? `${auction.highBidderName} · $${auction.highBid}` : 'No bids yet'}</span>
+            </div>
+          );
+
           return (
-            <div className="mt-3 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F3EE]">
+            <div className="auction-desk mt-3 border-t border-[#D6D3CB] bg-white">
               {/* Mobile-only expandable My Squad drawer (tap to expand + swap slots in place) */}
               {deskMgr && (
                 <div className="border-b border-[#E6E4DC] bg-[#FFFFFF] px-3 py-2 lg:hidden">
@@ -1143,7 +1111,7 @@ export function AuctionStage({
                       setMobileSquadOpen((v) => !v);
                       setMobileSwapIdx(null);
                     }}
-                    className="flex min-h-[32px] w-full items-center justify-between gap-2 text-left font-mono-num text-[10px] font-bold uppercase text-[#141413]"
+                    className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-mono-num text-[11px] font-bold uppercase text-[#141413]"
                   >
                     <span className="truncate">
                       {room.playStyle === 'local' ? `${deskMgr.name} Squad` : 'My Squad'} (
@@ -1251,14 +1219,14 @@ export function AuctionStage({
               {/* Price & Active Seat Header */}
               <div
                 className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E4DC] px-4 py-2.5 ${
-                  isForceActive ? 'bg-[#FEE2E2]' : auction.highBidderId ? 'bg-[#FFFFFF]' : 'bg-[#F4F3EE]'
+                  isForceActive ? 'bg-[#FBF0E9]' : 'bg-white'
                 }`}
               >
                 <div className="flex items-baseline gap-2.5">
                   <span
                     key={`bid_${auction.roundNumber}_${auction.highBid}`}
-                    className={`animate-score-pop font-mono-num text-3xl font-extrabold leading-none ${
-                      isForceActive ? 'text-[#B91C1C]' : auction.highBid > 0 ? 'text-[#15803D]' : 'text-[#52525B]'
+                    className={`font-mono-num text-4xl font-semibold leading-none tracking-tight ${
+                      isForceActive ? 'text-[#9f330c]' : 'text-[#141413]'
                     }`}
                   >
                     ${auction.highBid}
@@ -1272,7 +1240,7 @@ export function AuctionStage({
                         </>
                       ) : (
                         <>
-                          <strong className="text-[#15803D]">{auction.highBidderName}</strong> leads
+                          <strong>{auction.highBidderName}</strong> leads
                         </>
                       )
                     ) : (
@@ -1304,7 +1272,7 @@ export function AuctionStage({
                 ) : (
                   deskMgr && (
                     <span className="font-mono-num text-xs text-[#52525B]">
-                      <strong className="text-[#15803D]">${deskMgr.budget}</strong> cash · {deskMgr.openSlots} open
+                      <strong className="text-[#141413]">${deskMgr.budget}</strong> left · {deskMgr.openSlots} open
                     </span>
                   )
                 )}
@@ -1365,16 +1333,18 @@ export function AuctionStage({
                         Waiting on <strong className="text-[#141413]">{auction.activeTurnManagerName}</strong> — your timer is paused.
                       </span>
                       <span className="font-mono-num text-[11px] text-[#52525B]">{auction.timeLeft}s</span>
+                      <div className="auction-actions auction-waiting">{mobileBidStatus}</div>
                     </div>
                   ) : showAcceptBanner ? (
                     <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="auction-actions">
+                        {mobileBidStatus}
                         <button
                           type="button"
                           onClick={() => onAcceptFree(deskMgr.id, activeSlotVal)}
-                          className="flex-1 rounded-md bg-[#16A34A] px-4 py-2.5 font-display text-base font-bold uppercase tracking-wide text-white transition hover:bg-[#15803D]"
+                          className="ledger-button ledger-primary"
                         >
-                          Accept Free ($0)
+                          Take for $0
                         </button>
                         <button
                           type="button"
@@ -1474,6 +1444,8 @@ export function AuctionStage({
                             <div className="flex items-center border-x border-[#D6D3CB] px-2">
                               <span className="font-mono-num text-xs font-bold text-[#52525B]">$</span>
                               <input
+                                aria-label="Bid amount"
+                                inputMode="numeric"
                                 type="number"
                                 min={nextMinBid}
                                 max={Math.max(nextMinBid, maxAllowed)}
@@ -1533,18 +1505,15 @@ export function AuctionStage({
                         </div>
 
                         {/* Primary CTA + Pass */}
-                        <div className="flex items-center gap-2">
+                        <div className="auction-actions">
+                          {mobileBidStatus}
                           <button
                             type="submit"
                             disabled={!canSubmitBid}
-                            className={`flex-1 rounded-md px-4 py-2.5 font-display text-base font-bold uppercase tracking-wide transition disabled:cursor-not-allowed disabled:opacity-35 ${
-                              effectiveTab === 'force'
-                                ? 'bg-[#B91C1C] text-white hover:bg-[#991B1B]'
-                                : 'bg-[#D9480F] text-white hover:bg-[#B83B0B]'
-                            }`}
+                            className="ledger-button ledger-primary auction-bid-button"
                           >
                             {effectiveTab === 'force' && targetOpp
-                              ? `Force ${targetOpp.name} ($${safeAmt})`
+                                ? `Force $${safeAmt}`
                               : `Bid $${safeAmt}`}
                           </button>
                           <button
@@ -1617,7 +1586,7 @@ export function AuctionStage({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#141413]">
-                  <Lock className="h-4 w-4" /> Lock In Your Secret Bid (Revealed Together!)
+                  <Lock className="h-4 w-4" /> Sealed bids
                 </div>
                 {room.settings.powerUpsEnabled && (() => {
                   const respinMgr =
@@ -1637,6 +1606,7 @@ export function AuctionStage({
                 })()}
               </div>
 
+              <p className="text-sm text-[#514b43]">Enter $0 to bid for free, or pass. If everyone passes, the player goes unsold. Two equal bids go to the team with more open slots, then more cash. If still tied, a draw decides.</p>
               {(room.playStyle === 'online'
                 ? myManager && myManager.openSlots > 0
                   ? [myManager]
@@ -1645,12 +1615,22 @@ export function AuctionStage({
               ).map((m) => {
                 const locked = m.hasSubmittedSealed;
                 const val = sealedInputs[m.id] ?? '';
+                if (room.playStyle === 'local' && !locked && sealedSeat !== m.id) {
+                  return sealedSeat ? null : (
+                    <button key={m.id} type="button" className="ledger-button mr-2" onClick={() => setSealedSeat(m.id)}>
+                      Pass device to {m.name}
+                    </button>
+                  );
+                }
                 return (
                   <form
                     key={m.id}
                     onSubmit={(e) => {
                       e.preventDefault();
-                      onSealedBid(m.id, Number(val || 0), localSlotByMgr[m.id] ?? null);
+                      if (!val.trim()) return;
+                      onSealedBid(m.id, Number(val), localSlotByMgr[m.id] ?? null);
+                      setSealedInputs({});
+                      setSealedSeat(null);
                     }}
                     className="flex flex-wrap items-center gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3"
                   >
@@ -1679,15 +1659,22 @@ export function AuctionStage({
                           max={m.maxLegalBid}
                           value={val}
                           onChange={(e) => setSealedInputs((prev) => ({ ...prev, [m.id]: e.target.value }))}
-                          placeholder="0"
+                          placeholder="Amount"
+                          aria-label={`Bid amount for ${m.name}`}
                           className="w-20 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 text-center font-mono-num text-sm font-bold text-[#141413] focus:border-violet-400 focus:outline-none"
                         />
                         <button
                           type="submit"
+                          disabled={!val.trim() || room.clockPaused}
                           className="rounded-md bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-extrabold uppercase text-[#141413] hover:bg-violet-400"
                         >
-                          Lock Bid
+                          Lock bid
                         </button>
+                        <button type="button" disabled={room.clockPaused} className="ledger-button" onClick={() => {
+                          onSealedBid(m.id, null);
+                          setSealedInputs({});
+                          setSealedSeat(null);
+                        }}>Pass</button>
                       </div>
                     )}
                   </form>
@@ -1716,21 +1703,21 @@ export function AuctionStage({
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#141413]">
                 <Lock className="h-4 w-4 text-[#D9480F]" /> Sealed bids revealed
               </div>
-              {(auction.sealedResults || []).map((r, idx) => (
+              {(auction.sealedResults || []).map(r => (
                 <div
                   key={r.managerId}
                   className={`flex items-center justify-between rounded-md border px-3.5 py-2 ${
-                    idx === 0
+                    r.managerId === auction.highBidderId
                       ? 'border-[#141413] bg-[#FEF3C7] text-[#141413]'
                       : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#27272A]'
                   }`}
                 >
                   <span className="flex items-center gap-2 font-bold">
-                    {idx === 0 && <Trophy className="h-4 w-4 text-[#141413]" />}
+                    {r.managerId === auction.highBidderId && <Trophy className="h-4 w-4 text-[#141413]" />}
                     {r.managerName}
                   </span>
                   <span className="font-mono-num text-lg font-extrabold text-[#15803D]">
-                    ${r.amount}
+                    {r.amount === null ? 'Passed' : `$${r.amount}`}
                   </span>
                 </div>
               ))}

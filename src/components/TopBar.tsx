@@ -1,3 +1,4 @@
+import { copyText } from '../utils/copyText';
 import { useState } from 'react';
 import {
   Check,
@@ -59,19 +60,17 @@ export function TopBar({
   const [avatarMode, setAvatarMode] = useAvatarMode();
   const [streamerMode, setStreamerMode] = useStreamerMode();
 
-  const handleCopyInvite = () => {
+  const handleCopyInvite = async () => {
     if (!room) return;
     const baseUrl = room.publicUrl || window.location.origin;
     const url = `${baseUrl}/?room=${room.code}`;
-    navigator.clipboard?.writeText(url).catch(() => {
-      navigator.clipboard?.writeText(room.code).catch(() => {});
-    });
+    if (!await copyText(url)) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E2DFD7] bg-[#FFFFFF]">
+    <header className="app-masthead sticky top-0 z-40 border-b border-[#E2DFD7] bg-[#FFFFFF]">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4">
         {/* Brand + Mode Tabs */}
         <div className="flex min-w-0 items-center gap-4 sm:gap-6">
@@ -144,7 +143,7 @@ export function TopBar({
             <button
               onClick={handleCopyInvite}
               className="flex h-9 items-center gap-1.5 rounded-md border border-[#D97706]/40 bg-[#FEF3C7] px-2.5 font-mono-num text-[11px] font-semibold text-[#141413] transition hover:bg-[#FDE68A] sm:text-xs"
-              title="Copy invite link"
+              title={room.playStyle === 'local' || room.phase !== 'lobby' || room.managers.length >= 6 ? 'Copy spectator link' : 'Copy invite link'}
             >
               <span className="hidden text-[10px] font-medium uppercase text-[#57534E] sm:inline">
                 Code
@@ -267,32 +266,6 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Compact Mobile Solo Navigation Strip */}
-      {!room && onNavigateSolo && (
-        <nav className="grid grid-cols-3 gap-1 border-t border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1.5 sm:hidden">
-          {([
-            { id: 'home' as const, label: 'Play' },
-            { id: 'deep-cut' as const, label: 'Shotclock' },
-            { id: 'daily-cap' as const, label: '$15 Dynasty' },
-          ]).map((tab) => {
-            const active = soloView === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onNavigateSolo(tab.id)}
-                className={`min-h-[36px] rounded-md border py-1.5 text-xs font-medium transition ${
-                  active
-                    ? 'border-[#141413] bg-[#141413] text-white'
-                    : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-      )}
     </header>
   );
 }

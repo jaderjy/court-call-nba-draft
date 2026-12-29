@@ -1,4 +1,4 @@
-import { getDailyChallengeNumber } from '../../shared/soloEngine.js';
+import { getDailyChallengeNumber } from '../../shared/dailyCalendar.js';
 
 export interface ArchiveDateEntry {
   dateKey: string;

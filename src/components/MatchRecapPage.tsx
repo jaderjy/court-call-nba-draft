@@ -1,3 +1,5 @@
+import { local } from '../utils/browserStorage';
+import { copyText } from '../utils/copyText';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Copy, ThumbsUp, Trophy } from 'lucide-react';
 import { BoxScoreRow } from '../types';
@@ -84,10 +86,10 @@ interface MatchRecapData {
 
 function getClientId() {
   try {
-    let cid = localStorage.getItem('hd_recap_cid');
+    let cid = local.getItem('hd_recap_cid');
     if (!cid) {
       cid = `cid_${Math.random().toString(36).slice(2, 12)}`;
-      localStorage.setItem('hd_recap_cid', cid);
+      local.setItem('hd_recap_cid', cid);
     }
     return cid;
   } catch {
@@ -109,7 +111,7 @@ export function MatchRecapPage({
   const [copied, setCopied] = useState(false);
   const [myVote, setMyVote] = useState<string | null>(() => {
     try {
-      return localStorage.getItem(`hd_recap_vote_${matchId}`) || null;
+      return local.getItem(`hd_recap_vote_${matchId}`) || null;
     } catch {
       return null;
     }
@@ -140,8 +142,8 @@ export function MatchRecapPage({
     };
   }, [matchId]);
 
-  const handleCopyLink = () => {
-    navigator.clipboard?.writeText(window.location.href).catch(() => {});
+  const handleCopyLink = async () => {
+    if (!await copyText(window.location.href)) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -162,7 +164,7 @@ export function MatchRecapPage({
         );
         setMyVote(managerId);
         try {
-          localStorage.setItem(`hd_recap_vote_${recap.id}`, managerId);
+          local.setItem(`hd_recap_vote_${recap.id}`, managerId);
         } catch {}
       }
     } finally {

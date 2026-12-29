@@ -17,33 +17,8 @@ import {
   calculateTeamMetrics,
 } from './gameEngine.js';
 
-export function getTodayDateKey(date = new Date()) {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(date);
-    const y = parts.find((p) => p.type === 'year')?.value;
-    const m = parts.find((p) => p.type === 'month')?.value;
-    const d = parts.find((p) => p.type === 'day')?.value;
-    if (y && m && d) return `${y}-${m}-${d}`;
-  } catch {
-    // fallback below
-  }
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export function getDailyChallengeNumber(dateKey = getTodayDateKey()) {
-  const epoch = Date.UTC(2026, 11, 20); // Dec 20, 2026 = #1
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const current = Date.UTC(y || 2026, (m || 12) - 1, d || 24);
-  return Math.max(1, Math.floor((current - epoch) / 86400000) + 1);
-}
+import { daysBetween, getTodayDateKey, getDailyChallengeNumber } from './dailyCalendar.js';
+export { getTodayDateKey, getDailyChallengeNumber };
 
 export function parseHeightInches(h = '') {
   const m = String(h).match(/(\d+)['-]\s*(\d+)/);
@@ -258,7 +233,8 @@ const NORM_INDEX = ALL_NBA_DIRECTORY.map((p) => {
 });
 
 export function resolveTypedPlayer(rawInput, excludeIds = []) {
-  const cleaned = normalizeName(rawInput);
+  const qualified = String(rawInput || '').match(/^(.*?)\s*\((\d{4})(?:[–-](\d{4}))?\)\s*$/);
+  const cleaned = normalizeName(qualified?.[1] ?? rawInput);
   if (cleaned.length < 2) return { status: 'not-found', query: rawInput };
 
   const excluded = new Set(excludeIds);
@@ -267,9 +243,19 @@ export function resolveTypedPlayer(rawInput, excludeIds = []) {
   const targetNoSuf = stripSuffix(target);
 
   // 1. Exact full-name or alias match
-  const exactMatches = NORM_INDEX.filter(
-    (entry) => entry.norm === target || entry.noSuf === targetNoSuf
-  ).sort((a, b) => b.pop - a.pop);
+  const fullMatches = NORM_INDEX.filter(entry => entry.norm === cleaned);
+  if (fullMatches.length > 1 && !qualified) {
+    return { status: 'ambiguous', query: rawInput, count: fullMatches.length, options: fullMatches.map(entry => entry.p) };
+  }
+  if (qualified) {
+    const selected = fullMatches.filter(entry => entry.p.fromYear === Number(qualified[2]) &&
+      (!qualified[3] || entry.p.toYear === Number(qualified[3])));
+    if (selected.length !== 1) return { status: 'not-found', query: rawInput };
+    const player = selected[0].p;
+    return { status: excluded.has(player.id) ? 'duplicate' : 'matched', player, autocorrected: false };
+  }
+  const exactMatches = (fullMatches.length ? fullMatches : NORM_INDEX.filter(entry => entry.norm === target))
+    .sort((a, b) => b.pop - a.pop);
 
   if (exactMatches.length > 0) {
     const picked = exactMatches.find((e) => !excluded.has(e.p.id)) || exactMatches[0];
@@ -623,16 +609,32 @@ export const DEEP_CUT_PROMPTS = [
   },
 ];
 
+export const SHOTCLOCK_V3_START = '2026-12-29';
+const ELIGIBLE_PROMPTS = DEEP_CUT_PROMPTS.filter(
+  prompt => ALL_NBA_DIRECTORY.filter(player => prompt.matches(player)).length >= 20
+);
+const ROTATING_PROMPTS = seededShuffle(ELIGIBLE_PROMPTS, mulberry32(hashDateSeed('shotclock-v3-cycle')));
+
 export function getDeepCutRoundPrompts({ mode = 'daily', dateKey = getTodayDateKey(), seed = null } = {}) {
+  const updated = mode !== 'daily' || dateKey >= SHOTCLOCK_V3_START;
+  const versioned = prompt => ({
+    ...prompt,
+    scoreVersion: 3,
+    ...(prompt.title === 'Active Player (2025–26)' ? {
+      title: 'Active Player (2026–27)',
+      explainMismatch: player => `${player.name} is not active in the 2026–27 directory.`,
+    } : {}),
+  });
+  if (mode === 'daily' && updated) {
+    const start = daysBetween(SHOTCLOCK_V3_START, dateKey) * 7;
+    return Array.from({ length: 7 }, (_, index) => versioned(ROTATING_PROMPTS[(start + index) % ROTATING_PROMPTS.length]));
+  }
   const rng =
     mode === 'daily'
       ? mulberry32(hashDateSeed(`deepcut-v2:${dateKey}`))
       : mulberry32(seed ?? Math.floor(Math.random() * 1e9));
 
-  const validPrompts = DEEP_CUT_PROMPTS.filter(
-    (pr) => ALL_NBA_DIRECTORY.filter((p) => pr.matches(p)).length >= 20
-  );
-  const shuffled = seededShuffle(validPrompts, rng);
+  const shuffled = seededShuffle(ELIGIBLE_PROMPTS, rng);
 
   // Pick 7 distinct prompts, preferring 7 different categories
   const chosen = [];
@@ -648,24 +650,24 @@ export function getDeepCutRoundPrompts({ mode = 'daily', dateKey = getTodayDateK
     if (chosen.some((c) => c.id === pr.id)) continue;
     chosen.push(pr);
   }
-  return chosen;
+  return updated ? chosen.map(versioned) : chosen;
 }
 
-export function computePlayerRarity(player, matchingPlayers) {
+export function computePlayerRarity(player, matchingPlayers, scoreVersion = 2) {
   const list = Array.isArray(matchingPlayers) && matchingPlayers.length > 0
     ? matchingPlayers
     : [player];
   const weights = list.map((p) => getPopularityWeight(p));
   const myWeight = getPopularityWeight(player);
-  const maxW = Math.max(...weights, 10);
-  const minW = Math.min(...weights, 1);
+  const maxW = scoreVersion === 3 ? Math.max(...weights) : Math.max(...weights, 10);
+  const minW = scoreVersion === 3 ? Math.min(...weights) : Math.min(...weights, 1);
 
   // Log-scaled fame score (0 = true deep cut / obscure player, 1 = household superstar)
   // Keeps active role players like Daniss Jenkins in the rewarding "DEEP CUT" zone instead of punishing them against 1,000 1940s players!
   const logMin = Math.log10(Math.max(1, minW));
   const logMax = Math.log10(Math.max(logMin + 0.5, maxW));
   const logMy = Math.log10(Math.max(1, myWeight));
-  const fameFrac = Math.max(0, Math.min(1, (logMy - logMin) / (logMax - logMin)));
+  const fameFrac = logMax === logMin ? 0 : Math.max(0, Math.min(1, (logMy - logMin) / (logMax - logMin)));
 
   // Clean 10–100 integer points (max 700 across 7 prompts)
   const points = Math.round(10 + Math.pow(1 - fameFrac, 0.72) * 90);
@@ -710,20 +712,21 @@ export function getRarestValidPlayer(prompt) {
       pos: cand.pos,
       years: cand.fromYear ? `${cand.fromYear}–${cand.toYear || ''}` : '',
       statSummary,
-      ...computePlayerRarity(cand, matchingPlayers),
+      ...computePlayerRarity(cand, matchingPlayers, prompt.scoreVersion),
     };
   };
   const topRarest = sortedByRarity.slice(0, 3).map(formatEntry);
   return {
     rarestAnswer: topRarest[0] || null,
     topRarest,
+    familiarAnswer: formatEntry(sortedByRarity.at(-1)),
     matchCount: matchingPlayers.length,
   };
 }
 
 export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
   const matchingPlayers = ALL_NBA_DIRECTORY.filter((p) => prompt.matches(p));
-  const { rarestAnswer: bestDeepCut } = getRarestValidPlayer(prompt);
+  const { rarestAnswer: bestDeepCut, familiarAnswer } = getRarestValidPlayer(prompt);
 
   if (!playerId) {
     return {
@@ -736,6 +739,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
       rarityTier: 'MISSED',
       rarityTone: 'red',
       bestDeepCut,
+      familiarAnswer,
       matchCount: matchingPlayers.length,
     };
   }
@@ -752,6 +756,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
       rarityTier: 'INVALID',
       rarityTone: 'red',
       bestDeepCut,
+      familiarAnswer,
       matchCount: matchingPlayers.length,
     };
   }
@@ -767,6 +772,7 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
       rarityTier: 'DUPLICATE',
       rarityTone: 'red',
       bestDeepCut,
+      familiarAnswer,
       matchCount: matchingPlayers.length,
     };
   }
@@ -785,17 +791,19 @@ export function evaluateDeepCutAnswer(prompt, playerId, usedPlayerIds = []) {
       rarityTier: 'INCORRECT',
       rarityTone: 'red',
       bestDeepCut,
+      familiarAnswer,
       matchCount: matchingPlayers.length,
     };
   }
 
-  const rarity = computePlayerRarity(player, matchingPlayers);
+  const rarity = computePlayerRarity(player, matchingPlayers, prompt.scoreVersion);
   return {
     valid: true,
     reason: null,
     player,
     ...rarity,
     bestDeepCut,
+    familiarAnswer,
     matchCount: matchingPlayers.length,
   };
 }
@@ -833,7 +841,7 @@ export function buildDeepCutShareText({ mode, challengeNum, results, totalPoints
   return [
     header,
     `${squares} (${hits}/7)`,
-    `Score: ${totalPoints}/700 pts • Combo: ${hits > 0 ? formatRarityOdds(totalMultiplier) : '—'}`,
+    `Score: ${totalPoints} pts`,
     challengeUrl || 'Play at HoopDuel',
   ].join('\n');
 }
@@ -1090,7 +1098,7 @@ export function simulateGauntletSeries(userSquadByPos, boss, roundIdx = 0, seedK
   }
 
   const won = userWins === 4;
-  const seriesScore = `${Math.max(userWins, bossWins)}-${Math.min(userWins, bossWins)}`;
+  const seriesScore = `${userWins}-${bossWins}`;
   const winPlayers = (won ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
   const topStar = [...winPlayers].sort((a, b) => (b.ovr ?? 80) - (a.ovr ?? 80))[0] || null;
   const mvp = topStar
@@ -1283,31 +1291,33 @@ export function simulateDynastySeries(
     const actorPool = (userWon ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
     const actor = actorPool[Math.floor(rng() * actorPool.length)];
     const lineFn = lineDeck[(g - 1) % lineDeck.length];
+    // Keep the original seeded score sequence for existing daily links.
+    if (actor) lineFn(actor.name, rng);
     games.push({
       game: g,
       userScore,
       bossScore,
       userWon,
       ot,
-      highlight: actor ? lineFn(actor.name, rng) : `${userWon ? 'You take' : boss.name + ' takes'} Game ${g}.`,
+      highlight: `${userWon ? 'You won' : 'You lost'} by ${Math.abs(userScore - bossScore)}${ot ? ' in overtime' : ''}.`,
     });
   }
 
   const won = userWins === 4;
-  const seriesScore = `${Math.max(userWins, bossWins)}-${Math.min(userWins, bossWins)}`;
-  const winPlayers = (won ? userRoster : bossRoster).filter((s) => s.pick?.player).map((s) => s.pick.player);
-  const topStar = [...winPlayers].sort((a, b) => (b.ovr ?? 80) - (a.ovr ?? 80))[0] || null;
-  const mvp = topStar
-    ? {
-        name: topStar.name,
-        team: topStar.team,
-        nbaId: topStar.nbaId,
-        teamColor: topStar.teamColor,
-        secondaryColor: topStar.secondaryColor,
-        jersey: topStar.jersey,
-        statLine: `${(topStar.stats.ppg * (0.98 + rng() * 0.16)).toFixed(1)} PPG • ${(topStar.stats.rpg * (0.95 + rng() * 0.15)).toFixed(1)} RPG • ${(topStar.stats.apg * (0.95 + rng() * 0.15)).toFixed(1)} APG`,
-      }
-    : null;
+  const seriesScore = `${userWins}-${bossWins}`;
+  const breakdown = [
+    { stat: 'defense', gap: effUserDef - effBossDef, copy: 'Your defense rated below this opponent’s. Look for a stronger defender at your weakest position.' },
+    { stat: 'offense', gap: effUserOff - effBossOff, copy: 'This opponent had the better offense. Look for more scoring without losing a creator.' },
+    { stat: 'clutch', gap: effUserClutch - effBossClutch, copy: 'The opponent had the better late-game rating. Consider a closer for the next run.' },
+  ].sort((a, b) => a.gap - b.gap);
+  const weakness = breakdown[0];
+  const weakestPosition = GAUNTLET_POS_ORDER.reduce((weakest, position) => {
+    const rating = slot => userSquadByPos[slot]?.ratings?.[weakness.stat] ?? 0;
+    return rating(position) < rating(weakest) ? position : weakest;
+  });
+  const fit = won
+    ? 'Your five won the series. You can keep it together and carry the extra dollar.'
+    : weakness.gap < 0 ? weakness.copy : 'Your five was competitive on paper. The game scores show where the series swung.';
 
   return {
     round: roundNumber,
@@ -1321,7 +1331,10 @@ export function simulateDynastySeries(
     userOvr: effUserOvr,
     bossOvr: effBossOvr,
     bossBoost,
-    mvp,
+    mvp: null,
+    fit,
+    weakestPosition: weakness.gap < 0 ? weakestPosition : null,
+    fitStat: weakness.stat,
     rewardCash: won ? 1 : 0,
   };
 }
@@ -1346,7 +1359,7 @@ export function buildDynastyShareText({
   return [
     header,
     ringEmojis,
-    `Rings: ${rings} • Playoff Record: ${totalWins}-${totalLosses} • Final OVR: ${finalOvr}`,
+    `${rings} ${rings === 1 ? 'series win' : 'series wins'} · Games ${totalWins}–${totalLosses}`,
     challengeUrl || 'Play at HoopDuel',
   ].join('\n');
 }

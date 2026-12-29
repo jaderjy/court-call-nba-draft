@@ -36,7 +36,7 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
       {/* Quiet hairline reaction toggle */}
       <div
         className={`fixed left-3 z-40 flex items-center gap-1.5 ${
-          raisedMobile ? 'bottom-16 lg:bottom-3' : 'bottom-3'
+          raisedMobile ? 'bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-3' : 'bottom-3'
         }`}
       >
         <button

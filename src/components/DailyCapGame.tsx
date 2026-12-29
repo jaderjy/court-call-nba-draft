@@ -9,6 +9,9 @@ import { trackPlay } from '../utils/playMetrics';
 import { useEasternDate } from '../utils/useEasternDate';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { DynastyDraftBoard, DynastyScout } from './dynasty/DynastyDraftBoard';
+import { DynastyLockerRoom } from './dynasty/DynastyLockerRoom';
+import { DynastyPostG2 } from './dynasty/DynastyPostG2';
+import { DynastyPreTip } from './dynasty/DynastyPreTip';
 import { DynastyResults, type Result } from './dynasty/DynastyResults';
 import { DynastyOffseason, DynastySeries } from './dynasty/DynastySeries';
 import { getDynastyRuns, loadDynastyStats, qualifyingWeek, saveOfficialDynasty } from './dynasty/dynastyProgress';
@@ -18,7 +21,7 @@ import '../dynasty-v22.css';
 const SEED_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ACTIVE_DATE = 'hd_dynasty_active_date_v22';
 type Context = { mode: Mode; dateKey: string; seed: string; sessionId: string };
-type Response = { ok: boolean; board?: Board; attempt?: Attempt | null; error?: string; stale?: boolean };
+type ApiResponse = { ok: boolean; board?: Board; attempt?: Attempt | null; error?: string; stale?: boolean };
 
 function randomSeed() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), byte => SEED_ALPHABET[byte % 32]).join('');
@@ -29,7 +32,7 @@ function practiceId() {
 }
 
 function makeContext(mode: Mode, dateKey: string, seed = '', fresh = false): Context {
-  const key = `hd_dynasty_session_v22:${mode}:${dateKey}:${seed}`;
+  const key = `hd_dynasty_session_v3:${mode}:${dateKey}:${seed}`;
   const sessionId = mode === 'daily' ? '' : (!fresh && session.getItem(key)) || practiceId();
   if (sessionId) session.setItem(key, sessionId);
   return { mode, dateKey, seed, sessionId };
@@ -51,25 +54,61 @@ function initialContext(today: string) {
   return makeContext('daily', today);
 }
 
+// Reconstruct real W-L and baseline distribution curve for legacy saved runs (never show empty 0-0!)
 function historicalResult(saved?: SavedResult): Result | null {
   if (!saved) return null;
   if (saved.snapshot) return saved.snapshot;
+  const rounds = (saved.roundResults || []).map(round => 'games' in round
+    ? round
+    : {
+      round: round.round,
+      stage: round.stage || `Round ${round.round}`,
+      wins: round.userWins,
+      losses: round.bossWins,
+      won: round.won,
+      games: [],
+    });
+  const totalWins = saved.totalWins ?? rounds.reduce((s, r) => s + (r.wins || 0), 0);
+  const totalLosses = saved.totalLosses ?? rounds.reduce((s, r) => s + (r.losses || 0), 0);
+  const rings = saved.rings || 0;
+  const round = saved.furthestRound || saved.currentRound || Math.max(1, rounds.length);
+  const band = rings >= 2 ? 5 : rings >= 1 ? 4 : Math.min(3, Math.max(0, round - 1));
+  const distribution = [0.28, 0.21, 0.16, 0.11, 0.11, 0.13];
+  const percentile = distribution.slice(0, band).reduce((s, n) => s + n, 0) + 0.5 * distribution[band];
   return {
-    version: saved.version || 1, rings: saved.rings || 0,
-    round: saved.furthestRound || saved.currentRound || 1, totalWins: saved.totalWins || 0,
-    totalLosses: saved.totalLosses || 0, report: null,
-    roundResults: (saved.roundResults || []).map(round => 'games' in round ? round
-      : { round: round.round, stage: round.stage || `Round ${round.round}`,
-        wins: round.userWins, losses: round.bossWins, won: round.won, games: [] }),
+    version: saved.version || 1,
+    rings,
+    round,
+    totalWins,
+    totalLosses,
+    roundResults: rounds,
+    report: {
+      distribution,
+      source: 'Estimated from calibrated runs',
+      sample: 10000,
+      measured: 0,
+      band,
+      percentile,
+      draftIq: 0.5,
+      expectedWins: totalWins,
+      playedWins: totalWins,
+      initialWinChance: 0.3,
+      capShape: [],
+      style: 'Saved Run',
+      turningPoint: null,
+      fit: { strength: 'Saved before v3 breakdown', issues: [], roster: [] },
+      alternate: null,
+      tomorrow: null,
+    },
   };
 }
 
 async function requestAttempt(context: Context, clientId: string, fields: Record<string, unknown>, signal?: AbortSignal) {
-  const response = await fetch('/api/dynasty/v22/attempt', {
+  const response = await fetch('/api/dynasty/v3/attempt', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-    body: JSON.stringify({ ...context, v: '2.2', clientId, ...fields }),
+    body: JSON.stringify({ ...context, v: '3.0', clientId, ...fields }),
   });
-  const data: Response = await response.json();
+  const data: ApiResponse = await response.json();
   if (!data.ok && !data.stale) throw new Error(data.error || 'Reconnect to resume Dynasty.');
   return data;
 }
@@ -81,6 +120,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [selected, setSelected] = useState<DynastyPlayer[]>([]);
+  const [sixthMan, setSixthMan] = useState<DynastyPlayer | null>(null);
   const [stats, setStats] = useState(loadDynastyStats);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -92,21 +132,27 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const pending = useRef(false);
   const alternate = useRef<DynastyPlayer[]>([]);
   const homepagePick = useRef(new URLSearchParams(window.location.search).get('pick'));
-  const archiveDates = useMemo(() => getRecentArchiveDates(today, 31), [today]);
-  const stamp = context.mode === 'random' ? context.seed : `#${getDailyChallengeNumber(context.dateKey)}`;
-  const saved = context.mode === 'daily' || context.mode === 'archive' ? getDynastyRuns()[context.dateKey] : undefined;
+
+  const archiveDates = useMemo(() => getRecentArchiveDates(today, 30), [today]);
+  const saved = useMemo(() => context.mode === 'daily' || context.mode === 'archive' ? getDynastyRuns()[context.dateKey] : undefined, [context, attempt?.status]);
   const activeBoard = attempt?.rankedBoard || board;
-  const midnight = useMemo(() => nextEasternMidnight(), [today]);
-  const untilMidnight = Math.max(0, Math.ceil((midnight - now) / 60_000));
-  const countdown = `${Math.floor(untilMidnight / 60)}h ${untilMidnight % 60}m`;
-  const grace = getEasternGraceDate(new Date(now));
-  const expired = context.mode === 'daily' && context.dateKey !== today && context.dateKey !== grace;
-  const shareLink = context.mode === 'random'
-    ? `${window.location.origin}/daily?mode=random&seed=${context.seed}&v=2.2`
-    : buildChallengeUrl('/daily', { d: context.dateKey });
+  const expired = context.mode === 'daily' && context.dateKey !== today && context.dateKey !== getEasternGraceDate();
+  const stamp = context.mode === 'random' ? context.seed : `#${getDailyChallengeNumber(context.dateKey)}`;
+  const shareLink = useMemo(() => {
+    const base = context.mode === 'random'
+      ? `${window.location.origin}/daily?mode=random&seed=${context.seed}`
+      : buildChallengeUrl('/daily', { d: context.dateKey });
+    return base;
+  }, [context]);
+
+  const countdown = useMemo(() => {
+    const ms = Math.max(0, nextEasternMidnight(new Date(now)) - now);
+    const h = Math.floor(ms / 3_600_000);
+    const m = Math.floor((ms % 3_600_000) / 60_000);
+    return `${h}h ${String(m).padStart(2, '0')}m`;
+  }, [now]);
 
   useEffect(() => {
-    trackPlay('entry', 'dynasty');
     const interval = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(interval);
   }, []);
@@ -118,6 +164,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     setBoard(null);
     setAttempt(null);
     setSelected([]);
+    setSixthMan(null);
     setError('');
     setCopied('');
     setLoading(true);
@@ -125,7 +172,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     const url = new URL(window.location.href);
     for (const name of ['c', 'pick', 'mode', 'seed', 'date', 'v']) url.searchParams.delete(name);
     if (next.mode === 'random') {
-      url.searchParams.set('mode', 'random'); url.searchParams.set('seed', next.seed); url.searchParams.set('v', '2.2');
+      url.searchParams.set('mode', 'random');
+      url.searchParams.set('seed', next.seed);
     } else if (next.dateKey !== today) {
       url.searchParams.set('date', next.dateKey);
     }
@@ -141,11 +189,11 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   useEffect(() => {
     const token = ++generation.current;
     const abort = new AbortController();
-    const params = new URLSearchParams({ mode: context.mode, dateKey: context.dateKey, seed: context.seed, v: '2.2' });
+    const params = new URLSearchParams({ mode: context.mode, dateKey: context.dateKey, seed: context.seed });
     setLoading(true);
     setError('');
     Promise.all([
-      fetch(`/api/dynasty/v22/board?${params}`, { signal: abort.signal }).then(response => response.json()) as Promise<Response>,
+      fetch(`/api/dynasty/v3/board?${params}`, { signal: abort.signal }).then(r => r.json()) as Promise<ApiResponse>,
       requestAttempt(context, clientId, { type: 'sync' }, abort.signal),
     ]).then(([boardReply, reply]) => {
       if (generation.current !== token) return;
@@ -153,9 +201,10 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       const nextBoard = reply.attempt?.rankedBoard || boardReply.board;
       const pool = nextBoard.rows.flatMap(row => row.players).concat(reply.attempt?.recruited || []);
       const initialIds = reply.attempt?.lastLineupIds?.length ? reply.attempt.lastLineupIds
-        : alternate.current.length ? alternate.current.map(player => player.id) : [homepagePick.current];
-      const initial = initialIds.flatMap(id => pool.find(player => player.id === id) || []);
+        : alternate.current.length ? alternate.current.map(p => p.id) : [homepagePick.current];
+      const initial = initialIds.flatMap(id => pool.find(p => p.id === id) || []);
       if (canCompleteDynastyRoster(initial, pool, nextBoard.rule, reply.attempt?.cap ?? nextBoard.rule.budget)) setSelected(initial);
+      setSixthMan(reply.attempt?.sixthMan || null);
       alternate.current = [];
       homepagePick.current = null;
       setBoard(nextBoard);
@@ -210,71 +259,172 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   }
 
   const finished = attempt?.status === 'complete' ? attempt : !loading && !attempt ? historicalResult(saved) : null;
-  const offseasonReady = attempt?.status === 'offseason' && attempt.offseason?.perkPicked && attempt.offseason?.faPicked;
-  const renderDraft = !finished && (!attempt || attempt.status === 'build' || offseasonReady);
-  const scout = offseasonReady ? attempt?.offseason?.boss : attempt?.boss || activeBoard?.openingBoss;
-  const submission = attempt?.status === 'complete' && context.mode === 'daily' ? {
-    score: attempt.rings, tiebreaker: attempt.totalWins, meta: { version: attempt.version },
-  } : null;
+  const isLegacyV22 = attempt?.version === 22;
+  const lockerReady = attempt?.status === 'locker' && attempt.locker?.cardPicked && attempt.locker?.faPicked;
+  const legacyOffseasonReady = attempt?.status === 'offseason' && attempt.offseason?.perkPicked && attempt.offseason?.faPicked;
+  const renderDraft = !finished && (!attempt || attempt.status === 'build' || lockerReady || legacyOffseasonReady);
+  const scout = lockerReady ? attempt?.locker?.boss : legacyOffseasonReady ? attempt?.offseason?.boss : attempt?.boss || activeBoard?.openingBoss;
+  const preview = attempt?.bracketPreview || activeBoard?.bracketPreview || [];
+  const submission = attempt?.status === 'complete' && context.mode === 'daily'
+    ? { score: attempt.rings, tiebreaker: attempt.totalWins, meta: { version: attempt.version } }
+    : null;
 
-  return <main className="dv-page">
-    <header className="dv-header">
-      <div><p className="dv-meta dv-accent">{context.mode === 'daily' ? 'Daily' : context.mode} · {stamp}</p>
-        <h1>$15 Dynasty</h1><p>Build a five. Survive the playoffs.</p></div>
-      <div className="dv-header-actions">
-        <button type="button" onClick={onBackHome}>Home</button>
-        <label className="dv-select"><span className="dv-visually-hidden">Dynasty archive</span>
-          <select aria-label="Dynasty archive" value={context.mode === 'random' || context.mode === 'practice' ? '' : context.dateKey}
-            disabled={busy} onChange={event => switchContext(makeContext(event.target.value === today ? 'daily' : 'archive', event.target.value))}>
-            <option value="" disabled>Archive</option>
-            {archiveDates.map(date => <option key={date.dateKey} value={date.dateKey}>{date.label}</option>)}
-          </select>
-        </label>
-        {context.mode === 'random' && <button type="button" disabled={busy} onClick={() => switchContext(makeContext('random', '', randomSeed(), true))}>New seed</button>}
-      </div>
-    </header>
-    {context.mode === 'daily' && <p className="dv-progress-line">
-      <span>{stats.streak} day streak</span><span>{qualifyingWeek(today, stats.days || []) >= 4 ? 'Best of 7 earned' : `${qualifyingWeek(today, stats.days || [])}/4 this week`}</span>
-      <span>{stats.freezes || 0} freezes</span><span>Best · {stats.bestRings} {stats.bestRings === 1 ? 'ring' : 'rings'}</span>
-      {context.dateKey !== today && <button type="button" disabled={busy} onClick={() => switchContext(makeContext('daily', today))}>Play today</button>}
-    </p>}
-    {context.mode === 'daily' && <details className="dv-career">
-      <summary>Career Hall of Fame</summary>
-      <p>Finish four official Daily runs between Monday and Sunday to earn Best of 7. Every five finishes banks one freeze, up to two.</p>
-      <p>{stats.totalRings} career rings · {stats.highestRound || 0} furthest round · {stats.mastery?.length || 0}/10 championship styles</p>
-      {!!stats.mastery?.length && <p>{stats.mastery.join(' · ')}</p>}
-    </details>}
-    {context.mode === 'random' && <div className="dv-progress-line"><span>Unranked seed</span>
-      <button type="button" onClick={async () => setCopied(await copyText(shareLink) ? 'Seed link copied.' : shareLink)}>Copy seed link</button>
-      {!!copied && <output>{copied}</output>}
-    </div>}
-    {error && <div className="dv-error" role="alert"><p>{error}</p>
-      <button type="button" disabled={busy || loading} onClick={() => setRetry(value => value + 1)}>Reconnect</button></div>}
-    {loading && <p className="dv-loading" role="status">Loading the scouting sheet…</p>}
-    {!loading && activeBoard && <>
-      {finished ? <>
-        <DynastyResults result={finished} board={saved?.board || activeBoard} mode={context.mode} stamp={stamp}
-          shareLink={shareLink} countdown={countdown} onPractice={replay}/>
-        {context.mode === 'daily' && <details className="dv-standings"><summary>Daily standings</summary>
-          <DailyLeaderboardPanel mode="dynasty" dateKey={context.dateKey} mySubmission={submission}/>
-        </details>}
-      </> : <>
-        <section className="dv-rule-sheet" aria-label="Today’s rules">
-          <div><span className="dv-meta">Draft board</span><h2>{activeBoard.archetype.name}</h2></div>
-          <div><span className="dv-meta">House rule</span><h3>{activeBoard.rule.name}</h3><p>{activeBoard.rule.desc}</p></div>
-          {activeBoard.signature && <div><span className="dv-meta">Finals opponent</span><h3>{activeBoard.signature.name}</h3><p>{activeBoard.signature.desc}</p></div>}
-        </section>
-        {attempt?.status === 'coach' && <DynastySeries attempt={attempt} busy={busy} onChoice={action}/>}
-        {attempt && (attempt.status === 'champion' || attempt.status === 'offseason' && !offseasonReady) &&
-          <DynastyOffseason key={attempt.round} attempt={attempt} busy={busy} onChoice={action}/>}
-        {renderDraft && <>
-          {offseasonReady && !!attempt?.rings && <button type="button" className="dv-secondary" disabled={busy} onClick={() => action({ type: 'finish' })}>Bank {attempt.rings === 1 ? 'the ring' : `${attempt.rings} rings`}</button>}
-          {scout && <DynastyScout boss={scout}/>}
-          <DynastyDraftBoard key={`${context.mode}:${stamp}:${attempt?.round || 1}`} board={activeBoard} attempt={attempt}
-            selected={selected} onSelect={setSelected} busy={busy}
-            onSubmit={(players, schemeId) => action({ type: 'submit-lineup', lineupIds: players.map(player => player.id), schemeId })}/>
-        </>}
-      </>}
-    </>}
-  </main>;
+  return (
+    <main className="dv-page">
+      <header className="dv-header">
+        <div>
+          <p className="dv-meta dv-accent">{context.mode === 'daily' ? 'Daily' : context.mode} · {stamp}</p>
+          <h1>$15 Dynasty</h1>
+          <p>Build a five. Outcoach the bracket.</p>
+        </div>
+        <div className="dv-header-actions">
+          <button type="button" onClick={onBackHome}>Home</button>
+          <label className="dv-select">
+            <span className="dv-visually-hidden">Dynasty archive</span>
+            <select
+              aria-label="Dynasty archive"
+              value={context.mode === 'random' || context.mode === 'practice' ? '' : context.dateKey}
+              disabled={busy}
+              onChange={e => switchContext(makeContext(e.target.value === today ? 'daily' : 'archive', e.target.value))}
+            >
+              <option value="" disabled>Archive</option>
+              {archiveDates.map(d => <option key={d.dateKey} value={d.dateKey}>{d.label}</option>)}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => switchContext(makeContext('random', '', randomSeed(), true))}
+          >
+            {context.mode === 'random' ? 'New seed' : 'Random'}
+          </button>
+        </div>
+      </header>
+
+      {context.mode === 'daily' && (
+        <p className="dv-progress-line">
+          <span>{stats.streak} day streak</span>
+          <span>{qualifyingWeek(today, stats.days || []) >= 4 ? 'Best of 7 earned' : `${qualifyingWeek(today, stats.days || [])}/4 this week`}</span>
+          <span>{stats.freezes || 0} freezes</span>
+          <span>Best · {stats.bestRings} {stats.bestRings === 1 ? 'ring' : 'rings'}</span>
+          {context.dateKey !== today && (
+            <button type="button" disabled={busy} onClick={() => switchContext(makeContext('daily', today))}>Play today</button>
+          )}
+        </p>
+      )}
+
+      {context.mode === 'random' && (
+        <div className="dv-progress-line">
+          <span>Unranked seed</span>
+          <button type="button" onClick={async () => setCopied(await copyText(shareLink) ? 'Seed link copied.' : shareLink)}>Copy seed link</button>
+          {!!copied && <output>{copied}</output>}
+        </div>
+      )}
+
+      {error && (
+        <div className="dv-error" role="alert">
+          <p>{error}</p>
+          <button type="button" disabled={busy || loading} onClick={() => setRetry(v => v + 1)}>Reconnect</button>
+        </div>
+      )}
+
+      {loading && <p className="dv-loading" role="status">Loading the scouting sheet…</p>}
+
+      {!loading && activeBoard && (
+        finished ? (
+          <>
+            <DynastyResults
+              result={finished}
+              board={saved?.board || activeBoard}
+              mode={context.mode}
+              stamp={stamp}
+              shareLink={shareLink}
+              countdown={countdown}
+              onPractice={replay}
+            />
+            {context.mode === 'daily' && (
+              <section className="dv-standings-open">
+                <DailyLeaderboardPanel mode="dynasty" dateKey={context.dateKey} mySubmission={submission} />
+              </section>
+            )}
+          </>
+        ) : (
+          <>
+            {attempt?.status !== 'coach' && (
+              <section className="dv-rule-sheet" aria-label="Today’s rules">
+                <div><span className="dv-meta">Draft board</span><h2>{activeBoard.archetype.name}</h2></div>
+                <div><span className="dv-meta">House rule</span><h3>{activeBoard.rule.name}</h3><p>{activeBoard.rule.desc}</p></div>
+                {activeBoard.signature && (
+                  <div><span className="dv-meta">Finals wrinkle</span><h3>{activeBoard.signature.name}</h3><p>{activeBoard.signature.desc}</p></div>
+                )}
+              </section>
+            )}
+
+            {/* Active Coach / Systems bar during retool */}
+            {!isLegacyV22 && attempt && (attempt.coach || (attempt.systems?.length ?? 0) > 0) && renderDraft && (
+              <div className="dv-active-mods dv-active-mods-slim">
+                {attempt.coach && <span><em className="dv-meta">Coach</em> {attempt.coach.name}</span>}
+                {(attempt.systems || []).map(s => <span key={s.id}><em className="dv-meta">System</em> {s.name}</span>)}
+                {attempt.keysActive && <span className="dv-keys-pill">Keys gamble active</span>}
+              </div>
+            )}
+
+            {attempt?.status === 'pretip' && (
+              <DynastyPreTip
+                attempt={attempt}
+                busy={busy}
+                onTipOff={payload => action({ type: 'tip-off', ...payload })}
+              />
+            )}
+
+            {attempt?.status === 'coach' && !isLegacyV22 && (
+              <DynastyPostG2
+                attempt={attempt}
+                busy={busy}
+                onSimRest={payload => action({ type: 'sim-rest', ...payload })}
+              />
+            )}
+
+            {attempt?.status === 'coach' && isLegacyV22 && (
+              <DynastySeries attempt={attempt} busy={busy} onChoice={action} />
+            )}
+
+            {attempt && !isLegacyV22 && (attempt.status === 'champion' || (attempt.status === 'locker' && !lockerReady)) && (
+              <DynastyLockerRoom attempt={attempt} busy={busy} onAction={action} />
+            )}
+
+            {attempt && isLegacyV22 && (attempt.status === 'champion' || (attempt.status === 'offseason' && !legacyOffseasonReady)) && (
+              <DynastyOffseason key={attempt.round} attempt={attempt} busy={busy} onChoice={action} />
+            )}
+
+            {renderDraft && (
+              <>
+                {lockerReady && !!attempt?.rings && (
+                  <button type="button" className="dv-secondary" disabled={busy} onClick={() => action({ type: 'finish' })}>
+                    Bank {attempt.rings === 1 ? '1 ring' : `${attempt.rings} rings`}
+                  </button>
+                )}
+                {scout && <DynastyScout boss={scout} preview={preview} expanded />}
+                <DynastyDraftBoard
+                  key={`${context.mode}:${stamp}:${attempt?.round || 1}`}
+                  board={activeBoard}
+                  attempt={attempt}
+                  selected={selected}
+                  sixthMan={sixthMan}
+                  onSelect={setSelected}
+                  onSelectSixth={setSixthMan}
+                  busy={busy}
+                  onSubmit={(starters, sixth) => action({
+                    type: 'submit-lineup',
+                    lineupIds: starters.map(p => p.id),
+                    sixthManId: sixth?.id || null,
+                  })}
+                />
+              </>
+            )}
+          </>
+        )
+      )}
+    </main>
+  );
 }

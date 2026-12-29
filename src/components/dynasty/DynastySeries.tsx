@@ -25,7 +25,7 @@ function Score({ game }: { game: Game }) {
 
 export function DynastyRoundStrip({ rounds, details = true }: { rounds: Round[]; details?: boolean }) {
   return <div className="dv-round-strip" aria-label="Round results">
-    {rounds.map(round => <details key={round.round}>
+    {rounds.map(round => <details key={round.round} open>
       <summary><span>{round.stage || round.round}</span><strong data-win={round.won}>{round.wins}–{round.losses}</strong></summary>
       {details && round.games.map(game => <Score key={game.game} game={game} />)}
     </details>)}
@@ -56,7 +56,7 @@ export function DynastySeries({ attempt, busy, onChoice }: {
       {last?.fitNotes?.[0] && <p>{last.fitNotes[0].copy}</p>}
       {series.counter && <p><strong>{series.counter.name}</strong> · {series.counter.copy}</p>}
     </div>
-    <div className="dv-choice-grid">{attempt.options.map(option => (
+    <div className="dv-choice-grid">{(attempt.options || []).map(option => (
       <button type="button" key={option.id} disabled={busy} onClick={() => onChoice({ type: 'choose-coaching', choiceId: option.id })}>
         <strong>{option.name}</strong><span>{option.desc || option.upside}</span>
         {option.risk && <small>{option.risk}</small>}
@@ -85,13 +85,13 @@ export function DynastyOffseason({ attempt, busy, onChoice }: {
     {wonTitle && <button type="button" className="dv-primary" disabled={busy} onClick={() => onChoice({type: 'offseason-select', defend: true})}>Defend your title</button>}
     {!wonTitle && !market.perkPicked && <>
       <h3>Choose a perk or scheme</h3>
-      {attempt.perks.length >= 4 && <label className="dv-select">Replace a held perk
+      {(attempt.perks || []).length >= 4 && <label className="dv-select">Replace a held perk
         <select value={replace} onChange={event => setReplace(event.target.value)}>
-          <option value="">Choose a held perk</option>{attempt.perks.map(p => <option value={p.id} key={p.id}>{p.name || p.id}</option>)}
+          <option value="">Choose a held perk</option>{(attempt.perks || []).map(p => <option value={p.id} key={p.id}>{p.name || p.id}</option>)}
         </select>
       </label>}
       <div className="dv-choice-grid">{market.perkOffers.map(p => (
-        <button type="button" disabled={busy || (p.kind !== 'scheme' && attempt.perks.length >= 4 && !attempt.perks.some(held => held.id === p.id) && !replace)}
+        <button type="button" disabled={busy || (p.kind !== 'scheme' && (attempt.perks || []).length >= 4 && !(attempt.perks || []).some(held => held.id === p.id) && !replace)}
           key={p.id} onClick={() => onChoice({type:'offseason-select',perkId:p.id,replacePerkId:replace || undefined})}>
           <strong>{p.name || p.id} <small>Tier {p.tier === 2 ? 'II' : 'I'}</small></strong><span>{p.desc}</span>
         </button>

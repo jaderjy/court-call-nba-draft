@@ -52,10 +52,10 @@ export const RULES = [
   rule('R18', 'Playoff Fatigue', 'High-usage players tire faster late in a series.', { difficulty: .4 }),
   rule('R19', 'Run It Back', 'Returning players gain extra chemistry. Cap raises shrink by $1.', { continuity: 2, smallerRaise: true, difficulty: .35 }),
   rule('R20', 'Road Underdogs', 'Spot the opponent one game in each Act I series.', { startsDown: true, difficulty: 1.25 }),
-  rule('R21', 'Chess Match', 'Expect another adjustment and an opponent counter.', { difficulty: .25 }),
-  rule('R22', 'Trust the Process', 'Set your scheme before tip-off. Keep it all series.', { preScheme: true }),
-  rule('R23', 'High-Variance Shootout', 'Coaching adjustments carry twice the upside and risk.', { difficulty: .35 }),
-  rule('R24', 'System Basketball', 'Perks start at Tier II. Team fit carries more weight.', { tierTwo: true, difficulty: -.35 }),
+  rule('R21', 'Chess Match', 'Opponents react sharper after Game 2.', { difficulty: .25 }),
+  rule('R22', 'Trust the Process', 'Lock coverage and badges before tip-off.', { preScheme: true }),
+  rule('R23', 'High-Variance Shootout', 'Hot and Cold streaks swing twice as hard.', { difficulty: .30 }),
+  rule('R24', 'System Basketball', 'Start with a bonus System card on Round 1.', { tierTwo: true, difficulty: -.30 }),
 ];
 export const BOSS_IDS = ['paint-bruisers', 'splash-dynasty', 'iso-superteam', 'lockdown-factory', 'small-ball-chaos'];
 export const FINALS_SIGNATURES = [

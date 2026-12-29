@@ -16,6 +16,7 @@ export interface DynastyRosterRule {
 }
 export function dynastyIdentity(player: DynastyRosterPlayer): string;
 export function pureCentre(player: DynastyRosterPlayer): boolean;
-export function slotDynastyPlayers<T extends DynastyRosterPlayer>(players: T[], rule: DynastyRosterRule, wire?: number): ({player: T; slot: string; penalty: number} | null)[] | null;
-export function dynastyRosterAllowed<T extends DynastyRosterPlayer>(players: T[], rule: DynastyRosterRule, cap: number, wire?: number): boolean;
+export function slotDynastyPlayers<T extends DynastyRosterPlayer>(players: T[], rule: DynastyRosterRule, wire?: number, systems?: readonly string[]): ({player: T; slot: string; penalty: number} | null)[] | null;
+export function dynastyRosterAllowed<T extends DynastyRosterPlayer>(players: T[], rule: DynastyRosterRule, cap: number, wire?: number, systems?: readonly string[]): boolean;
+export function dynastyV3RosterAllowed<T extends DynastyRosterPlayer>(starters: T[], sixthMan: T | null | undefined, rule: DynastyRosterRule, cap: number, systems?: readonly string[]): boolean;
 export function canCompleteDynastyRoster<T extends DynastyRosterPlayer>(selected: T[], available: T[], rule: DynastyRosterRule, cap: number): boolean;

@@ -9,6 +9,12 @@ export type Result = Pick<Attempt,'version'|'rings'|'round'|'roundResults'|'tota
 
 const labels = ['R1', 'R2', 'R3', 'Finals', 'Ring #1', 'R5+'];
 const percent = (value: number) => Math.round(value * 100);
+function ordinal(n: number) {
+  const m = Math.abs(n) % 100;
+  if (m >= 11 && m <= 13) return `${n}th`;
+  const last = Math.abs(n) % 10;
+  return `${n}${last === 1 ? 'st' : last === 2 ? 'nd' : last === 3 ? 'rd' : 'th'}`;
+}
 
 function Distribution({ report }: { report: NonNullable<Result['report']> }) {
   const max = Math.max(.2, ...report.distribution) * 1.13;
@@ -23,7 +29,7 @@ function Distribution({ report }: { report: NonNullable<Result['report']> }) {
   const maxLabel = Math.ceil(max * 100);
   return <section className="dv-distribution" aria-labelledby="dv-performance">
     <div className="dv-section-head">
-      <h2 id="dv-performance">{percent(report.percentile)}th percentile</h2>
+      <h2 id="dv-performance">{ordinal(percent(report.percentile))} percentile</h2>
       <p>{report.source}{report.measured ? ` · ${report.measured} posted finishes` : ` · ${report.sample} sampled opening builds`}</p>
     </div>
     <svg className="dv-chart" viewBox="0 0 560 147" role="img" aria-label={`Progress distribution. Your finish at ${labels[report.band]}. Ties get half weight in the percentile.`}>
@@ -65,7 +71,7 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
     `HOOPDUEL · $15 DYNASTY · ${stamp}`, `${share.archetype} · ${share.rule}`,
     `${result.rings} ${result.rings === 1 ? 'ring' : 'rings'} · ${record} overall`, rounds.join('  /  '),
     share.cap && `${share.cap} · ${share.style}`, share.signature && `Finals · ${share.signature}`,
-    report && `${share.percentile}th percentile (${share.source}) · Draft IQ ${share.draftIq}th percentile`,
+    report && `${ordinal(percent(report.percentile))} percentile (${share.source}) · Draft IQ ${ordinal(percent(report.draftIq))} percentile`,
     shareLink,
   ].filter(Boolean).join('\n');
   async function copy(message: string, confirmation: string) {
@@ -86,20 +92,23 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
       {!!notice && <p role="status">{notice}</p>}
     </header>
     {report && <Distribution report={report} />}
-    <DynastyRoundStrip rounds={result.roundResults} />
-    {report && <details className="dv-lab">
-      <summary>GM Lab <span>Draft IQ, fit and an alternate five</span></summary>
+    <section className="dv-rounds-open" aria-label="Series breakdown">
+      <h3>Round-by-Round Summary</h3>
+      <DynastyRoundStrip rounds={result.roundResults} />
+    </section>
+    {report && <section className="dv-lab dv-lab-open" aria-label="GM Lab">
+      <div className="dv-lab-head"><h3>GM Lab</h3><span>Draft IQ, fit and roster reveal</span></div>
       <div className="dv-lab-grid">
-        <section><h3>Draft IQ vs. series luck</h3><p>Opening five · <strong>{percent(report.draftIq)}th percentile</strong> of modeled legal builds.</p>
+        <section><h4>Draft IQ vs. series luck</h4><p>Opening five · <strong>{ordinal(percent(report.draftIq))} percentile</strong> of modeled legal builds.</p>
           <p>Expected {report.expectedWins.toFixed(1)} wins in the games played. Your five won {report.playedWins}.</p></section>
-        <section><h3>Fit autopsy</h3><p>{report.fit.strength}</p>
+        <section><h4>Fit autopsy</h4><p>{report.fit.strength}</p>
           {report.fit.issues.map(issue => <p key={issue.label}><strong>{issue.label}</strong> · {issue.copy}</p>)}
           {report.turningPoint && <p>{report.turningPoint}</p>}</section>
       </div>
-      <ul className="dv-lab-roster">
-        {report.fit.roster.map(player => <li key={player.id}><strong>{player.name}</strong><span>{player.overall} OVR · {player.strengths.join(' / ')}</span></li>)}
-      </ul>
-      {report.alternate && <details className="dv-alternate"><summary>Reveal an alternate five</summary>
+      {!!report.fit.roster.length && <ul className="dv-lab-roster">
+        {report.fit.roster.map(player => <li key={player.id}><strong>{player.name} <small>{player.seasonLabel}</small></strong><span>{player.overall} OVR · {player.strengths.join(' / ')}</span></li>)}
+      </ul>}
+      {report.alternate && <details className="dv-alternate" open><summary>Alternate five</summary>
         <p>{percent(report.alternate.chance)}% estimated championship chance.</p>
         <p>{report.alternate.players.map(p => p.name).join(' · ')}</p>
         <button type="button" className="dv-secondary" onClick={() => onPractice(report.alternate?.players)}>Run it back in practice</button>
@@ -108,7 +117,7 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
         `${text}\n\n${report.fit.roster.map(p => `${p.name} (${p.overall} OVR)`).join(' · ')}\n${report.fit.issues.map(issue => issue.copy).join(' ')}`,
         'Full debrief copied.'
       )}>Copy full debrief</button>
-    </details>}
+    </section>}
     {report?.tomorrow && mode === 'daily' && <section className="dv-next">
       <div><p className="dv-meta">Tomorrow · {countdown}</p><h2>{report.tomorrow.board}</h2></div>
       <p>{report.tomorrow.rule} · Finals: {report.tomorrow.modifier}</p>

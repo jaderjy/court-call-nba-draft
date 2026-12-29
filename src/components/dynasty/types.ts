@@ -1,6 +1,7 @@
 import type { DynastyRosterPlayer, DynastyRosterRule } from '../../../shared/dynastyLineup.js';
 
 export type Mode = 'daily' | 'archive' | 'practice' | 'random';
+
 export interface DynastyPlayer extends DynastyRosterPlayer {
   name: string;
   nbaId?: number | null;
@@ -15,20 +16,49 @@ export interface DynastyPlayer extends DynastyRosterPlayer {
   role?: string;
   traits?: string[];
   era?: string;
+  publicCreation?: number;
+  publicDefense?: number;
+  keysEligible?: boolean;
   statLine?: { points: number | null; rebounds: number | null; assists: number | null };
 }
 
 export interface Choice {
   id: string;
   name: string;
+  tagline?: string;
   desc?: string;
   upside?: string;
   risk?: string;
   tier?: number;
-  kind?: 'scheme' | 'perk';
+  kind?: 'coach' | 'scheme' | 'perk' | 'keys';
+}
+
+export interface BracketPreviewItem {
+  round: number;
+  stage: string;
+  styleLabel: string;
+  keyPlayers: { id: string; name: string; seasonLabel?: string }[];
+  signature?: { id: string; name: string } | null;
+}
+
+export interface CoverageOption {
+  id: 'drop' | 'switch' | 'blitz';
+  label: string;
+  subtitle: string;
+}
+
+export interface Boss {
+  name: string;
+  stage?: string;
+  styleLabel?: string;
+  strength?: string;
+  weakness?: string;
+  signature?: Choice | null;
+  squad: DynastyPlayer[];
 }
 
 export interface Board {
+  version?: number;
   rows: { cost: number; players: DynastyPlayer[] }[];
   archetype: { id: string; name: string };
   rule: DynastyRosterRule & { id: string; name: string; desc: string; budget: number; slots: string[]; preScheme?: boolean };
@@ -36,31 +66,57 @@ export interface Board {
   market: string | null;
   spotlight: Choice[];
   openingBoss?: Boss;
-}
-
-export interface Boss {
-  name: string;
-  stage?: string;
-  strength?: string;
-  weakness?: string;
-  signature?: Choice | null;
-  squad: DynastyPlayer[];
+  bracketPreview?: BracketPreviewItem[];
 }
 
 export interface BoxRow {
   playerId: string;
   name: string;
+  isSixthMan?: boolean;
   min: number;
   pts: number;
   reb: number;
   ast: number;
   stl: number;
   blk: number;
+  tov?: number;
+  pf?: number;
   fgm: number;
   fga: number;
   tpm: number;
   tpa: number;
   ftm: number;
+  fta?: number;
+}
+
+export interface Zones {
+  paint: { m: number; a: number };
+  mid: { m: number; a: number };
+  three: { m: number; a: number };
+}
+
+export interface Channels {
+  paint: number;
+  three: number;
+  tov: number;
+  glass: number;
+}
+
+export interface PlayerChip {
+  state: 'HOT' | 'COLD_LOOKS' | 'COLD_CLAMPED' | null;
+  label: string | null;
+  wearBadge: 'GASSED' | 'FOUL TROUBLE' | null;
+  statLine: string;
+  ppg: number;
+  ts: number;
+}
+
+export interface PostG2Analysis {
+  channels: Channels;
+  zones: { your: Zones; their: Zones };
+  yourChips: Record<string, PlayerChip>;
+  theirChips: Record<string, PlayerChip>;
+  adaptation: { coverage: 'drop' | 'switch' | 'blitz'; chyron: string };
 }
 
 export interface Game {
@@ -71,21 +127,25 @@ export interface Game {
   overtime: boolean;
   diagnostic?: string;
   keyPlay?: string | null;
+  channels?: Channels;
+  zones?: { your: Zones; their: Zones };
   yourBox?: BoxRow[];
   theirBox?: BoxRow[];
   fitNotes?: { label: string; copy: string }[];
 }
+
 export interface Round {
   round: number;
   stage: string;
   wins: number;
   losses: number;
   won: boolean;
+  evolved?: { from: string; to: string; name: string; cost: number } | null;
   games: Game[];
   decisions?: { trigger: string; game: number; choice: string }[];
 }
 
-interface Report {
+export interface Report {
   distribution: number[];
   source: string;
   sample: number;
@@ -109,7 +169,7 @@ export interface Attempt {
   seed: string;
   dateKey: string | null;
   revision: number;
-  status: 'build'|'coach'|'offseason'|'champion'|'complete';
+  status: 'build' | 'pretip' | 'coach' | 'locker' | 'offseason' | 'champion' | 'complete';
   mode: Mode;
   cap: number;
   round: number;
@@ -117,16 +177,45 @@ export interface Attempt {
   totalWins: number;
   totalLosses: number;
   boss: Boss;
+  bracketPreview?: BracketPreviewItem[];
   lastLineupIds: string[];
+  activeStarters?: DynastyPlayer[];
+  sixthMan?: DynastyPlayer | null;
+  closingSwapOutId?: string | null;
+  sixthUnlocked?: boolean;
+  hierarchy?: { primaryId: string; stopperId: string; secondaryId: string; coverage: 'drop' | 'switch' | 'blitz' } | null;
+  coverages?: CoverageOption[];
   continuity: Record<string, number>;
   recruited: DynastyPlayer[];
-  perks: Choice[];
-  scheme: Choice | null;
-  options: Choice[];
-  series: { wins: number; losses: number; target: number; headStart: number; trigger: string | null;
-    decisions: { trigger: string; game: number; choice: string }[];
-    counter: { name: string; copy: string } | null; games: Game[] } | null;
-  offseason: { boss: Boss; perkOffers: Choice[]; freeAgents: DynastyPlayer[]; perkPicked: boolean; faPicked: boolean } | null;
+  coach?: Choice | null;
+  systems?: Choice[];
+  keysActive?: { playerId: string; originalCost: number } | null;
+  evolvedKeys?: string[];
+  perks?: Choice[];
+  scheme?: Choice | null;
+  options?: Choice[];
+  series: {
+    wins: number;
+    losses: number;
+    target: number;
+    headStart: number;
+    trigger?: string | null;
+    decisions?: { trigger: string; game: number; choice: string }[];
+    counter?: { name: string; copy: string } | null;
+    games: Game[];
+    analysis?: PostG2Analysis | null;
+  } | null;
+  locker?: {
+    cardOffers: Choice[];
+    keysOffered: boolean;
+    eligibleKeysIds: string[];
+    cardPicked: boolean;
+    faPicked: boolean;
+    freeAgents: DynastyPlayer[];
+    boss: Boss;
+    nextRound: number;
+  } | null;
+  offseason?: { boss: Boss; perkOffers: Choice[]; freeAgents: DynastyPlayer[]; perkPicked: boolean; faPicked: boolean } | null;
   roundResults: Round[];
   rankedBoard?: Board;
   report: Report | null;
@@ -141,6 +230,6 @@ export interface SavedResult {
   totalLosses?: number;
   roundResults?: (Round | { round: number; stage?: string; userWins: number; bossWins: number; won: boolean })[];
   completedAt?: number;
-  snapshot?: Pick<Attempt, 'roundResults'|'rings'|'round'|'totalWins'|'totalLosses'|'report'|'version'>;
+  snapshot?: Pick<Attempt, 'roundResults' | 'rings' | 'round' | 'totalWins' | 'totalLosses' | 'report' | 'version'>;
   board?: Board;
 }

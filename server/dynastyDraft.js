@@ -1,6 +1,8 @@
 import { getPlayerArchetype, getPlayerBallProfile } from '../shared/gameEngine.js';
 import { BOSS_ARCHETYPES, DYNASTY_PERKS, DYNASTY_SCHEMES, seededShuffleV2 } from '../shared/dynastyEngine.js';
 import { canCompleteDynastyRoster, dynastyIdentity, DYNASTY_POSITIONS, pureCentre } from '../shared/dynastyLineup.js';
+import { COACHES_V3, HAND_HIM_THE_KEYS_CARD, isKeysEligibleId, OPPONENT_STYLE_LABELS, SYSTEMS_V3 } from '../shared/dynastyV3Catalog.js';
+import { classifyDynastyProfile } from '../shared/dynastyV3Profile.js';
 import { DYNASTY_CATALOG, DYNASTY_CATALOG_BY_ID } from './dynastyChapters.js';
 import { BOSS_IDS, dynastyRandom, getDynastySchedule } from './dynastyVariety.js';
 
@@ -43,35 +45,33 @@ const profileCache = new Map();
 
 export function dynastyPlayerProfile(player) {
   if (profileCache.has(player.id)) return profileCache.get(player.id);
-  const arch = getPlayerArchetype(player);
-  const ball = getPlayerBallProfile(player);
-  const ratings = player.ratings;
-  const attrs = player.stats || {};
-  const threes = attrs.threesAttempted;
-  const eras = player.eras || [];
-  const position = player.primaryPos;
-  const big = ['PF', 'C'].includes(position);
-  const wing = ['SG', 'SF', 'PF'].includes(position);
-  const shooter = threes == null ? arch.tags.isSpacer : threes >= 2.1 && (attrs.threePercent ?? 0) >= .339;
-  const nonshooter = threes == null ? arch.tags.isNonShooter : threes < 1.3 || (attrs.threePercent ?? 0) < .28;
-  const creator = arch.tags.isPlaymaker || ratings.playmaking >= 81 && attrs.apg >= 4.5;
-  const anchor = big && (arch.tags.isRimProtector || (attrs.bpg ?? 0) >= 1.5);
-  const stopper = wing && ratings.defense >= 82;
-  const usage = (attrs.usage ?? 0) >= 28 || ball.usageTier === 'heliocentric' || arch.tags.isBallDominant;
-  const glue = !usage && (ball.usageTier === 'low-usage' || stopper || shooter) && attrs.ppg < 19;
-  const old = player.seasonYear ? player.seasonYear <= 2005 : !eras.includes('current') && eras.some(era => Number(era.slice(0, 4)) <= 2000);
-  const flags = {
-    shooter, nonshooter, creator, anchor, stopper, usage, glue, old, big, wing, noanchor: !anchor,
-    noplaymaker: !creator, guard: ['PG', 'SG'].includes(position), scorer: ratings.offense >= 87,
-    closer: ratings.clutch >= 88, modern: !old, glass: ratings.rebounding >= 82,
-    specialist: player.ovr <= 84 && (shooter || stopper || anchor || creator), weakdefense: ratings.defense < 80,
-    forwardhub: creator && ['SF', 'PF'].includes(position),
+  const f = classifyDynastyProfile(player);
+  const old = f.year <= 2005;
+  const specialist = player.ovr <= 84 && (f.shooter || f.stopper || f.anchor || f.creator);
+  const weakdefense = (player.ratings?.defense ?? 76) < 80;
+  const forwardhub = f.creator && ['SF', 'PF'].includes(f.pos);
+  const role = f.anchor && f.shooter ? 'Stretch rim anchor'
+    : f.anchor ? 'Rim anchor'
+      : f.floorGeneral ? 'Floor general'
+        : f.shortRollBig ? 'Playmaking big'
+          : f.stopper && f.shooter ? '3-and-D wing'
+            : f.stopper ? 'Wing stopper'
+              : f.shooter ? 'Floor spacer'
+                : f.glass ? 'Rebounder'
+                  : 'Shot creator';
+  const result = {
+    ...f,
+    old,
+    modern: !old,
+    noanchor: !f.anchor,
+    noplaymaker: !f.creator,
+    scorer: (player.ratings?.offense ?? 80) >= 87,
+    specialist,
+    weakdefense,
+    forwardhub,
+    role,
+    era: Math.floor((f.year - 1) / 10),
   };
-  const role = anchor && shooter ? 'Stretch rim anchor' : anchor ? 'Rim anchor'
-    : creator ? (big ? 'Playmaking big' : wing && position !== 'SG' ? 'Point forward' : 'Floor general')
-      : stopper && shooter ? '3-and-D wing' : stopper ? 'Wing stopper' : shooter ? 'Floor spacer'
-        : flags.scorer ? 'Shot creator' : flags.glass ? 'Rebounder' : arch.archetype;
-  const result = { ...flags, role, era: player.seasonYear ? Math.floor((player.seasonYear - 1) / 10) : Number(eras.find(era => /^\d{4}s$/.test(era))?.slice(0, 3)) };
   profileCache.set(player.id, result);
   return result;
 }
@@ -162,10 +162,14 @@ export function getDynastyV22Board(mode, seed) {
 export function publicDynastyPlayer(player, slot) {
   const fit = dynastyPlayerProfile(player);
   const { id, basePlayerKey, name, nbaId, seasonLabel, team, teamName, teamColor, secondaryColor, jersey, primaryPos, eligiblePos } = player;
-  return { id, basePlayerKey, name, nbaId, seasonLabel, team, teamName, teamColor, secondaryColor, jersey, primaryPos, eligiblePos,
-    capCost: player.capCost ?? 0, boardPos: player.boardPos, slot, role: fit.role, era: Number.isFinite(fit.era) ? `${fit.era * 10}s` : '',
-    traits: [['shooter','Spacing'],['creator','Creation'],['anchor','Rim protection'],['stopper','Wing defense'],['glass','Rebounding']]
-      .filter(([id]) => fit[id]).map(([, label]) => label),
+  return {
+    id, basePlayerKey, name, nbaId, seasonLabel, team, teamName, teamColor, secondaryColor, jersey, primaryPos, eligiblePos,
+    capCost: player.capCost ?? 0, boardPos: player.boardPos, slot,
+    era: Number.isFinite(fit.era) ? `${fit.era * 10}s` : '',
+    traits: fit.publicTraits || [],
+    publicCreation: fit.publicCreation ?? 0,
+    publicDefense: fit.publicDefense ?? 0,
+    keysEligible: isKeysEligibleId(id),
     statLine: { points: player.stats?.ppg ?? null, rebounds: player.stats?.rpg ?? null, assists: player.stats?.apg ?? null },
   };
 }
@@ -204,8 +208,84 @@ export function buildV22Opponent(board, seed, round, extraExcluded = []) {
 import { FINALS_SIGNATURES as V22_FINALE } from './dynastyVariety.js';
 
 export function publicV22Opponent(boss) {
-  return { name: boss.stage, stage: boss.stage, signature: boss.signature, strength: boss.strength, weakness: boss.weakness,
-    squad: boss.players.map((p, i) => publicDynastyPlayer(p, DYNASTY_POSITIONS[i])) };
+  return {
+    name: boss.stage,
+    stage: boss.stage,
+    styleLabel: OPPONENT_STYLE_LABELS[boss.arch] || 'Balanced Five',
+    signature: boss.signature,
+    strength: boss.strength,
+    weakness: boss.weakness,
+    squad: boss.players.map((p, i) => publicDynastyPlayer(p, DYNASTY_POSITIONS[i])),
+  };
+}
+
+export function buildV3BracketPreview(board, seed, startRound, extraExcluded = []) {
+  return [startRound + 1, startRound + 2].map(r => {
+    const opp = buildV22Opponent(board, seed, r, extraExcluded);
+    const stars = [...opp.players].sort((a, b) => (b.stats?.ppg ?? 0) - (a.stats?.ppg ?? 0)).slice(0, 2);
+    return {
+      round: r,
+      stage: opp.stage,
+      styleLabel: OPPONENT_STYLE_LABELS[opp.arch] || 'Balanced Five',
+      keyPlayers: stars.map(p => ({ id: p.id, name: p.name, seasonLabel: p.seasonLabel })),
+      signature: opp.signature ? { id: opp.signature.id, name: opp.signature.name } : null,
+    };
+  });
+}
+
+export function v3LockerOffers(board, seed, nextRound, { recruited = [], evolvedKeys = [], seen = [], activeCoach = null, activeSystems = [], activeLineup = [], boss = null, keysOfferedAlready = false } = {}) {
+  const { schedule } = board;
+  const rng = dynastyRandom(seed, `v3-locker-${nextRound}`);
+  const hasSpurs = activeSystems.includes('spurs-motion');
+  const eligibleKeysPlayers = activeLineup.filter(p => isKeysEligibleId(p.id) && !evolvedKeys.includes(dynastyIdentity(p)));
+  const rollKeys = !keysOfferedAlready && nextRound <= 3 && eligibleKeysPlayers.length > 0 && !hasSpurs && rng() < 0.36;
+
+  // Build 3-card Coach/System offer (never flat +OVR, zero contradictions!)
+  const availableCoaches = COACHES_V3.filter(c => c.id !== activeCoach);
+  const availableSystems = SYSTEMS_V3.filter(s => !activeSystems.includes(s.id) && !(rollKeys && s.id === 'spurs-motion'));
+  const offers = [];
+  if (rollKeys) offers.push({ ...HAND_HIM_THE_KEYS_CARD });
+  // Ensure at least 1 Head Coach if none held yet
+  if (!activeCoach && availableCoaches.length) {
+    offers.push({ ...seededShuffleV2(availableCoaches, rng)[0] });
+  }
+  const restPool = seededShuffleV2([
+    ...availableCoaches.filter(c => !offers.some(o => o.id === c.id)),
+    ...availableSystems.filter(s => !offers.some(o => o.id === s.id)),
+  ], rng);
+  for (const card of restPool) {
+    if (offers.length >= 3) break;
+    offers.push({ ...card });
+  }
+
+  // Fresh Free Agents (3 standard, 4 under R10) excluding board, recruited, evolved, and next opponent
+  const blocked = new Set([...board.players.map(dynastyIdentity), ...recruited.map(dynastyIdentity), ...evolvedKeys, ...(boss?.players || []).map(dynastyIdentity)]);
+  const eligible = BASE_POOL.filter(p => !blocked.has(dynastyIdentity(p)) && (!schedule.rule.noPureCentre || !pureCentre(p)));
+  const unseen = eligible.filter(p => !seen.includes(dynastyIdentity(p)));
+  const fresh = unseen.filter(p => p.ovr >= (nextRound >= 5 ? 88 : 83) && p.ovr <= (nextRound >= 5 ? 97 : 92));
+  const count = schedule.rule.offerCount || 3;
+  const rolePools = [
+    fresh.filter(p => dynastyPlayerProfile(p).guard),
+    fresh.filter(p => dynastyPlayerProfile(p).wing),
+    fresh.filter(p => dynastyPlayerProfile(p).big),
+    fresh,
+  ].slice(0, count);
+  const options = rolePools.map(pool => weightedOrder(pool, rng, p => schedule.market.themes.some(t => dynastyPlayerProfile(p)[t]) ? 2.2 : 1));
+  const reserve = eligible.filter(p => p.ovr >= 80).sort((a, b) => b.ovr - a.ovr);
+  const selected = chooseDistinct(options, blocked) ||
+    chooseDistinct(options.map(pool => pool.concat(fresh, reserve)), blocked);
+  const freeAgents = (selected || []).map(p => ({
+    id: p.id,
+    capCost: p.pantheon ? 6 : p.ovr >= 91 ? 5 : p.ovr >= 86 ? 4 : p.ovr >= 82 ? 3 : 2,
+  }));
+  return {
+    cardOffers: offers,
+    keysOffered: rollKeys,
+    eligibleKeysIds: rollKeys ? eligibleKeysPlayers.map(p => p.id) : [],
+    freeAgents,
+    cardPicked: false,
+    faPicked: false,
+  };
 }
 
 export function v22Offers(board, seed, round, recruited, seen, perks, scheme, boss, cap = 15) {

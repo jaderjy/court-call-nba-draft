@@ -592,12 +592,12 @@ export class LeaderboardStore {
     if (this.pool) {
       const { rows } = await this.pool.query(
         "SELECT score, meta->>'furthestRound' AS round, count(*) AS frequency FROM daily_leaderboard_entries " +
-        "WHERE mode='dynasty' AND date_key=$1 AND scope_key='' AND meta->>'version'='22' GROUP BY score, meta->>'furthestRound'", [dateKey]
+        "WHERE mode='dynasty' AND date_key=$1 AND scope_key='' AND meta->>'version' IN ('22','30') GROUP BY score, meta->>'furthestRound'", [dateKey]
       );
       for (const row of rows) add(row.score, row.round, row.frequency);
     } else {
       for (const entry of this.data.dynasty?.[dateKey]?.[''] || []) {
-        if (entry.meta?.version === 22) add(entry.score, entry.meta.furthestRound);
+        if (entry.meta?.version === 22 || entry.meta?.version === 30) add(entry.score, entry.meta.furthestRound);
       }
     }
     return counts;

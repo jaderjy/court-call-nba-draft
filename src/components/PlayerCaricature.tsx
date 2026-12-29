@@ -37,6 +37,7 @@ export const ILLUSTRATED_CARICATURE_IDS = new Set<string>([
   'dwyane-wade',
   'charles-barkley',
   'anthony-davis',
+  'moses-malone',
 ]);
 
 function slugifyPlayerName(name?: string): string {

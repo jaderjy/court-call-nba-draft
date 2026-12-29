@@ -16,6 +16,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import type { PresenceInfo } from './HomeScreen';
 import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
 
@@ -28,23 +29,11 @@ interface TopBarProps {
   onTogglePause?: () => void;
   inSoloView?: boolean;
   soloView?: string;
-  onNavigateSolo?: (view: 'home' | 'deep-cut' | 'daily-cap' | 'how-to-play') => void;
+  presence?: PresenceInfo | null;
+  onNavigateSolo?: (view: 'home' | 'rankings' | 'deep-cut' | 'daily-cap' | 'how-to-play') => void;
 }
 
-function HoopLogoMark() {
-  return (
-    <svg viewBox="0 0 32 32" className="h-7 w-7 shrink-0" aria-hidden="true">
-      <rect width="32" height="32" rx="5" fill="#D9480F" />
-      <circle cx="16" cy="16" r="8.8" fill="none" stroke="#FFFFFF" strokeWidth="2" />
-      <path
-        d="M7.2 16h17.6M16 7.2v17.6M9.6 9.8c3.6 3.3 3.6 9.1 0 12.4M22.4 9.8c-3.6 3.3-3.6 9.1 0 12.4"
-        fill="none"
-        stroke="#FFFFFF"
-        strokeWidth="1.5"
-      />
-    </svg>
-  );
-}
+function HoopLogoMark() { return <img className="nc-brandmark" src="/night-court/fox.png" alt="" />; }
 
 export function TopBar({
   room,
@@ -54,6 +43,7 @@ export function TopBar({
   onReturnToLobby,
   onTogglePause,
   soloView = 'home',
+  presence,
   onNavigateSolo,
 }: TopBarProps) {
   const [copied, setCopied] = useState(false);
@@ -70,8 +60,8 @@ export function TopBar({
   };
 
   return (
-    <header className="app-masthead sticky top-0 z-40 border-b border-[#E2DFD7] bg-[#FFFFFF]">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4">
+    <header className="app-masthead nc-masthead sticky top-0 z-40">
+      <div className="nc-nav-inner mx-auto flex items-center justify-between gap-2">
         {/* Brand + Mode Tabs */}
         <div className="flex min-w-0 items-center gap-4 sm:gap-6">
           <button
@@ -83,30 +73,29 @@ export function TopBar({
             <span
               className={`${
                 room ? 'hidden sm:inline' : ''
-              } font-display text-xl font-bold uppercase leading-none tracking-tight text-[#141413]`}
+              } nc-brand-word nc-display`}
             >
-              Hoop<span className="text-[#D9480F]">Duel</span>
+              HoopDuel
             </span>
           </button>
 
           {!room && onNavigateSolo && (
-            <nav className="hidden h-14 items-center gap-5 sm:flex">
+            <nav className="nc-nav-links">
               {([
                 { id: 'home' as const, label: 'Play' },
-                { id: 'deep-cut' as const, label: 'Shotclock' },
-                { id: 'daily-cap' as const, label: '$15 Dynasty' },
-                { id: 'how-to-play' as const, label: 'Rules' },
+                { id: 'rankings' as const, label: 'Rankings' },
+                { id: 'how-to-play' as const, label: 'How to play' },
               ]).map((tab) => {
-                const active = soloView === tab.id;
+                const active = soloView === tab.id || (tab.id === 'home' && ['deep-cut','daily-cap'].includes(soloView));
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => onNavigateSolo(tab.id)}
-                    className={`flex h-full items-center border-b-2 px-0.5 text-[13px] font-medium transition ${
+                    className={`nc-nav-link nc-display flex h-full items-center border-b-2 px-0.5 transition ${
                       active
-                        ? 'border-[#D9480F] text-[#141413]'
-                        : 'border-transparent text-[#64625D] hover:text-[#141413]'
+                        ? 'nc-nav-current'
+                        : 'border-transparent'
                     }`}
                   >
                     {tab.label}
@@ -138,7 +127,8 @@ export function TopBar({
         )}
 
         {/* Right Controls */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="nc-nav-controls flex shrink-0 items-center gap-1.5">
+          <span className={room ? "nc-presence nc-room-presence" : "nc-presence"} role="status" aria-live="polite"><span className={presence ? "nc-online-dot" : "nc-offline-dot"}/>{presence ? presence.online + " online" : "Connecting"}</span>
           {room && (
             <button
               onClick={handleCopyInvite}

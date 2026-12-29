@@ -1,3 +1,4 @@
+import { DigitalReadout } from './DigitalReadout';
 import { useState, useEffect, useRef } from 'react';
 import {
   AlertCircle,
@@ -35,11 +36,11 @@ interface DeepCutDuelStageProps {
 }
 
 function toneClass(tone: string) {
-  if (tone === 'violet') return 'border-[#141413] bg-[#D9480F] text-white';
-  if (tone === 'emerald') return 'border-[#141413] bg-[#16A34A] text-white';
-  if (tone === 'sky') return 'border-[#141413] bg-[#141413] text-[#F7F6F2]';
-  if (tone === 'amber') return 'border-[#141413] bg-[#FEF3C7] text-[#141413]';
-  return 'border-[#141413] bg-[#B91C1C] text-white';
+  if (tone === 'violet') return 'border-[#ff7900] bg-[#2a1d11] text-[#fff6e7]';
+  if (tone === 'emerald') return 'border-[#55f5c4] bg-[#132922] text-[#fff6e7]';
+  if (tone === 'sky') return 'border-[#739e97] bg-[#162223] text-[#fff6e7]';
+  if (tone === 'amber') return 'border-[#ffb65f] bg-[#2b2214] text-[#fff6e7]';
+  return 'border-[#ff8c87] bg-[#2e1817] text-[#fff6e7]';
 }
 
 export function DeepCutDuelStage({
@@ -140,7 +141,7 @@ export function DeepCutDuelStage({
             </span>
           )}
           {entry.autocorrected && entry.player && (
-            <span className="rounded bg-[#141413]/10 px-1.5 py-0.5 text-[10px]">
+            <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-[#fff6e7]">
               autocorrected
             </span>
           )}
@@ -182,7 +183,7 @@ export function DeepCutDuelStage({
                   dc.timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#141413]'
                 }`}
               >
-                <Timer className="h-3.5 w-3.5" /> {dc.timeLeft}s
+                <DigitalReadout seconds={dc.timeLeft}/>
               </span>
             )}
           </div>
@@ -240,14 +241,14 @@ export function DeepCutDuelStage({
                 key={idx}
                 className={`rounded-md border py-1.5 text-center font-mono-num text-[11px] font-bold ${
                   isCurr
-                    ? 'border-[#141413] bg-[#FFEDD5] text-[#D9480F]'
+                    ? 'border-[#ff7900] bg-[#2d1e10] text-[#ff9e48]'
                     : done && myHist
                     ? myHist.valid
                       ? toneClass(myHist.rarityTone)
-                      : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
+                      : 'border-[#a34744] bg-[#2e1817] text-[#ff9590]'
                     : done
-                    ? 'border-[#D6D3CB] bg-[#E8E6DF] text-[#52525B]'
-                    : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#52525B]'
+                    ? 'border-[#34403d] bg-[#1b2222] text-[#b7bdbb]'
+                    : 'border-[#34403d] bg-[#141a1b] text-[#b7bdbb]'
                 }`}
               >
                 {done && myHist ? (myHist.valid ? `+${myHist.points}` : '✕') : `${idx + 1}`}
@@ -302,10 +303,10 @@ export function DeepCutDuelStage({
                     }}
                     className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
                       p.locked
-                        ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D] opacity-70'
+                        ? 'border-[#328c6f] bg-[#143027] text-[#55f5c4] opacity-80'
                         : activePlayer?.id === p.id
-                        ? 'border-[#141413] bg-[#D9480F] text-white'
-                        : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
+                        ? 'border-[#ff7900] bg-[#ff7900] text-[#070b0c]'
+                        : 'border-[#414d49] bg-[#141a1b] text-[#fff6e7] hover:border-[#55f5c4]'
                     }`}
                   >
                     {p.name}
@@ -318,7 +319,7 @@ export function DeepCutDuelStage({
               <form onSubmit={handleSubmit} className="mt-6 space-y-2.5">
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-[#52525B]" />
+                    <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b7bdbb]" />
                     <input
                       ref={inputRef}
                       type="text"
@@ -334,7 +335,8 @@ export function DeepCutDuelStage({
                           ? `${activePlayer.name}: player name`
                           : 'Player name (hidden until reveal)'
                       }
-                      className="w-full rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-3 pl-10 pr-4 text-base font-medium text-[#141413] placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
+                      style={{ paddingLeft: '2.5rem' }}
+                      className="w-full rounded-md border border-[#414d49] bg-[#141a1b] py-3 pr-4 text-base font-medium text-[#fff6e7] placeholder:text-[#98a29f] focus:border-[#ff7900] focus:outline-none"
                     />
                   </div>
                   <button
@@ -434,7 +436,7 @@ export function DeepCutDuelStage({
             {(isLocal ? room.isHost : room.managers.some(manager => manager.isYou && !manager.isBot && !manager.isHostOnly)) && <button
               type="button"
               onClick={onNextRound}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#D9480F] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#ff7900] py-3 font-display text-lg font-bold uppercase tracking-wide text-[#070b0c] transition hover:bg-[#ff9a3c]"
             >
               {dc.roundIdx + 1 >= dc.totalRounds
                 ? `Final standings (${dc.timeLeft}s)`

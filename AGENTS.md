@@ -33,7 +33,7 @@ npm start                  # Starts Express + Socket.IO server (serves ./dist wh
 src/
   App.tsx                  # Routes (/, /shotclock, /deep-cut, /daily, /match/:id, guides), Socket.IO state & live presence
   types.ts                 # Shared TypeScript types + MODE_META
-  index.css                # Tailwind v4 + warm paper ledger theme + animations
+  index.css                # Tailwind v4 + Night Court theme + animations
   components/
     HomeScreen.tsx         # Side-by-side Today's daily games + Live drafts + Quick 1v1 live online/queue counter
     LobbyScreen.tsx        # Draft lobby, presets, Advanced Rules accordion
@@ -65,23 +65,23 @@ shared/
   soloEngine.js            # Shotclock prompts/rarity/fuzzy lookup + $15 Dynasty bosses & simulation
   roomConstraints.js       # Mode/roster/pool guardrails
 public/
-  caricatures/*.jpg        # 8 unified Set 2 (Editorial Ink & Flat Gouache) 256×256 portraits
+  caricatures/*.jpg        # 26 unified Set 2 (Editorial Ink & Flat Gouache) 256×256 portraits
 scripts/
   verify-engine.mjs        # 24 automated engine & Socket.IO E2E suites
 Dockerfile                 # Multi-stage node:22-alpine build for Cloud Run (port 8080)
 DEPLOY_CLOUD_RUN.md        # Cloud Run, Cloudflare, custom domain & AdSense checklist
 ```
 
-## Design, Art & Copy Standards
-- **Aesthetic ("Hoops Ledger"):** Warm paper `#F7F6F2`, white cards `#FFFFFF`, hairline borders `1px solid #D6D3CB`, ink `#141413`, burnt-orange accent `#D9480F`, typography **`Barlow Condensed` + `Inter` + `IBM Plex Mono`**. Avoid heavy black brutalist borders, dark neon gradients, or cluttered boxes.
+## Aesthetic & Design Standards
+- **Aesthetic ("Night Court"):** Near-black ink `#070B0C`, charcoal `#101516` / `#141A1B`, cream `#FFF6E7`, muted warm grey `#B7BDBB`, orange `#FF7900`, mint `#55F5C4`, amber `#FFB65F`, coral `#FF8C87`. Self-hosted athletic `Barlow Condensed` extra-bold italic headings, `Inter` supporting type, and `IBM Plex Mono` statistics (`/fonts/`). Original screenprinted basketball illustrations and orange fox mascot with mint backwards cap in `public/night-court/` (blended via `mix-blend-mode: lighten`). Dedicated `/rankings` page, seven-segment `DigitalReadout` Shotclock timer, and Night Court styling across all gameplay screens, dialogs, errors, and canvas share cards. See `NIGHT_COURT.md`.
 - **Caricatures:** Unified style is **Set 2 — Editorial Ink & Flat Gouache** on `#F4F2EC` paper, **zero text, numbers, wordmarks, or NBA logos** on jerseys (AdSense/trademark safety).
-  - Currently live (`8` stars in `public/caricatures/`): `michael-jordan`, `stephen-curry`, `james-harden`, `nikola-jokic`, `lebron-james`, `kobe-bryant`, `tim-duncan`, `dirk-nowitzki`.
+  - Existing illustrated portrait library remains in `public/caricatures/`; maintain the registered IDs when Nano Banana produces approved additional portraits.
   - All other players fall back seamlessly to the harmonized SVG caricatures in `PlayerCaricature.tsx` (blank tank jerseys, bare shoulders, `#1C1917` ink, `#F4F2EC` curved bust fade).
   - Default `avatarMode` is `'caricatures'` (`Art`), never `cdn.nba.com` hotlinking.
 - **Copy Voice:** Short, dry, human phrasing. Avoid robotic/AI-sounding messages (`"5,203-player database"`, `"entered the war room"`, `"Chaos!"`, excessive exclamation marks).
 
 ## Known Open Next Steps
-1. **Expand Set 2 Caricatures:** Generate remaining Top ~100 draft stars in **Set 2 (Editorial Ink & Flat Gouache)** using 3×3 grids, crop to `256×256` borderless `.jpg`, drop into `public/caricatures/`, and add their IDs to `ILLUSTRATED_CARICATURE_IDS` in `src/components/PlayerCaricature.tsx`.
+1. **Expand Set 2 Caricatures (Nano Banana workflow only):** Have the owner’s Nano Banana pipeline generate remaining Top ~100 draft stars in **Set 2 (Editorial Ink & Flat Gouache)** using 3×3 grids, crop to `256×256` borderless `.jpg`, drop into `public/caricatures/`, and add their IDs to `ILLUSTRATED_CARICATURE_IDS` in `src/components/PlayerCaricature.tsx`.
 2. **$15 Dynasty Fit Upgrade:** `simulateDynastySeries` already uses `calculateTeamMetrics` (skills, OOP penalties, archetype synergy, usage clash, chemistry), but does **not** yet apply player-vs-player head-to-head matchup physics (paint mismatches / wing clamps) or display a spoiler-free **Fit** verdict after each series.
 3. **Daily `#` Counter:** `getDailyChallengeNumber` epoch is currently `2026-12-20 = #1` (`Dec 28 = #9`). Optionally reset epoch to public launch day or simplify Home card links from `Play today's #9 →` to `Play →`.
 4. **Launch & Monetization:** Set a `$5/mo` GCP billing budget alert, attach a custom domain + Cloudflare proxy to Cloud Run, and configure `PUBLIC_URL`, `CONTACT_EMAIL`, `ADSENSE_PUB_ID`, and `ADSENSE_SLOT_*` env vars once AdSense is approved (see `DEPLOY_CLOUD_RUN.md`).
@@ -90,3 +90,4 @@ DEPLOY_CLOUD_RUN.md        # Cloud Run, Cloudflare, custom domain & AdSense chec
 - Always run `npm run build` and `npm run test:engine` before pushing to `main` (remembering that pushing to `main` auto-deploys to Cloud Run).
 - Preserve mobile responsiveness (`390×844`, `0` horizontal overflow) alongside desktop (`1280×800`).
 - Remove `server/data/` after running local tests.
+

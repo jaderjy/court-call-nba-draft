@@ -1,3 +1,4 @@
+import { DigitalReadout } from './DigitalReadout';
 import { local } from '../utils/browserStorage';
 import { trackPlay } from '../utils/playMetrics';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -718,7 +719,7 @@ export function DeepCutGame({
                     timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#141413]'
                   }`}
                 >
-                  <Timer className="h-4 w-4" /> {timeLeft}s
+                  <DigitalReadout seconds={timeLeft}/>
                 </span>
               )}
             </div>
@@ -745,7 +746,7 @@ export function DeepCutGame({
               <form onSubmit={handleGuessSubmit} className="mt-3 space-y-2.5">
                 <div key={shakeNonce} className={`flex gap-2 ${shakeNonce > 0 ? 'animate-shake' : ''}`}>
                   <div className="relative flex-1">
-                    <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-[#52525B]" />
+                    <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b7bdbb]" />
                     <input
                       ref={inputRef}
                       type="text"
@@ -757,7 +758,8 @@ export function DeepCutGame({
                       aria-label="Player name"
                       enterKeyHint="send"
                       placeholder="Player name"
-                      className="w-full rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-3 pl-10 pr-3 text-base font-medium text-[#141413] placeholder:text-[#71717A] focus:border-[#D9480F] focus:outline-none"
+                      style={{ paddingLeft: '2.5rem' }}
+                      className="w-full rounded-md border border-[#414d49] bg-[#141a1b] py-3 pr-3 text-base font-medium text-[#fff6e7] placeholder:text-[#98a29f] focus:border-[#ff7900] focus:outline-none"
                     />
                   </div>
                   <button

@@ -35,6 +35,7 @@ const MatchRecapPage = lazy(() =>
 const HowToPlayPage = lazy(() =>
   import('./components/GuidePages').then((m) => ({ default: m.HowToPlayPage }))
 );
+const RankingsScreen = lazy(() => import('./components/RankingsScreen').then(m => ({ default: m.RankingsScreen })));
 const AboutPage = lazy(() =>
   import('./components/GuidePages').then((m) => ({ default: m.AboutPage }))
 );
@@ -45,7 +46,7 @@ const ContactPage = lazy(() =>
 function LazyFallback() {
   return (
     <div className="flex min-h-[50vh] items-center justify-center p-8">
-      <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-medium text-[#57534E]">
+      <div className="rounded-md border border-[#343c3a] bg-[#141a1b] px-4 py-2.5 text-xs font-medium text-[#b7bdbb]">
         Loading…
       </div>
     </div>
@@ -57,6 +58,7 @@ type SoloView =
   | 'deep-cut'
   | 'daily-cap'
   | 'match-recap'
+  | 'rankings'
   | 'how-to-play'
   | 'about'
   | 'contact'
@@ -118,6 +120,7 @@ function getInitialSoloView(): SoloView {
   const p = window.location.pathname.replace(/\/+$/, '') || '/';
   if (p === '/privacy') return 'privacy';
   if (p === '/terms') return 'terms';
+  if (p === '/rankings') return 'rankings';
   if (p === '/how-to-play') return 'how-to-play';
   if (p === '/about') return 'about';
   if (p === '/contact') return 'contact';
@@ -354,6 +357,7 @@ export default function App() {
     }
     const handleDisconnect = () => {
       setConnected(false);
+      setPresence(null);
       if (queueWantedRef.current) setError('Your search ended when the connection dropped. Find a match to rejoin the queue.');
       queueWantedRef.current = null;
       setQuickMatchMode(null);
@@ -484,6 +488,7 @@ export default function App() {
       'deep-cut': '/shotclock',
       'daily-cap': '/daily',
       'match-recap': matchRecapId ? `/match/${matchRecapId}` : '/',
+      rankings: '/rankings',
       'how-to-play': '/how-to-play',
       about: '/about',
       contact: '/contact',
@@ -573,7 +578,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#141413]">
+    <div className="min-h-screen bg-[#070b0c] text-[#fff6e7]">
       <TopBar
         room={room}
         muted={muted}
@@ -583,10 +588,16 @@ export default function App() {
         onTogglePause={room && room.phase === 'drafting' && room.isHost ? () => callAction('room:togglePause') : undefined}
         inSoloView={!room && soloView !== 'home'}
         soloView={soloView}
+        presence={connected ? presence : null}
         onNavigateSolo={navigateSolo}
       />
 
-      {room && error && <div role="status" className="mx-auto max-w-5xl border-b border-[#D6D3CB] bg-white p-3 text-sm text-[#991B1B]">{error}</div>}
+      {room && !connected && (
+        <div role="alert" className="mx-auto max-w-5xl border-b border-[#96713b] bg-[#2b2214] px-4 py-2.5 text-sm font-medium text-[#ffb65f]">
+          Connection lost. Reconnecting to room {room.code}… controls are paused until you reconnect.
+        </div>
+      )}
+      {room && error && <div role="status" className="mx-auto max-w-5xl border-b border-[#a34744] bg-[#2e1817] px-4 py-2.5 text-sm text-[#ff9590]">{error}</div>}
       {room && <LeagueSaveNotice room={room} onRetry={matchId => callAction('league:retry', { matchId })} />}
       {/* Live Toast (bottom on mobile so it never hides the Pool strip / shot clock) */}
       {toast && (
@@ -609,7 +620,7 @@ export default function App() {
       {/* Phase Router */}
       {!room && rejoining && (
         <div className="flex min-h-[50vh] items-center justify-center p-8">
-          <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-medium text-[#57534E]">
+          <div className="rounded-md border border-[#343c3a] bg-[#141a1b] px-4 py-2.5 text-xs font-medium text-[#b7bdbb]">
             Reconnecting to room {activeSessionRef.current?.code || ''}…
           </div>
         </div>
@@ -624,7 +635,8 @@ export default function App() {
             onFindMatch={handleFindMatch}
             onCancelMatch={handleCancelMatch}
             quickMatchMode={quickMatchMode}
-            presence={presence}
+            presence={connected ? presence : null}
+            onOpenRankings={mode => navigateSolo('rankings', new URLSearchParams({ game: mode }))}
             onOpenDeepCut={endless => navigateSolo('deep-cut', new URLSearchParams(endless ? { mode: 'endless' } : {}))}
             onOpenDailyCap={(random, pick) => navigateSolo('daily-cap', new URLSearchParams(random ? { mode: 'random' } : pick ? { pick } : {}))}
             error={error}
@@ -635,10 +647,13 @@ export default function App() {
         </>
       )}
 
+      {!room && soloView === 'rankings' && <Suspense fallback={<LazyFallback />}><RankingsScreen /><LegalFooter {...footerProps} /></Suspense>}
+
       {!room && soloView === 'missing' && (
         <main className="home-ledger">
-          <h1 className="font-display text-5xl font-bold">Page not found</h1>
-          <button type="button" className="ledger-link" onClick={() => navigateSolo('home')}>Back to HoopDuel</button>
+          <h1 className="nc-display text-5xl text-[#fff6e7]">Page not found</h1>
+          <p className="mt-2 text-sm text-[#b7bdbb]">That court link does not exist or may have moved.</p>
+          <button type="button" className="ledger-link mt-4" onClick={() => navigateSolo('home')}>Back to HoopDuel</button>
         </main>
       )}
       {!room && soloView === 'deep-cut' && (

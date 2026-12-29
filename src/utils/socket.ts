@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { getOrCreateClientId } from './challengeLink';
 
 let socketInstance: Socket | null = null;
 
@@ -6,6 +7,7 @@ export function getSocket(): Socket {
   if (!socketInstance) {
     socketInstance = io({
       autoConnect: true,
+      auth: { presenceId: getOrCreateClientId() },
       reconnectionAttempts: 20,
       reconnectionDelay: 600,
     });

@@ -100,7 +100,7 @@ function removeFromQuickQueue(socketId, requestId) {
 function getPresenceSnapshot() {
   pruneQuickQueue();
   return {
-    online: io.sockets.sockets.size,
+    online: new Set(Array.from(io.sockets.sockets.values(), socket => socket.data.presenceId || socket.id)).size,
     inRooms: socketRoomMap.size,
     queue: {
       'open-auction': (quickQueue.get('open-auction') || []).length,
@@ -181,15 +181,18 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/daily-feature', (_req, res) => {
   const dateKey = getTodayDateKey();
-  const tier = buildDailySalaryCapBoard(dateKey).find(row => row.cost === 5);
+  const board = buildDailySalaryCapBoard(dateKey);
   const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const players = [0, 2, 4].flatMap(index => {
-    const player = tier?.players[index];
-    return player ? [{
-      id: player.id, name: player.name, teamColor: player.teamColor,
-      secondaryColor: player.secondaryColor, position: positions[index],
-    }] : [];
-  });
+  const portraitDir = fs.existsSync(path.join(DIST, 'caricatures')) ? path.join(DIST, 'caricatures') : path.join(ROOT, 'public', 'caricatures');
+  const illustrated = new Set((fs.existsSync(portraitDir) ? fs.readdirSync(portraitDir) : []).filter(name => name.endsWith('.jpg')).map(name => name.slice(0, -4)));
+  const candidates = board.flatMap(tier => tier.players.flatMap((player, index) => {
+    if (!player) return [];
+    const slug = String(player.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const portrait = illustrated.has(player.id) ? player.id : illustrated.has(slug) ? slug : null;
+    return portrait ? [{ id: player.id, name: player.name, teamColor: player.teamColor, secondaryColor: player.secondaryColor, position: positions[index], cost: tier.cost, portrait }] : [];
+  })).sort((a, b) => b.cost - a.cost);
+  const players = [];
+  for (const player of candidates) if (!players.some(p => p.position === player.position || p.id === player.id) && players.length < 3) players.push(player);
   res.json({ dateKey, players });
 });
 
@@ -728,6 +731,8 @@ if (fs.existsSync(DIST)) {
             lead: 'Virtual budgets and simulations have no real-world monetary value. HoopDuel is an independent fan-built basketball game not affiliated with any league or players union.',
           }),
         };
+      } else if (pathname === '/rankings') {
+        meta = { ...meta, title: 'Daily rankings | HoopDuel', description: 'Today’s Shotclock and Dynasty standings.' };
       } else if (pathname === '/' && roomCode) {
         meta = {
           ...meta,
@@ -759,6 +764,8 @@ if (fs.existsSync(DIST)) {
 }
 
 io.on('connection', (socket) => {
+  const presenceId = socket.handshake.auth?.presenceId;
+  if (typeof presenceId === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(presenceId)) socket.data.presenceId = presenceId;
   socket.emit('presence:update', getPresenceSnapshot());
   broadcastPresence();
 

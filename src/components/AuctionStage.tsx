@@ -403,9 +403,9 @@ export function AuctionStage({
                       className={`relative flex flex-col items-center rounded-md border p-2 text-center transition ${
                         claim
                           ? 'border-[#D6D3CB] bg-[#E8E6DF] opacity-60'
-                          : picked
-                          ? 'border-[#141413] bg-[#FEF3C7] ring-1 ring-lime-400'
-                          : 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#FEF3C7]'
+                        : picked
+                          ? 'border-[#ff7900] bg-[#2a1f14] ring-1 ring-[#ff7900]'
+                          : 'border-[#34403d] bg-[#141a1b] hover:border-[#55f5c4] hover:bg-[#1a2825]'
                       } disabled:opacity-40`}
                     >
                       {claim && (
@@ -446,7 +446,7 @@ export function AuctionStage({
               <button
                 disabled={selectedIds.length !== need || spent > salaryCap.cap}
                 onClick={() => onSubmitSalaryCap(activeMgr.id, selectedIds)}
-                className="rounded-md bg-[#FEF3C7] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] hover:bg-[#FDE68A] disabled:opacity-35"
+                className="rounded-md bg-[#ff7900] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#070b0c] hover:bg-[#ff9a3c] disabled:opacity-40"
               >
                 Lock In Squad ({selectedIds.length}/{need})
               </button>
@@ -890,16 +890,16 @@ export function AuctionStage({
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className="flex h-12 w-12 items-center justify-center rounded-md border font-display text-lg font-bold text-[#141413]"
-                    style={{ borderColor: team.accent, backgroundColor: '#0A0D14AA' }}
+                    className="flex h-12 w-12 items-center justify-center rounded-md border font-display text-lg font-bold text-[#fff6e7]"
+                    style={{ borderColor: team.accent, backgroundColor: '#0A0D14CC' }}
                   >
                     {team.code}
                   </div>
                   <div>
-                    <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#141413]">
+                    <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#e7e2d5]">
                       {POOL_LABELS[room.settings.poolPreset].label} • {isPicking ? 'Pick Rights Won!' : 'Auction For Pick Rights'}
                     </div>
-                    <h3 className="font-display text-2xl font-bold uppercase leading-none text-[#141413] sm:text-3xl">
+                    <h3 className="font-display text-2xl font-bold uppercase leading-none text-[#fff6e7] sm:text-3xl">
                       {team.name}
                     </h3>
                   </div>
@@ -974,7 +974,7 @@ export function AuctionStage({
 
       {/* One-by-One Leftover Deal Banner */}
       {auction.status === 'leftover-deal' && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#D6D3CB] from-amber-500/20 via-orange-500/10 px-4 py-3.5 animate-slide-up">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#96713b] bg-[#2a1f14] px-4 py-3.5 animate-slide-up">
           <div>
             <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#141413]">
               Leftover Pick • One By One
@@ -1581,7 +1581,7 @@ export function AuctionStage({
 
       {/* === SEALED-BID PANEL === */}
       {isSealed && (
-        <div className="mt-4 rounded-md border border-[#D6D3CB] bg-violet-950/20 p-4">
+        <div className="mt-4 rounded-md border border-[#3c4b46] bg-[#141a1b] p-4">
           {auction.status === 'sealed-open' ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1661,12 +1661,12 @@ export function AuctionStage({
                           onChange={(e) => setSealedInputs((prev) => ({ ...prev, [m.id]: e.target.value }))}
                           placeholder="Amount"
                           aria-label={`Bid amount for ${m.name}`}
-                          className="w-20 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 text-center font-mono-num text-sm font-bold text-[#141413] focus:border-violet-400 focus:outline-none"
+                          className="w-28 rounded-md border border-[#46514e] bg-[#0d1213] px-2.5 py-2 text-center font-mono-num text-sm font-bold text-[#fff6e7] focus:border-[#ff7900] focus:outline-none"
                         />
                         <button
                           type="submit"
                           disabled={!val.trim() || room.clockPaused}
-                          className="rounded-md bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-extrabold uppercase text-[#141413] hover:bg-violet-400"
+                          className="rounded-md bg-[#ff7900] px-4 py-2 text-xs font-extrabold uppercase text-[#070b0c] hover:bg-[#ff9a3c] disabled:opacity-40"
                         >
                           Lock bid
                         </button>

@@ -295,13 +295,37 @@ export function PlayerCaricature({
 
   const spec = CURATED_SPECS[normalizeLookupName(player.name)];
   if (!spec) {
+    const initials = String(player.name || 'HD')
+      .replace(/\s*\([^)]*\)\s*$/, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase();
+    const bg = player.teamColor && /^#[0-9a-fA-F]{6}$/.test(player.teamColor) ? player.teamColor : '#1c2523';
+    const accent = player.secondaryColor && /^#[0-9a-fA-F]{6}$/.test(player.secondaryColor) ? player.secondaryColor : '#55f5c4';
     return (
-      <div className={`relative shrink-0 overflow-hidden bg-[#F4F2EC] ${sizeClass}`} title={player.name || 'Player'}>
+      <div className={`relative shrink-0 overflow-hidden rounded-md border border-[#343c3a] bg-[#141a1b] ${sizeClass}`} title={player.name || 'Player'}>
         <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
-          <circle cx="50" cy="48" r="33" fill="#ECE6DB" stroke="#C3B7A4" />
-          <path d="M17 48h66M50 15v66M28 23c19 14 19 36 0 50m44-50c-19 14-19 36 0 50" fill="none" stroke="#C3B7A4" strokeWidth="1.1" />
-          <path d="m35 45 8-3c3 9 11 9 14 0l8 3c0 10 4 16 10 19l-4 26H29l-4-26c6-3 10-9 10-19Z" fill="#79574A" stroke="#382C26" strokeWidth="1.6" strokeLinejoin="round" />
-          <path d="m38 46 5-2m14 0 5 2M28 63l5 24m39-24-5 24" fill="none" stroke="#D8B5A2" strokeWidth="1.6" />
+          <rect width="100" height="100" fill="#141a1b" />
+          <path d="M0 78 Q50 56 100 78 L100 100 L0 100 Z" fill={bg} opacity="0.28" />
+          <path d="M22 102 L26 68 Q34 59 50 59 Q66 59 74 68 L78 102 Z" fill={bg} stroke={accent} strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M36 62 Q50 75 64 62" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="50" cy="36" r="19" fill={bg} stroke={accent} strokeWidth="2.5" />
+          <text
+            x="50"
+            y="43"
+            textAnchor="middle"
+            fill="#fff6e7"
+            fontFamily="Barlow Condensed, sans-serif"
+            fontWeight="800"
+            fontStyle="italic"
+            fontSize="20"
+            letterSpacing="0.5"
+          >
+            {initials}
+          </text>
         </svg>
       </div>
     );

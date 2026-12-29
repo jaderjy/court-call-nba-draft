@@ -281,7 +281,7 @@ export function DeepCutGame({
       const attempt: RankedShotclockAttempt = body.attempt;
       setRanked(attempt);
       if (attempt.status === 'expired') {
-        setRankedError('That ranked run timed out — you can still play it in practice.');
+        setRankedError('You’ve already used today’s ranked run — you can still play it for fun in practice.');
         return;
       }
       const correct: string[] = [];

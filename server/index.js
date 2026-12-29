@@ -307,7 +307,7 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
       mode, dateKey, name, groupCode: audience === 'group' ? groupCode : '', clientId, scoped: true, ...verified,
     });
     if (result.conflict) {
-      return res.status(409).json({ ok: false, error: 'You already posted your ranked result for this puzzle.' });
+      return res.status(409).json({ ok: false, error: 'You already posted a score for today’s board.' });
     }
     res.json({ ok: true, ...result });
   } catch (err) {

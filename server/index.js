@@ -189,7 +189,31 @@ app.get('/api/daily-feature', (_req, res) => {
     if (!player) return [];
     const slug = String(player.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     const portrait = illustrated.has(player.id) ? player.id : illustrated.has(slug) ? slug : null;
-    return portrait ? [{ id: player.id, name: player.name, teamColor: player.teamColor, secondaryColor: player.secondaryColor, position: positions[index], cost: tier.cost, portrait }] : [];
+    const stats = player.stats || {};
+    const mvps = Number(stats.mvps) || 0;
+    const rings = Number(stats.rings) || 0;
+    const allStars = Number(stats.allStars) || 0;
+    const tag = mvps >= 2
+      ? `${mvps}× MVP`
+      : rings >= 2
+        ? `${rings}× Champ`
+        : rings === 1
+          ? 'NBA Champ'
+          : allStars >= 5
+            ? `${allStars}× All-Star`
+            : (player.teamName || 'All-Time');
+    return portrait ? [{
+      id: player.id,
+      name: player.name,
+      teamColor: player.teamColor,
+      secondaryColor: player.secondaryColor,
+      team: player.team || '',
+      jersey: player.jersey || '',
+      tag,
+      position: positions[index],
+      cost: tier.cost,
+      portrait,
+    }] : [];
   })).sort((a, b) => b.cost - a.cost);
   const players = [];
   for (const player of candidates) if (!players.some(p => p.position === player.position || p.id === player.id) && players.length < 3) players.push(player);

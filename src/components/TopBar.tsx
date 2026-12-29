@@ -7,18 +7,23 @@ import {
   EyeOff,
   Home,
   LayoutGrid,
+  Moon,
   Pause,
   Play,
   Shirt,
   Smile,
+  Sun,
   User,
   Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
 import type { PresenceInfo } from './HomeScreen';
 import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
+import { useThemeMode } from '../utils/themePrefs';
+import { HoopBrandMark } from './EditorialGraphics';
 
 interface TopBarProps {
   room: RoomState | null;
@@ -33,7 +38,7 @@ interface TopBarProps {
   onNavigateSolo?: (view: 'home' | 'rankings' | 'deep-cut' | 'daily-cap' | 'how-to-play') => void;
 }
 
-function HoopLogoMark() { return <img className="nc-brandmark" src="/night-court/fox.png" alt="" />; }
+function HoopLogoMark() { return <HoopBrandMark className="eb-brandmark" />; }
 
 export function TopBar({
   room,
@@ -49,6 +54,20 @@ export function TopBar({
   const [copied, setCopied] = useState(false);
   const [avatarMode, setAvatarMode] = useAvatarMode();
   const [streamerMode, setStreamerMode] = useStreamerMode();
+  const [theme, toggleTheme] = useThemeMode();
+  const dailyNumber = getDailyChallengeNumber(getTodayDateKey());
+  const showPresenceCount = Boolean(presence && presence.online >= 25);
+
+  const jumpToDaily = () => {
+    if (soloView !== 'home' && onNavigateSolo) {
+      onNavigateSolo('home');
+      window.setTimeout(() => {
+        document.getElementById('daily-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      document.getElementById('daily-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const handleCopyInvite = async () => {
     if (!room) return;
@@ -63,28 +82,28 @@ export function TopBar({
     <header className="app-masthead nc-masthead sticky top-0 z-40">
       <div className="nc-nav-inner mx-auto flex items-center justify-between gap-2">
         {/* Brand + Mode Tabs */}
-        <div className="flex min-w-0 items-center gap-4 sm:gap-6">
+        <div className="eb-nav-left flex min-w-0 items-center">
           <button
             onClick={onLeave}
-            className="flex shrink-0 items-center gap-2 text-left focus:outline-none"
+            className="eb-brand flex shrink-0 items-center gap-2.5 text-left focus:outline-none"
             title="HoopDuel Home"
           >
             <HoopLogoMark />
             <span
               className={`${
                 room ? 'hidden sm:inline' : ''
-              } nc-brand-word nc-display`}
+              } eb-brand-word eb-display`}
             >
               HoopDuel
             </span>
           </button>
 
           {!room && onNavigateSolo && (
-            <nav className="nc-nav-links">
+            <nav className="eb-nav-links" aria-label="Primary navigation">
               {([
                 { id: 'home' as const, label: 'Play' },
                 { id: 'rankings' as const, label: 'Rankings' },
-                { id: 'how-to-play' as const, label: 'How to play' },
+                { id: 'how-to-play' as const, label: 'How to Play' },
               ]).map((tab) => {
                 const active = soloView === tab.id || (tab.id === 'home' && ['deep-cut','daily-cap'].includes(soloView));
                 return (
@@ -92,9 +111,9 @@ export function TopBar({
                     key={tab.id}
                     type="button"
                     onClick={() => onNavigateSolo(tab.id)}
-                    className={`nc-nav-link nc-display flex h-full items-center border-b-2 px-0.5 transition ${
+                    className={`eb-nav-link flex h-full items-center border-b-2 transition ${
                       active
-                        ? 'nc-nav-current'
+                        ? 'eb-nav-current'
                         : 'border-transparent'
                     }`}
                   >
@@ -127,8 +146,23 @@ export function TopBar({
         )}
 
         {/* Right Controls */}
-        <div className="nc-nav-controls flex shrink-0 items-center gap-1.5">
-          <span className={room ? "nc-presence nc-room-presence" : "nc-presence"} role="status" aria-live="polite"><span className={presence ? "nc-online-dot" : "nc-offline-dot"}/>{presence ? presence.online + " online" : "Connecting"}</span>
+        <div className="eb-nav-controls flex shrink-0 items-center gap-2">
+          {showPresenceCount ? (
+            <span className={room ? 'eb-presence nc-room-presence' : 'eb-presence'} role="status" aria-live="polite">
+              <span className="eb-online-dot" aria-hidden="true" />
+              <span className="font-mono-num">{presence?.online} online</span>
+            </span>
+          ) : !room ? (
+            <button
+              type="button"
+              onClick={jumpToDaily}
+              className="eb-daily-pill font-mono-num"
+              title="Jump to today's daily games"
+            >
+              <i aria-hidden="true" />
+              Daily #{dailyNumber}
+            </button>
+          ) : null}
           {room && (
             <button
               onClick={handleCopyInvite}
@@ -193,6 +227,17 @@ export function TopBar({
           )}
 
           <button
+            type="button"
+            onClick={toggleTheme}
+            className="eb-icon-btn"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
             onClick={() =>
               setAvatarMode(
                 avatarMode === 'caricatures'
@@ -202,44 +247,32 @@ export function TopBar({
                   : 'caricatures'
               )
             }
-            className={`flex h-9 min-w-[36px] items-center justify-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition sm:px-2.5 ${
-              avatarMode === 'headshots'
-                ? 'border-[#141413] bg-[#141413] text-white'
-                : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#141413] hover:border-[#141413]'
-            }`}
+            className="eb-icon-btn"
             title={
               avatarMode === 'caricatures'
-                ? 'Switch to jersey icons'
+                ? 'Player style: Art (click for Jerseys)'
                 : avatarMode === 'jerseys'
-                ? 'Switch to player photos'
-                : 'Switch to caricature portraits'
+                ? 'Player style: Jerseys (click for Photos)'
+                : 'Player style: Photos (click for Art)'
             }
             aria-label="Cycle avatar style"
           >
             {avatarMode === 'caricatures' ? (
-              <>
-                <Smile className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Art</span>
-              </>
+              <Smile className="h-4 w-4" />
             ) : avatarMode === 'jerseys' ? (
-              <>
-                <Shirt className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Jerseys</span>
-              </>
+              <Shirt className="h-4 w-4" />
             ) : (
-              <>
-                <User className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Photos</span>
-              </>
+              <User className="h-4 w-4" />
             )}
           </button>
 
           <button
+            type="button"
             onClick={onToggleMute}
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] transition hover:bg-[#F4F3EE]"
+            className="eb-icon-btn"
             aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
           >
-            {muted ? <VolumeX className="h-4 w-4 text-[#B91C1C]" /> : <Volume2 className="h-4 w-4" />}
+            {muted ? <VolumeX className="h-4 w-4 text-[#EF4444]" /> : <Volume2 className="h-4 w-4" />}
           </button>
 
           {room && (

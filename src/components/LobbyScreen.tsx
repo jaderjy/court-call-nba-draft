@@ -199,8 +199,8 @@ export function LobbyScreen({
             </section>
           ) : (
           <>
-          <details className="lobby-rules space-y-4">
-          <summary className="ledger-link cursor-pointer">Draft settings</summary>
+          <details open className="lobby-rules space-y-4">
+          <summary className="eb-settings-summary cursor-pointer">Draft settings</summary>
           <section className="grid gap-4 sm:grid-cols-2">
             {/* Roster Size */}
             <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">

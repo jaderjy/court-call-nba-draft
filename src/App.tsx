@@ -578,7 +578,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070b0c] text-[#fff6e7]">
+    <div className="eb-app min-h-screen">
       <TopBar
         room={room}
         muted={muted}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { local } from '../utils/browserStorage';
 import { METRICS_PREFERENCE_KEY } from '../utils/playMetrics';
 import { ArrowLeft } from 'lucide-react';
+import { HoopBrandMark } from './EditorialGraphics';
 
 export interface LegalFooterProps {
   onOpenHowToPlay: () => void;
@@ -27,21 +28,19 @@ export function LegalFooter({
   ];
 
   return (
-    <footer className="border-t border-[#E2DFD7] bg-[#F7F6F2] px-4 py-6 text-xs text-[#64625D]">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 sm:flex-row">
-        <div className="text-center sm:text-left">
-          <span className="font-display text-sm font-bold uppercase tracking-tight text-[#141413]">
-            Hoop<span className="text-[#D9480F]">Duel</span>
+    <footer className="eb-footer">
+      <div className="eb-foot-inner">
+        <div className="eb-foot-left">
+          <span className="eb-foot-brand eb-display">
+            <HoopBrandMark className="eb-foot-mark" />
+            HoopDuel
           </span>
-          <span className="ml-2">
+          <span>
             Independent basketball game. Not affiliated with any league or players union.
           </span>
         </div>
 
-        <nav
-          aria-label="Footer navigation"
-          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-medium text-[#57534E]"
-        >
+        <nav aria-label="Footer navigation" className="eb-foot-links">
           {links.map((link) => (
             <a
               key={link.href}
@@ -50,7 +49,6 @@ export function LegalFooter({
                 e.preventDefault();
                 link.onClick();
               }}
-              className="inline-flex min-h-[34px] items-center px-1.5 py-1 underline-offset-4 transition hover:text-[#141413] hover:underline"
             >
               {link.label}
             </a>

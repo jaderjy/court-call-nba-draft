@@ -273,7 +273,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     <main className="dv-page">
       <header className="dv-header">
         <div>
-          <p className="dv-meta dv-accent">{context.mode === 'daily' ? 'Daily' : context.mode} · {stamp}</p>
+          <p className="dv-meta dv-accent">{context.mode === 'daily' ? 'Daily' : context.mode === 'random' ? 'Free Play' : context.mode} · {stamp}</p>
           <h1>$15 Dynasty</h1>
           <p>Build a five. Outcoach the bracket.</p>
         </div>
@@ -296,7 +296,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
             disabled={busy}
             onClick={() => switchContext(makeContext('random', '', randomSeed(), true))}
           >
-            {context.mode === 'random' ? 'New seed' : 'Random'}
+            {context.mode === 'random' ? 'New board' : 'Free Play'}
           </button>
         </div>
       </header>
@@ -315,8 +315,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
       {context.mode === 'random' && (
         <div className="dv-progress-line">
-          <span>Unranked seed</span>
-          <button type="button" onClick={async () => setCopied(await copyText(shareLink) ? 'Seed link copied.' : shareLink)}>Copy seed link</button>
+          <span>Free play · shareable board</span>
+          <button type="button" onClick={async () => setCopied(await copyText(shareLink) ? 'Board link copied.' : shareLink)}>Copy board link</button>
           {!!copied && <output>{copied}</output>}
         </div>
       )}
@@ -379,6 +379,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
             {attempt?.status === 'coach' && !isLegacyV22 && (
               <DynastyPostG2
+                key={`${attempt.round}:${attempt.series?.games.length || 0}`}
                 attempt={attempt}
                 busy={busy}
                 onSimRest={payload => action({ type: 'sim-rest', ...payload })}

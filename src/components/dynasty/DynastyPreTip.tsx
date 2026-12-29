@@ -39,6 +39,27 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
         <span className="dv-style-pill">{attempt.boss.styleLabel || 'Balanced Five'}</span>
       </div>
 
+      {attempt.boss.squad?.length > 0 && (
+        <div className="dv-locker-roster dv-opp-strip" aria-label="Opponent starting five">
+          <div className="dv-locker-roster-head">
+            <span className="dv-meta">Opponent five · {attempt.boss.stage || `Round ${attempt.round}`}</span>
+            {attempt.boss.signature?.name && <span className="dv-keys-pill">{attempt.boss.signature.name}</span>}
+          </div>
+          <ul className="dv-locker-roster-grid">
+            {attempt.boss.squad.map(p => (
+              <li key={p.id} className="dv-locker-player">
+                <PlayerAvatar player={p} size="xs" />
+                <div>
+                  <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
+                  <strong>{p.name}</strong>
+                  <small>{p.seasonLabel || p.team || ''}</small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {keysLockId && (
         <p className="dv-keys-banner">
           <strong>Hand Him the Keys active:</strong> #1 Option is locked this series. Win to evolve him into his prime season.
@@ -114,7 +135,7 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
         disabled={busy}
         onClick={() => onTipOff({ primaryId, stopperId, coverage, closingSwapOutId: closingOutId })}
       >
-        {busy ? 'Tipping off…' : 'Tip off Games 1–2'}
+        {busy ? 'Tipping off…' : 'Tip off series'}
         <ChevronRight size={18} aria-hidden="true" />
       </button>
     </section>

@@ -182,6 +182,82 @@ function simulateGamesRange(state, board, starters, sixth, boss, env, count) {
   }
 }
 
+function findTurningPointReason(state, rule) {
+  const series = state.series;
+  if (!series || rule.preScheme) return null;
+  const played = series.games.length;
+  const lastGame = series.games[played - 1];
+  if (!lastGame) return null;
+
+  if (series.pausesUsed === 0) {
+    if (played === 1) {
+      const topOppPts = Math.max(0, ...(lastGame.theirBox || []).map(r => r.pts || 0));
+      const marginLoss = lastGame.scoreAgainst - lastGame.scoreFor;
+      if (!lastGame.userWon && (marginLoss >= 12 || topOppPts >= 35)) {
+        return { code: 'AMBUSH', pill: 'G1 AMBUSH', note: 'Dropped Game 1 hard — adjust before going down 0–2.' };
+      }
+      if (rule.id === 'R17' && state.round <= 2) {
+        return { code: 'EARLY_READ', pill: 'G2 PIVOT', note: 'Short series adjustment.' };
+      }
+      return null;
+    }
+    if (played === 2) {
+      const g0 = series.games[0];
+      const g1 = series.games[1];
+      const avgMargin = ((g0.scoreFor - g0.scoreAgainst) + (g1.scoreFor - g1.scoreAgainst)) / 2;
+      if (series.wins === 2 && series.losses === 0 && avgMargin >= 10) return null;
+      return { code: 'EARLY_READ', pill: 'G3 PIVOT', note: 'Two games in — counter their Game 3 adjustment.' };
+    }
+    if (played >= 3 && series.losses >= 1) {
+      return { code: 'PUSHBACK', pill: `OPP PUSHBACK · G${played + 1}`, note: 'Opponent stole one — answer their counter.' };
+    }
+    return null;
+  }
+
+  if (series.pausesUsed === 1 && series.target >= 4) {
+    if (series.wins === 3 && series.losses === 3) {
+      return { code: 'GAME_7', pill: 'GAME 7', note: 'Winner takes all — set your Game 7 call.' };
+    }
+    if (series.losses === series.target - 1) {
+      return { code: 'ELIMINATION', pill: `ELIMINATION · G${played + 1}`, note: 'Win or go home — make your final counter.' };
+    }
+    if (series.wins === 2 && series.losses === 2 && played === 4 && series.firstPauseGame === 1) {
+      return { code: 'SWING_G5', pill: 'TIED 2–2 · G5', note: 'Pivotal Game 5 — adjust for the stretch run.' };
+    }
+  }
+  return null;
+}
+
+function advanceSeriesToTurningPoint(state, board, starters, sixth, boss, env) {
+  const series = state.series;
+  const rule = board.schedule.rule;
+  while (series.wins < series.target && series.losses < series.target) {
+    simulateGamesRange(state, board, starters, sixth, boss, env, 1);
+    if (series.wins >= series.target || series.losses >= series.target) break;
+    const reason = findTurningPointReason(state, rule);
+    if (reason) {
+      const played = series.games.length;
+      if (series.pausesUsed === 0) series.firstPauseGame = played;
+      series.pausesUsed = (series.pausesUsed || 0) + 1;
+      series.pauseReason = reason;
+      const rosterA = sixth ? [...starters, sixth] : starters;
+      const bossCfg = buildBossConfigV3(boss.players, boss.arch, series.bossCoverage || 'switch');
+      const analysis = analyzePostG2(series.games, rosterA, boss.players, series.wearA, series.wearB, {
+        round: state.round,
+        yourConfig: state.hierarchy,
+        bossConfig: bossCfg,
+      });
+      series.analysis = analysis;
+      series.bossCoverage = analysis.adaptation.coverage;
+      series.hotA = Object.fromEntries(Object.entries(analysis.yourChips).map(([id, c]) => [id, c.state]));
+      series.hotB = Object.fromEntries(Object.entries(analysis.theirChips).map(([id, c]) => [id, c.state]));
+      state.status = 'coach';
+      return;
+    }
+  }
+  finalizeSeries(state, board, boss);
+}
+
 function evolveKeysIfWon(state, board) {
   if (!state.keysActive) return null;
   const { playerId, targetId, originalCost } = state.keysActive;
@@ -408,6 +484,8 @@ export function publicDynastyV3Attempt(state) {
       losses: state.series.losses,
       target: state.series.target,
       headStart: state.series.headStart || 0,
+      pausesUsed: state.series.pausesUsed || 0,
+      pauseReason: state.series.pauseReason || null,
       games: state.series.games.map(sanitizePublicGame),
       analysis: state.series.analysis || null,
     } : null,
@@ -486,36 +564,17 @@ export function applyDynastyV3Action(state, action, env) {
       hotA: {},
       hotB: {},
       bossCoverage: 'switch',
+      pausesUsed: 0,
+      firstPauseGame: null,
+      pauseReason: null,
       analysis: null,
     };
 
     const starters = state.lastLineupIds.map(id => resolveCatalogPlayer(state, id, board)).filter(Boolean);
     const sixth = state.sixthManId ? resolveCatalogPlayer(state, state.sixthManId, board) : null;
     const boss = getBoss(state, board);
-    const firstChunk = rule.id === 'R17' && state.round <= 2 ? 1 : 2;
     state.log.push({ type: 'tip', round: state.round, primaryId, stopperId, coverage });
-    simulateGamesRange(state, board, starters, sixth, boss, env, firstChunk);
-
-    if (state.series.wins >= state.series.target || state.series.losses >= state.series.target) {
-      finalizeSeries(state, board, boss);
-    } else if (rule.preScheme) {
-      // R22 locks hierarchy/coverage all series
-      simulateGamesRange(state, board, starters, sixth, boss, env, 7);
-      finalizeSeries(state, board, boss);
-    } else {
-      const rosterA = sixth ? [...starters, sixth] : starters;
-      const bossCfg = buildBossConfigV3(boss.players, boss.arch, 'switch');
-      const analysis = analyzePostG2(state.series.games, rosterA, boss.players, state.series.wearA, state.series.wearB, {
-        round: state.round,
-        yourConfig: state.hierarchy,
-        bossConfig: bossCfg,
-      });
-      state.series.analysis = analysis;
-      state.series.bossCoverage = analysis.adaptation.coverage;
-      state.series.hotA = Object.fromEntries(Object.entries(analysis.yourChips).map(([id, c]) => [id, c.state]));
-      state.series.hotB = Object.fromEntries(Object.entries(analysis.theirChips).map(([id, c]) => [id, c.state]));
-      state.status = 'coach';
-    }
+    advanceSeriesToTurningPoint(state, board, starters, sixth, boss, env);
   } else if (action.type === 'sim-rest') {
     if (state.status !== 'coach' || !state.series) return null;
     const starterSet = new Set(state.lastLineupIds);
@@ -534,9 +593,8 @@ export function applyDynastyV3Action(state, action, env) {
     const starters = state.lastLineupIds.map(id => resolveCatalogPlayer(state, id, board)).filter(Boolean);
     const sixth = state.sixthManId ? resolveCatalogPlayer(state, state.sixthManId, board) : null;
     const boss = getBoss(state, board);
-    state.log.push({ type: 'pivot', round: state.round, primaryId, stopperId, secondaryId, coverage });
-    simulateGamesRange(state, board, starters, sixth, boss, env, 7);
-    finalizeSeries(state, board, boss);
+    state.log.push({ type: 'pivot', round: state.round, game: state.series.games.length + 1, primaryId, stopperId, secondaryId, coverage });
+    advanceSeriesToTurningPoint(state, board, starters, sixth, boss, env);
   } else if (action.type === 'locker-pick') {
     if (!['locker', 'champion'].includes(state.status) || !state.locker) return null;
     const locker = state.locker;

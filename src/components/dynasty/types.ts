@@ -199,6 +199,8 @@ export interface Attempt {
     losses: number;
     target: number;
     headStart: number;
+    pausesUsed?: number;
+    pauseReason?: { code: string; pill: string; note: string } | null;
     trigger?: string | null;
     decisions?: { trigger: string; game: number; choice: string }[];
     counter?: { name: string; copy: string } | null;

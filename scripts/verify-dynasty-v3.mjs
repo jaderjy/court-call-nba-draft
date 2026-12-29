@@ -87,12 +87,25 @@ const runFull = seed => {
     else if (v.status === 'coach') {
       assert.ok(v.series?.analysis?.channels);
       assert.ok(v.series?.analysis?.zones);
+      assert.ok(v.series?.pauseReason?.pill, 'pauseReason.pill must be set on coach state');
+      assert.ok((v.series?.pausesUsed || 0) <= 2, 'At most 2 mid-series turning-point pauses allowed');
       for (const c of Object.values(v.series.analysis.yourChips)) {
         assert.ok(!String(c.label || '').includes('🔥'), '🔥 must be strictly Continuity!');
       }
       move({ type: 'sim-rest', ...v.hierarchy });
-    } else if (v.status === 'champion') move({ type: 'finish' });
-    else if (v.status === 'locker' && !v.locker.cardPicked) {
+    } else if (v.status === 'champion') {
+      const lr = v.roundResults.at(-1);
+      assert.equal(lr?.won, true);
+      assert.ok((lr?.games?.length || 0) >= 3);
+      assert.equal(v.activeStarters?.length, 5);
+      assert.equal(v.boss?.squad?.length, 5);
+      move({ type: 'finish' });
+    } else if (v.status === 'locker' && !v.locker.cardPicked) {
+      const lr = v.roundResults.at(-1);
+      assert.equal(lr?.won, true);
+      assert.ok((lr?.games?.length || 0) >= 3);
+      assert.equal(v.activeStarters?.length, 5);
+      assert.equal(v.boss?.squad?.length, 5);
       const offer = v.locker.cardOffers.find(c => c.id !== 'hand-him-the-keys') || v.locker.cardOffers[0];
       move({
         type: 'locker-pick',
@@ -176,9 +189,18 @@ try {
   for (let steps = 0; steps < 60 && v.status !== 'complete'; steps++) {
     let res;
     if (v.status === 'pretip') res = await send('tip-off', { revision: v.revision, ...v.hierarchy });
-    else if (v.status === 'coach') res = await send('sim-rest', { revision: v.revision, ...v.hierarchy });
-    else if (v.status === 'champion') res = await send('finish', { revision: v.revision });
-    else if (v.status === 'locker' && !v.locker.cardPicked) {
+    else if (v.status === 'coach') {
+      assert.ok(v.series?.pauseReason?.pill, 'HTTP coach state must include pauseReason.pill');
+      assert.ok((v.series?.pausesUsed || 0) <= 2, 'HTTP at most 2 pauses per series');
+      res = await send('sim-rest', { revision: v.revision, ...v.hierarchy });
+    } else if (v.status === 'champion') {
+      assert.equal(v.roundResults.at(-1)?.won, true);
+      assert.ok((v.roundResults.at(-1)?.games?.length || 0) >= 3);
+      res = await send('finish', { revision: v.revision });
+    } else if (v.status === 'locker' && !v.locker.cardPicked) {
+      assert.equal(v.roundResults.at(-1)?.won, true);
+      assert.ok((v.roundResults.at(-1)?.games?.length || 0) >= 3);
+      assert.equal(v.activeStarters?.length, 5);
       const offer = v.locker.cardOffers.find(c => c.id !== 'hand-him-the-keys') || v.locker.cardOffers[0];
       res = await send('locker-pick', {
         revision: v.revision, cardId: offer.id, replaceSystemId: v.systems[0]?.id,

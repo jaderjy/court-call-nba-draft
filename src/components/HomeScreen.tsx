@@ -378,6 +378,9 @@ export function HomeScreen({
                 <button type="button" className="eb-btn eb-btn-secondary" onClick={() => onOpenDailyCap(false)}>
                   {dynastyDone ? 'Today’s result' : 'Build My Five'}
                 </button>
+                <button type="button" className="eb-link-quiet" onClick={() => onOpenDailyCap(true)}>
+                  Free Play
+                </button>
               </div>
               {dynastyDone ? resultLinks('dynasty', !!dynastyRun) : (
                 <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('dynasty')}>
@@ -386,8 +389,7 @@ export function HomeScreen({
               )}
             </div>
 
-            {!dynastyDone && (
-              <div className="eb-dynasty-cards" aria-label="Featured players on today's board">
+            <div className="eb-dynasty-cards" aria-label="Featured players on today's board">
                 {featured.length > 0 ? featured.map(p => (
                   <button
                     type="button"
@@ -416,8 +418,7 @@ export function HomeScreen({
                     <strong className="eb-display">5 picks · $15</strong>
                   </div>
                 )}
-              </div>
-            )}
+            </div>
           </article>
         </div>
       </section>

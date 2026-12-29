@@ -121,9 +121,15 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
   ];
   const activeCov = coverages.find(c => c.id === coverage) || coverages[1];
   const changed = primaryId !== init.primaryId || stopperId !== init.stopperId || secondaryId !== init.secondaryId || coverage !== init.coverage || closingOutId !== (attempt.closingSwapOutId || null);
+  const pausePill = series.pauseReason?.pill || `G${series.games.length + 1} PIVOT`;
+  const ctaLabel = series.wins === 3 && series.losses === 3
+    ? 'SIM GAME 7'
+    : ((series.pausesUsed || 1) >= 2 || series.target < 4)
+      ? 'SIM REST OF SERIES'
+      : `SIM FROM GAME ${series.games.length + 1}`;
 
   return (
-    <section className="dv-postg2" aria-label="Post-Game 2 Mid-Series Pivot">
+    <section className="dv-postg2" aria-label="Mid-Series Pivot">
       {/* 1. Series Strip (~52px) */}
       <div className="dv-g2-strip">
         <div className="dv-g2-score">
@@ -131,7 +137,7 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
           <strong>{series.wins} – {series.losses}</strong>
           <span>{attempt.boss.stage || 'OPP'}</span>
         </div>
-        <span className="dv-g2-pill">G{series.games.length + 1} PIVOT</span>
+        <span className="dv-g2-pill">{pausePill}</span>
         <button type="button" className="dv-g2-boxbtn" onClick={() => setShowBox(true)}>
           G1–G{series.games.length} Box
         </button>
@@ -144,15 +150,21 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
           <button type="button" role="tab" aria-selected={causeTab === 'bars'} onClick={() => setCauseTab('bars')}>4 Factors</button>
         </div>
         <div className="dv-cause-grid" data-tab={causeTab}>
-          <div className="dv-cause-chart"><HalfCourtZones your={analysis.zones.your} their={analysis.zones.their} /></div>
-          <div className="dv-cause-bars"><FourBarCauses channels={analysis.channels} /></div>
+          <div className="dv-cause-chart">
+            <span className="dv-cause-cap">Your FG% · Orange = beating opp</span>
+            <HalfCourtZones your={analysis.zones.your} their={analysis.zones.their} />
+          </div>
+          <div className="dv-cause-bars">
+            <span className="dv-cause-cap">{series.games.length}-Game Net Margin (pts)</span>
+            <FourBarCauses channels={analysis.channels} />
+          </div>
         </div>
       </div>
 
       {/* 3. Scout Adaptation Chyron (~68px) */}
       <div className="dv-chyron" role="status">
         <span className="dv-meta">G{series.games.length + 1} Read</span>
-        <p>{analysis.adaptation.chyron}</p>
+        <p>{series.pauseReason?.note ? `${series.pauseReason.note} ` : ''}{analysis.adaptation.chyron}</p>
       </div>
 
       {/* 4. Compact 5-Card Lineup Dock (~168px) */}
@@ -234,7 +246,7 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
           disabled={busy}
           onClick={() => onSimRest({ primaryId, stopperId, secondaryId, coverage, closingSwapOutId: closingOutId })}
         >
-          {busy ? 'Simulating…' : 'SIM GAMES 3–7'}
+          {busy ? 'Simulating…' : ctaLabel}
           <ChevronRight size={18} aria-hidden="true" />
         </button>
         {changed && <span className="dv-g2-adjusted">Pivot locked in</span>}

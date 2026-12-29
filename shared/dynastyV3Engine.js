@@ -691,6 +691,7 @@ export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB =
 
   let nextCoverage = bossConfig.coverage || 'switch';
   let chyron = '';
+  const nextGame = games.length + 1;
   if (hotUser && yourChips[hotUser.id].ppg >= 26 && hotUser.id === yourPrimary.id) {
     nextCoverage = 'blitz';
     chyron = `${hotUser.name.split(' ').at(-1)} dropped ${yourChips[hotUser.id].ppg.toFixed(1)} PPG → Opponent shifts to BLITZ.`;
@@ -701,7 +702,7 @@ export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB =
     nextCoverage = 'drop';
     chyron = `You owned the paint (+${userPaintEdge}) → Opponent sinks into DROP coverage.`;
   } else {
-    chyron = `Opponent stays in ${nextCoverage.toUpperCase()}${sharper ? ' with tighter Game 3 matchups.' : ' for Game 3.'}`;
+    chyron = `Opponent stays in ${nextCoverage.toUpperCase()}${sharper ? ` with tighter Game ${nextGame} matchups.` : ` for Game ${nextGame}.`}`;
   }
   if (hotBoss) {
     chyron += ` Watch ${hotBoss.name.split(' ').at(-1)} (${theirChips[hotBoss.id].statLine}).`;

@@ -381,7 +381,7 @@ export function DeepCutGame({
     [mode, effectiveDateKey, runSeed]
   );
 
-  const isFinished = results.length >= 7 && !lockedResult;
+  const isFinished = results.length >= 7 && !lockedResult && !pendingReveal;
   const currentPrompt = prompts[roundIdx] || null;
   const usedIds = useMemo(
     () => results.filter((r) => r.valid && r.player).map((r) => r.player.id as string),
@@ -488,25 +488,26 @@ export function DeepCutGame({
       setShowLeaderboard(false);
       setShowScoringHelp(false);
       setTransitionTarget(null);
-      setResults(entries);
       setRoundIdx(attempt.round);
       setTriedWrongIds(attempt.misses);
       setTriesLeft(3 - attempt.misses.length);
-      const remaining = Math.max(0, attempt.timeLeft - (performance.now() - sent) / 2);
+      const remaining = attempt.status === 'question'
+        ? Math.max(0, attempt.timeLeft - (performance.now() - sent) / 2)
+        : Math.max(0, attempt.timeLeft);
       deadlineRef.current = performance.now() + remaining;
       setTimeLeft(Math.ceil(remaining / 1000));
       const showCard = attempt.status === 'complete' && (type === 'start' || type === 'next');
       const locked = (attempt.status === 'review' || (attempt.status === 'complete' && !showCard)) ? entries.at(-1) || null : null;
+      const lockedRaw = attempt.entries.at(-1);
 
-      if (locked && type !== 'start' && type !== 'next' && type !== 'skip') {
-        const secLeft = Math.ceil(remaining / 1000);
+      if (locked && type !== 'start' && type !== 'next' && !lockedRaw?.skipped) {
         const kind: ShotEventKind = locked.valid
           ? tierKindForPoints(locked.points)
-          : remaining <= 0
-          ? 'timeout'
-          : 'wrong';
+          : lockedRaw?.id
+          ? 'wrong'
+          : 'timeout';
         const nonce = emitShot(kind, {
-          buzzerBeater: locked.valid && secLeft <= 3,
+          buzzerBeater: locked.valid && remaining <= 3000,
           shooterName: locked.player?.name || null,
         });
         setFeedback(null);
@@ -525,6 +526,7 @@ export function DeepCutGame({
       }
 
       if (type === 'guess' && attempt.status === 'question' && playerId && attempt.misses.includes(playerId)) {
+        setResults(entries);
         const wrong = evaluateDeepCutAnswer(prompts[attempt.round], playerId, correct);
         const remainingTries = 3 - attempt.misses.length;
         const nonce = emitShot('wrong', { quick: true, shooterName: wrong.player?.name || null });
@@ -543,10 +545,11 @@ export function DeepCutGame({
         return;
       }
 
+      setResults(entries);
       lockedAtRef.current = locked ? Date.now() : 0;
       setPendingReveal(null);
       setLockedResult(locked);
-      if (type === 'skip') {
+      if (lockedRaw?.skipped) {
         emitShot('skip');
       } else if (type === 'start' || type === 'next') {
         setShotEvent(null);
@@ -558,7 +561,7 @@ export function DeepCutGame({
       setQuery('');
       if (locked) inputRef.current?.blur();
       else window.setTimeout(() => inputRef.current?.focus(), 20);
-      if (showCard) saveFinishedRun(entries, true);
+      if (showCard || (locked && attempt.status === 'complete')) saveFinishedRun(entries, true);
     } catch (error) {
       if (rankedRequest.current === request) {
         setTransitionTarget(null);

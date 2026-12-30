@@ -67,7 +67,8 @@ function sanitizeMeta(mode, rawMeta) {
       out.rings = Math.max(0, Math.min(99, Math.round(Number(rawMeta.rings))));
     }
     if (Number.isFinite(Number(rawMeta.version))) {
-      out.version = rawMeta.version === 22 ? 22 : Math.max(1, Math.min(9, Math.round(Number(rawMeta.version))));
+      const v = Math.round(Number(rawMeta.version));
+      out.version = (v === 22 || v === 30) ? v : Math.max(1, Math.min(9, v));
     }
     return out;
   }

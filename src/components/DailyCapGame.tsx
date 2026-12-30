@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDailyChallengeNumber, getEasternGraceDate, nextEasternMidnight } from '../../shared/dailyCalendar.js';
 import { canCompleteDynastyRoster } from '../../shared/dynastyLineup.js';
 import { local, session } from '../utils/browserStorage';
-import { buildChallengeUrl, getOrCreateClientId, readChallengeFromUrl } from '../utils/challengeLink';
+import { buildChallengeUrl, getOrCreateClientId, readChallengeFromUrl, type DynastyChallenge } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { getRecentArchiveDates } from '../utils/dailyArchive';
 import { trackPlay } from '../utils/playMetrics';
@@ -152,6 +152,8 @@ async function requestAttempt(context: Context, clientId: string, fields: Record
 export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const today = useEasternDate();
   const clientId = useMemo(getOrCreateClientId, []);
+  const displayName = useMemo(() => (local.getItem('cc_name') || 'Hooper').trim().slice(0, 20) || 'Hooper', []);
+  const incomingChallenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
   const [context, setContext] = useState(() => initialContext(today));
   const [board, setBoard] = useState<Board | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -174,12 +176,22 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const activeBoard = attempt?.rankedBoard || board;
   const expired = context.mode === 'daily' && context.dateKey !== today && context.dateKey !== getEasternGraceDate();
   const stamp = context.mode === 'random' ? context.seed : `#${getDailyChallengeNumber(context.dateKey)}`;
+  const finished = attempt?.status === 'complete' ? attempt : !loading && !attempt ? historicalResult(saved) : null;
   const shareLink = useMemo(() => {
-    const base = context.mode === 'random'
-      ? `${window.location.origin}/15-dollar-dynasty?mode=random&seed=${context.seed}`
-      : buildChallengeUrl('/15-dollar-dynasty', { d: context.dateKey });
-    return base;
-  }, [context]);
+    if (context.mode === 'random') {
+      return `${window.location.origin}/15-dollar-dynasty?mode=random&seed=${context.seed}`;
+    }
+    if (finished) {
+      return buildChallengeUrl('/15-dollar-dynasty', {
+        n: displayName,
+        d: context.dateKey,
+        r: finished.rings,
+        w: finished.totalWins,
+        l: finished.totalLosses,
+      });
+    }
+    return buildChallengeUrl('/15-dollar-dynasty', { d: context.dateKey });
+  }, [context, finished?.rings, finished?.totalWins, finished?.totalLosses, displayName]);
 
   const countdown = useMemo(() => {
     const ms = Math.max(0, nextEasternMidnight(new Date(now)) - now);
@@ -309,7 +321,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     switchContext(makeContext(context.mode === 'random' ? 'random' : 'practice', context.dateKey, context.seed, true), players);
   }
 
-  const finished = attempt?.status === 'complete' ? attempt : !loading && !attempt ? historicalResult(saved) : null;
   const isLegacyV22 = attempt?.version === 22;
   const lockerReady = attempt?.status === 'locker' && attempt.locker?.cardPicked && attempt.locker?.faPicked;
   const legacyOffseasonReady = attempt?.status === 'offseason' && attempt.offseason?.perkPicked && attempt.offseason?.faPicked;
@@ -387,6 +398,15 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           <button type="button" onClick={async () => setCopied(await copyText(shareLink) ? 'Board link copied.' : shareLink)}>Copy board link</button>
           {!!copied && <output>{copied}</output>}
         </div>
+      )}
+
+      {context.mode !== 'random' && incomingChallenge?.n && incomingChallenge.d === context.dateKey && typeof incomingChallenge.r === 'number' && (
+        <p className="dv-progress-line" role="status">
+          <span>
+            Challenge from <strong>{incomingChallenge.n}</strong>: beat{' '}
+            <strong>{incomingChallenge.r} {incomingChallenge.r === 1 ? 'ring' : 'rings'}</strong> ({incomingChallenge.w}–{incomingChallenge.l})
+          </span>
+        </p>
       )}
 
       {error && (

@@ -407,6 +407,7 @@ function finishReportV3(state, board) {
     band,
     percentile,
     source: 'Estimated from calibrated runs',
+    // Heuristic opening-five fit score (0.05-0.99), not a Monte Carlo percentile.
     draftIq: Math.min(0.99, Math.max(0.05, 0.58 - fit.issues.length * 0.14 + fit.combos.length * 0.08)),
     expectedWins: Number(((state.totalWins + state.totalLosses) * (0.56 - fit.issues.length * 0.06)).toFixed(1)),
     playedWins: state.totalWins,

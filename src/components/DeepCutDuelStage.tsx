@@ -138,7 +138,7 @@ export function DeepCutDuelStage({
   if (!dc) return null;
 
   const sortedLive = [...dc.players].sort(
-    (a, b) => b.totalPoints - a.totalPoints || b.totalMultiplier - a.totalMultiplier
+    (a, b) => b.totalPoints - a.totalPoints || b.hits - a.hits
   );
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -65,7 +65,7 @@ function readLocal<T>(key: string, fallback: T): T {
 }
 type ShotRun = { totalPoints: number; hits: number; totalMultiplier: number; results?: { valid: boolean; points: number }[] };
 type DynastyRoundEntry = { round?: number; wins?: number; losses?: number; userWins?: number; bossWins?: number; won?: boolean };
-type DynastyRun = { rings: number; roundResults: DynastyRoundEntry[]; snapshot?: { roundResults?: DynastyRoundEntry[] } };
+type DynastyRun = { rings: number; totalWins?: number; totalLosses?: number; roundResults: DynastyRoundEntry[]; snapshot?: { roundResults?: DynastyRoundEntry[] } };
 type DailyStats = { streak?: number; lastPlayedDate?: string; todayPoints?: number; todayHits?: number };
 
 function resetAt(now: number) {
@@ -185,8 +185,9 @@ export function HomeScreen({
   };
 
   const copyResult = async (mode: 'deep-cut' | 'dynasty', challenge: boolean) => {
-    const wins = dynastyRun?.roundResults?.reduce((s, r) => s + (r.userWins || 0), 0) || 0;
-    const losses = dynastyRun?.roundResults?.reduce((s, r) => s + (r.bossWins || 0), 0) || 0;
+    const dynastyRounds = dynastyRun?.roundResults || dynastyRun?.snapshot?.roundResults || [];
+    const wins = dynastyRun?.totalWins ?? dynastyRounds.reduce((s, r) => s + (r.wins ?? r.userWins ?? 0), 0);
+    const losses = dynastyRun?.totalLosses ?? dynastyRounds.reduce((s, r) => s + (r.losses ?? r.bossWins ?? 0), 0);
     const url = mode === 'deep-cut' && shotRun ? buildChallengeUrl('/shotclock', {
       n: displayName, d: today, pts: shotRun.totalPoints, hits: shotRun.hits,
       mult: Math.max(1, Math.round(shotRun.totalMultiplier)), sq: (shotRun.results || []).map(r => r.valid ? '🟩' : '⬛').join(''),
@@ -656,7 +657,9 @@ export function HomeScreen({
               <div className="nc-dialog-actions">
                 {dialog === 'format' ? (
                   <>
-                    <button type="button" className="eb-btn eb-btn-primary" disabled={busy} onClick={() => launch(format, 'host')}>Host a Draft</button>
+                    <button type="button" className="eb-btn eb-btn-primary" disabled={busy} onClick={() => launch(format, 'host')}>
+                      {format === 'deep-cut-duel' ? 'Host Shotclock Duel' : 'Host a Draft'}
+                    </button>
                     <button type="button" className="eb-btn eb-btn-secondary" disabled={busy} onClick={() => launch(format, 'cpu')}>Play vs CPU</button>
                     <button type="button" className="eb-btn eb-btn-secondary" disabled={busy} onClick={() => launch(format, 'local')}>Same Screen</button>
                   </>

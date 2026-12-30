@@ -329,7 +329,12 @@ const fmtStatMiss = (p, v, label, shortfall) =>
     ? `${p.name} averaged ${v} ${label}, ${shortfall}.`
     : `No recorded ${label} for ${p.name}.`;
 const fmtDraft = (p) => {
-  if (!p.draftYear || !p.draftPick) return 'went undrafted';
+  if (!p.draftYear && !p.draftRound && !p.draftPick) return 'went undrafted';
+  if (!p.draftPick) {
+    return p.draftRound
+      ? `taken in Round ${p.draftRound} in ${p.draftYear || 'the NBA Draft'}`
+      : `drafted in ${p.draftYear || 'the NBA Draft'}`;
+  }
   return p.draftRound === 1
     ? `drafted #${p.draftPick} overall in ${p.draftYear}`
     : `taken in Round ${p.draftRound || '?'} (#${p.draftPick}) in ${p.draftYear}`;
@@ -401,7 +406,7 @@ export const DEEP_CUT_PROMPTS = [
     title: 'Undrafted Player',
     subtitle: 'Name any player who went undrafted',
     badge: 'Undrafted',
-    matches: (p) => !p.draftYear || !p.draftPick,
+    matches: (p) => !p.draftYear && !p.draftRound && !p.draftPick,
     explainMismatch: (p) => `${p.name} wasn't undrafted — ${fmtDraft(p)}.`,
   },
   {

@@ -71,7 +71,7 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
     `HOOPDUEL · $15 DYNASTY · ${stamp}`, `${share.archetype} · ${share.rule}`,
     `${result.rings} ${result.rings === 1 ? 'ring' : 'rings'} · ${record} overall`, rounds.join('  /  '),
     share.cap && `${share.cap} · ${share.style}`, share.signature && `Finals · ${share.signature}`,
-    report && `${ordinal(percent(report.percentile))} percentile (${share.source}) · Draft IQ ${ordinal(percent(report.draftIq))} percentile`,
+    report && `${ordinal(percent(report.percentile))} percentile (${share.source}) · Draft IQ ${percent(report.draftIq)}/100`,
     shareLink,
   ].filter(Boolean).join('\n');
   async function copy(message: string, confirmation: string) {
@@ -99,7 +99,7 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
     {report && <section className="dv-lab dv-lab-open" aria-label="GM Lab">
       <div className="dv-lab-head"><h3>GM Lab</h3><span>Draft IQ, fit and roster reveal</span></div>
       <div className="dv-lab-grid">
-        <section><h4>Draft IQ vs. series luck</h4><p>Opening five · <strong>{ordinal(percent(report.draftIq))} percentile</strong> of modeled legal builds.</p>
+        <section><h4>Draft IQ vs. series luck</h4><p>Opening five fit score · <strong>{percent(report.draftIq)}/100</strong> based on spacing, creation, and rim protection.</p>
           <p>Expected {report.expectedWins.toFixed(1)} wins in the games played. Your five won {report.playedWins}.</p></section>
         <section><h4>Fit autopsy</h4><p>{report.fit.strength}</p>
           {report.fit.issues.map(issue => <p key={issue.label}><strong>{issue.label}</strong> · {issue.copy}</p>)}

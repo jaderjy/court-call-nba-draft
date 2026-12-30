@@ -40,13 +40,14 @@ const VALID_CLUTCH_IDS = new Set(CLUTCH_CALLS.map((c) => c.id));
 // ====================== SHOTCLOCK (RANKED DAILY) ======================
 
 export function newShotclockAttempt(now) {
-  return { startedAt: now, deadlineAt: now + PROMPT_MS, revision: 0, round: 0, status: 'question', misses: [], entries: [] };
+  return { startedAt: now, deadlineAt: now + PROMPT_MS, lockedTimeLeft: 0, revision: 0, round: 0, status: 'question', misses: [], entries: [] };
 }
 
 export function applyShotclockAction(state, action, { dateKey, now, receivedAt = now }) {
   if (!state) return null;
-  const lock = (entry) => {
+  const lock = (entry, remainingMs = 0) => {
     state.entries.push(entry);
+    state.lockedTimeLeft = Math.max(0, Math.round(remainingMs));
     state.deadlineAt = 0;
     state.status = state.entries.length === 7 ? 'complete' : 'review';
     state.revision++;
@@ -55,13 +56,16 @@ export function applyShotclockAction(state, action, { dateKey, now, receivedAt =
     state.status = 'expired';
     state.revision++;
   }
-  if (state.status === 'question' && receivedAt >= state.deadlineAt) lock({ id: null });
+  if (state.status === 'question' && receivedAt >= state.deadlineAt) lock({ id: null }, 0);
   const current = action.revision === state.revision;
-  if (current && state.status === 'question' && action.type === 'skip') lock({ id: null, skipped: true });
+  if (current && state.status === 'question' && action.type === 'skip') {
+    lock({ id: null, skipped: true }, Math.max(0, state.deadlineAt - receivedAt));
+  }
   if (current && state.status === 'review' && action.type === 'next') {
     state.round++;
     state.status = 'question';
     state.deadlineAt = now + PROMPT_MS;
+    state.lockedTimeLeft = 0;
     state.misses = [];
     state.revision++;
   }
@@ -71,10 +75,11 @@ export function applyShotclockAction(state, action, { dateKey, now, receivedAt =
     if (!used.includes(id) && !state.misses.includes(id)) {
       const prompt = getDeepCutRoundPrompts({ mode: 'daily', dateKey })[state.round];
       const checked = evaluateDeepCutAnswer(prompt, id, used);
-      if (checked.valid) lock({ id, valid: true, autocorrected: action.autocorrected === true });
+      const remainingMs = Math.max(0, state.deadlineAt - receivedAt);
+      if (checked.valid) lock({ id, valid: true, autocorrected: action.autocorrected === true }, remainingMs);
       else if (checked.player && state.misses.length >= 2) {
         state.misses.push(id);
-        lock({ id, autocorrected: action.autocorrected === true });
+        lock({ id, autocorrected: action.autocorrected === true }, remainingMs);
       } else if (checked.player) {
         state.misses.push(id);
         state.revision++;
@@ -83,7 +88,8 @@ export function applyShotclockAction(state, action, { dateKey, now, receivedAt =
   }
   return {
     dateKey, round: state.round, status: state.status, revision: state.revision,
-    timeLeft: Math.max(0, state.deadlineAt - now), misses: state.misses, entries: state.entries,
+    timeLeft: state.status === 'question' ? Math.max(0, state.deadlineAt - now) : Math.max(0, Number(state.lockedTimeLeft) || 0),
+    misses: state.misses, entries: state.entries,
   };
 }
 

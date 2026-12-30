@@ -198,28 +198,73 @@ export function downloadDeepCutCard(opts: {
   canvas.height = 480;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.fillStyle = '#070B0C';
+
+  // Editorial Broadcast Arena Slate card
+  ctx.fillStyle = '#0E1015';
   ctx.fillRect(0, 0, 960, 480);
-  ctx.fillStyle = '#FFF6E7';
-  ctx.font = 'bold 28px "IBM Plex Mono", monospace';
-  ctx.fillText(opts.mode === 'daily' ? `HOOPDUEL   SHOTCLOCK #${opts.challengeNum}` : 'HOOPDUEL   ENDLESS SHOTCLOCK', 54, 72);
-  ctx.font = 'bold 100px "Barlow Condensed", sans-serif';
-  ctx.fillText(`${opts.totalPoints} pts`, 50, 188);
-  ctx.font = 'bold 28px "Inter", sans-serif';
-  ctx.fillText(`${opts.hits} of ${opts.totalRounds} correct`, 54, 246);
-  opts.results.forEach((result, index) => {
-    const x = 54 + index * 120;
-    ctx.fillStyle = result.valid ? '#55F5C4' : '#273532';
-    ctx.fillRect(x, 278, 105, 65);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = result.valid ? '#070B0C' : '#FFF6E7';
-    ctx.font = 'bold 29px "IBM Plex Mono", monospace';
-    ctx.fillText(result.valid ? `+${result.points}` : '·', x + 52, 320);
-  });
+
+  ctx.fillStyle = '#161922';
+  ctx.fillRect(28, 28, 904, 424);
+  ctx.strokeStyle = '#272C3A';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, 904, 424);
+
+  ctx.fillStyle = '#E85D22';
+  ctx.fillRect(28, 28, 904, 6);
+
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#FFF6E7';
-  ctx.font = '22px "IBM Plex Mono", monospace';
-  ctx.fillText(`${window.location.host}/shotclock`, 54, 421, 852);
+  ctx.fillStyle = '#E5A93C';
+  ctx.font = '600 20px "IBM Plex Mono", monospace';
+  ctx.fillText(
+    opts.mode === 'daily'
+      ? `HOOPDUEL  ·  SHOTCLOCK #${opts.challengeNum}`
+      : 'HOOPDUEL  ·  ENDLESS SHOTCLOCK',
+    56,
+    78
+  );
+
+  ctx.fillStyle = '#F0F2F5';
+  ctx.font = '800 96px "Barlow Condensed", sans-serif';
+  ctx.fillText(`${opts.totalPoints} pts`, 54, 184);
+
+  ctx.fillStyle = '#9BA3B0';
+  ctx.font = '500 24px "Inter", sans-serif';
+  ctx.fillText(`${opts.hits} of ${opts.totalRounds} correct`, 56, 228);
+
+  opts.results.forEach((result, index) => {
+    const x = 56 + index * 122;
+    const isMythic = result.valid && result.points >= 90;
+    const isDeepCut = result.valid && result.points >= 70 && result.points < 90;
+    const isSolid = result.valid && result.points >= 40 && result.points < 70;
+    const fill = !result.valid
+      ? '#1E222E'
+      : isMythic
+      ? '#8B5CF6'
+      : isDeepCut
+      ? '#34D399'
+      : isSolid
+      ? '#E85D22'
+      : '#E5A93C';
+    const textColor = !result.valid ? '#788292' : isMythic ? '#FFFFFF' : '#0E1015';
+
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, 268, 108, 70);
+    if (!result.valid) {
+      ctx.strokeStyle = '#272C3A';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, 268, 108, 70);
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = textColor;
+    ctx.font = '700 28px "IBM Plex Mono", monospace';
+    ctx.fillText(result.valid ? `+${result.points}` : '·', x + 54, 313);
+  });
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#788292';
+  ctx.font = '500 18px "IBM Plex Mono", monospace';
+  ctx.fillText(`${window.location.host}/shotclock`, 56, 408, 848);
+
   const link = document.createElement('a');
   link.download = `hoopduel-shotclock-${opts.mode === 'daily' ? opts.challengeNum : 'endless'}.png`;
   link.href = canvas.toDataURL('image/png');

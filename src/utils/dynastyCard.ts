@@ -47,7 +47,7 @@ export async function downloadDynastyV22Card(share: ShareResult) {
   if (share.cap) line(`${share.cap}   ·   ${share.style}`, 70, 435, '400 24px IBM Plex Mono, monospace', '#9BA3B0');
   if (share.signature) line(`Finals · ${share.signature}`, 70, 480, '500 24px Inter, sans-serif', '#9BA3B0');
   if (share.percentile != null) {
-    line(`${share.percentile}th percentile   ·   Draft IQ ${share.draftIq}th percentile`, 70, 536, '600 25px Inter, sans-serif', '#E5A93C');
+    line(`${share.percentile}th percentile   ·   Draft IQ ${share.draftIq}/100`, 70, 536, '600 25px Inter, sans-serif', '#E5A93C');
     line(share.source, 70, 568, '400 17px IBM Plex Mono, monospace', '#9BA3B0');
   }
 

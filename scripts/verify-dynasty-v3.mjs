@@ -63,19 +63,31 @@ const opp = ['stephen-curry', 'klay-thompson', 'andre-iguodala', 'kevin-durant',
   .map(id => DYNASTY_CATALOG_BY_ID.get(id) || DYNASTY_CATALOG_BY_ID.get('pau-gasol'));
 
 for (const [label, star] of [['Derrick White', white], ['13 LeBron', lebron]]) {
-  let pts = 0, tpm = 0, tpa = 0, min = 0, N = 300;
+  let pts = 0, tpm = 0, tpa = 0, min = 0, benchFor = 0, benchAgainst = 0, N = 300;
   for (let i = 0; i < N; i++) {
     const g = simulateV3Game([star, ...mates], null, opp, { game: (i % 7) + 1, seed: `realism-${star.id}-${i}` });
+    assert.ok(Number.isFinite(g.scoreFor) && Number.isFinite(g.scoreAgainst), 'Finite game scores');
+    assert.ok(Number.isFinite(g.benchPtsFor) && Number.isFinite(g.benchPtsAgainst), 'Finite bench points');
+    for (const row of [...g.yourBox, ...g.theirBox]) {
+      for (const [k, v] of Object.entries(row)) {
+        if (typeof v === 'number') assert.ok(Number.isFinite(v), `Non-finite box field ${row.name}.${k}`);
+      }
+    }
     assert.equal(g.yourBox.reduce((s, r) => s + r.pts, 0) + g.benchPtsFor, g.scoreFor, 'Exact box score sum A');
     assert.equal(g.theirBox.reduce((s, r) => s + r.pts, 0) + g.benchPtsAgainst, g.scoreAgainst, 'Exact box score sum B');
+    benchFor += g.benchPtsFor;
+    benchAgainst += g.benchPtsAgainst;
     const row = g.yourBox.find(r => r.playerId === star.id);
     pts += row.pts; tpm += row.tpm; tpa += row.tpa; min += row.min;
   }
   const avgMin = min / N;
   const avgTpp = tpa > 0 ? tpm / tpa : 0;
+  const avgBenchFor = benchFor / N;
+  const avgBenchAgainst = benchAgainst / N;
+  assert.ok(avgBenchFor > 0 && avgBenchAgainst > 0, `${label} replacement bench PPG must be > 0 (got ${avgBenchFor.toFixed(1)}/${avgBenchAgainst.toFixed(1)})`);
   assert.ok(avgMin >= 33 && avgMin <= 41, `${label} minutes ${avgMin.toFixed(1)} out of realistic [33,41]`);
   assert.ok(avgTpp <= 0.46, `${label} 3P% ${(avgTpp * 100).toFixed(1)}% unrealistically high`);
-  console.log(`✓ Box-score realism (${label}): ${(pts / N).toFixed(1)} PPG, ${avgMin.toFixed(1)} MIN, ${(avgTpp * 100).toFixed(1)}% 3PT`);
+  console.log(`✓ Box-score realism (${label}): ${(pts / N).toFixed(1)} PPG, ${avgMin.toFixed(1)} MIN, ${(avgTpp * 100).toFixed(1)}% 3PT, bench ${avgBenchFor.toFixed(1)}/${avgBenchAgainst.toFixed(1)} PPG`);
 }
 
 // 4. Determinism & Exact Replay Test (including HOT/COLD chips, no 🔥 used for HOT)
@@ -226,7 +238,11 @@ try {
     body: JSON.stringify({ dateKey, clientId, name: 'V3 Tester', audience: 'global', score: v.rings }),
   });
   assert.equal(post.status, 200, await post.text());
-  console.log('✓ HTTP v3 lifecycle, zero-OVR endpoints, race 409, forged 422, and verified leaderboard 200 passed.');
+  const boardCheck = await fetch(`${origin}/api/leaderboard/dynasty?dateKey=${dateKey}&clientId=${clientId}`).then(r => r.json());
+  const posted = boardCheck.myEntry || (boardCheck.top || []).find(e => e.name === 'V3 Tester');
+  assert.ok(posted, 'Posted v3 leaderboard entry must be returned');
+  assert.equal(posted.meta?.version, 30, `Expected stored meta.version === 30, got ${posted.meta?.version}`);
+  console.log('✓ HTTP v3 lifecycle, zero-OVR endpoints, race 409, forged 422, verified leaderboard 200, and meta.version=30 passed.');
 } finally {
   await stop();
   await rm(fixture, { recursive: true, force: true });

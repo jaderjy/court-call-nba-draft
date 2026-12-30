@@ -89,7 +89,7 @@ export function LegalPage({
           {isPrivacy ? 'Privacy Policy' : 'Terms of Use'}
         </h1>
         <p className="mt-1 font-mono-num text-[11px] uppercase tracking-wider text-[#64625D]">
-          Updated December 27, 2026
+          Updated December 30, 2026
         </p>
 
         {isPrivacy && window.__HOOPDUEL_CONFIG__?.metricsEnabled && (
@@ -127,7 +127,7 @@ export function LegalPage({
                 2. Leaderboard, League &amp; Room Data
               </h2>
               <p className="mt-1">
-                Daily progress stays on your device unless you post a score. Public posts show your display name and score to everyone. Group posts can be seen by anyone with the group code. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms live in server memory only while in use and are cleared once idle.
+                Ranked daily Shotclock and $15 Dynasty attempts (choices, timers, and results) are stored on our server under an anonymous browser ID to verify runs and enforce shot clocks. Local preferences and streaks stay on your device unless you post a score. Public leaderboard posts show your display name and score to everyone, and group posts can be seen by anyone with the group code. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms and unranked practice sessions live in server memory only while in use and are cleared once idle.
               </p>
             </section>
             <section>

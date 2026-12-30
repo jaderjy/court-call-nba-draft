@@ -6,6 +6,7 @@ import { buildSimProfile, classifyDynastyProfile, evaluateV3Fit } from './dynast
 import { DEFAULT_CAP_CURVE, capForRound } from './dynastyV3Catalog.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const finite = (n, fallback = 0) => (Number.isFinite(n) ? n : fallback);
 const avg = xs => xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length);
 
 // Identical replacement-level bench shared by BOTH teams so starters play realistic ~34-38 min
@@ -38,6 +39,11 @@ function makeReplacementProfile(id, pos, height = 78) {
     defImpact: -0.04,
     offImpact: -0.05,
     clutchImpact: -0.05,
+    fatigue: 0,
+    foulWear: 0,
+    hotState: null,
+    isStarter: false,
+    isSixthMan: false,
     isReplacement: true,
     flags: classifyDynastyProfile({
       id, primaryPos: pos, eligiblePos: [pos], stats: { height: `${Math.floor(height / 12)}'${height % 12}"`, ppg: 7.5, rpg: pos === 'C' ? 4.5 : 2.5, apg: 1.5, threesAttempted: pos === 'C' ? 0.4 : 2.0, threePercent: 0.335 },
@@ -170,10 +176,10 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
 
 function weightedPick(items, weights, rng) {
   let total = 0;
-  for (let i = 0; i < weights.length; i++) total += Math.max(0.001, weights[i]);
+  for (let i = 0; i < weights.length; i++) total += Math.max(0.001, finite(weights[i], 0));
   let roll = rng() * total;
   for (let i = 0; i < items.length; i++) {
-    roll -= Math.max(0.001, weights[i]);
+    roll -= Math.max(0.001, finite(weights[i], 0));
     if (roll <= 0) return items[i];
   }
   return items[items.length - 1];
@@ -196,31 +202,29 @@ function activeDefenseFactor(defTeam, defLineup, offTeam, shooter, zone, isClutc
 
   let fgDelta = 0;
   let tovDelta = 0;
-  let threeShareShift = 0;
-  let rimShareShift = 0;
 
   // Baseline defender caliber & team defensive cohesion
   const avgDef = avg(defLineup.map(p => p.defImpact));
   fgDelta -= avgDef * 0.22;
 
+  // Missing rim anchor hurts team rim defense (allows opponents easier rim finishes)
+  if (defTeam.fit.issues.some(i => i.label === 'No Rim Anchor') && zone === 'rim') fgDelta += 0.032;
+
   // Coverage universal geometry (NO boss-tag lookup cheats!)
   if (cov === 'drop') {
     if (zone === 'rim') fgDelta -= hasAnchor ? 0.052 : 0.015;
     if (zone === 'three') {
-      threeShareShift += 0.055;
       fgDelta += shooter.flags.pullUpCreator ? 0.036 : 0.018;
     }
     if (zone === 'mid') fgDelta += 0.022;
   } else if (cov === 'switch') {
     if (zone === 'three') {
-      threeShareShift -= 0.04;
       fgDelta -= defTeam.systems.has('switch-heavy-lab') ? 0.032 : (stoppers >= 1 ? 0.022 : 0.008);
     }
     if (zone === 'rim') {
       const sizeMismatch = Math.max(0, shooter.height - 75 - smallGuards * 0.6);
       if (smallGuards > 0 && shooter.height >= 79) fgDelta += 0.034;
       else if (sizeMismatch >= 6) fgDelta += 0.014;
-      rimShareShift += smallGuards > 0 ? 0.035 : 0;
     }
   } else if (cov === 'blitz') {
     if (isPrimary) {
@@ -264,7 +268,7 @@ function activeDefenseFactor(defTeam, defLineup, offTeam, shooter, zone, isClutc
     tovDelta += 0.006;
   }
 
-  return { fgDelta, tovDelta, threeShareShift, rimShareShift, isShadowed };
+  return { fgDelta, tovDelta, isShadowed };
 }
 
 function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, defBox, channels, zones, rng, {
@@ -303,37 +307,43 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   const aBox = offBox.get(actor.id);
   const isPrimary = actor.id === offTeam.primaryId;
 
-  // Offense load-up penalty when teammates lack spacing/creation (realistic defense loading!)
-  const fitPenalty = offTeam.fit.issues.reduce((s, it) => s + it.penalty, 0);
+  // Offense load-up penalty when teammates lack spacing/creation (exclude defensive 'No Rim Anchor' issue)
+  const fitPenalty = offTeam.fit.issues
+    .filter(it => it.label !== 'No Rim Anchor')
+    .reduce((s, it) => s + finite(it.penalty, 0), 0);
   const teamSpacingDelta = (offTeam.fit.counts.shooter - 2.3) * 0.016;
   const continuityDelta = Math.min(0.044, offTeam.continuityStacks * (hasSpurs ? 0.013 : 0.0068));
-  const wearPenalty = actor.fatigue * 0.0095 + actor.foulWear * 0.0065;
+  const wearPenalty = finite(actor.fatigue, 0) * 0.0095 + finite(actor.foulWear, 0) * 0.0065;
 
   // Hot/cold light momentum bump (bounded so variance adds flavor, not chaos!)
   const hotBoost = (actor.hotState === 'HOT' ? 0.016 : actor.hotState === 'COLD_LOOKS' ? 0.0 : actor.hotState === 'COLD_CLAMPED' ? -0.012 : 0) * offTeam.hotMult;
 
-  // Preliminary shot-zone intention before checking defense
-  let threeShare = actor.threeShare;
-  let rimShare = actor.rimShare;
+  // Shot-zone mix adjusted by offense style & defensive coverage BEFORE drawing zone once
+  let threeShare = finite(actor.threeShare, 0.3);
+  let rimShare = finite(actor.rimShare, 0.35);
   if (hasPaceSpace) { threeShare += 0.09; rimShare -= 0.04; }
   if (hasSevenSec) { threeShare += 0.08; rimShare += 0.02; }
   if (hasGrit) { threeShare -= 0.08; rimShare += 0.06; }
   if (rule?.id === 'R03') threeShare += 0.05;
   if (rule?.id === 'R04') { rimShare += 0.06; threeShare -= 0.05; }
   if (hasSpurs) threeShare += 0.03;
-  threeShare = clamp(threeShare, 0, 0.72);
-  rimShare = clamp(rimShare, 0.12, Math.max(0.15, 0.96 - threeShare));
 
-  // Peek tentative zone for coverage lookup
-  const zRoll = rng();
-  const baseZone = zRoll < threeShare ? 'three' : (zRoll < threeShare + rimShare ? 'rim' : 'mid');
-  const defAdj = activeDefenseFactor(defTeam, defLineup, offTeam, actor, baseZone, isClutch, gameNum);
+  const defSmallGuards = defLineup.filter(p => p.pos === 'PG' && p.height <= 75).length;
+  if (defTeam.coverage === 'drop') threeShare += 0.055;
+  else if (defTeam.coverage === 'switch') {
+    threeShare -= 0.04;
+    if (defSmallGuards > 0) rimShare += 0.035;
+  }
+  threeShare = clamp(finite(threeShare, 0.3), 0, 0.74);
+  rimShare = clamp(finite(rimShare, 0.35), 0.12, Math.max(0.15, 0.97 - threeShare));
 
-  // Re-adjust shot mix with coverage reaction
-  threeShare = clamp(threeShare + defAdj.threeShareShift, 0, 0.74);
-  rimShare = clamp(rimShare + defAdj.rimShareShift, 0.12, Math.max(0.15, 0.97 - threeShare));
-  const zRoll2 = rng();
-  const zone = isSecondChance && rng() < 0.58 ? 'rim' : (zRoll2 < threeShare ? 'three' : (zRoll2 < threeShare + rimShare ? 'rim' : 'mid'));
+  const zone = isSecondChance && rng() < 0.58
+    ? 'rim'
+    : (() => {
+        const zRoll = rng();
+        return zRoll < threeShare ? 'three' : (zRoll < threeShare + rimShare ? 'rim' : 'mid');
+      })();
+  const defAdj = activeDefenseFactor(defTeam, defLineup, offTeam, actor, zone, isClutch, gameNum);
 
   // CHANNEL 3 — Turnover / Ball Security
   let tovChance = actor.tovRate + defAdj.tovDelta + Math.max(0, fitPenalty * 0.017) - (offTeam.fit.counts.creator >= 2 ? 0.016 : 0);
@@ -343,7 +353,7 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   if (actor.fatigue >= 2.5) tovChance += 0.014;
   if (hasHelioCoach && isPrimary && defTeam.coverage === 'blitz') tovChance += 0.024;
   if (rule?.id === 'R18' && actor.flags.usage && gameNum >= 5) tovChance += 0.015;
-  tovChance = clamp(tovChance, 0.055, 0.30);
+  tovChance = clamp(finite(tovChance, 0.14), 0.055, 0.30);
 
   if (rng() < tovChance) {
     aBox.tov++;
@@ -360,21 +370,24 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   // Shooting foul check -> authentic free throws (no inflated magic points!)
   let foulChance = (zone === 'rim' ? actor.ftRate * 0.58 : zone === 'mid' ? actor.ftRate * 0.24 : actor.ftRate * 0.06);
   if (defTeam.rosterMap.get(defTeam.stopperId)?.foulWear >= 2.0 && defAdj.isShadowed) foulChance += 0.04;
-  if (rng() < clamp(foulChance, 0.02, 0.28)) {
+  if (rng() < clamp(finite(foulChance, 0.08), 0.02, 0.28)) {
     const fts = zone === 'three' ? 3 : 2;
     let pts = 0;
-    const ftProb = clamp(actor.ftPct - wearPenalty * 0.4, 0.40, 0.94);
+    const ftProb = clamp(finite(actor.ftPct, 0.75) - wearPenalty * 0.4, 0.40, 0.94);
+    let lastFtMissed = false;
     for (let i = 0; i < fts; i++) {
       aBox.fta++;
-      if (rng() < ftProb) { aBox.ftm++; pts++; }
+      const made = rng() < ftProb;
+      if (made) { aBox.ftm++; pts++; }
+      if (i === fts - 1) lastFtMissed = !made;
     }
     aBox.pts += pts;
-    const fouler = weightedPick(defLineup, defLineup.map(p => p.foulWear + (p.id === defTeam.stopperId ? 1.4 : 0.8)), rng);
+    const fouler = weightedPick(defLineup, defLineup.map(p => finite(p.foulWear, 0) + (p.id === defTeam.stopperId ? 1.4 : 0.8)), rng);
     defBox.get(fouler.id).pf++;
     if (zone === 'rim') channels.paint += pts;
     else if (zone === 'three') channels.three += pts;
-    // Last FT miss can rebound
-    if (pts < fts && rng() < 0.14) {
+    // Only the final FT miss is live for a rebound
+    if (lastFtMissed && rng() < 0.14) {
       const oreb = weightedPick(offLineup, offLineup.map(p => p.orebRate), rng);
       offBox.get(oreb.id).oreb++;
       offBox.get(oreb.id).reb++;
@@ -394,8 +407,6 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   if (hasSpurs && zone !== 'mid') makeProb += 0.028;
   if (hasSevenSec && gameNum >= 4 && !defTeam.systems.has('seven-seconds')) makeProb += 0.020;
   if (offTeam.fit.issues.some(i => i.label === 'Clogged Paint') && zone === 'rim') makeProb -= 0.068;
-  if (offTeam.fit.issues.some(i => i.label === 'Usage Clash')) makeProb -= 0.044;
-  if (offTeam.fit.issues.some(i => i.label === 'No Rim Anchor') && zone === 'rim') makeProb -= 0.032;
   if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) makeProb -= 0.024;
   if (isClutch) makeProb += actor.clutchImpact * (rule?.id === 'R05' ? 0.14 : 0.08);
   if (rule?.id === 'R01' && zone === 'three') makeProb -= 0.016;
@@ -410,9 +421,9 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   if (offTeam.fit.counts.shooter === 0 && zone === 'rim') makeProb -= 0.025;
 
   // Hard realism guardrails per zone (impossible to average 70% from 3!)
-  makeProb = zone === 'rim' ? clamp(makeProb, 0.34, 0.78)
-    : zone === 'mid' ? clamp(makeProb, 0.24, 0.56)
-      : clamp(makeProb, 0.16, 0.49);
+  makeProb = zone === 'rim' ? clamp(finite(makeProb, 0.56), 0.34, 0.78)
+    : zone === 'mid' ? clamp(finite(makeProb, 0.40), 0.24, 0.56)
+      : clamp(finite(makeProb, 0.34), 0.16, 0.49);
 
   // Record attempt in BOTH box score & zone shot chart
   aBox.fga++;
@@ -422,7 +433,7 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
 
   // Block check on rim/mid attempts
   const blockProb = zone === 'rim'
-    ? clamp(defLineup.reduce((s, p) => s + p.blkRate, 0) * 0.48, 0.02, 0.16)
+    ? clamp(finite(defLineup.reduce((s, p) => s + finite(p.blkRate, 0), 0) * 0.48, 0.05), 0.02, 0.16)
     : (zone === 'mid' ? 0.02 : 0.004);
   if (rng() < blockProb) {
     const blocker = weightedPick(defLineup, defLineup.map(p => p.blkRate), rng);
@@ -469,7 +480,7 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
     (offTeam.systems.has('twin-towers') ? 0.05 : 0) + (lineupHeightAvg(offLineup) - lineupHeightAvg(defLineup)) * 0.012;
   const defDreb = defLineup.reduce((s, p) => s + p.drebRate, 0) + (defTeam.coverage === 'drop' ? 0.045 : 0) +
     (defTeam.coaches.has('grit-and-grind') ? 0.04 : 0) - (defTeam.coaches.has('pace-and-space') && !defTeam.fit.counts.anchor ? 0.04 : 0);
-  const orebChance = clamp(0.18 + (offOreb - defDreb * 0.42) * 0.46 + (zone === 'three' ? 0.025 : 0), 0.14, 0.37);
+  const orebChance = clamp(finite(0.18 + (offOreb - defDreb * 0.42) * 0.46 + (zone === 'three' ? 0.025 : 0), 0.22), 0.14, 0.37);
 
   if (rng() < orebChance && !isSecondChance) {
     const oreb = weightedPick(offLineup, offLineup.map(p => p.orebRate), rng);

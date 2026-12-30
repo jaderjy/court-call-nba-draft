@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 
 export type AvatarMode = 'caricatures' | 'jerseys';
 
-const AVATAR_KEY = 'hd_avatar_mode';
+const AVATAR_KEY = 'hd_avatar_mode_v2';
 const STREAMER_KEY = 'hd_streamer_mode';
 const PREFS_EVENT = 'hoopduel:prefs';
 

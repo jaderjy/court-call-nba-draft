@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'leaderboards.json');
 
-export const VALID_LEADERBOARD_MODES = new Set(['deep-cut', 'dynasty']);
+export const VALID_LEADERBOARD_MODES = new Set(['deep-cut', 'dynasty', 'final24']);
 
 export function sanitizeDateKey(dateKey) {
   const s = String(dateKey || '').trim();
@@ -34,6 +34,10 @@ export function sanitizeClientId(clientId) {
 }
 
 function clampScore(mode, raw) {
+  if (mode === 'final24') {
+    const n = Math.round((Number(raw) || 0) * 10) / 10;
+    return Math.max(0, Math.min(200, n));
+  }
   const n = Math.round(Number(raw) || 0);
   if (mode === 'deep-cut') return Math.max(0, Math.min(700, n));
   if (mode === 'dynasty') return Math.max(0, Math.min(99, n));
@@ -42,6 +46,21 @@ function clampScore(mode, raw) {
 
 function sanitizeMeta(mode, rawMeta) {
   if (!rawMeta || typeof rawMeta !== 'object' || Array.isArray(rawMeta)) return {};
+  if (mode === 'final24') {
+    const out = {};
+    out.cleared = Boolean(rawMeta.cleared || rawMeta.status === 'CLEARED');
+    out.status = out.cleared ? 'CLEARED' : 'SHORT';
+    if (Number.isFinite(Number(rawMeta.winProb))) out.winProb = Math.max(0, Math.min(100, Math.round(Number(rawMeta.winProb))));
+    if (typeof rawMeta.multiplierDisplay === 'string') out.multiplierDisplay = rawMeta.multiplierDisplay.trim().slice(0, 12);
+    if (typeof rawMeta.playName === 'string') out.playName = rawMeta.playName.trim().slice(0, 32);
+    if (Number.isFinite(Number(rawMeta.triesUsed))) out.triesUsed = Math.max(1, Math.min(3, Math.round(Number(rawMeta.triesUsed))));
+    if (rawMeta.forfeitedScore != null && Number.isFinite(Number(rawMeta.forfeitedScore))) {
+      out.forfeitedScore = Math.round(Number(rawMeta.forfeitedScore) * 10) / 10;
+    }
+    if (typeof rawMeta.made === 'boolean') out.made = rawMeta.made;
+    if (Number.isFinite(Number(rawMeta.clockLeft))) out.clockLeft = Math.round(Number(rawMeta.clockLeft) * 10) / 10;
+    return out;
+  }
   if (mode === 'deep-cut') {
     const out = {};
     if (Number.isFinite(Number(rawMeta.hits))) {
@@ -172,6 +191,26 @@ export class LeaderboardStore {
           state JSONB NOT NULL,
           PRIMARY KEY (date_key, client_id)
         );
+        CREATE TABLE IF NOT EXISTS ranked_final24_attempts (
+          date_key TEXT NOT NULL,
+          client_id TEXT NOT NULL,
+          state JSONB NOT NULL,
+          PRIMARY KEY (date_key, client_id)
+        );
+        CREATE TABLE IF NOT EXISTS final24_leaderboard_entries (
+          date_key TEXT NOT NULL,
+          scope_key TEXT NOT NULL DEFAULT '',
+          client_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          cleared BOOLEAN NOT NULL DEFAULT FALSE,
+          score DOUBLE PRECISION NOT NULL,
+          win_prob DOUBLE PRECISION NOT NULL DEFAULT 0,
+          meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_at BIGINT NOT NULL,
+          PRIMARY KEY (date_key, scope_key, client_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_final24_lb_rank
+        ON final24_leaderboard_entries (date_key, scope_key, cleared DESC, score DESC, win_prob DESC, updated_at ASC);
       `);
       this.pool = pool;
       this.storageMode = 'postgres';
@@ -415,6 +454,9 @@ export class LeaderboardStore {
   }
 
   async submit({ mode, dateKey, name, groupCode = '', score, tiebreaker = 0, meta = {}, clientId, scoped = false }) {
+    if (mode === 'final24') {
+      return this._submitFinal24({ dateKey, name, groupCode, score, tiebreaker, meta, clientId, scoped });
+    }
     this.requireStorage();
     const cleanDate = sanitizeDateKey(dateKey);
     const cleanName = sanitizeName(name);
@@ -499,6 +541,9 @@ export class LeaderboardStore {
   }
 
   async getBoard({ mode, dateKey, groupCode = '', clientId = '' }) {
+    if (mode === 'final24') {
+      return this._getFinal24Board({ dateKey, groupCode, clientId });
+    }
     this.requireStorage();
     const cleanDate = sanitizeDateKey(dateKey);
     const cleanGroup = sanitizeGroupCode(groupCode);
@@ -533,6 +578,199 @@ export class LeaderboardStore {
     return Object.values(bucket)
       .sort((a, b) => b.titles - a.titles || b.bestOvr - a.bestOvr || b.draftsPlayed - a.draftsPlayed)
       .slice(0, 25);
+  }
+
+  _sortFinal24Entries(entries) {
+    // STRICT status-first sort: all CLEARED above all SHORT, then score DESC, then winProb DESC!
+    return [...entries].sort((a, b) => {
+      const ca = a.cleared ? 1 : 0;
+      const cb = b.cleared ? 1 : 0;
+      if (cb !== ca) return cb - ca;
+      if (b.score !== a.score) return b.score - a.score;
+      if ((b.tiebreaker || 0) !== (a.tiebreaker || 0)) return (b.tiebreaker || 0) - (a.tiebreaker || 0);
+      if ((a.updatedAt || 0) !== (b.updatedAt || 0)) return (a.updatedAt || 0) - (b.updatedAt || 0);
+      return String(a.clientId).localeCompare(String(b.clientId), 'en');
+    });
+  }
+
+  async _getFinal24Board({ dateKey, groupCode = '', clientId = '' }) {
+    this.requireStorage();
+    const cleanDate = sanitizeDateKey(dateKey);
+    const cleanGroup = sanitizeGroupCode(groupCode);
+    const cleanId = clientId ? sanitizeClientId(clientId) : '';
+    if (this.pool) {
+      const res = await this.pool.query(
+        `WITH own AS (
+           SELECT * FROM final24_leaderboard_entries
+           WHERE date_key = $1 AND scope_key = $2 AND client_id = $3
+         ),
+         leaders AS (
+           SELECT * FROM final24_leaderboard_entries
+           WHERE date_key = $1 AND scope_key = $2
+           ORDER BY cleared DESC, score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C"
+           LIMIT 20
+         )
+         SELECT
+           (SELECT count(*) FROM final24_leaderboard_entries WHERE date_key = $1 AND scope_key = $2) AS total,
+           (SELECT 1 + count(*) FROM final24_leaderboard_entries e, own o
+            WHERE e.date_key = $1 AND e.scope_key = $2
+            AND (NOT e.cleared, -e.score, -e.win_prob, e.updated_at, e.client_id COLLATE "C") <
+                (NOT o.cleared, -o.score, -o.win_prob, o.updated_at, o.client_id COLLATE "C")) AS rank,
+           (SELECT to_jsonb(own) FROM own) AS own,
+           (SELECT jsonb_agg(leaders ORDER BY cleared DESC, score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C") FROM leaders) AS leaders`,
+        [cleanDate, cleanGroup, cleanId]
+      );
+      const row = res.rows[0];
+      const mapEntry = (v) => ({
+        clientId: v.client_id,
+        name: v.name,
+        cleared: Boolean(v.cleared),
+        score: Number(v.score),
+        tiebreaker: Number(v.win_prob),
+        meta: sanitizeMeta('final24', v.meta),
+        updatedAt: Number(v.updated_at),
+      });
+      const leaders = (row.leaders || []).map(mapEntry);
+      const own = row.own ? mapEntry(row.own) : null;
+      const totalEntries = Number(row.total);
+      const myRank = own ? Number(row.rank) : null;
+      const percentile = myRank && totalEntries > 0 ? Math.max(1, Math.min(100, Math.ceil((myRank / totalEntries) * 100))) : null;
+      return {
+        mode: 'final24',
+        dateKey: cleanDate,
+        groupCode: cleanGroup,
+        storage: this.storageMode,
+        totalEntries,
+        myRank,
+        myEntry: own ? { name: own.name, cleared: own.cleared, score: own.score, tiebreaker: own.tiebreaker, meta: own.meta, updatedAt: own.updatedAt, rank: myRank, isYou: true } : null,
+        percentile,
+        top: leaders.map((e, i) => ({
+          rank: i + 1, name: e.name, cleared: e.cleared, score: e.score, tiebreaker: e.tiebreaker, meta: e.meta,
+          isYou: Boolean(cleanId && e.clientId === cleanId), updatedAt: e.updatedAt,
+        })),
+      };
+    }
+    const bucket = this._getBucket('final24', cleanDate, cleanGroup);
+    const sorted = this._sortFinal24Entries(bucket);
+    const myIdx = cleanId ? sorted.findIndex((e) => e.clientId === cleanId) : -1;
+    const myRank = myIdx !== -1 ? myIdx + 1 : null;
+    const totalEntries = sorted.length;
+    const percentile = myRank && totalEntries > 0 ? Math.max(1, Math.min(100, Math.ceil((myRank / totalEntries) * 100))) : null;
+    const myRaw = myIdx !== -1 ? sorted[myIdx] : null;
+    return {
+      mode: 'final24',
+      dateKey: cleanDate,
+      groupCode: cleanGroup,
+      storage: this.storageMode,
+      totalEntries,
+      myRank,
+      myEntry: myRaw ? { name: myRaw.name, cleared: Boolean(myRaw.cleared), score: myRaw.score, tiebreaker: myRaw.tiebreaker, meta: sanitizeMeta('final24', myRaw.meta), updatedAt: myRaw.updatedAt, rank: myRank, isYou: true } : null,
+      percentile,
+      top: sorted.slice(0, 20).map((e, i) => ({
+        rank: i + 1, name: e.name, cleared: Boolean(e.cleared), score: e.score, tiebreaker: e.tiebreaker,
+        meta: sanitizeMeta('final24', e.meta), isYou: Boolean(cleanId && e.clientId === cleanId), updatedAt: e.updatedAt,
+      })),
+    };
+  }
+
+  async _submitFinal24({ dateKey, name, groupCode = '', score, tiebreaker = 0, meta = {}, clientId, scoped = false }) {
+    this.requireStorage();
+    const cleanDate = sanitizeDateKey(dateKey);
+    const cleanName = sanitizeName(name);
+    const cleanGroup = sanitizeGroupCode(groupCode);
+    const cleanClientId = sanitizeClientId(clientId);
+    const cleanScore = clampScore('final24', score);
+    const cleanWinProb = Number.isFinite(Number(tiebreaker)) ? Math.max(0, Math.min(100, Number(tiebreaker))) : 0;
+    const cleanMeta = sanitizeMeta('final24', meta);
+    const cleared = Boolean(cleanMeta.cleared);
+    const updatedAt = Date.now();
+    const entry = { clientId: cleanClientId, name: cleanName, cleared, score: cleanScore, tiebreaker: cleanWinProb, meta: cleanMeta, updatedAt };
+
+    if (this.pool) {
+      const connection = await this.pool.connect();
+      try {
+        await connection.query('BEGIN');
+        const scopes = cleanGroup && scoped ? [cleanGroup] : cleanGroup ? ['', cleanGroup] : [''];
+        for (const sc of scopes) {
+          await connection.query(
+            `INSERT INTO final24_leaderboard_entries
+               (date_key, scope_key, client_id, name, cleared, score, win_prob, meta, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)
+             ON CONFLICT (date_key, scope_key, client_id) DO UPDATE SET
+               name = EXCLUDED.name,
+               cleared = EXCLUDED.cleared,
+               score = EXCLUDED.score,
+               win_prob = EXCLUDED.win_prob,
+               meta = EXCLUDED.meta,
+               updated_at = EXCLUDED.updated_at`,
+            [cleanDate, sc, cleanClientId, cleanName, cleared, cleanScore, cleanWinProb, JSON.stringify(cleanMeta), updatedAt]
+          );
+        }
+        await connection.query('COMMIT');
+      } catch (err) {
+        await connection.query('ROLLBACK');
+        throw err;
+      } finally {
+        connection.release();
+      }
+    } else {
+      const snapshot = structuredClone(this.data);
+      const scopes = cleanGroup && scoped ? [cleanGroup] : cleanGroup ? ['', cleanGroup] : [''];
+      for (const sc of scopes) {
+        const bucket = this._getBucket('final24', cleanDate, sc);
+        const idx = bucket.findIndex((e) => e.clientId === cleanClientId);
+        if (idx === -1) bucket.push(entry);
+        else bucket[idx] = entry;
+      }
+      try { this._save(); } catch (err) { this.data = snapshot; throw err; }
+    }
+    const board = await this._getFinal24Board({ dateKey: cleanDate, groupCode: cleanGroup, clientId: cleanClientId });
+    return { entry: board.myEntry, improved: true, ...board };
+  }
+
+  async updateFinal24Attempt(dateKey, clientId, initial, update) {
+    this.requireStorage();
+    if (this.pool) {
+      const connection = await this.pool.connect();
+      try {
+        await connection.query('BEGIN');
+        if (initial) {
+          await connection.query(
+            'INSERT INTO ranked_final24_attempts (date_key, client_id, state) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+            [dateKey, clientId, JSON.stringify(initial)]
+          );
+        }
+        const { rows } = await connection.query(
+          'SELECT state FROM ranked_final24_attempts WHERE date_key=$1 AND client_id=$2 FOR UPDATE',
+          [dateKey, clientId]
+        );
+        const current = rows[0]?.state ?? null;
+        const result = update(current);
+        if (current) {
+          await connection.query(
+            'UPDATE ranked_final24_attempts SET state=$3 WHERE date_key=$1 AND client_id=$2',
+            [dateKey, clientId, JSON.stringify(current)]
+          );
+        }
+        await connection.query('COMMIT');
+        return result;
+      } catch (error) {
+        await connection.query('ROLLBACK');
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }
+    const snapshot = structuredClone(this.data);
+    this.data._final24Attempts ??= {};
+    const key = `${dateKey}:${clientId}`;
+    if (initial && !this.data._final24Attempts[key]) {
+      this.data._final24Attempts[key] = structuredClone(initial);
+    }
+    const current = this.data._final24Attempts[key] ?? null;
+    const result = update(current);
+    try { this._save(); } catch (error) { this.data = snapshot; throw error; }
+    return result;
   }
 
   async updateShotclockAttempt(dateKey, clientId, initial, update) {

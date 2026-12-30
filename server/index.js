@@ -10,6 +10,8 @@ import { getDailyChallengeNumber, getEasternGraceDate, getTodayDateKey } from '.
 import { CANONICAL_ORIGIN, escapeHtml, getRouteSeoData, injectSeoIntoHtml, isStagingHost } from './seoPrerender.js';
 import { RoomManager } from './roomManager.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
+import { applyFinal24Action, newFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
+import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
 
 import { getDynastyV22Board } from './dynastyDraft.js';
@@ -52,7 +54,21 @@ app.use((req, res, next) => {
 const lbRateMap = new Map();
 const reactionRateMap = new Map();
 const shotclockRateMap = new Map();
+const final24RateMap = new Map();
 const dynastyRateMap = new Map();
+
+function allowFinal24Action(ip, starting, now) {
+  const window = Math.floor(now / 60_000);
+  if (final24RateMap.size > 500) {
+    for (const [key, limit] of final24RateMap) if (limit.window !== window) final24RateMap.delete(key);
+  }
+  const limit = final24RateMap.get(ip);
+  const current = limit?.window === window ? limit : { window, requests: 0, starts: 0 };
+  current.requests++;
+  if (starting) current.starts++;
+  final24RateMap.set(ip, current);
+  return current.requests <= 240 && current.starts <= 60;
+}
 
 function allowDynastyAction(ip, starting, now) {
   const window = Math.floor(now / 60_000);
@@ -307,6 +323,67 @@ app.get('/api/leaderboard/:mode', async (req, res) => {
   }
 });
 
+app.get('/api/final24/daily', async (req, res) => {
+  const dateKey = getTodayDateKey();
+  const clientId = String(req.query.clientId || '').trim();
+  try {
+    const puzzle = sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey));
+    let attempt = null;
+    if (/^[a-zA-Z0-9_-]{8,64}$/.test(clientId)) {
+      attempt = await leaderboardStore.updateFinal24Attempt(dateKey, clientId, null, (state) => state || null);
+    }
+    res.json({ ok: true, puzzle, attempt });
+  } catch (err) {
+    console.error('GET /api/final24/daily error:', err?.message || err);
+    res.status(503).json({ ok: false, error: 'Final 24 is taking a breather — retry in a moment.' });
+  }
+});
+
+app.post('/api/final24/attempt', async (req, res) => {
+  const { type, dateKey, clientId, recalledIds, playId } = req.body || {};
+  const now = Date.now();
+  if (!['start', 'sync', 'submit', 'bank', 'forfeit'].includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
+    return res.status(400).json({ ok: false, error: 'Invalid Final 24 action.' });
+  }
+  if (dateKey !== getTodayDateKey()) {
+    return res.status(409).json({ ok: false, error: 'It’s past midnight ET — today’s fresh Final 24 is live.' });
+  }
+  if (!allowFinal24Action(req.ip, type === 'start', now)) {
+    return res.status(429).json({ ok: false, error: 'Slow down a sec, then try again.' });
+  }
+  try {
+    const outcome = await leaderboardStore.updateFinal24Attempt(
+      dateKey,
+      clientId,
+      type === 'start' || type === 'submit' ? newFinal24Attempt(dateKey, now) : null,
+      (state) => applyFinal24Action(state, { type, recalledIds, playId }, { dateKey, now })
+    );
+    if (!outcome) return res.status(404).json({ ok: false, error: 'No active Final 24 run found.' });
+    if (!outcome.ok) return res.status(409).json({ ok: false, error: outcome.error, attempt: outcome.attempt });
+    return res.json({ ok: true, attempt: outcome.attempt, latestTry: outcome.latestTry || null });
+  } catch (err) {
+    console.error('POST /api/final24/attempt error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Final 24 is taking a breather — retry or play Free Play.' });
+  }
+});
+
+app.post('/api/final24/sim', (req, res) => {
+  const now = Date.now();
+  if (!allowFinal24Action(req.ip, false, now)) {
+    return res.status(429).json({ ok: false, error: 'Too many requests. Try again shortly.' });
+  }
+  const { seed, recalledIds, playId } = req.body || {};
+  const cleanSeed = String(seed || '').slice(0, 64);
+  if (!cleanSeed) return res.status(400).json({ ok: false, error: 'Missing practice seed.' });
+  try {
+    const puzzle = getFinal24PracticePuzzle(cleanSeed);
+    const result = evaluateFinal24(puzzle, recalledIds, ['flare', 'pnr', 'iso'].includes(playId) ? playId : 'flare');
+    return res.json({ ok: true, result, puzzle: sanitizeFinal24PuzzleForClient(puzzle) });
+  } catch {
+    return res.status(400).json({ ok: false, error: 'Could not run that practice play.' });
+  }
+});
+
 app.post('/api/shotclock/attempt', async (req, res) => {
   const { type, dateKey, clientId, revision, playerId, autocorrected } = req.body || {};
   const now = Date.now();
@@ -494,7 +571,10 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Choose who can see your score before posting.' });
     }
     let transcript = meta;
-    if (mode === 'deep-cut' && dateKey === getTodayDateKey()) {
+    if (mode === 'final24' && dateKey === getTodayDateKey()) {
+      transcript = await leaderboardStore.updateFinal24Attempt(dateKey, clientId, null, state =>
+        state?.status === 'complete' ? state : null);
+    } else if (mode === 'deep-cut' && dateKey === getTodayDateKey()) {
       transcript = await leaderboardStore.updateShotclockAttempt(dateKey, clientId, null, state =>
         state?.status === 'complete' ? { answers: state.entries.map(entry => entry.valid ? entry.id : null) } : null);
     } else if (mode === 'dynasty' && (dateKey === getTodayDateKey() || dateKey === getEasternGraceDate())) {
@@ -503,12 +583,14 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
     }
     const today = getTodayDateKey();
     const acceptedDate = dateKey === getEasternGraceDate() ? dateKey : today;
-    const verified = mode === 'dynasty' && transcript?.version === RUN_VERSION_V3
-      ? verifyDynastyV3Result(dateKey, transcript, acceptedDate)
-      : mode === 'dynasty' && transcript?.version === RUN_VERSION
-        ? verifyDynastyV22Result(dateKey, transcript, acceptedDate)
-        : verifyDailyResult(mode, dateKey, transcript, today);
-    if (!verified || verified.score !== score) {
+    const verified = mode === 'final24'
+      ? verifyFinal24Leaderboard(dateKey, transcript)
+      : mode === 'dynasty' && transcript?.version === RUN_VERSION_V3
+        ? verifyDynastyV3Result(dateKey, transcript, acceptedDate)
+        : mode === 'dynasty' && transcript?.version === RUN_VERSION
+          ? verifyDynastyV22Result(dateKey, transcript, acceptedDate)
+          : verifyDailyResult(mode, dateKey, transcript, today);
+    if (!verified || (mode === 'final24' ? Math.abs(verified.score - Number(score)) > 0.05 : verified.score !== score)) {
       return res.status(422).json({ ok: false, error: 'This result could not be verified for today’s puzzle.' });
     }
     const result = await leaderboardStore.submit({
@@ -717,10 +799,15 @@ app.get('/robots.txt', (_req, res) => {
   res.send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${CANONICAL_ORIGIN}/sitemap.xml\n`);
 });
 
+app.get(['/shotclock', '/deep-cut'], (req, res) => {
+  const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  res.redirect(302, `/final-24${qs}`);
+});
+
 app.get('/sitemap.xml', (_req, res) => {
   const urls = [
     { path: '/', changefreq: 'daily', priority: '1.0' },
-    { path: '/shotclock', changefreq: 'daily', priority: '0.9' },
+    { path: '/final-24', changefreq: 'daily', priority: '0.9' },
     { path: '/15-dollar-dynasty', changefreq: 'daily', priority: '0.9' },
     { path: '/how-to-play', changefreq: 'weekly', priority: '0.8' },
   ];

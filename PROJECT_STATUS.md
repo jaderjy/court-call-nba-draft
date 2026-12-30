@@ -24,8 +24,11 @@
 - **Coaching visibility & cap clarity:** Opponent 5-man lineup visible on **all** drafting & coaching screens (`DynastyDraftBoard`, `DynastyPreTip`, `DynastyPostG2` including Games 1–2 PPG / `HOT`/`COLD` / wear badges, `DynastyLockerRoom`) with zero invented team names. Added inline cap-hold clarity (`Cap holds at $X · Run It Back` / `Cap at $X max`).
 - **Verified soak balance (`scripts/soak-dynasty-v3.mjs`, `B_SOFT_20`):** Naive `5.9%`, Smart `30.1%`, Elite `53.2%`, `R14+` `0.0%`.
 
-### `Shotclock` (`/shotclock`, alias `/deep-cut`) & `Shotclock Duel` (LIVE — frozen pending Phase B replacement)
-- Still live as the 2nd daily game and multiplayer duel mode. Do **not** redesign Shotclock's entry UI or expand its prompt bank — Phase B replaces Shotclock with `Final 24`.
+### `Final 24` (`/final-24`, Replaces Shotclock)
+- **Offline BRef profile compiler (`scripts/build-player-profiles.mjs` → `shared/simProfiles.js` + `.d.ts`):** Compiled `1,207` real Basketball-Reference profiles (`358/362` curated = `98.9%`, plus `849` rotation players) and `10` era-relative historical defense summaries from public CSV tables, preserving `null` for unrecorded pre-1980 3PT / pre-1978 TOV / pre-1974 STL-BLK-ORB-DRB stats.
+- **Unified possession kernel (`shared/possessionKernel.js` + `.d.ts`):** Deterministic `sfc32` PRNG, log-odds shooting, single softmax shot-zone draw, zero-centered defense, Initiation → Creation → Finishing, portability Usage Clash + usage-efficiency curve, piecewise nonlinear spacing/gravity cliff + off-ball helper model, coherent shot/block/foul/and-one partition, final-FT-only live rebounds, multi-ORB continuations, all 5 flaw hooks, and `Drop` / `Switch` / `Blitz` coverages. Calibrated via `scripts/calibrate-kernel.mjs` (`1,000` modern games in `~3.1s`, `111.1 PPG`, `99.2` pace, `66.2%` rim, `42.8%` mid, `38.6%` 3PT, `78.5%` FT, `11.4%` TOV%, `23.2%` ORB%, `6.6` replacement bench PPG, all 7 sensitivity tests passing).
+- **Game engine & persistence (`shared/final24Engine.js`, `server/final24Attempt.js`, `server/leaderboardStore.js`, `server/index.js`):** Default `Down 1 · 24.0s` (`Goal: ≥ 50%`), `2 Locked + Recall 3` on flexible `G/G/F/F/FLEX`, balanced `G+F`/`G+C`/`F+C` locked pairs (tier weights + flaw pairing/stacking bans, `1-strength · 1-primary-flaw`), blind name-only autocomplete (`{ id, displayName }` only), 120-perm order-invariant 5-man role auto-assign, 100-trial CRN+stratified+conditional-expectation+continuation-value evaluator (`0.83ms` avg), exact multiplicative underdog scoring (`winProb * (1 + 0.4 * avgUnderdog / 100)`), 3 tries/day with server-persisted `Bank` vs inline 2-tap `Forfeit & Replay` (permanent discard + blocked trio IDs), dedicated `final24_leaderboard_entries` with strict status-first sort (`CLEARED` above `SHORT`, then `score`, then `winProb`), and `/shotclock` + `/deep-cut` 302 redirects to `/final-24`.
+- **UI (`src/components/Final24Game.tsx`, `src/components/Final24CourtSim.tsx`, `src/utils/final24Card.ts`):** True-scale `500×350` open-bottom 5v5 half-court sim cutting full-width to existing `ShotclockBackboard.tsx` for the final `2.5s`, Editorial Broadcast dark/light parity, `Copy` + PNG `Download` Share Card (no raw text box, no `/ 100`). Legacy `DeepCutGame.tsx`, `DeepCutDuelStage.tsx`, `hd_deepcut_*` keys, and Postgres tables remain intact.
 
 ### Already-Shipped Bug Fixes (Do Not Redo)
 - Phase A2/A3 fixes: ranked Shotclock buzzer/7th-round edge case, undrafted player bug, Duel tiebreaker, Dynasty DB clamp, share links, Privacy Policy, and the 4 `shared/dynastyV3Engine.js` P0 simulation bugs.
@@ -34,14 +37,8 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
-### Phase B — Offline BRef Profile Compiler + Shared Possession Kernel + `Final 24`
-- **Reference spec:** `docs/simulation-engine-research.md` (Sections 2–16, Phases 2–5).
-- Build offline Basketball Reference per-100 / shot-zone / relative-efficiency profile compiler and minimal compiled runtime profiles.
-- Build unified possession kernel (Four Factors in log-odds space, usage/portability curves, nonlinear spacing cliffs, helper modeling, Drop/Switch/Blitz coverages).
-- Build **`Final 24`** (replacing Shotclock as the quick daily game): daily 24-second clutch puzzle (midnight ET reset), 3 tries, locked player pair + late-game context, `G/G/F/F/FLEX` closing lineup with unlabeled autocomplete, 1 of 3 final plays (*Flare Screen 3*, *PnR Attack*, *ISO Clear-Out*), deterministic single-possession simulation scored by win probability, daily leaderboard, local streak, spoiler-free share card, and challenge links.
-
-### Phase C — Full Engine Unification (After Phase B)
-- Unify `$15 Dynasty` (fixing current 1980s scoring depression while holding `scripts/soak-dynasty-v3.mjs` target bands) and `Live Drafts` (`shared/gameEngine.js`) onto the shared possession kernel (`docs/simulation-engine-research.md` Phases 6–8).
+### Phase C — Full Engine Unification (Next)
+- Unify `$15 Dynasty` (fixing current 1980s scoring depression while holding `scripts/soak-dynasty-v3.mjs` target bands) and `Live Drafts` (`shared/gameEngine.js`) onto `shared/possessionKernel.js` + `shared/simProfiles.js` (`docs/simulation-engine-research.md` Phases 6–8).
 
 ---
 

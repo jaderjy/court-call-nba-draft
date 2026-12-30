@@ -130,10 +130,10 @@ export function HowToPlayPage({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
               <h3 className="font-display text-xl font-bold uppercase text-[#141413]">
-                Shotclock
+                Final 24
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                7 daily prompts across 5,200+ historical and active NBA players with no dropdown. Small typos are forgiven, and misses explain why a pick fell short. Tiers: Common (10–39), Solid (40–69), Deep Cut (70–89), Mythic (90–100) with 1x–100x combo odds.
+                Down 1 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G / G / F / F / FLEX, call the play, and clear the target win probability in 3 tries with multiplicative underdog scoring.
               </p>
             </div>
             <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
@@ -170,7 +170,7 @@ export function HowToPlayPage({
             Start a draft
           </a>
           <a
-            href="/shotclock"
+            href="/final-24"
             onClick={(e) => {
               if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                 e.preventDefault();
@@ -179,7 +179,7 @@ export function HowToPlayPage({
             }}
             className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
-            Shotclock
+            Final 24
           </a>
           <a
             href="/15-dollar-dynasty"

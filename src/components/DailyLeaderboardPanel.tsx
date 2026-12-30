@@ -12,6 +12,7 @@ export interface LeaderboardSubmission {
 interface LeaderboardEntry {
   rank: number;
   name: string;
+  cleared?: boolean;
   score: number;
   tiebreaker: number;
   meta: Record<string, any>;
@@ -32,7 +33,7 @@ interface LeaderboardData {
 }
 
 interface DailyLeaderboardPanelProps {
-  mode: 'deep-cut' | 'dynasty';
+  mode: 'deep-cut' | 'dynasty' | 'final24';
   dateKey: string;
   mySubmission?: LeaderboardSubmission | null;
   accent?: 'violet' | 'lime';
@@ -307,15 +308,24 @@ export function DailyLeaderboardPanel({
                     )}
                   </div>
                   <div className="text-[11px] text-[var(--text-secondary)]">
-                    {mode === 'deep-cut'
-                      ? `${row.meta?.hits ?? '?'}/7 correct`
-                      : renderDynastyMeta(row)}
+                    {mode === 'final24'
+                      ? `${row.meta?.winProb ?? row.tiebreaker}% · ${row.meta?.multiplierDisplay || '1.00'}× · ${row.meta?.triesUsed ?? 1}/3 tries${row.meta?.forfeitedScore != null ? ` · forfeited ${Number(row.meta.forfeitedScore).toFixed(1)}` : ''}`
+                      : mode === 'deep-cut'
+                        ? `${row.meta?.hits ?? '?'}/7 correct`
+                        : renderDynastyMeta(row)}
                   </div>
                 </div>
               </div>
 
               <div className="shrink-0 text-right font-mono-num text-sm font-bold text-[var(--text-primary)]">
-                {mode === 'deep-cut' ? (
+                {mode === 'final24' ? (
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span>{Number(row.score).toFixed(1)}</span>
+                    <span className={`text-[9.5px] font-bold uppercase ${(row.cleared || row.meta?.cleared) ? 'text-[var(--accent-success)]' : 'text-[var(--accent-court-hi)]'}`}>
+                      {(row.cleared || row.meta?.cleared) ? 'CLEARED' : 'SHORT'}
+                    </span>
+                  </div>
+                ) : mode === 'deep-cut' ? (
                   <>
                     {row.score} <span className="text-[10px] font-normal text-[var(--text-tertiary)]">pts</span>
                   </>

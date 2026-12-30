@@ -34,7 +34,7 @@ interface TopBarProps {
   inSoloView?: boolean;
   soloView?: string;
   presence?: PresenceInfo | null;
-  onNavigateSolo?: (view: 'home' | 'rankings' | 'deep-cut' | 'daily-cap' | 'how-to-play') => void;
+  onNavigateSolo?: (view: 'home' | 'rankings' | 'final-24' | 'deep-cut' | 'daily-cap' | 'how-to-play') => void;
 }
 
 function HoopLogoMark() { return <HoopBrandMark className="eb-brandmark" />; }
@@ -150,7 +150,7 @@ export function TopBar({
                   tab.id === 'draft'
                     ? soloView === '1v1-nba-draft' || (soloView === 'home' && homeSection === 'draft')
                     : tab.id === 'daily'
-                    ? soloView === 'deep-cut' || soloView === 'daily-cap' || (soloView === 'home' && homeSection === 'daily')
+                    ? soloView === 'final-24' || soloView === 'deep-cut' || soloView === 'daily-cap' || (soloView === 'home' && homeSection === 'daily')
                     : soloView === tab.id;
                 return (
                   <a

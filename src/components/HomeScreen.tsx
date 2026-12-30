@@ -31,7 +31,7 @@ interface HomeScreenProps {
   presence?: PresenceInfo | null;
   onOpenDeepCut: (endless?: boolean) => void;
   onOpenDailyCap: (random?: boolean, pick?: string) => void;
-  onOpenRankings: (mode: 'deep-cut' | 'dynasty') => void;
+  onOpenRankings: (mode: 'deep-cut' | 'dynasty' | 'final24') => void;
   onOpenHowToPlay?: () => void;
   onOpenDraftRoute?: () => void;
   isDraftRoute?: boolean;
@@ -142,10 +142,12 @@ export function HomeScreen({
   const number = getDailyChallengeNumber(today);
   const shotStats = readLocal<DailyStats>('hd_deepcut_v2', {});
   const dynastyStats = readLocal<DailyStats>('hd_dynasty_v1', readLocal('hd_gauntlet_v1', {}));
-  const shotRun = readLocal<Record<string, ShotRun>>('hd_deepcut_runs_v1', {})[today];
+  const f24Stats = readLocal<{ streak?: number; todayScore?: number; todayStatus?: string; lastPlayedDate?: string }>('hd_final24_v1', {});
+  const f24Run = readLocal<Record<string, { score: number; status: string; winProb: number; multiplierDisplay: string; triesUsed: number; playName?: string }>>('hd_final24_runs_v1', {})[today];
+  const f24Done = f24Stats.lastPlayedDate === today || Boolean(f24Run);
   const dynastyRun = readLocal<Record<string, DynastyRun>>('hd_dynasty_runs_v1', {})[today];
-  const shotDone = shotStats.lastPlayedDate === today || !!shotRun;
   const dynastyDone = dynastyStats.lastPlayedDate === today || !!dynastyRun;
+  void shotStats;
   const displayName = name.trim() || 'Guest';
   const queueKeyFor = (mode: 'open-auction' | 'blind-clue', ruleset: 'standard' | 'ball-knower'): QuickMatchQueueKey =>
     ruleset === 'ball-knower' ? `${mode}-pro` : mode;
@@ -197,12 +199,11 @@ export function HomeScreen({
     const dynastyRounds = dynastyRun?.roundResults || dynastyRun?.snapshot?.roundResults || [];
     const wins = dynastyRun?.totalWins ?? dynastyRounds.reduce((s, r) => s + (r.wins ?? r.userWins ?? 0), 0);
     const losses = dynastyRun?.totalLosses ?? dynastyRounds.reduce((s, r) => s + (r.losses ?? r.bossWins ?? 0), 0);
-    const url = mode === 'deep-cut' && shotRun ? buildChallengeUrl('/shotclock', {
-      n: displayName, d: today, pts: shotRun.totalPoints, hits: shotRun.hits,
-      mult: Math.max(1, Math.round(shotRun.totalMultiplier)), sq: (shotRun.results || []).map(r => r.valid ? '🟩' : '⬛').join(''),
-    }) : mode === 'dynasty' && dynastyRun ? buildChallengeUrl('/15-dollar-dynasty', { n: displayName, d: today, r: dynastyRun.rings, w: wins, l: losses }) : '';
+    const url = mode === 'dynasty' && dynastyRun
+      ? buildChallengeUrl('/15-dollar-dynasty', { n: displayName, d: today, r: dynastyRun.rings, w: wins, l: losses })
+      : '';
     if (!url) return;
-    const result = mode === 'deep-cut' ? 'Shotclock #' + number + ' · ' + shotRun?.totalPoints + ' points' : '$15 Dynasty #' + number + ' · ' + dynastyRun?.rings + ' rings';
+    const result = '$15 Dynasty #' + number + ' · ' + dynastyRun?.rings + ' rings';
     if (await copyText(challenge ? url : result + '\n' + url)) {
       setCopied(mode + (challenge ? '-challenge' : '-share'));
       window.setTimeout(() => setCopied(''), 2200);
@@ -229,15 +230,7 @@ export function HomeScreen({
     }
   };
   void onOpenDraftRoute;
-
-  const shotResults = shotRun?.results || [];
-  const tierClass = (r: { valid: boolean; points: number }) => {
-    if (!r.valid) return 'is-miss';
-    if (r.points >= 90) return 'is-mythic';
-    if (r.points >= 70) return 'is-deepcut';
-    if (r.points >= 40) return 'is-solid';
-    return 'is-common';
-  };
+  void choose;
 
   return (
     <main className="eb-home">
@@ -512,53 +505,58 @@ export function HomeScreen({
           <article className="eb-mode-card eb-shotclock">
             <div className="eb-mode-head">
               <h3 className="eb-display">
-                <a href="/shotclock" onClick={spaClick(() => onOpenDeepCut(false))}>Shotclock</a>
+                <a href="/final-24" onClick={spaClick(() => onOpenDeepCut(false))}>Final 24</a>
               </h3>
               <div className="eb-led-housing eb-led-compact" aria-hidden="true">
-                <DigitalReadout seconds={25} />
+                <DigitalReadout seconds={24} />
               </div>
             </div>
 
-            {shotDone ? (
+            {f24Done ? (
               <>
-                <p className="eb-result">{shotRun?.totalPoints ?? shotStats.todayPoints ?? '—'} points · {shotStats.streak ?? 0} day streak</p>
-                {shotResults.length > 0 && (
-                  <div className="eb-sc-done-strip" aria-label="Today’s Shotclock prompt scores">
-                    {Array.from({ length: 7 }, (_, i) => {
-                      const r = shotResults[i];
-                      if (!r) return <span key={i} className="eb-sc-done-tile is-empty font-mono-num">·</span>;
-                      return (
-                        <span key={i} className={`eb-sc-done-tile ${tierClass(r)} font-mono-num`}>
-                          {r.valid ? r.points : '✕'}
-                        </span>
-                      );
-                    })}
+                <p className="eb-result">
+                  {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} · {f24Run?.status ?? f24Stats.todayStatus ?? 'DONE'} · {f24Stats.streak ?? 0} day streak
+                </p>
+                {f24Run && (
+                  <div className="eb-sc-sample" aria-label="Today’s Final 24 result">
+                    <div className="eb-sc-sample-head font-mono-num">
+                      <strong>{f24Run.playName || 'Final 24'}</strong>
+                      <span>{f24Run.triesUsed}/3 tries</span>
+                    </div>
+                    <div className="eb-sc-sample-rows">
+                      <div className="eb-sc-sample-row">
+                        <span className="eb-sc-sample-name">Win Prob</span>
+                        <strong className="eb-sc-pts font-mono-num">{f24Run.winProb}%</strong>
+                      </div>
+                      <div className="eb-sc-sample-row">
+                        <span className="eb-sc-sample-name">Underdog</span>
+                        <strong className="eb-sc-pts font-mono-num">{f24Run.multiplierDisplay}×</strong>
+                      </div>
+                    </div>
                   </div>
                 )}
                 <ResetClock key={today} />
               </>
             ) : (
               <>
-                <p className="eb-mode-desc">Name an NBA player for each clue. Rarer answers score higher.</p>
-                <div className="eb-sc-sample" aria-label="Sample Shotclock clue">
+                <p className="eb-mode-desc">Down 1 with 24.0s left. Recall 3 players, call the play, and run 5v5 live.</p>
+                <div className="eb-sc-sample" aria-label="Final 24 format preview">
                   <div className="eb-sc-sample-head font-mono-num">
-                    <strong>Sample clue</strong>
-                    <span>82 eligible</span>
+                    <strong>2 Locked + Recall 3</strong>
+                    <span>Goal ≥ 50%</span>
                   </div>
-                  <div className="eb-sc-sample-clue eb-display">Kansas Jayhawk</div>
+                  <div className="eb-sc-sample-clue eb-display">Down 1 · 24.0s</div>
                   <div className="eb-sc-sample-rows">
                     <div className="eb-sc-sample-row">
-                      <span className="eb-sc-sample-name">Joel Embiid</span>
+                      <span className="eb-sc-sample-name">Flare Screen 3</span>
                       <span className="eb-sc-sample-score">
-                        <span className="eb-tier-badge eb-tier-common font-mono-num">COMMON</span>
-                        <strong className="eb-sc-pts font-mono-num">+16 pts</strong>
+                        <strong className="eb-sc-pts font-mono-num">Open catch-and-shoot</strong>
                       </span>
                     </div>
                     <div className="eb-sc-sample-row is-deepcut">
-                      <span className="eb-sc-sample-name">Sherron Collins</span>
+                      <span className="eb-sc-sample-name">PnR Attack</span>
                       <span className="eb-sc-sample-score">
-                        <span className="eb-tier-badge eb-tier-deepcut font-mono-num">DEEP CUT</span>
-                        <strong className="eb-sc-pts is-deepcut font-mono-num">+77 pts</strong>
+                        <strong className="eb-sc-pts is-deepcut font-mono-num">Drive and kick</strong>
                       </span>
                     </div>
                   </div>
@@ -569,21 +567,19 @@ export function HomeScreen({
             <div className="eb-mode-foot">
               <div className="eb-daily-actions">
                 <a
-                  href="/shotclock"
+                  href="/final-24"
                   className="eb-btn eb-btn-secondary"
                   onClick={spaClick(() => onOpenDeepCut(false))}
                 >
-                  {shotDone ? 'Today’s result' : 'Play Today'}
+                  {f24Done ? 'Today’s result' : 'Play Today'}
                 </a>
-                <button type="button" className="eb-link-quiet" onClick={() => choose('deep-cut-duel')}>
-                  1v1 Duel
+                <button type="button" className="eb-link-quiet" onClick={() => onOpenDeepCut(true)}>
+                  Free Play
                 </button>
               </div>
-              {shotDone ? resultLinks('deep-cut', !!shotRun) : (
-                <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('deep-cut')}>
-                  Leaderboard →
-                </button>
-              )}
+              <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('final24')}>
+                Leaderboard →
+              </button>
             </div>
           </article>
         </div>
@@ -602,8 +598,8 @@ export function HomeScreen({
               <p>Each manager starts with a $20 budget to fill 5 roster slots from the 362 Legends pool across 8 draft formats: Open Auction, Blind Auction, Mystery Stats, Sealed Bid, Team Spin, Draft Class, Salary Cap, and Snake Draft. Once rosters lock, HoopDuel simulates a Best-of-7 bracket using archetype fit, synergy, and rotation minutes.</p>
             </div>
             <div>
-              <h3>Shotclock Daily Trivia</h3>
-              <p>Answer 7 daily basketball prompts across 5,200+ historical and active NBA players on a 25-second shot clock with no autocomplete. Common answers score 10–39 pts, Solid 40–69, Deep Cut 70–89, and Mythic 90–100. Play solo daily, Endless practice, or challenge friends in a 1v1 Shotclock Duel.</p>
+              <h3>Final 24 Daily Clutch</h3>
+              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic sims.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>
@@ -612,7 +608,7 @@ export function HomeScreen({
           </div>
           <div className="eb-accordion-footer">
             <a href="/how-to-play" onClick={spaClick(onOpenHowToPlay)}>Read full rules &amp; scoring →</a>
-            <a href="/shotclock" onClick={spaClick(() => onOpenDeepCut(false))}>Play Shotclock</a>
+            <a href="/final-24" onClick={spaClick(() => onOpenDeepCut(false))}>Play Final 24</a>
             <a href="/15-dollar-dynasty" onClick={spaClick(() => onOpenDailyCap(false))}>Play $15 Dynasty</a>
           </div>
         </details>

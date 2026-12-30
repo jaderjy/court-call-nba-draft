@@ -27,7 +27,7 @@ const FORMATS_LIST = [
 
 function renderHeader(dailyNumber = 1, activePath = '/') {
   const nav = [
-    { href: '/', label: 'Play', active: activePath === '/' || activePath === '/1v1-nba-draft' || activePath === '/shotclock' || activePath === '/15-dollar-dynasty' },
+    { href: '/', label: 'Play', active: activePath === '/' || activePath === '/1v1-nba-draft' || activePath === '/final-24' || activePath === '/15-dollar-dynasty' },
     { href: '/rankings', label: 'Rankings', active: activePath === '/rankings' },
     { href: '/how-to-play', label: 'How to Play', active: activePath === '/how-to-play' },
   ];
@@ -123,13 +123,13 @@ function renderHomeMain({ h1, dailyNumber }) {
           </article>
           <article class="eb-mode-card eb-shotclock">
             <div class="eb-mode-head">
-              <h3 class="eb-display"><a href="/shotclock">Shotclock</a></h3>
-              <span class="eb-ticket-cap font-mono-num">25S</span>
+              <h3 class="eb-display"><a href="/final-24">Final 24</a></h3>
+              <span class="eb-ticket-cap font-mono-num">24.0S</span>
             </div>
-            <p>Name an NBA player for each clue with no autocomplete. Rarer answers score higher across 5,200+ players.</p>
+            <p>Down 1 with 24 seconds left. Recall 3 players, call the play, and run 5v5 live against a classic defense.</p>
             <div class="eb-daily-actions">
-              <a href="/shotclock" class="eb-btn eb-btn-secondary">Play Today</a>
-              <a href="/rankings?game=deep-cut" class="eb-lb-link">Leaderboard &rarr;</a>
+              <a href="/final-24" class="eb-btn eb-btn-secondary">Play Today</a>
+              <a href="/rankings?game=final24" class="eb-lb-link">Leaderboard &rarr;</a>
             </div>
           </article>
           <article class="eb-mode-card eb-dynasty">
@@ -171,8 +171,8 @@ function renderHomeMain({ h1, dailyNumber }) {
               <p>Each manager starts with a $20 budget to fill 5 roster slots from the 362 Legends pool across 8 draft formats: Open Auction, Blind Auction, Mystery Stats, Sealed Bid, Team Spin, Draft Class, Salary Cap, and Snake Draft. Once rosters lock, HoopDuel simulates a Best-of-7 bracket using archetype fit, synergy, and rotation minutes.</p>
             </div>
             <div>
-              <h3>Shotclock Daily Trivia</h3>
-              <p>Answer 7 daily basketball prompts across 5,200+ historical and active NBA players on a 25-second shot clock with no autocomplete. Common answers score 10–39 pts, Solid 40–69, Deep Cut 70–89, and Mythic 90–100. Play solo daily, Endless practice, or challenge friends in a 1v1 Shotclock Duel.</p>
+              <h3>Final 24 Daily Clutch</h3>
+              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>
@@ -181,7 +181,7 @@ function renderHomeMain({ h1, dailyNumber }) {
           </div>
           <div class="eb-accordion-footer">
             <a href="/how-to-play">Read full rules &amp; scoring &rarr;</a>
-            <a href="/shotclock">Play Shotclock</a>
+            <a href="/final-24">Play Final 24</a>
             <a href="/15-dollar-dynasty">Play $15 Dynasty</a>
           </div>
         </details>
@@ -277,20 +277,19 @@ export function getRouteSeoData({
       activePath: '/1v1-nba-draft',
       mainHtml: renderHomeMain({ h1: '1v1 NBA Auction Draft', dailyNumber }),
     });
-  } else if (cleanPath === '/shotclock' || cleanPath === '/deep-cut') {
-    title = 'Shotclock — Daily NBA Trivia Game & 1v1 Duel | HoopDuel';
-    description = 'Play Shotclock, a daily NBA trivia game across 5,200+ historical and active players with no autocomplete. Beat the 25-second clock solo or challenge friends in a 1v1 Duel.';
-    canonicalUrl = `${cleanCanonical}/shotclock`;
-    imageUrl = `${baseOrigin}/previews/shotclock.jpg`;
+  } else if (cleanPath === '/final-24') {
+    title = 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel';
+    description = 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic sims.';
+    canonicalUrl = `${cleanCanonical}/final-24`;
+    imageUrl = `${baseOrigin}/previews/home.jpg`;
     rootHtml = renderShell({
       dailyNumber,
-      activePath: '/shotclock',
+      activePath: '/final-24',
       mainHtml: `<main class="eb-home">
       <section class="eb-hero-copy">
-        <div class="eb-eyebrow">Daily #${escapeHtml(dailyNumber)} &middot; No Autocomplete</div>
-        <h1 class="eb-display">Shotclock — Daily NBA Trivia</h1>
-        <p>Answer 7 daily basketball prompts across 5,200+ historical and active NBA players on a 25-second clock with no dropdown. Small typos are forgiven, and rarer correct answers score higher.</p>
-        <p>Rarity tiers: Common (10–39 pts), Solid (40–69 pts), Deep Cut (70–89 pts), and Mythic (90–100 pts) with 1x–100x combo odds. Play Daily, Endless mode, or a live 1v1 Shotclock Duel.</p>
+        <div class="eb-eyebrow">Daily #${escapeHtml(dailyNumber)} &middot; Down 1 &middot; 24.0s</div>
+        <h1 class="eb-display">Final 24 — Daily Clutch Sim</h1>
+        <p>Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. Clear the target win probability across 3 daily tries.</p>
         <div class="eb-hero-ctas">
           <a href="/1v1-nba-draft" class="eb-btn eb-btn-secondary">1v1 NBA Draft</a>
           <a href="/15-dollar-dynasty" class="eb-btn eb-btn-secondary">$15 Dynasty</a>
@@ -298,6 +297,17 @@ export function getRouteSeoData({
         </div>
       </section>
     </main>`,
+    });
+  } else if (cleanPath === '/shotclock' || cleanPath === '/deep-cut') {
+    robots = 'noindex, follow';
+    title = 'Shotclock (Archived) — Play Final 24 | HoopDuel';
+    description = 'Shotclock has been replaced by Final 24, a daily 24-second 5v5 NBA clutch simulation on HoopDuel.';
+    canonicalUrl = `${cleanCanonical}/final-24`;
+    imageUrl = `${baseOrigin}/previews/home.jpg`;
+    rootHtml = renderShell({
+      dailyNumber,
+      activePath: '/final-24',
+      mainHtml: `<main class="eb-home"><section class="eb-hero-copy"><h1 class="eb-display">Play Final 24</h1><p>Shotclock has been replaced by Final 24.</p><a href="/final-24" class="eb-btn eb-btn-primary">Go to Final 24</a></section></main>`,
     });
   } else if (cleanPath === '/15-dollar-dynasty' || cleanPath === '/daily') {
     title = '$15 Dynasty — $15 NBA Team Builder & Playoff Coaching Game | HoopDuel';
@@ -314,7 +324,7 @@ export function getRouteSeoData({
         <p>Draft a G/G/F/F/FLEX starting five under a $15 salary cap with ratings hidden. Set pre-tip roles and defensive coverage, adjust after Game 2, and recruit a Head Coach, System cards, Free Agents, or a 6th Man through a 4-round playoff bracket.</p>
         <div class="eb-hero-ctas">
           <a href="/1v1-nba-draft" class="eb-btn eb-btn-secondary">1v1 NBA Draft</a>
-          <a href="/shotclock" class="eb-btn eb-btn-secondary">Shotclock Trivia</a>
+          <a href="/final-24" class="eb-btn eb-btn-secondary">Final 24</a>
           <a href="/how-to-play" class="eb-btn eb-btn-secondary">Rules</a>
         </div>
       </section>
@@ -354,14 +364,14 @@ export function getRouteSeoData({
     });
   } else if (cleanPath === '/rankings') {
     title = 'Daily Rankings | HoopDuel';
-    description = 'Today’s Shotclock daily NBA trivia and $15 Dynasty standings on HoopDuel.';
+    description = 'Today’s Final 24 and $15 Dynasty standings on HoopDuel.';
     canonicalUrl = `${cleanCanonical}/rankings`;
     rootHtml = renderShell({
       dailyNumber,
       activePath: '/rankings',
       mainHtml: `<main class="nc-rankings">
       <h1 class="nc-display">Daily Rankings / #${escapeHtml(dailyNumber)}</h1>
-      <p>Today&#39;s Shotclock daily NBA trivia and $15 Dynasty leaderboards.</p>
+      <p>Today&#39;s Final 24 and $15 Dynasty leaderboards.</p>
     </main>`,
     });
   } else if (cleanPath === '/about') {

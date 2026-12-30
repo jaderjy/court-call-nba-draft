@@ -20,11 +20,11 @@ const RevealCeremony = lazy(() => import('./components/RevealCeremony').then(mod
 const PrepScreen = lazy(() => import('./components/PrepScreen').then(module => ({ default: module.PrepScreen })));
 const ShowdownScreen = lazy(() => import('./components/ShowdownScreen').then(module => ({ default: module.ShowdownScreen })));
 const LiveShowdown = lazy(() => import('./components/LiveShowdown').then(module => ({ default: module.LiveShowdown })));
-const DeepCutGame = lazy(() =>
-  import('./components/DeepCutGame').then((m) => ({ default: m.DeepCutGame }))
-);
 const DeepCutDuelStage = lazy(() =>
   import('./components/DeepCutDuelStage').then((m) => ({ default: m.DeepCutDuelStage }))
+);
+const Final24Game = lazy(() =>
+  import('./components/Final24Game').then((m) => ({ default: m.Final24Game }))
 );
 const DailyCapGame = lazy(() =>
   import('./components/DailyCapGame').then((m) => ({ default: m.DailyCapGame }))
@@ -56,6 +56,7 @@ function LazyFallback() {
 type SoloView =
   | 'home'
   | '1v1-nba-draft'
+  | 'final-24'
   | 'deep-cut'
   | 'daily-cap'
   | 'match-recap'
@@ -80,10 +81,16 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
     description: 'Play a live 1v1 NBA auction draft against friends or the CPU. Outbid opponents under a $20 cap across 8 draft formats, build a 5-man squad from 362 NBA legends, and sim a Best-of-7.',
     canonicalPath: '/',
   },
+  'final-24': {
+    title: 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel',
+    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic sims.',
+    canonicalPath: '/final-24',
+  },
   'deep-cut': {
-    title: 'Shotclock — Daily NBA Trivia Game & 1v1 Duel | HoopDuel',
-    description: 'Play Shotclock, a daily NBA trivia game across 5,200+ historical and active players with no autocomplete. Beat the 25-second clock solo or challenge friends in a 1v1 Duel.',
-    canonicalPath: '/shotclock',
+    title: 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel',
+    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic sims.',
+    canonicalPath: '/final-24',
+    robots: 'noindex, follow',
   },
   'daily-cap': {
     title: '$15 Dynasty — $15 NBA Team Builder & Playoff Coaching Game | HoopDuel',
@@ -192,7 +199,11 @@ function getInitialSoloView(): SoloView {
   if (p === '/about') return 'about';
   if (p === '/contact') return 'contact';
   if (p === '/1v1-nba-draft') return '1v1-nba-draft';
-  if (p === '/shotclock' || p === '/deep-cut') return 'deep-cut';
+  if (p === '/final-24') return 'final-24';
+  if (p === '/shotclock' || p === '/deep-cut') {
+    window.history.replaceState({}, '', `/final-24${window.location.search}`);
+    return 'final-24';
+  }
   if (p === '/15-dollar-dynasty' || p === '/daily') return 'daily-cap';
   if (/^\/match\/[A-Za-z0-9]+$/.test(p)) return 'match-recap';
   return p === '/' ? 'home' : 'missing';
@@ -555,7 +566,8 @@ export default function App() {
     const pathMap: Record<SoloView, string> = {
       home: '/',
       '1v1-nba-draft': '/1v1-nba-draft',
-      'deep-cut': '/shotclock',
+      'final-24': '/final-24',
+      'deep-cut': '/final-24',
       'daily-cap': '/15-dollar-dynasty',
       'match-recap': matchRecapId ? `/match/${matchRecapId}` : '/',
       rankings: '/rankings',
@@ -749,7 +761,7 @@ export default function App() {
             quickMatchMode={quickMatchMode}
             presence={connected ? presence : null}
             onOpenRankings={mode => navigateSolo('rankings', new URLSearchParams({ game: mode }))}
-            onOpenDeepCut={endless => navigateSolo('deep-cut', new URLSearchParams(endless ? { mode: 'endless' } : {}))}
+            onOpenDeepCut={endless => navigateSolo('final-24', new URLSearchParams(endless ? { mode: 'practice' } : {}))}
             onOpenDailyCap={(random, pick) => navigateSolo('daily-cap', new URLSearchParams(random ? { mode: 'random' } : pick ? { pick } : {}))}
             onOpenHowToPlay={() => navigateSolo('how-to-play')}
             onOpenDraftRoute={() => navigateSolo('1v1-nba-draft')}
@@ -771,17 +783,12 @@ export default function App() {
           <button type="button" className="ledger-link mt-4" onClick={() => navigateSolo('home')}>Back to HoopDuel</button>
         </main>
       )}
-      {!room && soloView === 'deep-cut' && (
+      {!room && (soloView === 'final-24' || soloView === 'deep-cut') && (
         <>
           <Suspense fallback={<LazyFallback />}>
-            <DeepCutGame
+            <Final24Game
+              initialPractice={new URLSearchParams(window.location.search).get('mode') === 'practice'}
               onBackHome={() => navigateSolo('home')}
-              onHostLiveDuel={() =>
-                handleCreateOnline(
-                  (local.getItem('cc_name')?.trim()) || 'Hooper',
-                  'deep-cut-duel'
-                )
-              }
             />
           </Suspense>
           <LegalFooter {...footerProps} />
@@ -817,7 +824,7 @@ export default function App() {
           <Suspense fallback={<LazyFallback />}>
             <HowToPlayPage
               onBack={() => navigateSolo('home')}
-              onOpenDeepCut={() => navigateSolo('deep-cut')}
+              onOpenDeepCut={() => navigateSolo('final-24')}
               onOpenDailyCap={() => navigateSolo('daily-cap')}
             />
           </Suspense>

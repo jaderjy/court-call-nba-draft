@@ -29,10 +29,10 @@ export function HowToPlayPage({
       <article className="space-y-6 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-8">
         <header className="border-b border-[#E6E4DC] pb-4">
           <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
-            Rules &amp; Modes
+            How to Play HoopDuel — Rules, Scoring &amp; 8 Draft Formats
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-            How the multiplayer drafts, roster simulation, and daily solo games work.
+            How the 1v1 multiplayer auction drafts ($20 cap, 5 roster slots, 362 Legends pool), Shotclock daily trivia, and $15 Dynasty work.
           </p>
         </header>
 
@@ -133,7 +133,7 @@ export function HowToPlayPage({
                 Shotclock
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                7 daily prompts across NBA history with no dropdown. Small typos are forgiven, and misses explain why a pick fell short. Tiers: Common (10–39), Solid (40–69), Deep Cut (70–89), Mythic (90–100).
+                7 daily prompts across 5,200+ historical and active NBA players with no dropdown. Small typos are forgiven, and misses explain why a pick fell short. Tiers: Common (10–39), Solid (40–69), Deep Cut (70–89), Mythic (90–100) with 1x–100x combo odds.
               </p>
             </div>
             <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">
@@ -157,27 +157,42 @@ export function HowToPlayPage({
         </section>
 
         <div className="flex flex-wrap gap-2 border-t border-[#E6E4DC] pt-5">
-          <button
-            type="button"
-            onClick={onBack}
+          <a
+            href="/"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                onBack();
+              }
+            }}
             className="rounded-md bg-[#D9480F] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#B83B0B]"
           >
             Start a draft
-          </button>
-          <button
-            type="button"
-            onClick={onOpenDeepCut}
+          </a>
+          <a
+            href="/shotclock"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                onOpenDeepCut();
+              }
+            }}
             className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
             Shotclock
-          </button>
-          <button
-            type="button"
-            onClick={onOpenDailyCap}
+          </a>
+          <a
+            href="/15-dollar-dynasty"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                onOpenDailyCap();
+              }
+            }}
             className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
             $15 Dynasty
-          </button>
+          </a>
         </div>
       </article>
     </main>

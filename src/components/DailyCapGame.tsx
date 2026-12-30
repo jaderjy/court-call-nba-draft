@@ -176,8 +176,8 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const stamp = context.mode === 'random' ? context.seed : `#${getDailyChallengeNumber(context.dateKey)}`;
   const shareLink = useMemo(() => {
     const base = context.mode === 'random'
-      ? `${window.location.origin}/daily?mode=random&seed=${context.seed}`
-      : buildChallengeUrl('/daily', { d: context.dateKey });
+      ? `${window.location.origin}/15-dollar-dynasty?mode=random&seed=${context.seed}`
+      : buildChallengeUrl('/15-dollar-dynasty', { d: context.dateKey });
     return base;
   }, [context]);
 
@@ -325,7 +325,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       <header className="dv-header">
         <div>
           <p className="dv-meta dv-accent">{context.mode === 'daily' ? 'Daily' : context.mode === 'random' ? 'Free Play' : context.mode} · {stamp}</p>
-          <h1>$15 Dynasty</h1>
+          <h1>$15 Dynasty <span className="eb-h1-sub">$15 NBA Team Builder</span></h1>
         </div>
         <div className="dv-header-actions">
           <button type="button" onClick={onBackHome}>Home</button>

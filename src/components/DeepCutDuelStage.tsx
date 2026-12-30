@@ -61,6 +61,7 @@ export function DeepCutDuelStage({
   const [localActiveId, setLocalActiveId] = useState<string>('');
   const [shakeNonce, setShakeNonce] = useState(0);
   const [shotEvent, setShotEvent] = useState<ShotEvent | null>(null);
+  const [inFlightPlayerName, setInFlightPlayerName] = useState<string | null>(null);
   const shotNonceRef = useRef(0);
   const lastTickSecRef = useRef<number | null>(null);
   const lastRoundLockRef = useRef<string>('');
@@ -69,8 +70,9 @@ export function DeepCutDuelStage({
   const tierKindForPoints = (points: number): ShotSwishTier =>
     points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'common';
 
-  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; quick?: boolean }) => {
+  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; quick?: boolean; shooterName?: string | null }) => {
     shotNonceRef.current += 1;
+    setInFlightPlayerName(opts?.shooterName ?? null);
     setShotEvent({ nonce: shotNonceRef.current, kind, buzzerBeater: opts?.buzzerBeater, quick: opts?.quick });
   };
 
@@ -119,7 +121,7 @@ export function DeepCutDuelStage({
     if (lastRoundLockRef.current === key) return;
     lastRoundLockRef.current = key;
     const res = activePlayer.myRoundResult;
-    if (res.valid) emitShot(tierKindForPoints(res.points), { buzzerBeater: dc.timeLeft <= 3 });
+    if (res.valid) emitShot(tierKindForPoints(res.points), { buzzerBeater: dc.timeLeft <= 3, shooterName: res.player?.name || null });
     else if (dc.timeLeft <= 0) emitShot('timeout');
     else emitShot('skip');
   }, [dc?.roundIdx, dc?.timeLeft, activePlayer?.id, activePlayer?.locked, activePlayer?.myRoundResult, isLocal]);
@@ -152,7 +154,7 @@ export function DeepCutDuelStage({
 
     if (!res.ok) {
       setShakeNonce((n) => n + 1);
-      emitShot(res.feedbackTone === 'red' ? 'wrong' : 'invalid', { quick: res.feedbackTone === 'red' });
+      emitShot(res.feedbackTone === 'red' ? 'wrong' : 'invalid', { quick: res.feedbackTone === 'red', shooterName: raw });
       try { navigator.vibrate?.(35); } catch {}
       if (res.feedbackTone === 'red') {
         setFeedback({
@@ -320,6 +322,7 @@ export function DeepCutDuelStage({
               maxSeconds={dc.maxTime || 25}
               phase={activePlayer?.locked ? 'review' : 'live'}
               shotEvent={shotEvent}
+              shooterName={inFlightPlayerName}
             />
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#52525B]">

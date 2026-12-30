@@ -83,34 +83,54 @@ export function TopBar({
       <div className="nc-nav-inner mx-auto flex items-center justify-between gap-2">
         {/* Brand + Mode Tabs */}
         <div className="eb-nav-left flex min-w-0 items-center">
-          <button
-            onClick={onLeave}
-            className="eb-brand flex shrink-0 items-center gap-2.5 text-left focus:outline-none"
-            title="HoopDuel Home"
-          >
-            <HoopLogoMark />
-            <span
-              className={`${
-                room ? 'hidden sm:inline' : ''
-              } eb-brand-word eb-display`}
+          {!room ? (
+            <a
+              href="/"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  onLeave();
+                }
+              }}
+              className="eb-brand flex shrink-0 items-center gap-2.5 text-left focus:outline-none"
+              title="HoopDuel Home"
             >
-              HoopDuel
-            </span>
-          </button>
+              <HoopLogoMark />
+              <span className="eb-brand-word eb-display">
+                HoopDuel
+              </span>
+            </a>
+          ) : (
+            <button
+              onClick={onLeave}
+              className="eb-brand flex shrink-0 items-center gap-2.5 text-left focus:outline-none"
+              title="HoopDuel Home"
+            >
+              <HoopLogoMark />
+              <span className="hidden sm:inline eb-brand-word eb-display">
+                HoopDuel
+              </span>
+            </button>
+          )}
 
           {!room && onNavigateSolo && (
             <nav className="eb-nav-links" aria-label="Primary navigation">
               {([
-                { id: 'home' as const, label: 'Play' },
-                { id: 'rankings' as const, label: 'Rankings' },
-                { id: 'how-to-play' as const, label: 'How to Play' },
+                { id: 'home' as const, href: '/', label: 'Play' },
+                { id: 'rankings' as const, href: '/rankings', label: 'Rankings' },
+                { id: 'how-to-play' as const, href: '/how-to-play', label: 'How to Play' },
               ]).map((tab) => {
-                const active = soloView === tab.id || (tab.id === 'home' && ['deep-cut','daily-cap'].includes(soloView));
+                const active = soloView === tab.id || (tab.id === 'home' && ['1v1-nba-draft', 'deep-cut', 'daily-cap'].includes(soloView));
                 return (
-                  <button
+                  <a
                     key={tab.id}
-                    type="button"
-                    onClick={() => onNavigateSolo(tab.id)}
+                    href={tab.href}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        onNavigateSolo(tab.id);
+                      }
+                    }}
                     className={`eb-nav-link flex h-full items-center border-b-2 transition ${
                       active
                         ? 'eb-nav-current'
@@ -118,7 +138,7 @@ export function TopBar({
                     }`}
                   >
                     {tab.label}
-                  </button>
+                  </a>
                 );
               })}
             </nav>

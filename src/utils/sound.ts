@@ -133,6 +133,36 @@ export const sfx = {
   rimClank() {
     this.rimBounce(false);
   },
+  crowdHush() {
+    noiseBurst(0.38, 'lowpass', 420, 0.8, 0.018, 260);
+  },
+  crowdPop(tier: 'deep-cut' | 'mythic') {
+    if (tier === 'deep-cut') {
+      noiseBurst(0.45, 'bandpass', 550, 0.7, 0.036, 1300);
+      return;
+    }
+    noiseBurst(0.65, 'bandpass', 580, 0.65, 0.052, 1450);
+  },
+  rarityTick(frac: number) {
+    const f = Math.max(0, Math.min(1, frac));
+    tone(340 + f * 540, 0.028, 'triangle', 0.022);
+  },
+  tierCross(tier: 'solid' | 'deep-cut' | 'mythic') {
+    if (tier === 'solid') {
+      tone(520, 0.06, 'triangle', 0.03, 620);
+      return;
+    }
+    if (tier === 'deep-cut') {
+      tone(140, 0.16, 'sine', 0.048, 70);
+      tone(659.25, 0.18, 'triangle', 0.046, 783.99);
+      return;
+    }
+    // mythic
+    tone(95, 0.24, 'sine', 0.055, 55);
+    tone(587.33, 0.44, 'sine', 0.048);
+    tone(880, 0.44, 'sine', 0.038, undefined, 0.03);
+    tone(1174.66, 0.44, 'sine', 0.028, undefined, 0.06);
+  },
   buzzer() {
     const ctx = getCtx();
     if (!ctx) return;

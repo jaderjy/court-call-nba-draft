@@ -62,8 +62,8 @@ export function decodeChallengePayload<T>(encoded: string): T | null {
   }
 }
 
-export function buildChallengeUrl(path: '/shotclock' | '/deep-cut' | '/daily', payload: object): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://court-call-nba-draft.onrender.com';
+export function buildChallengeUrl(path: '/shotclock' | '/deep-cut' | '/daily' | '/15-dollar-dynasty', payload: object): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hoopduel.app';
   const token = encodeChallengePayload(payload);
   return `${origin}${path}?c=${encodeURIComponent(token)}`;
 }

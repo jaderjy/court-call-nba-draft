@@ -1,4 +1,4 @@
-import { ShotclockBackboard, type ShotEvent, type ShotEventKind } from './ShotclockBackboard';
+import { ShotclockBackboard, type ShotEvent, type ShotEventKind, type TierFlashEvent } from './ShotclockBackboard';
 import { sfx, type ShotSwishTier } from '../utils/sound';
 import { local } from '../utils/browserStorage';
 import { trackPlay } from '../utils/playMetrics';
@@ -201,6 +201,14 @@ export function DeepCutGame({
   const [transitionTarget, setTransitionTarget] = useState<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const [shotEvent, setShotEvent] = useState<ShotEvent | null>(null);
+  const [inFlightPlayerName, setInFlightPlayerName] = useState<string | null>(null);
+  const [tierFlash, setTierFlash] = useState<TierFlashEvent | null>(null);
+  const [rollPoints, setRollPoints] = useState<number | null>(null);
+  const [rolling, setRolling] = useState(false);
+  const rollRafRef = useRef<number | null>(null);
+  const flashNonceRef = useRef(0);
+  const roundCardRef = useRef<HTMLDivElement | null>(null);
+  const thudTimerRef = useRef<number | null>(null);
   const [pendingReveal, setPendingReveal] = useState<
     | {
         nonce: number;
@@ -224,6 +232,8 @@ export function DeepCutGame({
   const lastTickSecRef = useRef<number | null>(null);
   const pendingRevealRef = useRef(pendingReveal);
   pendingRevealRef.current = pendingReveal;
+  const rollingRef = useRef(false);
+  rollingRef.current = rolling;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lockedAtRef = useRef<number>(0);
 
@@ -232,11 +242,93 @@ export function DeepCutGame({
   const tierKindForPoints = (points: number): ShotSwishTier =>
     points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'common';
 
-  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; quick?: boolean }): number => {
+  const stopRarityRoll = (snapToTarget?: number | null) => {
+    if (rollRafRef.current !== null) {
+      cancelAnimationFrame(rollRafRef.current);
+      rollRafRef.current = null;
+    }
+    setRolling(false);
+    setRollPoints(snapToTarget ?? null);
+  };
+
+  const triggerCardThud = (strength: 'soft' | 'hard') => {
+    const el = roundCardRef.current;
+    if (!el) return;
+    el.classList.remove('eb-sc-thud-soft', 'eb-sc-thud-hard');
+    // Force reflow so rapid consecutive Kawhi rim bounces retrigger the recoil cleanly without unmounting canvas
+    void el.offsetWidth;
+    el.classList.add(strength === 'hard' ? 'eb-sc-thud-hard' : 'eb-sc-thud-soft');
+    if (thudTimerRef.current !== null) window.clearTimeout(thudTimerRef.current);
+    thudTimerRef.current = window.setTimeout(() => {
+      thudTimerRef.current = null;
+      el.classList.remove('eb-sc-thud-soft', 'eb-sc-thud-hard');
+    }, strength === 'hard' ? 200 : 160);
+  };
+
+  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; quick?: boolean; shooterName?: string | null }): number => {
     shotNonceRef.current += 1;
     const nonce = shotNonceRef.current;
+    setInFlightPlayerName(opts?.shooterName ?? null);
     setShotEvent({ nonce, kind, buzzerBeater: opts?.buzzerBeater, quick: opts?.quick });
     return nonce;
+  };
+
+  const startRarityRoll = (target: number) => {
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || target <= 10) {
+      setRolling(false);
+      setRollPoints(target);
+      return;
+    }
+    if (rollRafRef.current !== null) cancelAnimationFrame(rollRafRef.current);
+    const dur = target >= 90 ? 1020 : target >= 70 ? 800 : target >= 40 ? 560 : 300;
+    const start = performance.now();
+    let lastTickAt = 0;
+    let crossedSolid = false;
+    let crossedDeep = false;
+    let crossedMythic = false;
+    setRolling(true);
+    setRollPoints(10);
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / dur);
+      // Slight dramatic slowdown approaching Mythic (90+)
+      const eased = target >= 90
+        ? (t < 0.72 ? (t / 0.72) * 0.86 : 0.86 + (1 - Math.pow(1 - (t - 0.72) / 0.28, 2.2)) * 0.14)
+        : 1 - Math.pow(1 - t, 2.2);
+      const val = Math.round(10 + (target - 10) * eased);
+      setRollPoints(val);
+
+      if (now - lastTickAt >= 55 && t < 1) {
+        lastTickAt = now;
+        sfx.rarityTick(Math.min(1, (val - 10) / 90));
+      }
+      if (!crossedSolid && val >= 40) {
+        crossedSolid = true;
+        sfx.tierCross('solid');
+      }
+      if (!crossedDeep && val >= 70) {
+        crossedDeep = true;
+        sfx.tierCross('deep-cut');
+        flashNonceRef.current += 1;
+        setTierFlash({ nonce: flashNonceRef.current, tier: 'deep-cut' });
+      }
+      if (!crossedMythic && val >= 90) {
+        crossedMythic = true;
+        sfx.tierCross('mythic');
+        flashNonceRef.current += 1;
+        setTierFlash({ nonce: flashNonceRef.current, tier: 'mythic' });
+      }
+
+      if (t < 1) {
+        rollRafRef.current = requestAnimationFrame(step);
+      } else {
+        rollRafRef.current = null;
+        setRollPoints(target);
+        setRolling(false);
+      }
+    };
+    rollRafRef.current = requestAnimationFrame(step);
   };
 
   const resolvePendingReveal = (nonce?: number) => {
@@ -245,6 +337,7 @@ export function DeepCutGame({
     if (nonce !== undefined && p.nonce !== nonce) return;
     pendingRevealRef.current = null;
     setPendingReveal(null);
+    setInFlightPlayerName(null);
 
     if (p.type === 'lock') {
       lockedAtRef.current = Date.now();
@@ -258,6 +351,11 @@ export function DeepCutGame({
         setResults((prev) => [...prev, p.entry]);
       }
       setLockedResult(p.entry);
+      if (p.entry.valid) {
+        startRarityRoll(p.entry.points);
+      } else {
+        stopRarityRoll(null);
+      }
       setFeedback(null);
       setPendingCorrection(null);
       setQuery('');
@@ -310,6 +408,14 @@ export function DeepCutGame({
     if (transitionTimerRef.current !== null) {
       window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
+    }
+    if (rollRafRef.current !== null) {
+      cancelAnimationFrame(rollRafRef.current);
+      rollRafRef.current = null;
+    }
+    if (thudTimerRef.current !== null) {
+      window.clearTimeout(thudTimerRef.current);
+      thudTimerRef.current = null;
     }
   }, []);
 
@@ -399,7 +505,10 @@ export function DeepCutGame({
           : remaining <= 0
           ? 'timeout'
           : 'wrong';
-        const nonce = emitShot(kind, { buzzerBeater: locked.valid && secLeft <= 3 });
+        const nonce = emitShot(kind, {
+          buzzerBeater: locked.valid && secLeft <= 3,
+          shooterName: locked.player?.name || null,
+        });
         setFeedback(null);
         setPendingCorrection(null);
         setNameChoices([]);
@@ -418,7 +527,7 @@ export function DeepCutGame({
       if (type === 'guess' && attempt.status === 'question' && playerId && attempt.misses.includes(playerId)) {
         const wrong = evaluateDeepCutAnswer(prompts[attempt.round], playerId, correct);
         const remainingTries = 3 - attempt.misses.length;
-        const nonce = emitShot('wrong', { quick: true });
+        const nonce = emitShot('wrong', { quick: true, shooterName: wrong.player?.name || null });
         setPendingCorrection(null);
         setNameChoices([]);
         setQuery('');
@@ -495,7 +604,7 @@ export function DeepCutGame({
       emitShot('skip');
       return;
     }
-    const nonce = emitShot(playerId ? 'wrong' : 'timeout');
+    const nonce = emitShot(playerId ? 'wrong' : 'timeout', { shooterName: evalRes.player?.name || null });
     setPendingReveal({ nonce, type: 'lock', entry });
   };
 
@@ -536,7 +645,10 @@ export function DeepCutGame({
         setFeedback(null);
         setPendingCorrection(null);
         setQuery('');
-        const nonce = emitShot(tierKindForPoints(entry.points), { buzzerBeater: remainingMs <= 3000 });
+        const nonce = emitShot(tierKindForPoints(entry.points), {
+          buzzerBeater: remainingMs <= 3000,
+          shooterName: entry.player?.name || null,
+        });
         setPendingReveal({ nonce, type: 'lock', entry });
         return;
       }
@@ -547,7 +659,7 @@ export function DeepCutGame({
       inputRef.current?.blur();
       if (triesLeft > 1) {
         const nextTries = triesLeft - 1;
-        const nonce = emitShot('wrong');
+        const nonce = emitShot('wrong', { shooterName: evalRes.player?.name || null });
         setPendingReveal({
           nonce,
           type: 'wrong-try',
@@ -674,8 +786,11 @@ export function DeepCutGame({
     }
 
     // Brief pre-prompt loading transition before starting the next 25s clock
+    stopRarityRoll(null);
     setPendingReveal(null);
+    setInFlightPlayerName(null);
     setShotEvent(null);
+    setTierFlash(null);
     lastTickSecRef.current = null;
     lockedAtRef.current = 0;
     setNameChoices([]);
@@ -707,6 +822,11 @@ export function DeepCutGame({
         resolvePendingReveal();
         return;
       }
+      if (rollingRef.current && lockedResult && e.key === 'Enter') {
+        e.preventDefault();
+        stopRarityRoll(lockedResult.points);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
@@ -723,7 +843,7 @@ export function DeepCutGame({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  const startRun = (nextMode: 'daily' | 'endless', opts?: { dateKey?: string; forceFresh?: boolean }) => {
+  const startRun = (nextMode: 'daily' | 'endless', opts?: { dateKey?: string; forceFresh?: boolean; autoStart?: boolean }) => {
     const targetDate = opts?.dateKey || selectedDateKey;
     rankedRequest.current?.abort();
     rankedRequest.current = null;
@@ -731,10 +851,13 @@ export function DeepCutGame({
       window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
     }
+    stopRarityRoll(null);
     setTransitionTarget(null);
     setPendingCorrection(null);
     setPendingReveal(null);
+    setInFlightPlayerName(null);
     setShotEvent(null);
+    setTierFlash(null);
     lastTickSecRef.current = null;
     setRanked(null);
     setRankedBusy(false);
@@ -744,7 +867,6 @@ export function DeepCutGame({
     }
     setMode(nextMode);
     setPracticeReplay(nextMode === 'daily' && Boolean(opts?.forceFresh));
-    setStarted(false);
     lockedAtRef.current = 0;
     setNameChoices([]);
     setRunSeed(Math.floor(Math.random() * 1e9));
@@ -759,6 +881,7 @@ export function DeepCutGame({
     if (nextMode === 'daily' && !opts?.forceFresh) {
       const saved = loadRunsMap()[targetDate];
       if (saved?.results?.length === 7) {
+        setStarted(false);
         setResults(saved.results);
         setRoundIdx(6);
         return;
@@ -766,6 +889,15 @@ export function DeepCutGame({
     }
     setRoundIdx(0);
     setResults([]);
+    if (opts?.autoStart) {
+      deadlineRef.current = performance.now() + 25_000;
+      setStarted(true);
+      setShowLeaderboard(false);
+      setShowScoringHelp(false);
+      window.setTimeout(() => inputRef.current?.focus(), 30);
+    } else {
+      setStarted(false);
+    }
   };
 
   const buildCurrentChallengeUrl = () => {
@@ -842,19 +974,13 @@ export function DeepCutGame({
         <header className={playing ? 'shotclock-running-heading' : 'solo-ledger-heading'}>
           <div>
             <p className="ledger-eyebrow">{mode === 'endless' ? 'Endless practice' : practiceReplay || effectiveDateKey !== todayKey ? `Archive practice · #${challengeNum}` : `Daily · #${challengeNum}`}</p>
-            <h1 className="font-display font-bold">Shotclock</h1>
+            <h1 className="font-display font-bold">Shotclock <span className="eb-h1-sub">Daily NBA Trivia</span></h1>
             {!playing && daysBetween(stats.lastPlayedDate, todayKey) <= 1 && stats.streak > 0 && <p className="text-sm">{stats.streak}-day streak</p>}
           </div>
           {!playing && (
             <div className="solo-ledger-tools">
               <button type="button" className="ledger-link" onClick={() => startRun('daily', { dateKey: todayKey })}>Today</button>
-              <button type="button" className="ledger-link" onClick={() => startRun('endless')}>Endless</button>
-              {mode === 'daily' && archiveDates.length > 1 && (
-                <select aria-label="Daily puzzle archive" value={selectedDateKey} className="ledger-input"
-                  onChange={event => startRun('daily', { dateKey: event.target.value })}>
-                  {archiveDates.map(date => <option key={date.dateKey} value={date.dateKey}>{date.label}</option>)}
-                </select>
-              )}
+              <button type="button" className="ledger-link" onClick={() => startRun('endless', { autoStart: true })}>Free Play</button>
               {onHostLiveDuel && <button type="button" className="ledger-link" onClick={onHostLiveDuel}>Duel</button>}
             </div>
           )}
@@ -869,9 +995,13 @@ export function DeepCutGame({
             <h2 className="font-display text-4xl font-bold">Seven prompts. Seven names.</h2>
             <p>You have 25 seconds and three tries per prompt. Less familiar answers earn more points. Type from memory.</p>
             <p className="shotclock-example">For “Played for Dallas,” Dirk Nowitzki counts. So does Jason Terry.</p>
-            <button type="button" className="ledger-button ledger-primary" disabled={rankedBusy}
-              onClick={() => canRank ? void sendRanked('start') : startClock()}>{rankedBusy ? 'Connecting…' : 'Start Shotclock'}</button>
-            {mode === 'daily' && <button type="button" className="ledger-link ml-4" onClick={() => setShowLeaderboard(value => !value)}>Standings</button>}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className="ledger-button ledger-primary" disabled={rankedBusy}
+                onClick={() => canRank ? void sendRanked('start') : startClock()}>{rankedBusy ? 'Connecting…' : 'Start Shotclock'}</button>
+              <button type="button" className="ledger-button" disabled={rankedBusy}
+                onClick={() => startRun('endless', { autoStart: true })}>Free Play</button>
+              {mode === 'daily' && <button type="button" className="ledger-link ml-1" onClick={() => setShowLeaderboard(value => !value)}>Standings</button>}
+            </div>
           </section>
         )}
         {rankedError && (
@@ -880,7 +1010,7 @@ export function DeepCutGame({
             {ranked?.status !== 'expired' && started && effectiveDateKey === todayKey && (
               <button type="button" className="ledger-link mr-4 min-h-11" onClick={() => void sendRanked('sync')}>Reconnect</button>
             )}
-            <button type="button" className="ledger-link min-h-11" onClick={() => startRun('daily', { dateKey: effectiveDateKey, forceFresh: true })}>
+            <button type="button" className="ledger-link min-h-11" onClick={() => startRun('endless', { autoStart: true })}>
               Free Play
             </button>
           </div>
@@ -961,7 +1091,10 @@ export function DeepCutGame({
         )}
 
         {started && !isFinished && currentPrompt && transitionTarget === null && (
-          <div className="shotclock-round">
+          <div
+            ref={roundCardRef}
+            className={`shotclock-round${!lockedResult && !shotInFlight && timeLeft > 0 && timeLeft <= 5 ? ' is-urgent-card' : ''}`}
+          >
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#52525B]">
                 <span>
@@ -982,11 +1115,14 @@ export function DeepCutGame({
               paused={shotInFlight}
               phase={lockedResult ? 'review' : 'live'}
               shotEvent={shotEvent}
+              shooterName={inFlightPlayerName}
+              tierFlash={tierFlash}
+              onRimImpact={triggerCardThud}
               onShotResolve={resolvePendingReveal}
               onSkipFlight={shotInFlight ? () => resolvePendingReveal() : undefined}
             />
 
-            <div className="text-center">
+            <div className={`text-center${shotInFlight ? ' eb-prompt-dim' : ''}`}>
               <h2 className="font-display text-3xl font-bold leading-none text-[#141413] sm:text-5xl">
                 {currentPrompt.title}
               </h2>
@@ -1074,19 +1210,30 @@ export function DeepCutGame({
                   {shotInFlight ? 'Click board or press Enter to reveal' : 'Skip prompt'}
                 </button>
               </form>
-            ) : (
+            ) : (() => {
+              const shownPts = lockedResult.valid ? (rollPoints ?? lockedResult.points) : 0;
+              const shownTier = lockedResult.valid
+                ? shownPts >= 90 ? 'MYTHIC' : shownPts >= 70 ? 'DEEP CUT' : shownPts >= 40 ? 'SOLID' : 'COMMON'
+                : lockedResult.rarityTier;
+              const shownTone = lockedResult.valid
+                ? shownPts >= 90 ? 'violet' : shownPts >= 70 ? 'emerald' : shownPts >= 40 ? 'sky' : 'amber'
+                : lockedResult.rarityTone;
+              return (
               <div className="animate-card-reveal mt-6 space-y-3">
                 <div
-                  className={`rounded-md border p-4 ${toneClass(lockedResult.rarityTone)} ${
-                    lockedResult.valid && lockedResult.points >= 90 ? 'animate-shimmer-mythic' : ''
-                  }`}
+                  onClick={() => {
+                    if (rolling && lockedResult.valid) stopRarityRoll(lockedResult.points);
+                  }}
+                  className={`rounded-md border p-4 transition-colors duration-150 ${toneClass(shownTone)} ${
+                    lockedResult.valid && !rolling && lockedResult.points >= 90 ? 'animate-shimmer-mythic' : ''
+                  }${rolling ? ' cursor-pointer' : ''}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       {lockedResult.player && <PlayerAvatar player={lockedResult.player} size="md" />}
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider opacity-85">
-                          <span>{lockedResult.rarityTier}</span>
+                          <span>{shownTier}</span>
                         </div>
                         <div className="font-display text-2xl font-bold uppercase text-[#141413]">
                           {lockedResult.player ? lockedResult.player.name : 'No answer'}
@@ -1100,7 +1247,7 @@ export function DeepCutGame({
                     </div>
                     <div className="shrink-0 pr-1 text-right">
                       <div className="font-mono-num text-3xl font-bold text-[#141413]">
-                        {lockedResult.valid ? `+${lockedResult.points}` : '0'}
+                        {lockedResult.valid ? `+${shownPts}` : '0'}
                       </div>
                       <div className="text-[10px] font-medium uppercase opacity-75">pts</div>
                     </div>
@@ -1111,21 +1258,21 @@ export function DeepCutGame({
                     <div className="mt-3 border-t border-[#E6E4DC]/80 pt-2.5">
                       <div className="mb-1 flex items-center justify-between font-mono-num text-[10px] font-medium opacity-80">
                         <span>Common</span>
-                        <span>{lockedResult.points}/100 rarity</span>
+                        <span>{shownPts}/100 rarity</span>
                         <span>Mythic</span>
                       </div>
                       <div className="eb-rarity-track h-2 w-full overflow-hidden rounded-full">
                         <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            lockedResult.points >= 90
+                          className={`h-full rounded-full ${rolling ? '' : 'transition-all duration-300'} ${
+                            shownPts >= 90
                               ? 'bg-[#8B5CF6]'
-                              : lockedResult.points >= 70
+                              : shownPts >= 70
                               ? 'bg-[#34D399]'
-                              : lockedResult.points >= 40
+                              : shownPts >= 40
                               ? 'bg-[#E85D22]'
                               : 'bg-[#E5A93C]'
                           }`}
-                          style={{ width: `${Math.min(100, Math.max(6, lockedResult.points))}%` }}
+                          style={{ width: `${Math.min(100, Math.max(6, shownPts))}%` }}
                         />
                       </div>
                     </div>
@@ -1135,7 +1282,7 @@ export function DeepCutGame({
                 {!lockedResult.valid && lockedResult.familiarAnswer && (
                   <p className="text-sm">One answer that fits: <strong>{lockedResult.familiarAnswer.name}</strong> (+{lockedResult.familiarAnswer.points}).</p>
                 )}
-                {lockedResult.bestDeepCut && (
+                {lockedResult.bestDeepCut && !rolling && (
                   <div className="rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3.5 py-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -1166,18 +1313,25 @@ export function DeepCutGame({
 
                 <button
                   type="button"
-                  onClick={handleNext}
+                  onClick={() => {
+                    if (rolling && lockedResult.valid) {
+                      stopRarityRoll(lockedResult.points);
+                      return;
+                    }
+                    handleNext();
+                  }}
                   disabled={rankedBusy || Boolean(rankedError)}
                   className="flex w-full items-center justify-center gap-2 rounded-md bg-[#D9480F] py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
                 >
-                  {roundIdx >= 6 ? 'See scorecard' : `Next (${roundIdx + 2}/7)`}
+                  {rolling ? 'Skip roll' : roundIdx >= 6 ? 'See scorecard' : `Next (${roundIdx + 2}/7)`}
                   <ArrowRight className="h-4 w-4" />
                   <span className="hidden font-mono-num text-[11px] font-normal opacity-80 sm:inline">
                     (Enter)
                   </span>
                 </button>
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
@@ -1273,6 +1427,49 @@ export function DeepCutGame({
 
             <AdSlot slotKey="deepCutSummary" />
           </div>
+        )}
+
+        {/* Daily Archive Section (bottom) */}
+        {!playing && !lockedResult && archiveDates.length > 1 && (
+          <section className="eb-archive-section" aria-label="Daily archive">
+            <div className="eb-archive-head">
+              <h3>Daily Archive</h3>
+              <select
+                aria-label="Daily puzzle archive"
+                value={mode === 'daily' ? selectedDateKey : ''}
+                className="ledger-input"
+                onChange={event => {
+                  const dk = event.target.value;
+                  if (dk) startRun('daily', { dateKey: dk, autoStart: dk !== todayKey && !savedRuns[dk] });
+                }}
+              >
+                <option value="" disabled>Pick a date…</option>
+                {archiveDates.map(date => (
+                  <option key={date.dateKey} value={date.dateKey}>{date.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="eb-archive-chips">
+              {archiveDates
+                .filter(d => d.dateKey !== todayKey)
+                .slice(0, 7)
+                .map(d => {
+                  const saved = savedRuns[d.dateKey];
+                  const active = mode === 'daily' && selectedDateKey === d.dateKey;
+                  return (
+                    <button
+                      key={d.dateKey}
+                      type="button"
+                      className={`eb-archive-chip${active ? ' is-active' : ''}`}
+                      onClick={() => startRun('daily', { dateKey: d.dateKey, autoStart: !saved })}
+                    >
+                      <span>{d.label}</span>
+                      {saved && <small>{saved.totalPoints}</small>}
+                    </button>
+                  );
+                })}
+            </div>
+          </section>
         )}
       </div>
     </main>

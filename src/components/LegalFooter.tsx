@@ -45,8 +45,10 @@ export function LegalFooter({
                 key={link.href}
                 href={link.href}
                 onClick={(e) => {
-                  e.preventDefault();
-                  link.onClick();
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    link.onClick();
+                  }
                 }}
               >
                 {link.label}

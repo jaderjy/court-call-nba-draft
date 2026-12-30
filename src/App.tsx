@@ -55,6 +55,7 @@ function LazyFallback() {
 
 type SoloView =
   | 'home'
+  | '1v1-nba-draft'
   | 'deep-cut'
   | 'daily-cap'
   | 'match-recap'
@@ -65,6 +66,72 @@ type SoloView =
   | 'privacy'
   | 'terms'
   | 'missing';
+
+const CANONICAL_ORIGIN = 'https://hoopduel.app';
+
+const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; canonicalPath: string; robots?: string }> = {
+  home: {
+    title: 'HoopDuel — 1v1 NBA Draft Game & Multiplayer Basketball Battle',
+    description: 'Play HoopDuel, a fast 1v1 NBA auction draft and daily basketball trivia game. Outbid friends or the CPU across 8 formats, play Shotclock, or build a $15 Dynasty.',
+    canonicalPath: '/',
+  },
+  '1v1-nba-draft': {
+    title: '1v1 NBA Auction Draft Game — 8 Live Formats | HoopDuel',
+    description: 'Play a live 1v1 NBA auction draft against friends or the CPU. Outbid opponents under a $20 cap across 8 draft formats, build a 5-man squad from 362 NBA legends, and sim a Best-of-7.',
+    canonicalPath: '/',
+  },
+  'deep-cut': {
+    title: 'Shotclock — Daily NBA Trivia Game & 1v1 Duel | HoopDuel',
+    description: 'Play Shotclock, a daily NBA trivia game across 5,200+ historical and active players with no autocomplete. Beat the 25-second clock solo or challenge friends in a 1v1 Duel.',
+    canonicalPath: '/shotclock',
+  },
+  'daily-cap': {
+    title: '$15 Dynasty — $15 NBA Team Builder & Playoff Coaching Game | HoopDuel',
+    description: 'Build a 5-man NBA team under a $15 salary cap in $15 Dynasty. Draft legends with hidden ratings, set pre-tip roles and coverage, adjust mid-series, and coach a 4-round playoff run.',
+    canonicalPath: '/15-dollar-dynasty',
+  },
+  'how-to-play': {
+    title: 'How to Play HoopDuel — 1v1 NBA Draft Rules, Scoring & 8 Formats',
+    description: 'Complete rules and scoring guide for HoopDuel 1v1 NBA auction drafts, all 8 draft formats, 240-minute rotation simulation, Shotclock daily trivia, and $15 Dynasty.',
+    canonicalPath: '/how-to-play',
+  },
+  rankings: {
+    title: 'Daily Rankings | HoopDuel',
+    description: 'Today’s Shotclock daily NBA trivia and $15 Dynasty standings on HoopDuel.',
+    canonicalPath: '/rankings',
+  },
+  about: {
+    title: 'About HoopDuel — Independent NBA Draft & Trivia Game',
+    description: 'Learn how HoopDuel works, our possession simulator, 5,200+ NBA trivia pool, and original editorial illustrations.',
+    canonicalPath: '/about',
+  },
+  contact: {
+    title: 'Contact HoopDuel — Feedback & Inquiries',
+    description: 'Report bugs, request player stat corrections, or send partnership and advertising inquiries to HoopDuel.',
+    canonicalPath: '/contact',
+  },
+  privacy: {
+    title: 'Privacy Policy | HoopDuel',
+    description: 'HoopDuel privacy policy covering browser storage, leaderboard data, and third-party advertising cookies.',
+    canonicalPath: '/privacy',
+  },
+  terms: {
+    title: 'Terms of Use | HoopDuel',
+    description: 'Terms of use and independent fan-made basketball game disclaimer for HoopDuel.',
+    canonicalPath: '/terms',
+  },
+  'match-recap': {
+    title: 'Match Recap | HoopDuel',
+    description: 'See full squads, box scores, and vote who drafted better on HoopDuel.',
+    canonicalPath: '/',
+  },
+  missing: {
+    title: 'Page not found | HoopDuel',
+    description: 'That court link does not exist or may have moved.',
+    canonicalPath: '/',
+    robots: 'noindex, nofollow',
+  },
+};
 
 const ACTIVE_ROOM_KEY = 'hd_active_room_v1';
 
@@ -124,8 +191,9 @@ function getInitialSoloView(): SoloView {
   if (p === '/how-to-play') return 'how-to-play';
   if (p === '/about') return 'about';
   if (p === '/contact') return 'contact';
+  if (p === '/1v1-nba-draft') return '1v1-nba-draft';
   if (p === '/shotclock' || p === '/deep-cut') return 'deep-cut';
-  if (p === '/daily') return 'daily-cap';
+  if (p === '/15-dollar-dynasty' || p === '/daily') return 'daily-cap';
   if (/^\/match\/[A-Za-z0-9]+$/.test(p)) return 'match-recap';
   return p === '/' ? 'home' : 'missing';
 }
@@ -382,7 +450,8 @@ export default function App() {
 
   // Auto-rejoin active room after a page reload
   useEffect(() => {
-    if (getInitialSoloView() !== 'home') return;
+    const initial = getInitialSoloView();
+    if (initial !== 'home' && initial !== '1v1-nba-draft') return;
     const saved = readActiveSession();
     if (!saved) return;
     let cancelled = false;
@@ -481,12 +550,13 @@ export default function App() {
   }, []);
 
   const navigateSolo = (view: SoloView, search?: URLSearchParams) => {
-    if (view !== 'home' && queueWantedRef.current) void handleCancelMatch();
+    if (view !== 'home' && view !== '1v1-nba-draft' && queueWantedRef.current) void handleCancelMatch();
     setSoloView(view);
     const pathMap: Record<SoloView, string> = {
       home: '/',
+      '1v1-nba-draft': '/1v1-nba-draft',
       'deep-cut': '/shotclock',
-      'daily-cap': '/daily',
+      'daily-cap': '/15-dollar-dynasty',
       'match-recap': matchRecapId ? `/match/${matchRecapId}` : '/',
       rankings: '/rankings',
       'how-to-play': '/how-to-play',
@@ -560,11 +630,50 @@ export default function App() {
   };
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const hasRoom = Boolean(room || params.get('room'));
+    const meta = CLIENT_HEAD_META[soloView] || CLIENT_HEAD_META.home;
+    const isStaging = window.location.hostname.endsWith('.run.app') || window.location.hostname.endsWith('.onrender.com');
+    const title = hasRoom ? 'Join a HoopDuel 1v1 NBA Draft Room' : meta.title;
+    const description = hasRoom
+      ? 'Enter this live 1v1 NBA auction draft room on HoopDuel and simulate a Best-of-7 playoff bracket.'
+      : meta.description;
+    const canonicalPath = hasRoom
+      ? '/'
+      : soloView === 'match-recap' && matchRecapId
+      ? `/match/${matchRecapId}`
+      : meta.canonicalPath;
+    const robots = isStaging ? 'noindex, nofollow' : hasRoom ? 'noindex, follow' : meta.robots || null;
+
+    document.title = title;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) descEl.setAttribute('content', description);
+    let canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.setAttribute('href', `${CANONICAL_ORIGIN}${canonicalPath}`);
+    let robotsEl = document.querySelector('meta[name="robots"]');
+    if (robots) {
+      if (!robotsEl) {
+        robotsEl = document.createElement('meta');
+        robotsEl.setAttribute('name', 'robots');
+        document.head.appendChild(robotsEl);
+      }
+      robotsEl.setAttribute('content', robots);
+    } else if (robotsEl) {
+      robotsEl.remove();
+    }
+  }, [soloView, room, matchRecapId]);
+
+  useEffect(() => {
     if (room?.phase === 'showdown' && (room.showdownPlayback?.stage === 'final' || room.deepCut?.status === 'finished')) {
       trackPlay('completed', 'draft');
     } else if (room?.phase === 'drafting') {
       trackPlay('entry', 'draft');
-    } else if (!room && soloView === 'home') {
+    } else if (!room && (soloView === 'home' || soloView === '1v1-nba-draft')) {
       trackPlay('entry', 'home');
     }
   }, [room?.phase, room?.showdownPlayback?.stage, room?.deepCut?.status, soloView]);
@@ -629,7 +738,7 @@ export default function App() {
         </div>
       )}
 
-      {!room && !rejoining && soloView === 'home' && (
+      {!room && !rejoining && (soloView === 'home' || soloView === '1v1-nba-draft') && (
         <>
           <HomeScreen
             onCreateOnline={handleCreateOnline}
@@ -642,6 +751,9 @@ export default function App() {
             onOpenRankings={mode => navigateSolo('rankings', new URLSearchParams({ game: mode }))}
             onOpenDeepCut={endless => navigateSolo('deep-cut', new URLSearchParams(endless ? { mode: 'endless' } : {}))}
             onOpenDailyCap={(random, pick) => navigateSolo('daily-cap', new URLSearchParams(random ? { mode: 'random' } : pick ? { pick } : {}))}
+            onOpenHowToPlay={() => navigateSolo('how-to-play')}
+            onOpenDraftRoute={() => navigateSolo('1v1-nba-draft')}
+            isDraftRoute={soloView === '1v1-nba-draft'}
             error={error}
             busy={busy}
             resume={readActiveSession(true)}

@@ -1126,7 +1126,7 @@ export function DeepCutGame({
             />
 
             <div className={`text-center${shotInFlight ? ' eb-prompt-dim' : ''}`}>
-              <h2 className="font-display text-3xl font-bold leading-none text-[#141413] sm:text-5xl">
+              <h2 className="font-display text-3xl font-bold leading-[1.08] text-[#141413] sm:text-5xl">
                 {currentPrompt.title}
               </h2>
               <p className="mt-1.5 text-sm text-[#52525B]">{currentPrompt.subtitle}</p>

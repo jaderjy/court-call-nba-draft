@@ -7,6 +7,7 @@ import {
   getFinal24DailyPuzzle,
   getFinal24PracticePuzzle,
   getLineupSlotLayout,
+  normalizeFinal24SearchText,
   resolveFinal24Player,
   sanitizeFinal24PuzzleForClient,
   searchFinal24Players,
@@ -16,11 +17,11 @@ import {
   type Final24PlayId,
   type Final24Puzzle,
 } from '../../shared/final24Engine.js';
-import { getTodayDateKey } from '../../shared/dailyCalendar.js';
 import { local } from '../utils/browserStorage';
 import { copyText } from '../utils/copyText';
 import { getOrCreateClientId } from '../utils/challengeLink';
 import { downloadFinal24Card } from '../utils/final24Card';
+import { useEasternDate } from '../utils/useEasternDate';
 import { PlayerAvatar } from './PlayerCard';
 import { Final24CourtSim } from './Final24CourtSim';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
@@ -90,6 +91,32 @@ interface Final24GameProps {
   onBackHome?: () => void;
 }
 
+function makePracticeSeed() {
+  return `p-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function getNumberedSlotLabels(slots: string[]): string[] {
+  const counts: Record<string, number> = {};
+  for (const s of slots) counts[s] = (counts[s] || 0) + 1;
+  const seen: Record<string, number> = {};
+  return slots.map((s) => {
+    const base = s === 'G' ? 'Guard' : s === 'F' ? 'Forward' : 'Flex';
+    if (counts[s] > 1) {
+      seen[s] = (seen[s] || 0) + 1;
+      return `${base} ${seen[s]}`;
+    }
+    return base;
+  });
+}
+
+async function parseJsonSafe(res: Response): Promise<any | null> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 function writeLocalRunCache(dateKey: string, attempt: ServerAttempt) {
   try {
     const rawRuns = JSON.parse(local.getItem(RUNS_KEY) || '{}') || {};
@@ -124,24 +151,26 @@ function writeLocalRunCache(dateKey: string, attempt: ServerAttempt) {
 }
 
 export function Final24Game({ initialPractice = false }: Final24GameProps) {
-  const dateKey = getTodayDateKey();
+  const dateKey = useEasternDate();
   const clientId = useMemo(() => getOrCreateClientId(), []);
 
   const [tab, setTab] = useState<'daily' | 'practice'>(initialPractice ? 'practice' : 'daily');
-  const [practiceSeed, setPracticeSeed] = useState(() => `p-${Math.random().toString(36).slice(2, 9)}`);
+  const [practiceSeed, setPracticeSeed] = useState(() => makePracticeSeed());
   const [puzzle, setPuzzle] = useState<Final24Puzzle>(() =>
     initialPractice
-      ? sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(`p-${Date.now()}`))
+      ? sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(makePracticeSeed()))
       : sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey))
   );
   const [attempt, setAttempt] = useState<ServerAttempt | null>(null);
   const [loading, setLoading] = useState(!initialPractice);
+  const [dailyReady, setDailyReady] = useState(initialPractice);
   const [submitting, setSubmitting] = useState(false);
 
   const [recalledIds, setRecalledIds] = useState<(string | null)[]>([null, null, null]);
   const [focusedOpenIdx, setFocusedOpenIdx] = useState(0);
   const [query, setQuery] = useState('');
   const [acOpen, setAcOpen] = useState(false);
+  const [activeAcIdx, setActiveAcIdx] = useState(-1);
   const [playId, setPlayId] = useState<Final24PlayId>('flare');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -151,14 +180,50 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
   const [forfeitConfirm, setForfeitConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
+
+  const requestGenRef = useRef(0);
+  const dailyAbortRef = useRef<AbortController | null>(null);
+  const submittingRef = useRef(false);
   const shakeTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+  const isComposingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const slotTriggerRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const clearTimersAndRequests = useCallback(() => {
+    if (dailyAbortRef.current) {
+      dailyAbortRef.current.abort();
+      dailyAbortRef.current = null;
+    }
+    if (shakeTimerRef.current) {
+      window.clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = null;
+    }
+    if (copiedTimerRef.current) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+  }, []);
+
+  const resetTransientState = useCallback(() => {
+    clearTimersAndRequests();
+    setRecalledIds([null, null, null]);
+    setFocusedOpenIdx(0);
+    setQuery('');
+    setAcOpen(false);
+    setActiveAcIdx(-1);
+    setSimResult(null);
+    setSimPlaying(false);
+    setForfeitConfirm(false);
+    setErrorMsg(null);
+    setIsShaking(false);
+    setCopied(false);
+  }, [clearTimersAndRequests]);
 
   const triggerInputShake = useCallback((msg: string) => {
     setErrorMsg(msg);
     setIsShaking(false);
     if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
-    // Double RAF ensures CSS animation retriggers cleanly without remounting/blurring input
     window.requestAnimationFrame(() => {
       setIsShaking(true);
       shakeTimerRef.current = window.setTimeout(() => setIsShaking(false), 480);
@@ -169,46 +234,109 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
   }, []);
 
   useEffect(() => () => {
-    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
-  }, []);
+    requestGenRef.current += 1;
+    clearTimersAndRequests();
+  }, [clearTimersAndRequests]);
 
-  const loadDaily = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const reconcileDailyAttempt = useCallback(async (gen: number, opts?: { showLoading?: boolean; clearError?: boolean }) => {
+    if (dailyAbortRef.current) dailyAbortRef.current.abort();
+    const controller = new AbortController();
+    dailyAbortRef.current = controller;
+
+    if (opts?.showLoading) setLoading(true);
+    if (opts?.clearError) setErrorMsg(null);
+
     try {
-      const res = await fetch(`/api/final24/daily?clientId=${encodeURIComponent(clientId)}`);
-      const json = await res.json();
-      if (json.ok && json.puzzle) {
+      const res = await fetch(`/api/final24/daily?clientId=${encodeURIComponent(clientId)}`, {
+        signal: controller.signal,
+      });
+      const json = await parseJsonSafe(res);
+      if (controller.signal.aborted || gen !== requestGenRef.current) return false;
+      if (res.ok && json?.ok && json.puzzle) {
         setPuzzle(json.puzzle);
+        setAttempt(json.attempt || null);
         if (json.attempt) {
-          setAttempt(json.attempt);
           writeLocalRunCache(dateKey, json.attempt);
         }
+        setDailyReady(true);
+        return true;
       }
+      setDailyReady(false);
+      setErrorMsg(json?.error || 'Could not sync today’s Final 24 attempt. Retry before submitting.');
+      return false;
     } catch {
+      if (controller.signal.aborted || gen !== requestGenRef.current) return false;
+      setDailyReady(false);
       setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey)));
+      setErrorMsg('Connection lost while syncing today’s Daily run. Retry to continue.');
+      return false;
     } finally {
-      setLoading(false);
+      if (dailyAbortRef.current === controller) dailyAbortRef.current = null;
+      if (gen === requestGenRef.current && opts?.showLoading) {
+        setLoading(false);
+      }
     }
   }, [clientId, dateKey]);
 
-  useEffect(() => {
-    if (tab === 'daily') {
-      void loadDaily();
+  const switchMode = useCallback((nextTab: 'daily' | 'practice', opts?: { pushHistory?: boolean; newSeed?: boolean }) => {
+    if (submittingRef.current) return;
+    requestGenRef.current += 1;
+    resetTransientState();
+    setAttempt(null);
+
+    if (opts?.pushHistory && typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (nextTab === 'practice') url.searchParams.set('mode', 'practice');
+      else url.searchParams.delete('mode');
+      const nextHref = `${url.pathname}${url.search}`;
+      const curHref = `${window.location.pathname}${window.location.search}`;
+      if (nextHref !== curHref) {
+        window.history.pushState({}, '', nextHref);
+      }
+    }
+
+    if (nextTab === 'daily') {
+      setDailyReady(false);
+      setLoading(true);
+      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey)));
     } else {
-      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(practiceSeed)));
-      setAttempt(null);
-      setSimResult(null);
-      setSimPlaying(false);
-      setRecalledIds([null, null, null]);
-      setFocusedOpenIdx(0);
-      setErrorMsg(null);
-      setForfeitConfirm(false);
+      const nextSeed = opts?.newSeed ? makePracticeSeed() : practiceSeed;
+      if (opts?.newSeed) setPracticeSeed(nextSeed);
+      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(nextSeed)));
+      setDailyReady(true);
       setLoading(false);
     }
-  }, [tab, practiceSeed, loadDaily]);
+
+    setTab(nextTab);
+  }, [dateKey, practiceSeed, resetTransientState]);
+
+  // Sync URL Back/Forward navigation from App.tsx prop updates
+  useEffect(() => {
+    const desired = initialPractice ? 'practice' : 'daily';
+    if (desired !== tab) {
+      switchMode(desired, { pushHistory: false });
+    }
+  }, [initialPractice, tab, switchMode]);
+
+  // Load isolated Daily (by dateKey) or Free Play (by practiceSeed)
+  useEffect(() => {
+    const gen = ++requestGenRef.current;
+    if (tab === 'daily') {
+      setDailyReady(false);
+      setAttempt(null);
+      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey)));
+      void reconcileDailyAttempt(gen, { showLoading: true, clearError: true });
+    } else {
+      resetTransientState();
+      setAttempt(null);
+      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(practiceSeed)));
+      setDailyReady(true);
+      setLoading(false);
+    }
+  }, [tab, dateKey, practiceSeed, reconcileDailyAttempt, resetTransientState]);
 
   const layout = useMemo(() => getLineupSlotLayout(puzzle.lockedPair), [puzzle.lockedPair]);
+  const slotLabels = useMemo(() => getNumberedSlotLabels(layout.slots), [layout.slots]);
   const blockedIds = useMemo(() => (tab === 'daily' ? attempt?.blockedPlayerIds || [] : []), [tab, attempt]);
 
   const excludeForSearch = useMemo(() => {
@@ -224,11 +352,25 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
     return searchFinal24Players(query, excludeForSearch, 8);
   }, [query, excludeForSearch]);
 
+  const isListOpen = acOpen && suggestions.length > 0;
+  const clampedActiveIdx = isListOpen && activeAcIdx >= 0 && activeAcIdx < suggestions.length ? activeAcIdx : -1;
+  const activeOption = clampedActiveIdx >= 0 ? suggestions[clampedActiveIdx] : null;
+  const activeOptionId = activeOption ? `f24-opt-${activeOption.id}` : undefined;
+
+  useEffect(() => {
+    if (!isListOpen) {
+      if (activeAcIdx !== -1) setActiveAcIdx(-1);
+    } else if (activeAcIdx >= suggestions.length) {
+      setActiveAcIdx(suggestions.length - 1);
+    }
+  }, [isListOpen, activeAcIdx, suggestions.length]);
+
   const handleSelectCandidate = (candidateId: string) => {
     setErrorMsg(null);
     const check = validateFinal24PartialPick(puzzle, recalledIds, focusedOpenIdx, candidateId, blockedIds);
     if (!check.ok) {
       setAcOpen(false);
+      setActiveAcIdx(-1);
       triggerInputShake(check.error);
       inputRef.current?.focus();
       return;
@@ -236,6 +378,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
     setRecalledIds(check.recalledIds);
     setQuery('');
     setAcOpen(false);
+    setActiveAcIdx(-1);
     const nextEmpty = check.recalledIds.findIndex((x) => x === null);
     if (nextEmpty >= 0) setFocusedOpenIdx(nextEmpty);
   };
@@ -248,11 +391,17 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
     });
     setFocusedOpenIdx(openIdx);
     setErrorMsg(null);
-    inputRef.current?.focus();
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   };
 
   const handleRunPlay = async () => {
-    if (submitting) return;
+    if (submittingRef.current || submitting) return;
+    if (tab === 'daily' && !dailyReady) {
+      setErrorMsg('Syncing your Daily run — retry in a moment before running the play.');
+      return;
+    }
     setErrorMsg(null);
     setForfeitConfirm(false);
     const filled = recalledIds.filter((x): x is string => Boolean(x));
@@ -260,13 +409,14 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
       setErrorMsg('Fill all 3 open spots before running the play.');
       return;
     }
-    // Client-side pre-check (authoritative check still runs on server for Daily!)
     const pre = validateFinal24Submission(puzzle, filled, blockedIds);
     if (!pre.ok) {
       setErrorMsg(pre.error);
       return;
     }
 
+    const gen = requestGenRef.current;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       if (tab === 'daily') {
@@ -275,10 +425,21 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ type: 'submit', dateKey, clientId, recalledIds: filled, playId }),
         });
-        const json = await res.json();
+        const json = await parseJsonSafe(res);
+        if (gen !== requestGenRef.current) return;
+        if (!json) {
+          await reconcileDailyAttempt(gen);
+          setErrorMsg('Response was interrupted. Refreshed your Daily attempt — check before retrying.');
+          return;
+        }
         if (!res.ok || !json.ok) {
+          if (json.attempt) {
+            setAttempt(json.attempt);
+            writeLocalRunCache(dateKey, json.attempt);
+          } else {
+            await reconcileDailyAttempt(gen);
+          }
           setErrorMsg(json.error || 'Could not submit that lineup.');
-          if (json.attempt) setAttempt(json.attempt);
           return;
         }
         setAttempt(json.attempt);
@@ -291,19 +452,29 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
       } else {
         const fullPuzzle = getFinal24PracticePuzzle(practiceSeed);
         const evalRes = evaluateFinal24(fullPuzzle, filled, playId);
+        if (gen !== requestGenRef.current) return;
         setSimResult(evalRes);
         setReplayNonce((n) => n + 1);
         setSimPlaying(true);
       }
     } catch {
-      setErrorMsg('Network hiccup — try running the play again.');
+      if (gen !== requestGenRef.current) return;
+      if (tab === 'daily') {
+        await reconcileDailyAttempt(gen);
+        setErrorMsg('Network error — refreshed your Daily attempt. Check your status before retrying.');
+      } else {
+        setErrorMsg('Could not run that play — try again.');
+      }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   const handleBank = async () => {
-    if (submitting || tab !== 'daily') return;
+    if (submittingRef.current || submitting || tab !== 'daily' || !dailyReady) return;
+    const gen = requestGenRef.current;
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMsg(null);
     setForfeitConfirm(false);
@@ -313,24 +484,44 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'bank', dateKey, clientId }),
       });
-      const json = await res.json();
+      const json = await parseJsonSafe(res);
+      if (gen !== requestGenRef.current) return;
+      if (!json) {
+        await reconcileDailyAttempt(gen);
+        setErrorMsg('Response was interrupted. Refreshed your Daily attempt — check before trying again.');
+        return;
+      }
       if (!res.ok || !json.ok) {
+        if (json.attempt) {
+          setAttempt(json.attempt);
+          writeLocalRunCache(dateKey, json.attempt);
+        } else {
+          await reconcileDailyAttempt(gen);
+        }
         setErrorMsg(json.error || 'Could not bank that score.');
         return;
       }
       setAttempt(json.attempt);
       writeLocalRunCache(dateKey, json.attempt);
+    } catch {
+      if (gen !== requestGenRef.current) return;
+      await reconcileDailyAttempt(gen);
+      setErrorMsg('Network error while banking. Refreshed your Daily attempt — check status before retrying.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   const handleForfeit = async () => {
-    if (submitting || tab !== 'daily') return;
+    if (submittingRef.current || submitting || tab !== 'daily' || !dailyReady) return;
     if (!forfeitConfirm) {
+      setErrorMsg(null);
       setForfeitConfirm(true);
       return;
     }
+    const gen = requestGenRef.current;
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMsg(null);
     setForfeitConfirm(false);
@@ -340,8 +531,20 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'forfeit', dateKey, clientId }),
       });
-      const json = await res.json();
+      const json = await parseJsonSafe(res);
+      if (gen !== requestGenRef.current) return;
+      if (!json) {
+        await reconcileDailyAttempt(gen);
+        setErrorMsg('Response was interrupted. Refreshed your Daily attempt — check before trying again.');
+        return;
+      }
       if (!res.ok || !json.ok) {
+        if (json.attempt) {
+          setAttempt(json.attempt);
+          writeLocalRunCache(dateKey, json.attempt);
+        } else {
+          await reconcileDailyAttempt(gen);
+        }
         setErrorMsg(json.error || 'Could not forfeit that try.');
         return;
       }
@@ -351,7 +554,12 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
       setSimPlaying(false);
       setRecalledIds([null, null, null]);
       setFocusedOpenIdx(0);
+    } catch {
+      if (gen !== requestGenRef.current) return;
+      await reconcileDailyAttempt(gen);
+      setErrorMsg('Network error while forfeiting. Refreshed your Daily attempt — check status before retrying.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -395,7 +603,8 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
     if (!shareText) return;
     if (await copyText(shareText)) {
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (copiedTimerRef.current) window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
     }
   };
 
@@ -442,11 +651,45 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
             </span>
           )}
           <div className="f24-mode-tabs" role="tablist" aria-label="Final 24 mode">
-            <button type="button" role="tab" aria-selected={tab === 'daily'} onClick={() => setTab('daily')}>Daily</button>
-            <button type="button" role="tab" aria-selected={tab === 'practice'} onClick={() => setTab('practice')}>Free Play</button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'daily'}
+              disabled={submitting}
+              onClick={() => switchMode('daily', { pushHistory: true })}
+            >
+              Daily
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'practice'}
+              disabled={submitting}
+              onClick={() => switchMode('practice', { pushHistory: true })}
+            >
+              Free Play
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Sync Retry Banner when Daily attempt could not be fetched */}
+      {tab === 'daily' && !dailyReady && (
+        <div className="f24-sync-banner" role="alert">
+          <span>{errorMsg || 'Daily run could not be synced.'}</span>
+          <button
+            type="button"
+            className="eb-btn eb-btn-secondary"
+            disabled={loading || submitting}
+            onClick={() => {
+              const gen = ++requestGenRef.current;
+              void reconcileDailyAttempt(gen, { showLoading: true, clearError: true });
+            }}
+          >
+            Retry sync
+          </button>
+        </div>
+      )}
 
       {/* Opponent Defense Card */}
       <section className="f24-defense-card" aria-label="Opposing defense">
@@ -520,7 +763,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
             <p className="f24-takeaway">{official.takeaway}</p>
           </section>
 
-          {/* Locked Share Card (header: Share Card + Copy + Download, NO raw text box!) */}
+          {/* Locked Share Card */}
           <section className="f24-share-wrap" aria-label="Share card">
             <div className="f24-share-head">
               <span className="f24-kicker font-mono-num">Share Card</span>
@@ -633,17 +876,24 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
             ))}
           </div>
 
+          {errorMsg && <p className="f24-error" role="alert">{errorMsg}</p>}
+
           {/* Bank vs Forfeit & Replay (CLEARED Try 1-2) OR Try Again */}
           <div className="f24-decision-row">
             {tab === 'daily' && pendingTry ? (
               <>
-                <button type="button" onClick={handleBank} disabled={submitting} className="eb-btn eb-btn-primary">
-                  Bank {pendingTry.score.toFixed(1)}
+                <button
+                  type="button"
+                  onClick={handleBank}
+                  disabled={submitting || !dailyReady}
+                  className="eb-btn eb-btn-primary"
+                >
+                  {submitting ? 'Saving…' : `Bank ${pendingTry.score.toFixed(1)}`}
                 </button>
                 <button
                   type="button"
                   onClick={handleForfeit}
-                  disabled={submitting}
+                  disabled={submitting || !dailyReady}
                   className={`eb-btn ${forfeitConfirm ? 'f24-btn-danger' : 'eb-btn-secondary'}`}
                 >
                   {forfeitConfirm ? `Confirm: Drop ${pendingTry.score.toFixed(1)}?` : 'Forfeit & Replay'}
@@ -665,7 +915,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPracticeSeed(`p-${Math.random().toString(36).slice(2, 9)}`)}
+                  onClick={() => switchMode('practice', { pushHistory: false, newSeed: true })}
                   className="eb-btn eb-btn-primary"
                 >
                   New Defense
@@ -705,12 +955,13 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
           {/* Flexible G / G / F / F / FLEX 5-Man Board */}
           <div className="f24-slots-grid">
             {layout.slots.map((slotType, slotIdx) => {
+              const slotLabel = slotLabels[slotIdx] || slotType;
               const lockedPlayer = layout.assigned[slotIdx];
               if (lockedPlayer) {
                 return (
                   <div key={slotIdx} className="f24-slot-card is-locked">
                     <div className="f24-slot-top font-mono-num">
-                      <span>{slotType}</span>
+                      <span>{slotLabel}</span>
                       <span className="f24-locked-badge"><Lock className="h-2.5 w-2.5" /> LOCKED</span>
                     </div>
                     <div className="f24-slot-body">
@@ -744,124 +995,190 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
               return (
                 <div
                   key={slotIdx}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    setFocusedOpenIdx(openIdx);
-                    inputRef.current?.focus();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setFocusedOpenIdx(openIdx);
-                      inputRef.current?.focus();
-                    }
-                  }}
                   className={`f24-slot-card ${isFocused ? 'is-focused' : ''} ${picked ? 'is-filled' : 'is-empty'}`}
                 >
-                  <div className="f24-slot-top font-mono-num">
-                    <span>{slotType}</span>
+                  <button
+                    ref={(el) => { slotTriggerRefs.current[openIdx] = el; }}
+                    type="button"
+                    aria-pressed={isFocused}
+                    onClick={() => {
+                      setFocusedOpenIdx(openIdx);
+                      inputRef.current?.focus();
+                    }}
+                    className="f24-slot-select-btn"
+                  >
+                    <div className="f24-slot-top font-mono-num">
+                      <span>{slotLabel}</span>
+                      {!picked && <span>OPEN</span>}
+                    </div>
                     {picked ? (
-                      <button
-                        type="button"
-                        aria-label={`Remove ${picked.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveSlot(openIdx);
-                        }}
-                        className="f24-slot-clear"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    ) : (
-                      <span>OPEN</span>
-                    )}
-                  </div>
-                  {picked ? (
-                    <div className="f24-slot-body">
-                      <PlayerAvatar
-                        player={{
-                          id: picked.id,
-                          name: picked.name,
-                          primaryPos: picked.pos,
-                          team: picked.team,
-                          teamColor: picked.teamColor,
-                          secondaryColor: picked.secondaryColor,
-                          jersey: picked.jersey,
-                        }}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <div className="f24-slot-name">{picked.name}</div>
-                        <div className="f24-slot-picked-meta font-mono-num">Locked into slot</div>
+                      <div className="f24-slot-body">
+                        <PlayerAvatar
+                          player={{
+                            id: picked.id,
+                            name: picked.name,
+                            primaryPos: picked.pos,
+                            team: picked.team,
+                            teamColor: picked.teamColor,
+                            secondaryColor: picked.secondaryColor,
+                            jersey: picked.jersey,
+                          }}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="f24-slot-name">{picked.name}</div>
+                          <div className="f24-slot-picked-meta font-mono-num">Selected · Change</div>
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="f24-slot-empty-copy">
-                      <span>Pick a player</span>
-                      <span className="font-mono-num">No timer</span>
-                    </div>
+                    ) : (
+                      <div className="f24-slot-empty-copy">
+                        <span>Pick a player</span>
+                        <span className="font-mono-num">No timer</span>
+                      </div>
+                    )}
+                  </button>
+                  {picked && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${picked.name} from ${slotLabel}`}
+                      onClick={() => handleRemoveSlot(openIdx)}
+                      className="f24-slot-clear"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
                   )}
                 </div>
               );
             })}
           </div>
 
-          {/* Blind Name-Only Autocomplete */}
+          {/* Blind Name-Only Accessible Combobox */}
           {(() => {
+            const focusedSlotIdx = layout.openSlotIndices[focusedOpenIdx] ?? -1;
             const slotCode = layout.openSlotTypes[focusedOpenIdx] || 'FLEX';
-            const slotLabel = slotCode === 'G' ? 'Guard' : slotCode === 'F' ? 'Forward' : 'Flex (any position)';
+            const slotLabel =
+              (focusedSlotIdx >= 0 && slotLabels[focusedSlotIdx]) ||
+              (slotCode === 'G' ? 'Guard' : slotCode === 'F' ? 'Forward' : 'Flex (any position)');
+            const fullSlotLabel = slotCode === 'FLEX' ? 'Flex (any position)' : slotLabel;
             return (
-          <div className="f24-search-box">
-            <div className={`f24-search-wrap ${isShaking ? 'is-invalid' : ''}`}>
-              <Search className="f24-search-icon h-4 w-4" />
-              <input
-                ref={inputRef}
-                type="text"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setAcOpen(true);
-                  setErrorMsg(null);
-                }}
-                onFocus={() => setAcOpen(true)}
-                onBlur={() => window.setTimeout(() => setAcOpen(false), 160)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (suggestions.length > 0) {
-                      handleSelectCandidate(suggestions[0].id);
-                    } else if (query.trim().length > 0) {
-                      setAcOpen(false);
-                      triggerInputShake(`No NBA player found for "${query.trim()}".`);
-                    }
+              <div
+                className="f24-search-box"
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    setAcOpen(false);
+                    setActiveAcIdx(-1);
                   }
                 }}
-                placeholder={`Type any NBA player name for ${slotLabel}...`}
-                aria-label={`Search NBA player by name for ${slotLabel}`}
-                className="f24-search-input"
-              />
-            </div>
-            {acOpen && suggestions.length > 0 && (
-              <ul className="f24-ac-list" role="listbox" aria-label="Player suggestions">
-                {suggestions.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="f24-ac-item"
-                      onMouseDown={(e) => {
+              >
+                <div className={`f24-search-wrap ${isShaking ? 'is-invalid' : ''}`}>
+                  <Search className="f24-search-icon h-4 w-4" />
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={isListOpen}
+                    aria-controls="f24-player-listbox"
+                    aria-activedescendant={activeOptionId}
+                    aria-invalid={Boolean(errorMsg) || undefined}
+                    aria-describedby={errorMsg ? 'f24-builder-error' : undefined}
+                    value={query}
+                    onCompositionStart={() => { isComposingRef.current = true; }}
+                    onCompositionEnd={() => { isComposingRef.current = false; }}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setAcOpen(true);
+                      setActiveAcIdx(-1);
+                      setErrorMsg(null);
+                    }}
+                    onFocus={() => setAcOpen(true)}
+                    onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing || isComposingRef.current) return;
+                      if (e.key === 'ArrowDown') {
+                        if (suggestions.length === 0) return;
                         e.preventDefault();
-                        handleSelectCandidate(item.id);
-                      }}
-                    >
-                      {item.displayName}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {errorMsg && <p className="f24-error" role="alert">{errorMsg}</p>}
-          </div>
+                        if (!acOpen) {
+                          setAcOpen(true);
+                          setActiveAcIdx(0);
+                        } else {
+                          setActiveAcIdx((prev) => (prev + 1) % suggestions.length);
+                        }
+                        return;
+                      }
+                      if (e.key === 'ArrowUp') {
+                        if (suggestions.length === 0) return;
+                        e.preventDefault();
+                        if (!acOpen) {
+                          setAcOpen(true);
+                          setActiveAcIdx(suggestions.length - 1);
+                        } else {
+                          setActiveAcIdx((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+                        }
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        if (acOpen) {
+                          e.preventDefault();
+                          setAcOpen(false);
+                          setActiveAcIdx(-1);
+                        }
+                        return;
+                      }
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (isListOpen && activeOption) {
+                          handleSelectCandidate(activeOption.id);
+                          return;
+                        }
+                        const normQ = normalizeFinal24SearchText(query);
+                        if (!normQ) return;
+                        const exactMatches = suggestions.filter((item) => {
+                          const normDisp = normalizeFinal24SearchText(item.displayName);
+                          const normRaw = normalizeFinal24SearchText(resolveFinal24Player(item.id)?.name || '');
+                          return normDisp === normQ || (normRaw && normRaw === normQ);
+                        });
+                        if (exactMatches.length === 1) {
+                          handleSelectCandidate(exactMatches[0].id);
+                        } else if (suggestions.length > 0) {
+                          setAcOpen(true);
+                          setActiveAcIdx(0);
+                        } else {
+                          setAcOpen(false);
+                          setActiveAcIdx(-1);
+                          triggerInputShake(`No NBA player found for "${query.trim()}".`);
+                        }
+                      }
+                    }}
+                    placeholder={`Type any NBA player name for ${fullSlotLabel}...`}
+                    aria-label={`Search NBA player by name for ${fullSlotLabel}`}
+                    className="f24-search-input"
+                  />
+                </div>
+                {isListOpen && (
+                  <ul
+                    id="f24-player-listbox"
+                    className="f24-ac-list"
+                    role="listbox"
+                    aria-label="Player suggestions"
+                  >
+                    {suggestions.map((item, idx) => (
+                      <li
+                        key={item.id}
+                        id={`f24-opt-${item.id}`}
+                        role="option"
+                        aria-selected={idx === clampedActiveIdx}
+                        className={`f24-ac-item ${idx === clampedActiveIdx ? 'is-active' : ''}`}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setActiveAcIdx(idx)}
+                        onClick={() => handleSelectCandidate(item.id)}
+                      >
+                        {item.displayName}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {errorMsg && <p id="f24-builder-error" className="f24-error" role="alert">{errorMsg}</p>}
+              </div>
             );
           })()}
 
@@ -926,7 +1243,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
             <button
               type="button"
               onClick={handleRunPlay}
-              disabled={submitting || recalledIds.some((x) => !x)}
+              disabled={submitting || (tab === 'daily' && !dailyReady) || recalledIds.some((x) => !x)}
               className="eb-btn eb-btn-primary f24-run-btn"
             >
               {submitting ? 'Simulating…' : 'Inbound & Run 24.0s →'}

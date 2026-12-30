@@ -1,5 +1,5 @@
 import { copyText } from '../utils/copyText';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -18,6 +18,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
+import { computeDailyTriggerY, getActiveHomeSection } from '../../shared/navScroll.js';
 import type { PresenceInfo } from './HomeScreen';
 import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
@@ -50,35 +51,83 @@ export function TopBar({
   presence,
   onNavigateSolo,
 }: TopBarProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'ok' | 'blocked' | false>(false);
   const [avatarMode, setAvatarMode] = useAvatarMode();
   const [streamerMode, setStreamerMode] = useStreamerMode();
   const [theme, toggleTheme] = useThemeMode();
   const [homeSection, setHomeSection] = useState<'draft' | 'daily'>('draft');
+  const headerRef = useRef<HTMLElement | null>(null);
   const dailyNumber = getDailyChallengeNumber(getTodayDateKey());
   const showPresenceCount = Boolean(presence && presence.online >= 25);
+
+  const getScrollBehavior = (): ScrollBehavior =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+
+  const getDailyMetrics = () => {
+    const el = document.getElementById('daily-games');
+    if (!el) return null;
+    const headerHeight = headerRef.current?.getBoundingClientRect().height || 64;
+    const sectionTopDoc = el.getBoundingClientRect().top + window.scrollY;
+    const scrollHeight = document.documentElement.scrollHeight;
+    const clientHeight = window.innerHeight;
+    return { sectionTopDoc, headerHeight, scrollHeight, clientHeight };
+  };
 
   useEffect(() => {
     if (room || soloView !== 'home') return;
     const syncSection = () => {
-      const el = document.getElementById('daily-games');
-      if (!el) return;
-      setHomeSection(el.getBoundingClientRect().top <= 160 ? 'daily' : 'draft');
+      const m = getDailyMetrics();
+      if (!m) {
+        setHomeSection('draft');
+        return;
+      }
+      setHomeSection(
+        getActiveHomeSection({
+          scrollY: window.scrollY,
+          ...m,
+          margin: 12,
+        })
+      );
     };
     syncSection();
     window.addEventListener('scroll', syncSection, { passive: true });
-    return () => window.removeEventListener('scroll', syncSection);
+    window.addEventListener('resize', syncSection, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSection) : null;
+    if (ro) {
+      ro.observe(document.body);
+      const target = document.getElementById('daily-games');
+      if (target) ro.observe(target);
+    }
+    return () => {
+      window.removeEventListener('scroll', syncSection);
+      window.removeEventListener('resize', syncSection);
+      ro?.disconnect();
+    };
   }, [room, soloView]);
 
   const jumpToDraft = () => {
     setHomeSection('draft');
+    const behavior = getScrollBehavior();
     if (soloView !== 'home' && onNavigateSolo) {
       onNavigateSolo('home');
       window.setTimeout(() => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior });
       }, 60);
     } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior });
+    }
+  };
+
+  const scrollToDailySection = () => {
+    const behavior = getScrollBehavior();
+    const m = getDailyMetrics();
+    if (m) {
+      const top = computeDailyTriggerY({ ...m, margin: 12 });
+      window.scrollTo({ top, behavior });
+    } else {
+      document.getElementById('daily-games')?.scrollIntoView({ behavior, block: 'start' });
     }
   };
 
@@ -86,11 +135,9 @@ export function TopBar({
     setHomeSection('daily');
     if (soloView !== 'home' && onNavigateSolo) {
       onNavigateSolo('home');
-      window.setTimeout(() => {
-        document.getElementById('daily-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
+      window.setTimeout(scrollToDailySection, 60);
     } else {
-      document.getElementById('daily-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToDailySection();
     }
   };
 
@@ -98,13 +145,20 @@ export function TopBar({
     if (!room) return;
     const baseUrl = room.publicUrl || window.location.origin;
     const url = `${baseUrl}/?room=${room.code}`;
-    if (!await copyText(url)) return;
-    setCopied(true);
+    const ok = await copyText(url, { maskFallback: streamerMode });
+    if (!ok) {
+      if (streamerMode) {
+        setCopied('blocked');
+        setTimeout(() => setCopied(false), 1800);
+      }
+      return;
+    }
+    setCopied('ok');
     setTimeout(() => setCopied(false), 1800);
   };
 
   return (
-    <header className="app-masthead nc-masthead sticky top-0 z-40">
+    <header ref={headerRef} className="app-masthead nc-masthead sticky top-0 z-40">
       <div className="nc-nav-inner mx-auto flex items-center justify-between gap-2">
         {/* Brand + Mode Tabs */}
         <div className="eb-nav-left flex min-w-0 items-center">
@@ -152,10 +206,16 @@ export function TopBar({
                     : tab.id === 'daily'
                     ? soloView === 'final-24' || soloView === 'deep-cut' || soloView === 'daily-cap' || (soloView === 'home' && homeSection === 'daily')
                     : soloView === tab.id;
+                const ariaCurrent = active
+                  ? soloView === 'home' && (tab.id === 'draft' || tab.id === 'daily')
+                    ? 'location'
+                    : 'page'
+                  : undefined;
                 return (
                   <a
                     key={tab.id}
                     href={tab.href}
+                    aria-current={ariaCurrent}
                     onClick={(e) => {
                       if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                         e.preventDefault();
@@ -226,9 +286,9 @@ export function TopBar({
                 Code
               </span>
               <span className="tracking-wider sm:tracking-widest">
-                {streamerMode ? '••••' : room.code}
+                {copied === 'blocked' ? 'Copy blocked' : streamerMode ? '••••' : room.code}
               </span>
-              {copied ? (
+              {copied === 'ok' ? (
                 <Check className="h-3.5 w-3.5 text-[#15803D]" />
               ) : (
                 <Copy className="hidden h-3.5 w-3.5 text-[#57534E] sm:inline" />

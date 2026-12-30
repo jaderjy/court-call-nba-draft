@@ -220,7 +220,7 @@ export function MatchRecapPage({
             <h1 className="font-display text-4xl uppercase text-[#141413] sm:text-5xl">
               {p.championName} Wins ({p.series.seriesScore})
             </h1>
-            <p className="mt-1 text-sm text-[#27272A]">
+            <p className="mt-2 text-sm text-[#27272A]">
               {p.series.winnerName} defeated {p.series.loserName} • Drafted on HoopDuel
             </p>
           </div>
@@ -354,7 +354,7 @@ export function MatchRecapPage({
                       <tr key={r.playerId} className="border-b border-[#E6E4DC] last:border-0">
                         <td className="py-1 pr-2 font-semibold text-[#141413]">{r.name}</td>
                         <td className="px-1 text-right font-mono-num text-[#52525B]">{r.min ?? '—'}</td>
-                        <td className="px-1 text-right font-mono-num font-extrabold text-[#141413]">{r.pts}</td>
+                        <td className="px-1 text-right font-mono-num font-semibold text-[#141413]">{r.pts}</td>
                         <td className="px-1 text-right font-mono-num">{r.reb}</td>
                         <td className="px-1 text-right font-mono-num">{r.ast}</td>
                         <td className="px-1 text-right font-mono-num text-[#52525B]">{r.stl}</td>

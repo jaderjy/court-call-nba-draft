@@ -247,10 +247,10 @@ export function PrepScreen({
             <div className="ledger-eyebrow">
               Before tip-off · {formatLabel}
             </div>
-            <h1 className="font-display text-5xl font-bold leading-none sm:text-6xl">
+            <h1 className="font-display text-5xl font-bold leading-[1.08] sm:text-6xl">
               {minutesEnabled ? 'Set your rotation' : 'Set your lineup'}
             </h1>
-            <p className="mt-1 text-xs prep-muted">
+            <p className="mt-2.5 text-xs prep-muted">
               {minutesEnabled
                 ? 'Swap positions, set your minutes and choose how you want to play.'
                 : 'Check your starting five before you tip off.'}

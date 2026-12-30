@@ -28,6 +28,7 @@ const COACHING_PLANS: { id: GameplanId; label: string }[] = [
   { id: 'feed-star', label: 'Feed Star' },
 ];
 
+import { shouldIgnoreGlobalShortcut } from '../../shared/keyboardGuards.js';
 import { copyText } from '../utils/copyText';
 import { local } from '../utils/browserStorage';
 
@@ -94,11 +95,7 @@ export function ShowdownScreen({
   // Desktop keyboard shortcuts: Space (Play/Pause), 1/2/4/8 (Speed)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName || '';
-      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag) || target?.isContentEditable) {
-        return;
-      }
+      if (shouldIgnoreGlobalShortcut(e)) return;
       if (e.code === 'Space' && !seriesFinished && !gameEndedPause) {
         e.preventDefault();
         setIsPlaying((p) => !p);
@@ -539,7 +536,7 @@ export function ShowdownScreen({
                   <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
                     {sim.championName} Wins
                   </h1>
-                  <p className="mt-1 text-sm text-[#57534E]">
+                  <p className="mt-2 text-sm text-[#57534E]">
                     {sim.series.winnerName} beat {sim.series.loserName} ({sim.series.seriesScore})
                     {sim.seriesLength === 1 ? '' : ` in the ${sim.formatLabel} Finals`}.
                   </p>
@@ -549,7 +546,7 @@ export function ShowdownScreen({
                   <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
                     {activeTeamA.name} vs {activeTeamB.name}
                   </h1>
-                  <p className="mt-1 text-xs text-[#57534E]">
+                  <p className="mt-2 text-xs text-[#57534E]">
                     Round-robin · Top 2 advance to {sim.formatLabel} Finals
                   </p>
                 </>
@@ -558,7 +555,7 @@ export function ShowdownScreen({
                   <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
                     {sim.series.teamA.name} vs {sim.series.teamB.name}
                   </h1>
-                  <p className="mt-1 text-xs text-[#57534E]">
+                  <p className="mt-2 text-xs text-[#57534E]">
                     {sim.seriesLength === 1
                       ? 'Winner takes all'
                       : `Series: ${sim.series.teamA.name} ${liveWinsA} — ${liveWinsB} ${sim.series.teamB.name}`}
@@ -981,7 +978,7 @@ export function ShowdownScreen({
                       >
                         {p.quarter} {p.clock}
                       </div>
-                      <div className="shrink-0 font-mono-num text-[11px] font-extrabold text-[#141413] sm:order-4">
+                      <div className="shrink-0 font-mono-num text-[11px] font-semibold text-[#141413] sm:order-4">
                         {p.scoreA}-{p.scoreB}
                       </div>
                     </div>
@@ -1086,7 +1083,7 @@ export function ShowdownScreen({
                               )}
                             </td>
                             <td className="px-1 text-right font-mono-num text-[#52525B]">{r.min ?? '—'}</td>
-                            <td className="px-1 text-right font-mono-num font-extrabold text-[#141413]">{r.pts}</td>
+                            <td className="px-1 text-right font-mono-num font-semibold text-[#141413]">{r.pts}</td>
                             <td className="px-1 text-right font-mono-num text-[#27272A]">{r.reb}</td>
                             <td className="px-1 text-right font-mono-num text-[#27272A]">{r.ast}</td>
                             <td className="px-1 text-right font-mono-num text-[#52525B]">{r.stl}</td>
@@ -1237,14 +1234,14 @@ export function ShowdownScreen({
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono-num font-extrabold text-[#15803D]">
+                      <td className="px-3 py-2.5 text-right font-mono-num font-semibold text-[#15803D]">
                         {st.wins}-{st.losses}
                       </td>
                       <td className={`px-3 py-2.5 text-right font-mono-num font-bold ${ptDiff >= 0 ? 'text-[#141413]' : 'text-[#B91C1C]'}`}>
                         {ptDiff >= 0 ? `+${ptDiff}` : ptDiff}
                       </td>
                       {showRatings && (
-                        <td className="px-3 py-2.5 text-right font-mono-num font-extrabold text-[#141413]">
+                        <td className="px-3 py-2.5 text-right font-mono-num font-semibold text-[#141413]">
                           {st.ovr}
                         </td>
                       )}
@@ -1355,7 +1352,7 @@ export function ShowdownScreen({
                   </div>
                   {showRatings && (
                     <div className="rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-1 text-center">
-                      <div className="font-mono-num text-2xl font-extrabold leading-none text-[#141413]">
+                      <div className="font-mono-num text-2xl font-semibold leading-none text-[#141413]">
                         {met.teamOvr}
                       </div>
                       <div className="text-[8px] font-bold uppercase text-[#141413]">Team OVR</div>
@@ -1380,7 +1377,7 @@ export function ShowdownScreen({
                         Archetype Synergy • <span className="text-[#141413]">{met.synergy.label}</span>
                       </span>
                       <span
-                        className={`rounded-md border px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold ${
+                        className={`rounded-md border px-1.5 py-0.5 font-mono-num text-[10px] font-semibold ${
                           met.synergy.bonus > 0
                             ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
                             : met.synergy.bonus < 0
@@ -1433,7 +1430,7 @@ export function ShowdownScreen({
               <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
                 Draft Review
               </h2>
-              <p className="text-xs text-[#57534E]">
+              <p className="mt-2 text-xs text-[#57534E]">
                 {room.draftReview.usesPriceLadder === false ? 'Lineup fit and the choices available when you picked.' : 'What you paid and which bids got the most for your money.'}
               </p>
             </div>
@@ -1626,7 +1623,7 @@ export function ShowdownScreen({
             <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
               Who Actually Drafted The Better Team?
             </h2>
-            <p className="text-xs text-[#52525B]">
+            <p className="mt-2 text-xs text-[#52525B]">
               Vote with your friends (spectators can vote too!).
             </p>
           </div>
@@ -1706,7 +1703,7 @@ export function ShowdownScreen({
                     {showRatings && entry.bestOvr > 0 ? ` • Best ${entry.bestOvr} OVR` : ''}
                   </div>
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-[#141413]">
+                <div className="font-mono-num text-xl font-semibold text-[#141413]">
                   {entry.titles}W
                 </div>
               </div>
@@ -1740,7 +1737,7 @@ export function ShowdownScreen({
                     {showRatings ? ` • Best ${entry.bestTeamOvr} OVR` : ''}
                   </div>
                 </div>
-                <div className="font-mono-num text-xl font-extrabold text-[#141413]">
+                <div className="font-mono-num text-xl font-semibold text-[#141413]">
                   {entry.titles}W
                 </div>
               </div>

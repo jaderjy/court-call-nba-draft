@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Eye, FastForward, Flame, Play, Shuffle, Trophy } from 'lucide-react';
+import { shouldIgnoreGlobalShortcut } from '../../shared/keyboardGuards.js';
 import { AutoSetScope, RoomState } from '../types';
 import { PlayerCard } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
@@ -57,8 +58,16 @@ export function RevealCeremony({
     Boolean(myManager && !myManager.powerUpUsed && myHasUnrevealed && swapOpps.length > 0);
   const chosenSwapTarget = swapOpps.find((o) => o.id === swapTargetId) || swapOpps[0];
 
+  const canReveal = Boolean(room.isHost);
+
   useEffect(() => {
-    if (!autoPlaying) return;
+    if (!canReveal && autoPlaying) {
+      setAutoPlaying(false);
+    }
+  }, [canReveal, autoPlaying]);
+
+  useEffect(() => {
+    if (!autoPlaying || !canReveal) return;
     if (room.revealRemaining === 0 && room.currentReveal) {
       const doneTimer = setTimeout(() => {
         setAutoPlaying(false);
@@ -70,7 +79,7 @@ export function RevealCeremony({
       onRevealNext();
     }, 2400);
     return () => clearTimeout(id);
-  }, [autoPlaying, room.revealRemaining, room.currentReveal?.id]);
+  }, [autoPlaying, canReveal, room.revealRemaining, room.currentReveal?.id, onRevealNext]);
 
   const current = room.currentReveal;
   const totalPicks = room.managers
@@ -80,17 +89,16 @@ export function RevealCeremony({
   const revealPct = totalPicks > 0 ? Math.min(100, Math.round((revealedCount / totalPicks) * 100)) : 0;
 
   useEffect(() => {
+    if (!canReveal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName || '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+      if (shouldIgnoreGlobalShortcut(e)) return;
       e.preventDefault();
       onRevealNext();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onRevealNext]);
+  }, [canReveal, onRevealNext]);
 
   return (
     <div className="animate-page-in mx-auto max-w-7xl px-4 py-6 pb-20">
@@ -155,45 +163,57 @@ export function RevealCeremony({
 
         {/* Reveal Controls */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          {room.revealRemaining > 0 ? (
-            <>
+          {canReveal ? (
+            room.revealRemaining > 0 ? (
+              <>
+                <button
+                  onClick={onRevealNext}
+                  className="flex items-center gap-2 rounded-md bg-[#D9480F] px-6 py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
+                >
+                  <Eye className="h-4 w-4" />
+                  Reveal Next ({room.revealRemaining})
+                  <span className="hidden font-mono-num text-[11px] font-normal opacity-80 sm:inline">
+                    (Enter)
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => setAutoPlaying((a) => !a)}
+                  className={`flex items-center gap-2 rounded-md border px-5 py-3 text-xs font-semibold uppercase tracking-wider transition ${
+                    autoPlaying
+                      ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]'
+                      : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
+                  }`}
+                >
+                  <Play className="h-4 w-4" />
+                  {autoPlaying ? 'Pause Auto-Reveal' : 'Auto-Play'}
+                </button>
+
+                <button
+                  onClick={onRevealAll}
+                  className="flex items-center gap-2 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#57534E] transition hover:border-[#141413] hover:text-[#141413]"
+                >
+                  <FastForward className="h-4 w-4" /> Reveal All
+                </button>
+              </>
+            ) : (
               <button
                 onClick={onRevealNext}
-                className="flex items-center gap-2 rounded-md bg-[#D9480F] px-6 py-3 font-display text-lg font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B]"
+                className="flex items-center gap-2 rounded-md bg-[#16A34A] px-7 py-3 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#15803D]"
               >
-                <Eye className="h-4 w-4" />
-                Reveal Next ({room.revealRemaining})
-                <span className="hidden font-mono-num text-[11px] font-normal opacity-80 sm:inline">
-                  (Enter)
-                </span>
+                <Trophy className="h-6 w-6" /> Go To Finals Showdown
               </button>
-
-              <button
-                onClick={() => setAutoPlaying((a) => !a)}
-                className={`flex items-center gap-2 rounded-md border px-5 py-3 text-xs font-semibold uppercase tracking-wider transition ${
-                  autoPlaying
-                    ? 'border-[#86EFAC] bg-[#DCFCE7] text-[#15803D]'
-                    : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
-                }`}
-              >
-                <Play className="h-4 w-4" />
-                {autoPlaying ? 'Pause Auto-Reveal' : 'Auto-Play'}
-              </button>
-
-              <button
-                onClick={onRevealAll}
-                className="flex items-center gap-2 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#57534E] transition hover:border-[#141413] hover:text-[#141413]"
-              >
-                <FastForward className="h-4 w-4" /> Reveal All
-              </button>
-            </>
+            )
           ) : (
-            <button
-              onClick={onRevealNext}
-              className="flex items-center gap-2 rounded-md bg-[#16A34A] px-7 py-3 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#15803D]"
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-4 py-2.5 text-sm font-medium text-[#57534E]"
             >
-              <Trophy className="h-6 w-6" /> Go To Finals Showdown
-            </button>
+              {room.revealRemaining > 0
+                ? `Waiting for the host · ${room.revealRemaining} ${room.revealRemaining === 1 ? 'pick' : 'picks'} left`
+                : 'Waiting for the host to start the Finals Showdown…'}
+            </p>
           )}
         </div>
 

@@ -124,6 +124,7 @@ export const FINAL24_ROLES: string[];
 export const FINAL24_SCENARIOS: Record<string, Final24Scenario>;
 export const FINAL24_PLAYS: Final24Play[];
 
+export function normalizeFinal24SearchText(value: string): string;
 export function searchFinal24Players(query: string, excludeIds?: string[], limit?: number): Final24AutocompleteItem[];
 export function resolveFinal24Player(idOrSlug: string): any;
 export function playerFitsSlot(player: any, slot: Final24SlotType): boolean;

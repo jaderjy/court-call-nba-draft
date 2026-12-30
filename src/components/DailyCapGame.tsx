@@ -159,6 +159,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [selected, setSelected] = useState<DynastyPlayer[]>([]);
   const [sixthMan, setSixthMan] = useState<DynastyPlayer | null>(null);
+  const [rosterNotice, setRosterNotice] = useState('');
   const [stats, setStats] = useState(loadDynastyStats);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -213,6 +214,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     setAttempt(null);
     setSelected([]);
     setSixthMan(null);
+    setRosterNotice('');
     setError('');
     setCopied('');
     setLoading(true);
@@ -252,7 +254,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         : alternate.current.length ? alternate.current.map(p => p.id) : [homepagePick.current];
       const initial = initialIds.flatMap(id => pool.find(p => p.id === id) || []);
       if (canCompleteDynastyRoster(initial, pool, nextBoard.rule, reply.attempt?.cap ?? nextBoard.rule.budget)) setSelected(initial);
-      setSixthMan(reply.attempt?.sixthMan || null);
+      setSixthMan(reply.attempt?.sixthUnlocked ? (reply.attempt.sixthMan || null) : null);
       alternate.current = [];
       homepagePick.current = null;
       setBoard(nextBoard);
@@ -287,12 +289,44 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     trackPlay('completed', 'dynasty');
   }, [attempt, activeBoard, context]);
 
+  function reconcileRosterFromAttempt(
+    nextAttempt: Attempt,
+    nextBoard: Board,
+    prevSixth: DynastyPlayer | null,
+    shouldSyncStarters: boolean
+  ) {
+    const pool = nextBoard.rows.flatMap(row => row.players).concat(nextAttempt.recruited || []);
+    let mappedStarters: DynastyPlayer[] | null = null;
+    if (shouldSyncStarters && nextAttempt.lastLineupIds?.length) {
+      const mapped = nextAttempt.lastLineupIds.flatMap(id => pool.find(p => p.id === id) || []);
+      if (mapped.length > 0) {
+        mappedStarters = mapped;
+        setSelected(mapped);
+      }
+    }
+    const nextSixth = nextAttempt.sixthUnlocked ? (nextAttempt.sixthMan || null) : null;
+    if (
+      prevSixth &&
+      !nextAttempt.sixthUnlocked &&
+      (nextAttempt.systems || []).some(s => s.id === 'thibs-ironman')
+    ) {
+      const starterList = mappedStarters || (nextAttempt.activeStarters?.length ? nextAttempt.activeStarters : selected);
+      const startersSpend = starterList.reduce((sum, p) => sum + p.capCost, 0);
+      const cashLeft = Math.max(0, nextAttempt.cap - startersSpend);
+      setRosterNotice(`Short Rotation removed ${prevSixth.name}. $${cashLeft} left.`);
+    }
+    setSixthMan(nextSixth);
+  }
+
   async function action(fields: Record<string, unknown>) {
     if (pending.current || expired) return;
     pending.current = true;
     const token = generation.current;
+    const prevAttempt = attempt;
+    const prevSixth = prevAttempt?.sixthUnlocked ? (sixthMan || prevAttempt.sixthMan || null) : sixthMan;
     setBusy(true);
     setError('');
+    if (fields.type === 'submit-lineup') setRosterNotice('');
     try {
       let current = attempt;
       if (!current) {
@@ -305,6 +339,18 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       const reply = await requestAttempt(context, clientId, { ...fields, revision: current.revision });
       if (generation.current !== token) return;
       if (reply.attempt) {
+        const nextBoard = reply.attempt.rankedBoard || board;
+        const lineupChanged =
+          JSON.stringify(prevAttempt?.lastLineupIds || []) !== JSON.stringify(reply.attempt.lastLineupIds || []);
+        const phaseChanged = prevAttempt?.status !== reply.attempt.status;
+        const shouldSyncStarters = Boolean(
+          reply.stale || phaseChanged || fields.type !== 'submit-lineup' || lineupChanged
+        );
+        if (nextBoard) {
+          reconcileRosterFromAttempt(reply.attempt, nextBoard, prevSixth, shouldSyncStarters);
+        } else {
+          setSixthMan(reply.attempt.sixthUnlocked ? (reply.attempt.sixthMan || null) : null);
+        }
         setAttempt(reply.attempt);
         trackPlay('first_action', 'dynasty');
       }
@@ -504,14 +550,19 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   attempt={attempt}
                   selected={selected}
                   sixthMan={sixthMan}
+                  systemNotice={rosterNotice}
+                  onDismissSystemNotice={() => setRosterNotice('')}
                   onSelect={setSelected}
                   onSelectSixth={setSixthMan}
                   busy={busy}
-                  onSubmit={(starters, sixth) => action({
-                    type: 'submit-lineup',
-                    lineupIds: starters.map(p => p.id),
-                    sixthManId: sixth?.id || null,
-                  })}
+                  onSubmit={(starters, sixth) => {
+                    setRosterNotice('');
+                    void action({
+                      type: 'submit-lineup',
+                      lineupIds: starters.map(p => p.id),
+                      sixthManId: attempt?.sixthUnlocked ? (sixth?.id || null) : null,
+                    });
+                  }}
                 />
               </>
             )}

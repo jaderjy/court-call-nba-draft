@@ -50,12 +50,14 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
 }
 
 export function DynastyDraftBoard({
-  board, attempt, selected, sixthMan, onSelect, onSelectSixth, busy, onSubmit,
+  board, attempt, selected, sixthMan, systemNotice, onDismissSystemNotice, onSelect, onSelectSixth, busy, onSubmit,
 }: {
   board: Board;
   attempt: Attempt | null;
   selected: DynastyPlayer[];
   sixthMan: DynastyPlayer | null;
+  systemNotice?: string;
+  onDismissSystemNotice?: () => void;
   onSelect: (players: DynastyPlayer[]) => void;
   onSelectSixth: (player: DynastyPlayer | null) => void;
   busy: boolean;
@@ -70,11 +72,19 @@ export function DynastyDraftBoard({
   const cap = attempt?.cap ?? board.rule.budget;
   const activeSystems = (attempt?.systems || []).map(s => s.id);
   const sixthUnlocked = Boolean(attempt?.sixthUnlocked);
-  const spent = selected.reduce((sum, p) => sum + p.capCost, 0) + (sixthMan ? sixthMan.capCost : 0);
+  const effectiveSixth = sixthUnlocked ? sixthMan : null;
+  const spent = selected.reduce((sum, p) => sum + p.capCost, 0) + (effectiveSixth ? effectiveSixth.capCost : 0);
   const remaining = cap - spent;
   const alternatives = board.rows.flatMap(row => row.players).concat(attempt?.recruited || []);
   const slotted = slotDynastyPlayers(selected, board.rule, 0, activeSystems) || [];
   const continuity = attempt?.continuity || {};
+
+  useEffect(() => {
+    if (!sixthUnlocked) {
+      setAddingSixth(false);
+      if (sixthMan) onSelectSixth(null);
+    }
+  }, [sixthUnlocked, sixthMan, onSelectSixth]);
 
   useEffect(() => {
     if (inspect && !dialog.current?.open) dialog.current?.showModal();
@@ -82,12 +92,13 @@ export function DynastyDraftBoard({
 
   function toggle(player: DynastyPlayer) {
     const id = dynastyIdentity(player);
+    onDismissSystemNotice?.();
     if (addingSixth && sixthUnlocked) {
       if (selected.some(p => dynastyIdentity(p) === id)) {
         setNotice('That player is already starting.');
         return;
       }
-      if (sixthMan && dynastyIdentity(sixthMan) === id) {
+      if (effectiveSixth && dynastyIdentity(effectiveSixth) === id) {
         onSelectSixth(null);
         setNotice('');
         return;
@@ -106,14 +117,14 @@ export function DynastyDraftBoard({
       return;
     }
 
-    if (sixthMan && dynastyIdentity(sixthMan) === id) {
+    if (effectiveSixth && dynastyIdentity(effectiveSixth) === id) {
       onSelectSixth(null);
       setNotice('');
       return;
     }
     const present = selected.find(p => dynastyIdentity(p) === id);
     const next = present ? selected.filter(p => p.id !== present.id) : [...selected, player];
-    if (present || canCompleteDynastyRoster(next, alternatives, board.rule, cap - (sixthMan ? sixthMan.capCost : 0))) {
+    if (present || canCompleteDynastyRoster(next, alternatives, board.rule, cap - (effectiveSixth ? effectiveSixth.capCost : 0))) {
       onSelect(next);
       setNotice('');
     } else {
@@ -123,9 +134,9 @@ export function DynastyDraftBoard({
 
   function card(player: DynastyPlayer) {
     const chosen = selected.some(p => p.id === player.id);
-    const isSixth = sixthMan?.id === player.id;
+    const isSixth = effectiveSixth?.id === player.id;
     const unavailable = !chosen && !isSixth && (
-      (!addingSixth && selected.length >= 5) || player.capCost > remaining
+      ((!addingSixth || !sixthUnlocked) && selected.length >= 5) || player.capCost > remaining
     );
     const cont = continuity[dynastyIdentity(player)] || 0;
     const dual = player.eligiblePos && player.eligiblePos.length > 1 ? `${player.eligiblePos[0]}/${player.eligiblePos[1]}` : null;
@@ -176,6 +187,7 @@ export function DynastyDraftBoard({
       <div className="dv-fit-banner" role="note">
         <strong>Ratings stay hidden.</strong> Team fit, spacing, and usage clash beat five random stars.
       </div>
+      {!!systemNotice && <p className="dv-notice" role="status">{systemNotice}</p>}
 
       <div className="dv-position-tabs" aria-label="Board positions">
         {DYNASTY_POSITIONS.map(pos => (
@@ -222,9 +234,9 @@ export function DynastyDraftBoard({
             {sixthUnlocked && (
               <li className="dv-dock-sixth" data-picking={addingSixth}>
                 <span>6TH</span>
-                {sixthMan ? (
-                  <button type="button" onClick={() => onSelectSixth(null)} title={sixthMan.name}>
-                    {sixthMan.name.split(' ').at(-1)} <X size={11} aria-hidden="true" />
+                {effectiveSixth ? (
+                  <button type="button" onClick={() => onSelectSixth(null)} title={effectiveSixth.name}>
+                    {effectiveSixth.name.split(' ').at(-1)} <X size={11} aria-hidden="true" />
                   </button>
                 ) : (
                   <button type="button" className="dv-sixth-add" onClick={() => setAddingSixth(v => !v)}>
@@ -236,13 +248,13 @@ export function DynastyDraftBoard({
           </ul>
           <div className="dv-dock-action">
             <strong aria-live="polite" className="dv-money">
-              ${remaining} <small>{selected.length}/5{sixthMan ? '+1' : ''}</small>
+              ${remaining} <small>{selected.length}/5{effectiveSixth ? '+1' : ''}</small>
             </strong>
             <button
               type="button"
               className="dv-primary"
               disabled={busy || selected.length !== 5}
-              onClick={() => onSubmit(selected, sixthMan)}
+              onClick={() => onSubmit(selected, effectiveSixth)}
             >
               {busy ? 'Locking…' : 'Lock five'}
               <ChevronRight size={16} aria-hidden="true" />

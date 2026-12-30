@@ -99,7 +99,7 @@ export function DeepCutDuelStage({
   }, [dc?.roundIdx, dc?.status]);
 
   useEffect(() => {
-    if (!dc || dc.status !== 'playing' || activePlayer?.locked) {
+    if (!dc || dc.status !== 'playing' || room.clockPaused || activePlayer?.locked) {
       lastTickSecRef.current = null;
       return;
     }
@@ -113,7 +113,7 @@ export function DeepCutDuelStage({
     } else if (sec > 5) {
       lastTickSecRef.current = null;
     }
-  }, [dc?.timeLeft, dc?.status, activePlayer?.locked]);
+  }, [dc?.timeLeft, dc?.status, room.clockPaused, activePlayer?.locked]);
 
   useEffect(() => {
     if (!dc || isLocal || !activePlayer?.locked || !activePlayer.myRoundResult) return;
@@ -143,7 +143,7 @@ export function DeepCutDuelStage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePlayer || activePlayer.locked || submitting) return;
+    if (!activePlayer || activePlayer.locked || submitting || room.clockPaused) return;
     const raw = query.trim();
     if (!raw) return;
 
@@ -227,6 +227,11 @@ export function DeepCutDuelStage({
     <main className="min-h-[calc(100vh-56px)] px-4 pb-16 pt-5">
       <div className="mx-auto max-w-4xl space-y-4">
         {/* Live Scoreboard Strip */}
+        {room.clockPaused && (
+          <div role="status" className="rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3.5 py-2 font-mono-num text-xs font-semibold uppercase text-[#141413]">
+            Clock paused by host — answers are preserved until play resumes.
+          </div>
+        )}
         <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-4 shadow-xs">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#52525B]">
@@ -340,7 +345,7 @@ export function DeepCutDuelStage({
               <h2 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-5xl">
                 {dc.currentPrompt.title}
               </h2>
-              <p className="mt-1.5 text-sm text-[#52525B]">{dc.currentPrompt.subtitle}</p>
+              <p className="mt-2 text-sm text-[#52525B]">{dc.currentPrompt.subtitle}</p>
             </div>
 
             {isLocal && unlockedLocalHumans.length > 0 && (
@@ -397,7 +402,7 @@ export function DeepCutDuelStage({
                   </div>
                   <button
                     type="submit"
-                    disabled={!query.trim() || submitting}
+                    disabled={!query.trim() || submitting || Boolean(room.clockPaused)}
                     className="ledger-button ledger-primary shrink-0"
                   >
                     Lock
@@ -425,11 +430,13 @@ export function DeepCutDuelStage({
                   </span>
                   <button
                     type="button"
+                    disabled={Boolean(room.clockPaused) || submitting}
                     onClick={() => {
+                      if (room.clockPaused) return;
                       emitShot('skip');
                       void onSkip(activePlayer.id);
                     }}
-                    className="font-medium text-[#52525B] hover:text-[#141413]"
+                    className="font-medium text-[#52525B] hover:text-[#141413] disabled:opacity-40"
                   >
                     Skip
                   </button>
@@ -494,8 +501,9 @@ export function DeepCutDuelStage({
 
             {(isLocal ? room.isHost : room.managers.some(manager => manager.isYou && !manager.isBot && !manager.isHostOnly)) && <button
               type="button"
-              onClick={onNextRound}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#ff7900] py-3 font-display text-lg font-bold uppercase tracking-wide text-[#070b0c] transition hover:bg-[#ff9a3c]"
+              disabled={Boolean(room.clockPaused)}
+              onClick={() => { if (!room.clockPaused) void onNextRound(); }}
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-[#ff7900] py-3 font-display text-lg font-bold uppercase tracking-wide text-[#070b0c] transition hover:bg-[#ff9a3c] disabled:opacity-45"
             >
               {dc.roundIdx + 1 >= dc.totalRounds
                 ? `Final standings (${dc.timeLeft}s)`
@@ -516,7 +524,7 @@ export function DeepCutDuelStage({
                 <h2 className="font-display text-4xl font-bold uppercase text-[#141413] sm:text-5xl">
                   {dc.winnerId ? dc.standings[0].name : dc.standings[0].hits === 0 ? 'No correct answers' : 'Tied at the buzzer'}
                 </h2>
-                <p className="mt-1 font-mono-num text-xs text-[#52525B]">
+                <p className="mt-2 font-mono-num text-xs text-[#52525B]">
                   {dc.standings[0].totalPoints} pts · {dc.standings[0].hits}/7 correct
                 </p>
               </div>

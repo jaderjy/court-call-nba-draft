@@ -59,7 +59,7 @@ export function LobbyScreen({
   error,
 }: LobbyScreenProps) {
   const [newFriend, setNewFriend] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'ok' | 'blocked' | false>(false);
   const [showAdvanced, setShowAdvanced] = useState(true);
   const [showLeague, setShowLeague] = useState(() => Boolean(room.settings.leagueCode));
   const [streamerMode] = useStreamerMode();
@@ -98,8 +98,15 @@ export function LobbyScreen({
   const inviteUrl = `${shareBaseUrl}/?room=${room.code}`;
 
   const copyLink = async () => {
-    if (!await copyText(inviteUrl)) return;
-    setCopied(true);
+    const ok = await copyText(inviteUrl, { maskFallback: streamerMode });
+    if (!ok) {
+      if (streamerMode) {
+        setCopied('blocked');
+        setTimeout(() => setCopied(false), 1800);
+      }
+      return;
+    }
+    setCopied('ok');
     setTimeout(() => setCopied(false), 1800);
   };
 
@@ -111,7 +118,7 @@ export function LobbyScreen({
           <h1 className="font-display text-2xl font-bold uppercase text-[#141413] sm:text-3xl">
             Draft Lobby
           </h1>
-          <p className="text-xs text-[#57534E]">
+          <p className="mt-2 text-xs text-[#57534E]">
             {room.playStyle === 'online' ? 'Online lobby' : 'One screen'} ·{' '}
             {isHost ? 'Pick a mode and rules below.' : `Waiting for ${room.hostName} to start.`}
           </p>
@@ -129,8 +136,8 @@ export function LobbyScreen({
             onClick={copyLink}
             className="flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Copy className="h-3.5 w-3.5 text-[#57534E]" />}
-            {copied ? 'Copied link' : room.playStyle === 'local' || room.managers.length >= 6 ? 'Copy spectator link' : 'Copy invite link'}
+            {copied === 'ok' ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Copy className="h-3.5 w-3.5 text-[#57534E]" />}
+            {copied === 'blocked' ? 'Copy blocked' : copied === 'ok' ? 'Copied link' : room.playStyle === 'local' || room.managers.length >= 6 ? 'Copy spectator link' : 'Copy invite link'}
           </button>
         </div>
       </div>
@@ -141,7 +148,7 @@ export function LobbyScreen({
           <section className="lobby-format">
             <p className="ledger-eyebrow">Draft format</p>
             <h2 className="font-display text-4xl font-bold">{MODE_META[s.mode].title}</h2>
-            <p className="mt-1 max-w-prose text-sm text-[#514b43]">{MODE_META[s.mode].desc}</p>
+            <p className="mt-2 max-w-prose text-sm text-[#514b43]">{MODE_META[s.mode].desc}</p>
             {s.mode === 'open-auction' && <p className="mt-2 text-sm text-[#514b43]">
               With $6 and two roster spots, a $5 bid leaves $1 for your last player.
             </p>}
@@ -167,7 +174,7 @@ export function LobbyScreen({
               <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
                 Shotclock Duel Rules
               </h2>
-              <p className="mt-1 text-sm text-[#27272A]">
+              <p className="mt-2 text-sm text-[#27272A]">
                 Everyone answers the same <strong>7 prompts</strong> from NBA history. No dropdown — answers stay hidden until everyone locks in.
               </p>
               <div className="mt-4 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4">
@@ -175,7 +182,7 @@ export function LobbyScreen({
                   <span className="text-xs font-bold uppercase tracking-wider text-[#27272A]">
                     Shot Clock Timer per Prompt
                   </span>
-                  <span className="font-mono-num text-xl font-extrabold text-[#141413]">
+                  <span className="font-mono-num text-xl font-semibold text-[#141413]">
                     {s.shotClockSeconds}s
                   </span>
                 </div>
@@ -420,7 +427,7 @@ export function LobbyScreen({
                       <span className="text-xs font-bold uppercase tracking-wider text-[#27272A]">
                         {s.mode === 'salary-cap' ? 'Salary Cap Limit' : 'Starting Budget'}
                       </span>
-                      <span className="font-mono-num text-xl font-extrabold text-[#15803D]">
+                      <span className="font-mono-num text-xl font-semibold text-[#15803D]">
                         ${s.startingBudget}
                       </span>
                     </div>
@@ -478,7 +485,7 @@ export function LobbyScreen({
                     <span className="text-xs font-bold uppercase tracking-wider text-[#27272A]">
                       Shot Clock Timer
                     </span>
-                    <span className="font-mono-num text-xl font-extrabold text-[#141413]">
+                    <span className="font-mono-num text-xl font-semibold text-[#141413]">
                       {s.shotClockSeconds}s
                     </span>
                   </div>

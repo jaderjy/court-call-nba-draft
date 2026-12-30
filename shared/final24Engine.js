@@ -65,24 +65,44 @@ export function getFinal24DisplayName(dirEntry) {
   return span ? `${dirEntry.name} ${span}` : dirEntry.name;
 }
 
+// Unicode-normalized search helper (strips combining diacritics, folds case, normalizes apostrophes/punctuation/whitespace)
+export function normalizeFinal24SearchText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/['’`´.]/g, '')
+    .replace(/[-_/]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const SEARCH_INDEX = ALL_NBA_DIRECTORY.map((p) => {
+  const normName = normalizeFinal24SearchText(p.name);
+  return {
+    p,
+    normName,
+    normParts: normName ? normName.split(' ') : [],
+    pop: (p.curated ? 500 : 0) + (p.allStars || 0) * 40 + (p.ppg || 0) * 5 + (p.toYear >= 2010 ? 30 : 0),
+  };
+});
+
 // Blind name-only autocomplete: ZERO pos/team/OVR/tier/eligibility spoilers!
 export function searchFinal24Players(query, excludeIds = [], limit = 8) {
-  const q = String(query || '').trim().toLowerCase();
+  const q = normalizeFinal24SearchText(query);
   if (q.length < 2) return [];
   const excluded = new Set(excludeIds);
   const scored = [];
-  for (const p of ALL_NBA_DIRECTORY) {
-    if (excluded.has(p.id)) continue;
-    const nameLower = p.name.toLowerCase();
-    const parts = nameLower.split(/\s+/);
+  for (let i = 0; i < SEARCH_INDEX.length; i++) {
+    const item = SEARCH_INDEX[i];
+    if (excluded.has(item.p.id)) continue;
     let rank = -1;
-    if (nameLower === q) rank = 0;
-    else if (nameLower.startsWith(q)) rank = 1;
-    else if (parts.some((part) => part.startsWith(q))) rank = 2;
-    else if (nameLower.includes(q)) rank = 3;
+    if (item.normName === q) rank = 0;
+    else if (item.normName.startsWith(q)) rank = 1;
+    else if (item.normParts.some((part) => part.startsWith(q))) rank = 2;
+    else if (item.normName.includes(q)) rank = 3;
     if (rank === -1) continue;
-    const pop = (p.curated ? 500 : 0) + (p.allStars || 0) * 40 + (p.ppg || 0) * 5 + (p.toYear >= 2010 ? 30 : 0);
-    scored.push({ p, rank, pop });
+    scored.push({ p: item.p, rank, pop: item.pop });
   }
   scored.sort((a, b) => a.rank - b.rank || b.pop - a.pop || a.p.name.localeCompare(b.p.name));
   return scored.slice(0, limit).map(({ p }) => ({

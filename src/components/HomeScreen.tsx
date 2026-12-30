@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Trophy, X } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
+import { parseRoomCodeInput } from '../../shared/roomCode.js';
 import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
+import { useStreamerMode } from '../utils/avatarPrefs';
 import { hasLocalStorage, local } from '../utils/browserStorage';
 import { useEasternDate } from '../utils/useEasternDate';
 import { buildChallengeUrl } from '../utils/challengeLink';
@@ -125,7 +127,13 @@ export function HomeScreen({
   onOpenHowToPlay, onOpenDraftRoute, isDraftRoute = false, error, busy, resume,
 }: HomeScreenProps) {
   const incoming = new URLSearchParams(window.location.search).get('room');
-  const [code, setCode] = useState(() => incoming?.toUpperCase().slice(0, 6) || '');
+  const [streamerMode] = useStreamerMode();
+  const [code, setCode] = useState(() => {
+    if (!incoming) return '';
+    const parsed = parseRoomCodeInput(incoming, window.location.hostname);
+    return parsed.ok ? parsed.code : incoming.replace(/\s+/g, '').toUpperCase();
+  });
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [name, setName] = useState(() => local.getItem('cc_name') || '');
   const [dialog, setDialog] = useState<'host' | 'cpu' | 'local' | 'quick' | 'format' | 'join' | null>(incoming ? 'join' : null);
   const [format, setFormat] = useState<DraftMode>('open-auction');
@@ -164,6 +172,48 @@ export function HomeScreen({
       .catch(() => {});
     return () => abort.abort();
   }, [today]);
+
+  const handleCodeChange = (raw: string) => {
+    const cleaned = raw.replace(/\s+/g, '').toUpperCase();
+    setCode(cleaned);
+    if (!cleaned || /^[A-Z0-9]{4}$/.test(cleaned)) setCodeError(null);
+  };
+
+  const handleCodePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text');
+    const parsed = parseRoomCodeInput(pasted, window.location.hostname);
+    if (parsed.ok) {
+      setCode(parsed.code);
+      setCodeError(null);
+    } else {
+      setCodeError(parsed.error);
+    }
+  };
+
+  const handleStripJoinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseRoomCodeInput(code, window.location.hostname);
+    if (!parsed.ok) {
+      setCodeError(parsed.error);
+      return;
+    }
+    setCode(parsed.code);
+    setCodeError(null);
+    setDialog('join');
+  };
+
+  const handleDialogJoinSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseRoomCodeInput(code, window.location.hostname);
+    if (!parsed.ok) {
+      setCodeError(parsed.error);
+      return;
+    }
+    setCode(parsed.code);
+    setCodeError(null);
+    void onJoinRoom(parsed.code, displayName);
+  };
 
   function choose(mode: DraftMode) { setFormat(mode); setDialog('format'); }
   function open(intent: 'host' | 'cpu' | 'local') { setFormat('open-auction'); setDialog(intent); }
@@ -314,21 +364,23 @@ export function HomeScreen({
           <aside className="eb-join-strip" aria-label="Join a draft">
             <div className="eb-join-strip-row">
               <span className="eb-join-strip-label">Join a room</span>
-              <form className="eb-join-strip-form" onSubmit={e => { e.preventDefault(); setDialog('join'); }}>
+              <form className="eb-join-strip-form" onSubmit={handleStripJoinSubmit} noValidate>
                 <label className="sr-only" htmlFor="room-code">Room code</label>
                 <input
                   id="room-code"
                   className="font-mono-num"
                   value={code}
-                  maxLength={6}
-                  placeholder="ROOM CODE"
+                  placeholder="4-CHAR CODE"
                   autoCapitalize="characters"
-                  onChange={e => setCode(e.target.value.replace(/[^A-Z0-9]/gi, '').toUpperCase())}
+                  aria-invalid={Boolean(codeError) || undefined}
+                  aria-describedby={codeError && !dialog ? 'room-code-error' : undefined}
+                  onPaste={handleCodePaste}
+                  onChange={e => handleCodeChange(e.target.value)}
                 />
                 <button
                   type="submit"
-                  className={code.length >= 4 && !busy ? 'eb-join-submit is-ready' : 'eb-join-submit'}
-                  disabled={code.length < 4 || busy}
+                  className={code.trim().length === 4 && !busy ? 'eb-join-submit is-ready' : 'eb-join-submit'}
+                  disabled={!code.trim() || busy}
                 >
                   Join
                 </button>
@@ -337,9 +389,12 @@ export function HomeScreen({
                 Same Screen
               </button>
             </div>
+            {codeError && !dialog && (
+              <p id="room-code-error" role="alert" className="nc-error">{codeError}</p>
+            )}
             {resume && (
               <button type="button" className="eb-resume" onClick={() => void onJoinRoom(resume.code, resume.name)}>
-                Resume room {resume.code} →
+                {streamerMode ? 'Resume room •••• →' : `Resume room ${resume.code} →`}
               </button>
             )}
           </aside>
@@ -630,18 +685,25 @@ export function HomeScreen({
           close={close}
         >
           {dialog === 'join' ? (
-            <form onSubmit={e => { e.preventDefault(); void onJoinRoom(code, displayName); }}>
+            <form onSubmit={handleDialogJoinSubmit} noValidate>
               <label className="nc-field">
                 Room code
                 <input
                   className="ledger-input font-mono-num"
                   value={code}
-                  maxLength={6}
-                  onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  placeholder="4-CHAR CODE"
+                  autoCapitalize="characters"
+                  aria-invalid={Boolean(codeError) || undefined}
+                  aria-describedby={codeError ? 'join-room-code-error' : undefined}
+                  onPaste={handleCodePaste}
+                  onChange={e => handleCodeChange(e.target.value)}
                 />
               </label>
+              {codeError && (
+                <p id="join-room-code-error" role="alert" className="nc-error">{codeError}</p>
+              )}
               {nameField}
-              <button type="submit" disabled={code.length < 4 || busy} className="eb-btn eb-btn-primary w-full">
+              <button type="submit" disabled={!code.trim() || busy} className="eb-btn eb-btn-primary w-full">
                 Join room
               </button>
             </form>

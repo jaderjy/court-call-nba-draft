@@ -11,6 +11,7 @@ import { ReactionOverlay } from './components/ReactionOverlay';
 import { LegalFooter, LegalPage } from './components/LegalFooter';
 import { trackPlay } from './utils/playMetrics';
 import { getOrCreateClientId } from './utils/challengeLink';
+import { getStreamerMode } from './utils/avatarPrefs';
 
 // Code-split the 5,203-player directory + solo trivia/dynasty views out of the initial bundle
 const LobbyScreen = lazy(() => import('./components/LobbyScreen').then(module => ({ default: module.LobbyScreen })));
@@ -212,6 +213,7 @@ function getInitialSoloView(): SoloView {
 export default function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
+  const [routeSearch, setRouteSearch] = useState(() => (typeof window === 'undefined' ? '' : window.location.search));
   const [matchRecapId, setMatchRecapId] = useState<string | null>(() => getInitialMatchId());
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [error, setError] = useState<string | null>(null);
@@ -379,7 +381,12 @@ export default function App() {
         playStyle: 'online',
       });
       setRoom(payload.state);
-      showToast(`Matched! Entering 1v1 room ${payload.code}`, 'emerald');
+      showToast(
+        getStreamerMode()
+          ? 'Matched! Entering your 1v1 room'
+          : `Matched! Entering 1v1 room ${payload.code}`,
+        'emerald'
+      );
     };
 
     const handlePresence = (info: PresenceInfo) => {
@@ -554,6 +561,7 @@ export default function App() {
       const next = getInitialSoloView();
       if (next !== 'home' && queueWantedRef.current) void handleCancelMatch();
       setSoloView(next);
+      setRouteSearch(window.location.search);
       setMatchRecapId(getInitialMatchId());
     };
     window.addEventListener('popstate', onPopState);
@@ -584,6 +592,7 @@ export default function App() {
     if (`${window.location.pathname}${window.location.search}` !== targetUrl) {
       window.history.pushState({}, '', targetUrl);
     }
+    setRouteSearch(currentSearch);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -718,7 +727,7 @@ export default function App() {
 
       {room && !connected && (
         <div role="alert" className="mx-auto max-w-5xl border-b border-[#96713b] bg-[#2b2214] px-4 py-2.5 text-sm font-medium text-[#ffb65f]">
-          Connection lost. Reconnecting to room {room.code}… controls are paused until you reconnect.
+          Connection lost. Reconnecting… controls are paused until you reconnect.
         </div>
       )}
       {room && error && <div role="status" className="mx-auto max-w-5xl border-b border-[#a34744] bg-[#2e1817] px-4 py-2.5 text-sm text-[#ff9590]">{error}</div>}
@@ -745,7 +754,7 @@ export default function App() {
       {!room && rejoining && (
         <div className="flex min-h-[50vh] items-center justify-center p-8">
           <div className="rounded-md border border-[#343c3a] bg-[#141a1b] px-4 py-2.5 text-xs font-medium text-[#b7bdbb]">
-            Reconnecting to room {activeSessionRef.current?.code || ''}…
+            Restoring your room…
           </div>
         </div>
       )}
@@ -787,7 +796,7 @@ export default function App() {
         <>
           <Suspense fallback={<LazyFallback />}>
             <Final24Game
-              initialPractice={new URLSearchParams(window.location.search).get('mode') === 'practice'}
+              initialPractice={new URLSearchParams(routeSearch).get('mode') === 'practice'}
               onBackHome={() => navigateSolo('home')}
             />
           </Suspense>
@@ -1018,8 +1027,8 @@ export default function App() {
       {room?.phase === 'revealing' && room.settings.mode !== 'deep-cut-duel' && (
         <RevealCeremony
           room={room}
-          onRevealNext={() => callAction('reveal:next')}
-          onRevealAll={() => callAction('reveal:all')}
+          onRevealNext={() => { if (room.isHost) void callAction('reveal:next'); }}
+          onRevealAll={() => { if (room.isHost) void callAction('reveal:all'); }}
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }

@@ -209,7 +209,7 @@ export function PlayerCard({
               { label: 'Career APG', val: s?.apg.toFixed(1) },
             ].map((item) => (
               <div key={item.label} className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2.5 text-center">
-                <div className="font-mono-num text-2xl font-extrabold text-[#141413]">{item.val}</div>
+                <div className="font-mono-num text-2xl font-semibold text-[#141413]">{item.val}</div>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{item.label}</div>
               </div>
             ))}
@@ -330,7 +330,7 @@ export function PlayerCard({
             </div>
             {!hideRatings && player.ovr !== undefined && (
               <div className="flex shrink-0 flex-col items-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-1">
-                <span className="font-mono-num text-xl font-extrabold leading-none text-[#141413]">
+                <span className="font-mono-num text-xl font-semibold leading-none text-[#141413]">
                   {player.ovr}
                 </span>
                 <span className="text-[8px] font-bold uppercase tracking-widest text-[#52525B]">OVR</span>

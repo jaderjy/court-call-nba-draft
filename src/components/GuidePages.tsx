@@ -31,7 +31,7 @@ export function HowToPlayPage({
           <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
             How to Play HoopDuel — Rules, Scoring &amp; 8 Draft Formats
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
+          <p className="mt-2 text-sm leading-relaxed text-[#57534E]">
             How the 1v1 multiplayer auction drafts ($20 cap, 5 roster slots, 362 Legends pool), Shotclock daily trivia, and $15 Dynasty work.
           </p>
         </header>
@@ -46,7 +46,7 @@ export function HowToPlayPage({
           <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
             Multiplayer Draft Modes
           </h2>
-          <p className="text-sm leading-relaxed text-[#3F3E3A]">
+          <p className="mt-2 text-sm leading-relaxed text-[#3F3E3A]">
             Host a room and share the link, add CPU GMs, play pass-and-play on one device, or queue for a 1v1 match. Depending on mode and roster size, rooms hold 2 to 6 managers.
           </p>
           <div className="divide-y divide-[#E6E4DC] rounded-md border border-[#D6D3CB] bg-[#FAF9F6]">
@@ -104,7 +104,7 @@ export function HowToPlayPage({
           <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
             Lineups, Synergy &amp; Simulation
           </h2>
-          <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#3F3E3A]">
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#3F3E3A]">
             <li>
               <strong>5–10 man rosters:</strong> Classic starting five or deeper benches that absorb fatigue across longer series.
             </li>
@@ -132,7 +132,7 @@ export function HowToPlayPage({
               <h3 className="font-display text-xl font-bold uppercase text-[#141413]">
                 Final 24
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+              <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
                 Down 1 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G / G / F / F / FLEX, call the play, and clear the target win probability in 3 tries with multiplicative underdog scoring.
               </p>
             </div>
@@ -140,7 +140,7 @@ export function HowToPlayPage({
               <h3 className="font-display text-xl font-bold uppercase text-[#141413]">
                 $15 Dynasty
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+              <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
                 Draft five under $15 with Team OVR hidden. Set pre-tip roles and defensive coverage, adjust after Game 2, and between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run.
               </p>
             </div>
@@ -151,7 +151,7 @@ export function HowToPlayPage({
           <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
             Friend Leagues &amp; Recaps
           </h2>
-          <p className="text-sm leading-relaxed text-[#3F3E3A]">
+          <p className="mt-2 text-sm leading-relaxed text-[#3F3E3A]">
             Enter a group code on any daily leaderboard to filter scores to your friends, or set a league code inside multiplayer lobbies to keep win totals across sessions. After a series finishes, hit <strong>Share Link</strong> to copy a saved recap URL with box scores and voting.
           </p>
         </section>
@@ -237,7 +237,7 @@ export function AboutPage({ onBack, onOpenContact, onOpenPrivacy }: AboutPagePro
             <h2 className="text-sm font-semibold text-[#141413]">
               Independence &amp; Artwork
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+            <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
               HoopDuel defaults to editorial player illustrations, with a blank-jersey graphic when artwork is unavailable. Player names and statistics are public records used in the game. HoopDuel is an independent fan project.
             </p>
           </div>
@@ -290,7 +290,7 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
           <h1 className="font-display text-3xl font-bold uppercase text-[#141413] sm:text-4xl">
             Contact
           </h1>
-          <p className="mt-1.5 text-sm text-[#57534E]">
+          <p className="mt-2 text-sm text-[#57534E]">
             Send bug reports, stat or nickname fixes, or partnership notes.
           </p>
         </header>
@@ -300,7 +300,7 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
             <h2 className="text-sm font-semibold text-[#141413]">
               Bugs &amp; Stat Fixes
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+            <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
               Open a public issue with the game mode and what went wrong. Keep personal information and room codes out of the report.
             </p>
             <a
@@ -319,7 +319,7 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
             </h2>
             {contactEmail ? (
               <>
-                <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
                   For privacy, press, advertising, or general notes:
                 </p>
                 <div className="mt-3 break-all rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 font-mono-num text-xs font-medium text-[#141413]">
@@ -343,7 +343,7 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
                 </div>
               </>
             ) : (
-              <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+              <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
                 A private contact address is currently unavailable.
               </p>
             )}

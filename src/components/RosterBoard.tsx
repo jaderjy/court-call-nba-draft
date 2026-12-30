@@ -268,7 +268,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                       </div>
                     )}
                     {showRatings && slot.pick!.player.ovr !== undefined && (
-                      <div className="font-mono-num text-xs font-extrabold text-[#141413]">
+                      <div className="font-mono-num text-xs font-semibold text-[#141413]">
                         {slot.pick!.player.ovr}
                       </div>
                     )}
@@ -421,7 +421,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
 
                 {room.settings.mode !== 'random-team-snake' && (
                   <div className={`rounded-md border px-3 py-1.5 text-center ${budgetClass}`}>
-                    <div className="font-mono-num text-xl font-extrabold leading-none">
+                    <div className="font-mono-num text-xl font-semibold leading-none">
                       ${m.budget}
                     </div>
                     <div className="text-[8px] font-bold uppercase tracking-widest opacity-80">Cash</div>

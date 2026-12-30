@@ -19,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { ManagerState, POOL_LABELS, RoomState } from '../types';
+import { shouldIgnoreGlobalShortcut } from '../../shared/keyboardGuards.js';
 import { PlayerAvatar, PlayerCard } from './PlayerCard';
 
 interface AuctionStageProps {
@@ -228,11 +229,7 @@ export function AuctionStage({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName || '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
-        return;
-      }
+      if (shouldIgnoreGlobalShortcut(e, { allowShift: true })) return;
       const s = shortcutRef.current;
       if (!s.enabled) return;
       if (e.key === '+' || e.key === '=' || e.key === 'ArrowUp') {
@@ -244,7 +241,7 @@ export function AuctionStage({
       } else if ((e.key === 'p' || e.key === 'P') && s.canPass) {
         e.preventDefault();
         s.pass();
-      } else if (e.key === 'Enter' && tag !== 'BUTTON' && s.canSubmit) {
+      } else if (e.key === 'Enter' && s.canSubmit) {
         e.preventDefault();
         s.submit();
       }
@@ -252,6 +249,11 @@ export function AuctionStage({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Reset shortcut enablement before any early returns so stale handlers never fire
+  shortcutRef.current.enabled = false;
+  shortcutRef.current.canSubmit = false;
+  shortcutRef.current.canPass = false;
 
   // ===================== SALARY CAP BUILDER MODE =====================
   if (room.settings.mode === 'salary-cap' && salaryCap) {
@@ -339,12 +341,12 @@ export function AuctionStage({
           </div>
           <div className="flex items-center gap-3">
             <div className="rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-3 py-1.5 text-center">
-              <div className="font-mono-num text-xl font-extrabold text-[#15803D]">${remainingCap}</div>
+              <div className="font-mono-num text-xl font-semibold text-[#15803D]">${remainingCap}</div>
               <div className="text-[9px] font-bold uppercase text-[#15803D]">
                 {isExclusive ? `Max $${exclusiveMaxAffordable}` : 'Left'}
               </div>
             </div>
-            <div className="flex items-center gap-1 font-mono-num text-lg font-extrabold text-[#141413]">
+            <div className="flex items-center gap-1 font-mono-num text-lg font-semibold text-[#141413]">
               <Timer className="h-4 w-4" /> {salaryCap.timeLeft}s
             </div>
           </div>
@@ -384,7 +386,7 @@ export function AuctionStage({
           {salaryCap.tiers.map((tier) => (
             <div key={tier.cost} className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2.5">
               <div className="mb-2 flex items-center justify-between px-1">
-                <span className="rounded-md bg-[#FEF3C7] px-2 py-0.5 font-mono-num text-xs font-extrabold text-[#141413]">
+                <span className="rounded-md bg-[#FEF3C7] px-2 py-0.5 font-mono-num text-xs font-semibold text-[#141413]">
                   ${tier.cost} TIER
                 </span>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{tier.label}</span>
@@ -446,8 +448,8 @@ export function AuctionStage({
               </span>
             ) : (
               <button
-                disabled={selectedIds.length !== need || spent > salaryCap.cap}
-                onClick={() => onSubmitSalaryCap(activeMgr.id, selectedIds)}
+                disabled={Boolean(room.clockPaused) || selectedIds.length !== need || spent > salaryCap.cap}
+                onClick={() => { if (!room.clockPaused) onSubmitSalaryCap(activeMgr.id, selectedIds); }}
                 className="rounded-md bg-[#ff7900] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#070b0c] hover:bg-[#ff9a3c] disabled:opacity-40"
               >
                 Lock In Squad ({selectedIds.length}/{need})
@@ -486,10 +488,26 @@ export function AuctionStage({
   if (room.settings.mode === 'random-team-snake' && snake) {
     const activeTurn = snake.currentTurn;
     const activeMgr = room.managers.find((m) => m.id === activeTurn?.managerId);
-    const canAct = activeMgr && (room.playStyle === 'local' || activeMgr.isYou) && !activeMgr.isBot;
+    const canAct = Boolean(activeMgr && !room.clockPaused && (room.playStyle === 'local' || activeMgr.isYou) && !activeMgr.isBot);
 
     return (
       <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
+        {room.clockPaused && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-2 font-mono-num text-xs font-semibold uppercase text-[#141413]">
+            <span className="flex items-center gap-1.5">
+              <Pause className="h-3.5 w-3.5" /> Clock Paused by Host
+            </span>
+            {room.isHost && (
+              <button
+                type="button"
+                onClick={onTogglePause}
+                className="flex items-center gap-1 border border-[#141413] bg-[#141413] px-2.5 py-1 text-[10px] font-semibold uppercase text-[#FDE68A]"
+              >
+                <Play className="h-3 w-3" /> Resume Clock
+              </button>
+            )}
+          </div>
+        )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B91C1C]">
@@ -501,8 +519,9 @@ export function AuctionStage({
           </div>
           {activeMgr && !activeMgr.wildcardUsed && snake.status === 'awaiting-pick' && canAct && (
             <button
-              onClick={onWildcard}
-              className="flex items-center gap-1.5 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-2 text-xs font-extrabold uppercase text-[#141413] transition hover:bg-[#FDE68A]"
+              disabled={Boolean(room.clockPaused)}
+              onClick={() => { if (!room.clockPaused) onWildcard(); }}
+              className="flex items-center gap-1.5 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-2 text-xs font-extrabold uppercase text-[#141413] transition hover:bg-[#FDE68A] disabled:opacity-45"
             >
               <Shuffle className="h-3.5 w-3.5" /> Draw again · once per draft
             </button>
@@ -520,11 +539,11 @@ export function AuctionStage({
           {snake.status === 'awaiting-spin' && (
             <button
               disabled={!canAct}
-              onClick={() => onSpinWheel(activeMgr?.id)}
+              onClick={() => { if (!room.clockPaused) onSpinWheel(activeMgr?.id); }}
               className="mt-5 flex items-center gap-2 rounded-md bg-[#D9480F] px-8 py-3.5 font-display text-xl font-bold uppercase tracking-wider text-white transition hover:bg-[#B83B0B] disabled:opacity-45"
             >
               <Shuffle className="h-5 w-5" />
-              {canAct ? 'Draw team' : `Waiting for ${activeTurn?.managerName}...`}
+              {room.clockPaused ? 'Paused by Host' : canAct ? 'Draw team' : `Waiting for ${activeTurn?.managerName}...`}
             </button>
           )}
         </div>
@@ -549,7 +568,7 @@ export function AuctionStage({
                 <button
                   key={p.id}
                   disabled={!canAct}
-                  onClick={() => onPickSnake(p.id, selectedSlotIdx)}
+                  onClick={() => { if (!room.clockPaused) onPickSnake(p.id, selectedSlotIdx); }}
                   className="flex items-center gap-3 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-3 text-left transition hover:border-[#141413] hover:bg-[#FEF3C7] disabled:opacity-50"
                 >
                   <PlayerAvatar player={p} size="sm" />
@@ -562,7 +581,7 @@ export function AuctionStage({
                     </div>
                   </div>
                   {showRatings && p.ovr !== undefined && (
-                    <div className="font-mono-num text-lg font-extrabold text-[#141413]">{p.ovr}</div>
+                    <div className="font-mono-num text-lg font-semibold text-[#141413]">{p.ovr}</div>
                   )}
                 </button>
               ))}
@@ -595,8 +614,9 @@ export function AuctionStage({
           </div>
           {room.isCustomHostViewer && (
             <button
-              onClick={() => onHostPutPlayer({ playerId: 'AUTO' })}
-              className="rounded-md bg-[#FEF3C7] px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] hover:bg-[#FDE68A]"
+              disabled={Boolean(room.clockPaused)}
+              onClick={() => { if (!room.clockPaused) onHostPutPlayer({ playerId: 'AUTO' }); }}
+              className="rounded-md bg-[#FEF3C7] px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] hover:bg-[#FDE68A] disabled:opacity-45"
             >
               Auto-Draw Next
             </button>
@@ -775,8 +795,9 @@ export function AuctionStage({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {showBonusClue && (
             <button
-              onClick={onBonusClue}
-              className="flex items-center gap-1 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#141413] transition hover:bg-[#FDE68A]"
+              disabled={Boolean(room.clockPaused)}
+              onClick={() => { if (!room.clockPaused) onBonusClue(); }}
+              className="flex items-center gap-1 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#141413] transition hover:bg-[#FDE68A] disabled:opacity-45"
             >
               <Lightbulb className="h-3 w-3" /> Clue
             </button>
@@ -883,7 +904,9 @@ export function AuctionStage({
           const isPicking = auction.status === 'team-picking';
           const pickerMgr = room.managers.find((m) => m.id === auction.pickerId);
           const canPickNow =
-            isPicking && pickerMgr && (room.playStyle === 'local' || pickerMgr.isYou) && !pickerMgr.isBot;
+            isPicking &&
+            !room.clockPaused &&
+            Boolean(pickerMgr && (room.playStyle === 'local' || pickerMgr.isYou) && !pickerMgr.isBot);
 
           return (
             <div className="overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F3EE]">
@@ -902,7 +925,7 @@ export function AuctionStage({
                     <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#e7e2d5]">
                       {POOL_LABELS[room.settings.poolPreset].label} • {isPicking ? 'Pick Rights Won!' : 'Auction For Pick Rights'}
                     </div>
-                    <h3 className="font-display text-2xl font-bold uppercase leading-none text-[#fff6e7] sm:text-3xl">
+                    <h3 className="font-display text-2xl font-bold uppercase leading-[1.08] text-[#fff6e7] sm:text-3xl">
                       {team.name}
                     </h3>
                   </div>
@@ -944,11 +967,11 @@ export function AuctionStage({
                     key={p.id}
                     type="button"
                     disabled={!canPickNow}
-                    onClick={() => onPickTeamPlayer(p.id, selectedSlotIdx)}
+                    onClick={() => { if (!room.clockPaused) onPickTeamPlayer(p.id, selectedSlotIdx); }}
                     className={`flex items-center gap-2.5 rounded-md border p-2.5 text-left transition ${
                       canPickNow
                         ? 'cursor-pointer border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#FDE68A]'
-                        : 'cursor-default border-[#D6D3CB] bg-[#FFFFFF]'
+                        : 'cursor-default border-[#D6D3CB] bg-[#FFFFFF] opacity-60'
                     }`}
                   >
                     <PlayerAvatar player={p} size="sm" />
@@ -962,7 +985,7 @@ export function AuctionStage({
                     </div>
                     <div className="text-right">
                       {showRatings && p.ovr !== undefined && (
-                        <div className="font-mono-num text-base font-extrabold text-[#141413]">{p.ovr}</div>
+                        <div className="font-mono-num text-base font-semibold text-[#141413]">{p.ovr}</div>
                       )}
                       {canPickNow && (
                         <div className="text-[9px] font-extrabold uppercase text-[#15803D]">Pick</div>
@@ -991,8 +1014,9 @@ export function AuctionStage({
             </div>
           </div>
           <button
-            onClick={onNextLeftover}
-            className="rounded-md bg-[#FEF3C7] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] shadow transition hover:bg-[#FDE68A]"
+            disabled={Boolean(room.clockPaused)}
+            onClick={() => { if (!room.clockPaused) onNextLeftover(); }}
+            className="rounded-md bg-[#FEF3C7] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#141413] shadow transition hover:bg-[#FDE68A] disabled:opacity-45"
           >
             {(auction.leftoverRemaining ?? 0) > 0 ? 'Next Pick →' : 'Finish Draft →'}
           </button>
@@ -1085,13 +1109,22 @@ export function AuctionStage({
           const canBlockForce = Boolean(beingTargeted && deskMgr && bailoutCost <= maxBailoutSpend && !room.clockPaused);
 
           shortcutRef.current = {
-            enabled: Boolean(deskMgr && !room.clockPaused && auction.status === 'open' && !isWaitingOnline && !isFrozen && !showAcceptBanner),
+            enabled: Boolean(
+              deskMgr &&
+                !room.clockPaused &&
+                auction.status === 'open' &&
+                !isWaitingOnline &&
+                !isFrozen &&
+                !showAcceptBanner &&
+                !needsTwoBlocked &&
+                (room.playStyle === 'local' || (deskMgr.isYou && (!activeTurnId || activeTurnId === deskMgr.id)))
+            ),
             minBid: nextMinBid,
             maxAllowed: Math.max(nextMinBid, maxAllowed),
             canSubmit: canSubmitBid,
-            canPass: Boolean(deskMgr && auction.highBidderId !== deskMgr.id),
+            canPass: Boolean(deskMgr && !room.clockPaused && auction.highBidderId !== deskMgr.id),
             submit: () => {
-              if (!deskMgr || !canSubmitBid) return;
+              if (!deskMgr || !canSubmitBid || room.clockPaused) return;
               if (effectiveTab === 'force' && targetOpp) {
                 onForceBid(deskMgr.id, targetOpp.id, safeAmt);
               } else {
@@ -1099,7 +1132,7 @@ export function AuctionStage({
               }
             },
             pass: () => {
-              if (!deskMgr || auction.highBidderId === deskMgr.id) return;
+              if (!deskMgr || room.clockPaused || auction.highBidderId === deskMgr.id) return;
               onPass(deskMgr.id);
             },
           };
@@ -1237,7 +1270,7 @@ export function AuctionStage({
                 <div className="flex items-baseline gap-2.5">
                   <span
                     key={`bid_${auction.roundNumber}_${auction.highBid}`}
-                    className={`font-mono-num text-4xl font-semibold leading-none tracking-tight ${
+                    className={`font-mono-num text-4xl font-semibold leading-none ${
                       isForceActive ? 'text-[#9f330c]' : 'text-[#141413]'
                     }`}
                   >
@@ -1580,22 +1613,25 @@ export function AuctionStage({
                           </span>
                           <button
                             type="button"
-                            onClick={() => onUsePowerUp({ managerId: deskMgr.id, type: 'respin' })}
-                            className="inline-flex items-center gap-1 rounded border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#141413] hover:border-[#141413]"
+                            disabled={Boolean(room.clockPaused)}
+                            onClick={() => { if (!room.clockPaused) onUsePowerUp({ managerId: deskMgr.id, type: 'respin' }); }}
+                            className="inline-flex items-center gap-1 rounded border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#141413] hover:border-[#141413] disabled:opacity-45"
                           >
                             <RefreshCw className="h-2.5 w-2.5" /> Re-Spin
                           </button>
                           {targetOpp && (
                             <button
                               type="button"
-                              onClick={() =>
+                              disabled={Boolean(room.clockPaused)}
+                              onClick={() => {
+                                if (room.clockPaused) return;
                                 onUsePowerUp({
                                   managerId: deskMgr.id,
                                   type: 'freeze',
                                   targetManagerId: targetOpp.id,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#141413] hover:border-[#141413]"
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 rounded border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#141413] hover:border-[#141413] disabled:opacity-45"
                             >
                               <Snowflake className="h-2.5 w-2.5" /> Freeze {targetOpp.name}
                             </button>
@@ -1635,8 +1671,9 @@ export function AuctionStage({
                   return (
                     <button
                       type="button"
-                      onClick={() => onUsePowerUp({ managerId: respinMgr.id, type: 'respin' })}
-                      className="flex items-center gap-1 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-1 text-[10px] font-extrabold uppercase text-[#141413] hover:bg-[#FDE68A]"
+                      disabled={Boolean(room.clockPaused)}
+                      onClick={() => { if (!room.clockPaused) onUsePowerUp({ managerId: respinMgr.id, type: 'respin' }); }}
+                      className="flex items-center gap-1 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-1 text-[10px] font-extrabold uppercase text-[#141413] hover:bg-[#FDE68A] disabled:opacity-45"
                     >
                       <RefreshCw className="h-3 w-3" /> {room.playStyle === 'local' ? `${respinMgr.name}: ` : ''}1x Re-Spin
                     </button>
@@ -1665,7 +1702,7 @@ export function AuctionStage({
                     key={m.id}
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!val.trim()) return;
+                      if (room.clockPaused || !val.trim()) return;
                       onSealedBid(m.id, Number(val), localSlotByMgr[m.id] ?? null);
                       setSealedInputs({});
                       setSealedSeat(null);
@@ -1709,6 +1746,7 @@ export function AuctionStage({
                           Lock bid
                         </button>
                         <button type="button" disabled={room.clockPaused} className="ledger-button" onClick={() => {
+                          if (room.clockPaused) return;
                           onSealedBid(m.id, null);
                           setSealedInputs({});
                           setSealedSeat(null);
@@ -1754,7 +1792,7 @@ export function AuctionStage({
                     {r.managerId === auction.highBidderId && <Trophy className="h-4 w-4 text-[#141413]" />}
                     {r.managerName}
                   </span>
-                  <span className="font-mono-num text-lg font-extrabold text-[#15803D]">
+                  <span className="font-mono-num text-lg font-semibold text-[#15803D]">
                     {r.amount === null ? 'Passed' : `$${r.amount}`}
                   </span>
                 </div>

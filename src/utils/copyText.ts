@@ -1,8 +1,12 @@
-export async function copyText(text: string): Promise<boolean> {
+export async function copyText(
+  text: string,
+  options?: { maskFallback?: boolean }
+): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
+    if (options?.maskFallback) return false;
     const dialog = document.createElement('dialog');
     dialog.className = 'ledger-copy-dialog';
     const label = document.createElement('label');

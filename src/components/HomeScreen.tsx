@@ -259,13 +259,6 @@ export function HomeScreen({
 
         <div className="eb-hero-right">
           <div className="eb-sample-lot" aria-label="Sample auction lot">
-            <div className="eb-sample-lot-head">
-              <span className="eb-sample-lot-tag font-mono-num">Sample Lot</span>
-              <span className="eb-sample-lot-status font-mono-num">
-                {lotState === 'bid' ? 'You lead · $11' : lotState === 'pass' ? 'Passed · $20 kept' : 'Opening lot · preview'}
-              </span>
-            </div>
-
             <div className="eb-sample-lot-player">
               <div className="eb-sample-lot-avatar">
                 <PlayerCaricature player={SAMPLE_LEBRON} size="sm" />

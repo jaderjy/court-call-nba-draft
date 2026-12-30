@@ -314,33 +314,6 @@ html, body {
   gap: 12px;
   min-width: 0;
 }
-.eb-sample-lot-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-.eb-sample-lot-tag {
-  font-size: 10.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 8px;
-  border-radius: 5px;
-  background: var(--surface-hover);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
-  white-space: nowrap;
-}
-.eb-sample-lot-status {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--accent-gold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .eb-sample-lot-player {
   display: flex;
   align-items: center;

@@ -171,6 +171,7 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
     hotMult: Number(config.hotMult || 1),
     sameEraBonus,
     filmRoom: Boolean(config.filmRoom),
+    signatureId: config.signatureId || null,
   };
 }
 
@@ -268,6 +269,20 @@ function activeDefenseFactor(defTeam, defLineup, offTeam, shooter, zone, isClutc
     tovDelta += 0.006;
   }
 
+  // Finals Wrinkles — bounded defensive hooks matching UI copy
+  if (defTeam.signatureId === 'drop') {
+    if (zone === 'rim') fgDelta -= 0.028;
+    if (zone === 'three' && shooter.flags.pullUpCreator) fgDelta += 0.024;
+  }
+  if (defTeam.signatureId === 'box-one') {
+    if (isPrimary) {
+      fgDelta -= 0.036;
+      tovDelta += 0.014;
+    } else {
+      fgDelta += 0.016;
+    }
+  }
+
   return { fgDelta, tovDelta, isShadowed };
 }
 
@@ -324,6 +339,7 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   if (hasPaceSpace) { threeShare += 0.09; rimShare -= 0.04; }
   if (hasSevenSec) { threeShare += 0.08; rimShare += 0.02; }
   if (hasGrit) { threeShare -= 0.08; rimShare += 0.06; }
+  if (offTeam.signatureId === 'small' && isClutch) { threeShare += 0.09; rimShare -= 0.04; }
   if (rule?.id === 'R03') threeShare += 0.05;
   if (rule?.id === 'R04') { rimShare += 0.06; threeShare -= 0.05; }
   if (hasSpurs) threeShare += 0.03;
@@ -352,6 +368,7 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) tovChance += 0.022;
   if (actor.fatigue >= 2.5) tovChance += 0.014;
   if (hasHelioCoach && isPrimary && defTeam.coverage === 'blitz') tovChance += 0.024;
+  if (defTeam.signatureId === 'press' && offTeam.fit.counts.creator < 2) tovChance += 0.028;
   if (rule?.id === 'R18' && actor.flags.usage && gameNum >= 5) tovChance += 0.015;
   tovChance = clamp(finite(tovChance, 0.14), 0.055, 0.30);
 
@@ -370,8 +387,10 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   // Shooting foul check -> authentic free throws (no inflated magic points!)
   let foulChance = (zone === 'rim' ? actor.ftRate * 0.58 : zone === 'mid' ? actor.ftRate * 0.24 : actor.ftRate * 0.06);
   if (defTeam.rosterMap.get(defTeam.stopperId)?.foulWear >= 2.0 && defAdj.isShadowed) foulChance += 0.04;
-  if (rng() < clamp(finite(foulChance, 0.08), 0.02, 0.28)) {
-    const fts = zone === 'three' ? 3 : 2;
+  const isHack = defTeam.signatureId === 'hack' && isClutch && finite(actor.ftPct, 0.75) < 0.68;
+  if (isHack) foulChance += 0.18;
+  if (rng() < clamp(finite(foulChance, 0.08), 0.02, isHack ? 0.42 : 0.28)) {
+    const fts = zone === 'three' && !isHack ? 3 : 2;
     let pts = 0;
     const ftProb = clamp(finite(actor.ftPct, 0.75) - wearPenalty * 0.4, 0.40, 0.94);
     let lastFtMissed = false;
@@ -406,9 +425,11 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   if (hasHelioCoach && isPrimary && offTeam.fit.counts.shooter >= 3 && defTeam.coverage !== 'blitz') makeProb += 0.034;
   if (hasSpurs && zone !== 'mid') makeProb += 0.028;
   if (hasSevenSec && gameNum >= 4 && !defTeam.systems.has('seven-seconds')) makeProb += 0.020;
+  if (offTeam.signatureId === 'small' && isClutch && zone === 'three') makeProb += 0.024;
   if (offTeam.fit.issues.some(i => i.label === 'Clogged Paint') && zone === 'rim') makeProb -= 0.068;
   if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) makeProb -= 0.024;
-  if (isClutch) makeProb += actor.clutchImpact * (rule?.id === 'R05' ? 0.14 : 0.08);
+  const clutchMult = (rule?.id === 'R05' ? 0.14 : 0.08) + ((offTeam.signatureId === 'crowd' || defTeam.signatureId === 'crowd') ? 0.04 : 0);
+  if (isClutch) makeProb += actor.clutchImpact * clutchMult;
   if (rule?.id === 'R01' && zone === 'three') makeProb -= 0.016;
   if (rule?.id === 'R01' && defLineup.some(p => p.flags.stopper) && zone !== 'rim') makeProb -= 0.010;
   if (rule?.id === 'R02') { makeProb += 0.012; if (zone === 'rim') makeProb += 0.008; }
@@ -480,7 +501,15 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
     (offTeam.systems.has('twin-towers') ? 0.05 : 0) + (lineupHeightAvg(offLineup) - lineupHeightAvg(defLineup)) * 0.012;
   const defDreb = defLineup.reduce((s, p) => s + p.drebRate, 0) + (defTeam.coverage === 'drop' ? 0.045 : 0) +
     (defTeam.coaches.has('grit-and-grind') ? 0.04 : 0) - (defTeam.coaches.has('pace-and-space') && !defTeam.fit.counts.anchor ? 0.04 : 0);
-  const orebChance = clamp(finite(0.18 + (offOreb - defDreb * 0.42) * 0.46 + (zone === 'three' ? 0.025 : 0), 0.22), 0.14, 0.37);
+  const orebChance = clamp(
+    finite(
+      0.18 + (offOreb - defDreb * 0.42) * 0.46 + (zone === 'three' ? 0.025 : 0) +
+        (defTeam.signatureId === 'small' ? (isClutch ? 0.06 : 0.035) : 0),
+      0.22
+    ),
+    0.14,
+    0.37
+  );
 
   if (rng() < orebChance && !isSecondChance) {
     const oreb = weightedPick(offLineup, offLineup.map(p => p.orebRate), rng);
@@ -521,8 +550,9 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
   if (teamA.coaches.has('grit-and-grind') || teamB.coaches.has('grit-and-grind')) pace -= 5;
   const totalPoss = Math.round(clamp(pace + (rng() - 0.5) * 7, 88, 108));
 
-  // Venue slight home/road flavor (neutral under R16)
-  const homeA = rule?.id === 'R16' ? 0 : ([3, 4, 6].includes(game) ? 0.35 : -0.35);
+  // Venue slight home/road flavor (neutral under R16; amplified on road vs Hostile Gym)
+  const isUserHome = [3, 4, 6].includes(game);
+  const homeA = rule?.id === 'R16' ? 0 : isUserHome ? 0.35 : (teamB.signatureId === 'crowd' ? -0.75 : -0.35);
 
   let scoreA = 0;
   let scoreB = 0;

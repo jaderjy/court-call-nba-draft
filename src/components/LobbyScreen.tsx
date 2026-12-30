@@ -60,7 +60,7 @@ export function LobbyScreen({
 }: LobbyScreenProps) {
   const [newFriend, setNewFriend] = useState('');
   const [copied, setCopied] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(true);
   const [showLeague, setShowLeague] = useState(() => Boolean(room.settings.leagueCode));
   const [streamerMode] = useStreamerMode();
 
@@ -205,7 +205,7 @@ export function LobbyScreen({
             {/* Roster Size */}
             <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
               <h2 className="mb-1 font-display text-xl font-bold uppercase text-[#141413]">
-                2. Roster Size (5–{maxRosterSize})
+                1. Roster Size (5–{maxRosterSize})
               </h2>
               {maxRosterSize < 10 && (
                 <p className="mb-2.5 text-[11px] font-medium text-[#52525B]">
@@ -283,7 +283,7 @@ export function LobbyScreen({
             {/* Player Pool */}
             <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
               <h2 className="mb-3 font-display text-xl font-bold uppercase text-[#141413]">
-                3. Player Pool
+                2. Player Pool
               </h2>
               <div className="grid grid-cols-2 gap-2">
                 {(Object.keys(POOL_LABELS) as PoolPreset[]).map((key) => {
@@ -341,7 +341,7 @@ export function LobbyScreen({
           <section className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold uppercase text-[#141413]">
-                4. Rules &amp; Setup
+                3. Rules &amp; Setup
               </h2>
               {isHost && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -396,7 +396,7 @@ export function LobbyScreen({
                     }
                     className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2.5 py-1 text-[11px] font-medium text-[#141413] transition hover:border-[#141413]"
                   >
-                    Pure Ball Knowledge
+                    Pro
                   </button>
                 </div>
               )}
@@ -534,6 +534,7 @@ export function LobbyScreen({
             <div className="mt-4 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FAF9F6]">
               <button
                 type="button"
+                aria-expanded={showAdvanced}
                 onClick={() => setShowAdvanced((v) => !v)}
                 className="flex min-h-[42px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition hover:bg-[#F4F3EE]"
               >
@@ -544,7 +545,7 @@ export function LobbyScreen({
                   <span className="ml-2 truncate text-[11px] text-[#57534E]">
                     {[
                       isAuctionStyle && s.allowForceDump && 'Pay to Force',
-                      s.pureBallKnowledge && 'Pure Ball Knowledge',
+                      s.pureBallKnowledge && 'Pro Mode',
                       s.showRatings !== false ? 'Ratings' : null,
                       s.showStats !== false ? 'Stats' : null,
                       s.oopPenaltyEnabled && 'OOP -3',
@@ -723,8 +724,10 @@ export function LobbyScreen({
                 </button>
               )}
 
-              {/* Pure Ball Knowledge Mode */}
+              {/* Pro Mode */}
               <button
+                type="button"
+                aria-pressed={Boolean(s.pureBallKnowledge)}
                 disabled={!isHost}
                 onClick={() => onUpdateSettings({ pureBallKnowledge: !s.pureBallKnowledge })}
                 className={`flex items-start justify-between gap-3 rounded-md border p-4 text-left transition sm:col-span-2 ${
@@ -736,7 +739,7 @@ export function LobbyScreen({
                 <div>
                   <div className={`flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider ${s.pureBallKnowledge ? 'text-[#FDE68A]' : 'text-[#141413]'}`}>
                     <EyeOff className="h-4 w-4" />
-                    Pure Ball Knowledge Mode
+                    Pro Mode
                   </div>
                   <p className={`mt-1 text-[11px] leading-snug ${s.pureBallKnowledge ? 'text-[#D6D3CB]' : 'text-[#52525B]'}`}>
                     Hides OVR, tiers, stats, and archetypes until the draft ends.

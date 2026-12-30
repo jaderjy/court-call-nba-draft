@@ -9,7 +9,7 @@
   --border-strong: #343B4D;
   --text-primary: #F0F2F5;
   --text-secondary: #9BA3B0;
-  --text-tertiary: #788292;
+  --text-tertiary: #8993A4;
   --accent-court: #E85D22;
   --accent-court-hi: #F4733B;
   --accent-gold: #E5A93C;
@@ -43,9 +43,9 @@
   --border-strong: #C2BEB4;
   --text-primary: #14171F;
   --text-secondary: #4B5563;
-  --text-tertiary: #6B7280;
-  --accent-court: #D94E14;
-  --accent-court-hi: #B83D0A;
+  --text-tertiary: #5B6472;
+  --accent-court: #C4420B;
+  --accent-court-hi: #A33407;
   --accent-gold: #B47B15;
   --accent-led-red: #DC2626;
   --accent-success: #059669;
@@ -231,10 +231,10 @@ html, body {
   background: color-mix(in srgb, var(--surface-hover) 86%, var(--text-primary) 14%);
 }
 
-/* Hero (open on canvas — 2-column compact layout) */
+/* Hero (open on canvas — 12-col split: 7 copy + 5 Sample Lot & compact Join strip) */
 .eb-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 28px;
   align-items: stretch;
   min-height: 204px;
@@ -263,13 +263,415 @@ html, body {
   font-size: 15.5px;
   line-height: 1.5;
   color: var(--text-secondary);
-  max-width: 440px;
+  max-width: 460px;
   margin-bottom: 22px;
+}
+.eb-hero-copy p strong {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 .eb-hero-ctas {
   display: flex;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+.eb-hero-cpu-link {
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.eb-hero-cpu-link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.eb-hero-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Interactive Grounded Sample Lot Card */
+.eb-sample-lot {
+  background:
+    radial-gradient(circle at 76% 42%, color-mix(in srgb, var(--accent-gold) 7%, transparent), transparent 58%),
+    var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.eb-sample-lot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.eb-sample-lot-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.eb-sample-lot-status {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eb-sample-lot-player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.eb-sample-lot-avatar > div {
+  width: 56px;
+  height: 56px;
+}
+.eb-sample-lot-info {
+  min-width: 0;
+  flex: 1;
+}
+.eb-sample-lot-name {
+  font-size: 1.55rem;
+  color: var(--text-primary);
+  line-height: 0.98;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eb-sample-lot-meta {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 3px;
+}
+.eb-sample-lot-bid {
+  text-align: right;
+  flex-shrink: 0;
+}
+.eb-sample-lot-bid-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+.eb-sample-lot-bid-val {
+  font-size: 2.35rem;
+  color: var(--accent-gold);
+  line-height: 0.95;
+}
+.eb-sample-lot-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  text-align: center;
+}
+.eb-sample-stat {
+  border-radius: 8px;
+  padding: 7px 5px;
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.eb-sample-stat-lbl {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+}
+.eb-sample-stat-val {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 2px;
+  line-height: 1.1;
+}
+.eb-sample-stat-val.is-gold {
+  color: var(--accent-gold);
+}
+.eb-sample-stat-note {
+  font-size: 9px;
+  color: var(--text-tertiary);
+  line-height: 1.1;
+  margin-top: 2px;
+}
+.eb-sample-lot-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.eb-sample-lot-actions .eb-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+}
+.eb-sample-lot-result {
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.eb-sample-lot-result button {
+  color: var(--accent-court-hi);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+  min-height: 32px;
+}
+
+/* Compact Join a Room Strip */
+.eb-join-strip {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.eb-join-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.eb-join-strip-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.eb-join-strip-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.eb-join-strip-form input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--surface-input);
+  border: 1px solid var(--border-strong);
+  padding: 0 10px;
+  color: var(--text-primary);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.eb-join-strip-form input::placeholder {
+  color: var(--text-tertiary);
+}
+.eb-join-strip-form .eb-join-submit {
+  height: 40px;
+  padding: 0 14px;
+}
+.eb-join-strip-link {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  min-height: 36px;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.eb-join-strip-link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* 2-Column Daily Games Row */
+.eb-daily-section {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 20px;
+}
+.eb-daily-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+@media (min-width: 1024px) {
+  .eb-daily-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+.eb-sc-sample {
+  background: var(--surface-hover);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.eb-sc-sample-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
+.eb-sc-sample-head strong {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
+}
+.eb-sc-sample-clue {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+  line-height: 1;
+}
+.eb-sc-sample-rows {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+@media (min-width: 600px) {
+  .eb-sc-sample-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.eb-sc-sample-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 12px;
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.eb-sc-sample-row.is-deepcut {
+  border-color: color-mix(in srgb, var(--accent-success) 38%, var(--border-subtle));
+}
+.eb-sc-sample-name {
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eb-sc-sample-score {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.eb-tier-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.eb-tier-common {
+  background: color-mix(in srgb, var(--accent-gold) 16%, transparent);
+  color: var(--accent-gold);
+}
+.eb-tier-deepcut {
+  background: color-mix(in srgb, var(--accent-success) 16%, transparent);
+  color: var(--accent-success);
+}
+.eb-sc-pts {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.eb-sc-pts.is-deepcut {
+  color: var(--accent-success);
+}
+.eb-sc-done-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 2px;
+}
+.eb-sc-done-tile {
+  height: 28px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.eb-sc-done-tile.is-common { background: #E5A93C; color: #0E1015; }
+.eb-sc-done-tile.is-solid { background: #38BDF8; color: #0E1015; }
+.eb-sc-done-tile.is-deepcut { background: #34D399; color: #0E1015; }
+.eb-sc-done-tile.is-mythic { background: #A78BFA; color: #0E1015; }
+.eb-sc-done-tile.is-miss { background: #EF4444; color: #FFFFFF; }
+.eb-sc-done-tile.is-empty { background: var(--surface-hover); color: var(--text-tertiary); border: 1px solid var(--border-subtle); }
+.eb-mode-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 4px;
+}
+.eb-mode-foot .eb-daily-actions {
+  margin-top: 0;
+}
+.eb-mode-foot .eb-lb-link,
+.eb-mode-foot .eb-result-links {
+  margin-top: 0;
+}
+.eb-mode-foot .eb-btn {
+  min-height: 44px;
+}
+.eb-sec-head-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
 }
 
 /* Broadcast Draft Room Preview Card */
@@ -1484,9 +1886,10 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
 /* ===========================
    RESPONSIVE BREAKPOINTS
    =========================== */
-@media (max-width: 1180px) {
+@media (max-width: 1023px) {
   .eb-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+    grid-template-columns: 1fr;
+    gap: 18px;
   }
   .eb-broadcast-card {
     grid-column: 1 / -1;
@@ -1541,6 +1944,15 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
   .eb-bc-center { flex-direction: column; align-items: flex-start; gap: 8px; }
   .eb-bc-slot { align-items: flex-start; text-align: left; }
   .eb-bc-lot-sub { white-space: normal; }
+  .eb-sample-lot { padding: 14px; }
+  .eb-sample-lot-name { font-size: 1.35rem; }
+  .eb-sample-lot-bid-val { font-size: 2rem; }
+  .eb-join-strip { padding: 10px 12px; }
+  .eb-sample-lot-stats { gap: 5px; }
+  .eb-sample-stat { padding: 6px 3px; }
+  .eb-sample-stat-val { font-size: 1rem; }
+  .eb-daily-section { padding-top: 16px; }
+  .eb-sc-sample-row { font-size: 11.5px; }
   .eb-broadcast-card { padding: 16px; }
   .eb-join-card { padding: 16px; }
   .eb-sec-head { flex-wrap: wrap; align-items: center; }

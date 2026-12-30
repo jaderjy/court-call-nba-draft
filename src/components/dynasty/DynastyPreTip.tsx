@@ -24,7 +24,7 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
   const coverages = attempt.coverages || [
     { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
     { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
-    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1, leaves 4-on-3 short rolls open' },
+    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1 for turnovers; beaten by short-roll bigs or 4+ shooters' },
   ];
   const activeCov = coverages.find(c => c.id === coverage) || coverages[1];
   const sixth = attempt.sixthMan || null;

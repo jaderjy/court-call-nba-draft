@@ -43,6 +43,8 @@ interface AuctionStageProps {
   onSwapSlots?: (managerId: string, idxA: number, idxB: number) => void;
 }
 
+const getForceBailoutCost = (amt: number) => ((Number(amt) || 0) <= 2 ? 1 : 2);
+
 export function AuctionStage({
   room,
   onBid,
@@ -1064,7 +1066,16 @@ export function AuctionStage({
             }
           };
 
-          const bailoutCost = auction.forceBailoutCost || (auction.highBid <= 2 ? 1 : 2);
+          const bailoutCost = auction.forceBailoutCost || getForceBailoutCost(auction.highBid);
+          const submitBudgetLeft = deskMgr ? Math.max(0, deskMgr.budget - safeAmt) : 0;
+          const submitSlotsTaken = isPkg ? 2 : 1;
+          const submitNextSpots = deskMgr ? Math.max(0, deskMgr.openSlots - submitSlotsTaken) : 0;
+          const submitMaxNext = submitNextSpots === 0
+            ? 0
+            : room.settings.budgetRule === 'reserve-one'
+            ? Math.max(0, submitBudgetLeft - (submitNextSpots - 1))
+            : submitBudgetLeft;
+          const forceRejectCost = getForceBailoutCost(safeAmt);
           const maxBailoutSpend = deskMgr
             ? room.settings.budgetRule === 'reserve-one'
               ? Math.max(0, deskMgr.budget - deskMgr.openSlots)
@@ -1272,7 +1283,8 @@ export function AuctionStage({
                 ) : (
                   deskMgr && (
                     <span className="font-mono-num text-xs text-[#52525B]">
-                      <strong className="text-[#141413]">${deskMgr.budget}</strong> left · {deskMgr.openSlots} open
+                      YOUR BUDGET <strong className="text-[#141413]">${deskMgr.budget}</strong> · {deskMgr.openSlots} open · Max <strong className="text-[#141413]">${deskMgr.maxLegalBid}</strong>
+                      {room.settings.budgetRule === 'reserve-one' ? ' ($1 reserve)' : ''}
                     </span>
                   )
                 )}
@@ -1372,6 +1384,7 @@ export function AuctionStage({
                         <div className="grid grid-cols-2 gap-1 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-1">
                           <button
                             type="button"
+                            aria-pressed={effectiveTab === 'take'}
                             onClick={() => setBidIntentTab('take')}
                             className={`min-h-[38px] whitespace-nowrap rounded-md px-2 py-2 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'take'
@@ -1383,6 +1396,7 @@ export function AuctionStage({
                           </button>
                           <button
                             type="button"
+                            aria-pressed={effectiveTab === 'force'}
                             onClick={() => setBidIntentTab('force')}
                             className={`flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-2 text-xs font-bold uppercase tracking-wider transition ${
                               effectiveTab === 'force'
@@ -1397,23 +1411,32 @@ export function AuctionStage({
                         </div>
                       )}
 
-                      {/* Target Selector (only on Force tab with 2+ opponents) */}
-                      {effectiveTab === 'force' && opps.length > 1 && targetOpp && (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+                      {/* Target Row (shown on Force tab for clarity even with 1 opponent) */}
+                      {effectiveTab === 'force' && targetOpp && (
+                        <div className="flex items-center justify-between gap-2 rounded-md border border-[#FCA5A5] bg-[#FEE2E2]/50 px-3 py-2 text-xs">
+                          <span className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
                             Target
                           </span>
-                          <select
-                            value={targetOpp.id}
-                            onChange={(e) => setForceTargetId(e.target.value)}
-                            className="flex-1 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-2.5 py-1.5 text-xs font-semibold text-[#141413] focus:border-rose-500 focus:outline-none"
-                          >
-                            {opps.map((o) => (
-                              <option key={o.id} value={o.id}>
-                                {o.name} ({o.openSlots} open)
-                              </option>
-                            ))}
-                          </select>
+                          {opps.length > 1 ? (
+                            <select
+                              value={targetOpp.id}
+                              onChange={(e) => setForceTargetId(e.target.value)}
+                              className="flex-1 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-2.5 py-1.5 text-xs font-semibold text-[#141413] focus:border-rose-500 focus:outline-none"
+                            >
+                              {opps.map((o) => (
+                                <option key={o.id} value={o.id}>
+                                  {o.name} ({o.openSlots} open spots)
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="font-semibold text-[#141413]">
+                              {targetOpp.name}{' '}
+                              <span className="font-mono-num font-normal text-[#52525B]">
+                                ({targetOpp.openSlots} open {targetOpp.openSlots === 1 ? 'spot' : 'spots'})
+                              </span>
+                            </span>
+                          )}
                         </div>
                       )}
 
@@ -1469,19 +1492,19 @@ export function AuctionStage({
                             <div className="flex items-center gap-1">
                               {[
                                 {
-                                  label: '+2',
+                                  label: '+$2',
                                   onClick: () =>
                                     setBidAmount((prev) => Math.min(maxAllowed, Math.max(nextMinBid, prev) + 2)),
                                   active: false,
                                 },
                                 {
-                                  label: '+5',
+                                  label: '+$5',
                                   onClick: () =>
                                     setBidAmount((prev) => Math.min(maxAllowed, Math.max(nextMinBid, prev) + 5)),
                                   active: false,
                                 },
                                 {
-                                  label: 'Max',
+                                  label: `Max ($${maxAllowed})`,
                                   onClick: () => setBidAmount(maxAllowed),
                                   active: safeAmt === maxAllowed,
                                 },
@@ -1510,17 +1533,31 @@ export function AuctionStage({
                           <button
                             type="submit"
                             disabled={!canSubmitBid}
-                            className="ledger-button ledger-primary auction-bid-button"
+                            style={effectiveTab === 'force' && targetOpp ? { backgroundColor: '#DC2626', borderColor: '#DC2626', color: '#FFFFFF' } : undefined}
+                            className={`auction-bid-button flex h-auto min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-md border px-3 py-2 text-center transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                              effectiveTab === 'force' && targetOpp
+                                ? 'hover:opacity-95'
+                                : 'ledger-button ledger-primary'
+                            }`}
                           >
-                            {effectiveTab === 'force' && targetOpp
-                                ? `Force $${safeAmt}`
-                              : `Bid $${safeAmt}`}
+                            <span className="text-[14px] font-semibold leading-tight">
+                              {effectiveTab === 'force' && targetOpp
+                                ? `Force on ${targetOpp.name} for $${safeAmt}`
+                                : `Bid $${safeAmt} to Take`}
+                            </span>
+                            <span className="font-mono-num text-[10.5px] font-normal leading-tight opacity-90">
+                              {effectiveTab === 'force' && targetOpp
+                                ? `$${submitBudgetLeft} budget left · ${deskMgr.openSlots} ${deskMgr.openSlots === 1 ? 'spot' : 'spots'} open · ${targetOpp.name} can pay $${forceRejectCost} to reject`
+                                : submitNextSpots === 0
+                                ? `$${submitBudgetLeft} budget left · fills final ${submitSlotsTaken === 2 ? 'spots' : 'spot'}`
+                                : `$${submitBudgetLeft} budget left · ${submitNextSpots} ${submitNextSpots === 1 ? 'spot' : 'spots'} open · $${submitMaxNext} max next bid`}
+                            </span>
                           </button>
                           <button
                             type="button"
                             disabled={Boolean(room.clockPaused) || auction.highBidderId === deskMgr.id}
                             onClick={() => onPass(deskMgr.id)}
-                            className="flex items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#141413] transition hover:bg-[#B91C1C] hover:text-white disabled:opacity-35"
+                            className="flex min-h-[48px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#141413] transition hover:bg-[#B91C1C] hover:text-white disabled:opacity-35"
                           >
                             <Hand className="h-3.5 w-3.5" /> Pass
                           </button>

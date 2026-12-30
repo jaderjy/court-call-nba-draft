@@ -14,7 +14,7 @@ This document locks in the **Editorial Broadcast** design system (Option B) so f
 | `--border-subtle` | `#272C3A` | Quiet structural edges (never double-nested) |
 | `--text-primary` | `#F0F2F5` | Headlines, titles, primary body & secondary button ink |
 | `--text-secondary` | `#9BA3B0` | Descriptions, subheads, default icons, inactive nav |
-| `--text-tertiary` | `#788292` | Metadata, footer links, captions |
+| `--text-tertiary` | `#8993A4` | Metadata, footer links, captions |
 | `--accent-court` | `#E85D22` | Sole primary CTA fill (pair with `#0E1015` ink) |
 | `--accent-court-hi` | `#F4733B` | Active nav indicator, hover accents |
 | `--accent-gold` | `#E5A93C` | Championship accents (`Pick #1`, `$5` legends) |
@@ -22,8 +22,8 @@ This document locks in the **Editorial Broadcast** design system (Option B) so f
 
 ### Light Mode (`[data-theme="light"]` — Editorial Paper)
 - Canvas `#F6F5F0`, Card `#FFFFFF`, Hover/Secondary `#ECEAE3`, Input `#F0EEE8`, Border `#D8D5CC`.
-- Ink: Primary `#14171F`, Secondary `#4B5563`, Tertiary `#6B7280`.
-- Primary CTA: `#D94E14` with `#FFFFFF` ink.
+- Ink: Primary `#14171F`, Secondary `#4B5563`, Tertiary `#5B6472`.
+- Primary CTA: `#C4420B` with `#FFFFFF` ink.
 
 ## Typography (3-Role System)
 1. **Display (`Barlow Condensed`, 700/800, upright uppercase):** `HOOPDUEL` wordmark, `NBA DRAFT`, `SHOTCLOCK`, `$15 DYNASTY`, jersey-number watermarks.

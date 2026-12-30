@@ -173,6 +173,10 @@ export function DynastyDraftBoard({
         <p>{attempt?.round && attempt.round > 1 ? 'Swap dollar-for-dollar, or fill your optional 6th Man.' : 'Pick five players under the cap. Every card is a real season.'}</p>
       </div>
 
+      <div className="dv-fit-banner" role="note">
+        <strong>Ratings stay hidden.</strong> Team fit, spacing, and usage clash beat five random stars.
+      </div>
+
       <div className="dv-position-tabs" aria-label="Board positions">
         {DYNASTY_POSITIONS.map(pos => (
           <button key={pos} type="button" aria-pressed={position === pos} onClick={() => setPosition(pos)}>{pos}</button>

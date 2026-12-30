@@ -238,7 +238,113 @@ const CURATED_SPECS: Record<string, CaricatureSpec> = {
   'ben simmons': { skin: 'light', face: 'long', hair: 'buzz', beard: 'stubble', brow: 'chill', mouth: 'stoic' },
   'kyle kuzma': { skin: 'tan', face: 'oval', hair: 'dyed-neon', hairColor: '#D6B15E', beard: 'stubble', brow: 'chill', mouth: 'smirk' },
   'jordan poole': { skin: 'tan', face: 'oval', hair: 'curly-top', beard: 'mustache', brow: 'arched', mouth: 'smirk' },
+  // Frequently appearing Dynasty & Draft players (warm-paper editorial ink style)
+  'allan houston': { skin: 'medium', face: 'oval', hair: 'buzz', beard: 'stubble', brow: 'focused', mouth: 'smirk' },
+  'mark jackson': { skin: 'medium', face: 'round', hair: 'bald', beard: 'goatee', brow: 'focused', mouth: 'stoic' },
+  'steve smith': { skin: 'brown', face: 'oval', hair: 'bald', beard: 'none', brow: 'chill', mouth: 'grin' },
+  'glenn robinson': { skin: 'brown', face: 'square', hair: 'buzz', beard: 'mustache', brow: 'focused', mouth: 'stoic' },
+  'alonzo mourning': { skin: 'deep', face: 'square', hair: 'buzz', beard: 'goatee', brow: 'intense', mouth: 'intense' },
+  'chris bosh': { skin: 'deep', face: 'long', hair: 'short-fade', beard: 'goatee', brow: 'chill', mouth: 'grin' },
+  'shane battier': { skin: 'tan', face: 'oval', hair: 'bald', beard: 'none', brow: 'chill', mouth: 'grin' },
+  'derek fisher': { skin: 'brown', face: 'square', hair: 'bald', beard: 'goatee', brow: 'focused', mouth: 'stoic' },
+  'danny green': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'full-beard', brow: 'focused', mouth: 'smirk' },
+  'p.j. tucker': { skin: 'brown', face: 'wide', hair: 'bald', beard: 'full-beard', brow: 'intense', mouth: 'intense' },
+  'pj tucker': { skin: 'brown', face: 'wide', hair: 'bald', beard: 'full-beard', brow: 'intense', mouth: 'intense' },
+  'tyson chandler': { skin: 'brown', face: 'long', hair: 'bald', beard: 'full-beard', brow: 'intense', mouth: 'intense' },
+  'toni kukoc': { skin: 'fair', face: 'long', hair: 'parted-classic', hairColor: '#4A3728', beard: 'none', brow: 'chill', mouth: 'smirk' },
+  'mario chalmers': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'goatee', brow: 'focused', mouth: 'smirk' },
+  'andre iguodala': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'goatee', brow: 'focused', mouth: 'stoic' },
+  'andrew bogut': { skin: 'fair', face: 'wide', hair: 'parted-classic', hairColor: '#4F3B2D', beard: 'full-beard', brow: 'focused', mouth: 'stoic' },
+  'kevin love': { skin: 'fair', face: 'square', hair: 'parted-classic', hairColor: '#5C4434', beard: 'full-beard', brow: 'focused', mouth: 'smirk' },
+  'j.r. smith': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'full-beard', brow: 'arched', mouth: 'smirk' },
+  'jr smith': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'full-beard', brow: 'arched', mouth: 'smirk' },
+  'robert horry': { skin: 'brown', face: 'oval', hair: 'bald', beard: 'goatee', brow: 'chill', mouth: 'smirk' },
+  'bruce bowen': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'stubble', brow: 'intense', mouth: 'stoic' },
+  'tayshaun prince': { skin: 'deep', face: 'long', hair: 'buzz', beard: 'goatee', brow: 'chill', mouth: 'stoic' },
+  'chauncey billups': { skin: 'brown', face: 'oval', hair: 'bald', beard: 'goatee', brow: 'focused', mouth: 'stoic' },
+  'richard hamilton': { skin: 'brown', face: 'oval', hair: 'buzz', beard: 'none', brow: 'focused', mouth: 'stoic' },
+  'rasheed wallace': { skin: 'deep', face: 'long', hair: 'buzz', beard: 'full-beard', brow: 'intense', mouth: 'intense', accessories: ['headband'] },
+  'grant hill': { skin: 'medium', face: 'oval', hair: 'short-fade', beard: 'none', brow: 'chill', mouth: 'grin' },
+  'anfernee hardaway': { skin: 'brown', face: 'oval', hair: 'buzz', beard: 'goatee', brow: 'chill', mouth: 'smirk' },
+  'penny hardaway': { skin: 'brown', face: 'oval', hair: 'buzz', beard: 'goatee', brow: 'chill', mouth: 'smirk' },
+  'chris webber': { skin: 'brown', face: 'wide', hair: 'short-fade', beard: 'goatee', brow: 'focused', mouth: 'grin' },
+  'peja stojakovic': { skin: 'fair', face: 'oval', hair: 'parted-classic', hairColor: '#4A3628', beard: 'stubble', brow: 'focused', mouth: 'stoic' },
+  'mike bibby': { skin: 'light', face: 'round', hair: 'bald', beard: 'stubble', brow: 'focused', mouth: 'stoic' },
+  'vlade divac': { skin: 'fair', face: 'wide', hair: 'euro-flop', hairColor: '#3A2C22', beard: 'full-beard', brow: 'chill', mouth: 'grin' },
+  'mitch richmond': { skin: 'brown', face: 'square', hair: 'short-fade', beard: 'mustache', brow: 'focused', mouth: 'smirk' },
+  'chris mullin': { skin: 'fair', face: 'oval', hair: 'buzz', hairColor: '#6D4B34', beard: 'none', brow: 'focused', mouth: 'stoic' },
+  'tim hardaway': { skin: 'brown', face: 'round', hair: 'short-fade', beard: 'mustache', brow: 'intense', mouth: 'smirk' },
+  'shawn kemp': { skin: 'deep', face: 'square', hair: 'high-top', beard: 'goatee', brow: 'intense', mouth: 'grin' },
+  'joe dumars': { skin: 'brown', face: 'square', hair: 'short-fade', beard: 'mustache', brow: 'focused', mouth: 'stoic' },
+  'kevin mchale': { skin: 'fair', face: 'long', hair: 'parted-classic', hairColor: '#4A3628', beard: 'none', brow: 'focused', mouth: 'smirk' },
+  'robert parish': { skin: 'deep', face: 'long', hair: 'buzz', beard: 'full-beard', brow: 'chill', mouth: 'stoic' },
+  'marc gasol': { skin: 'fair', face: 'wide', hair: 'parted-classic', hairColor: '#3A2C22', beard: 'full-beard', brow: 'focused', mouth: 'stoic' },
+  'zach randolph': { skin: 'brown', face: 'wide', hair: 'bald', beard: 'goatee', brow: 'intense', mouth: 'stoic', accessories: ['headband'] },
+  'tony allen': { skin: 'deep', face: 'square', hair: 'buzz', beard: 'full-beard', brow: 'intense', mouth: 'intense' },
+  'serge ibaka': { skin: 'deep', face: 'square', hair: 'short-fade', beard: 'full-beard', brow: 'intense', mouth: 'stoic' },
+  'kyle lowry': { skin: 'brown', face: 'round', hair: 'short-fade', beard: 'full-beard', brow: 'focused', mouth: 'smirk' },
+  'demar derozan': { skin: 'brown', face: 'oval', hair: 'braids', beard: 'full-beard', brow: 'chill', mouth: 'stoic' },
+  'fred vanvleet': { skin: 'tan', face: 'round', hair: 'short-fade', beard: 'full-beard', brow: 'focused', mouth: 'stoic' },
+  'marcus smart': { skin: 'brown', face: 'square', hair: 'short-fade', beard: 'full-beard', brow: 'intense', mouth: 'intense' },
+  'khris middleton': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'full-beard', brow: 'chill', mouth: 'stoic' },
+  'kentavious caldwell-pope': { skin: 'brown', face: 'oval', hair: 'braids', beard: 'goatee', brow: 'focused', mouth: 'smirk' },
+  'michael porter jr.': { skin: 'light', face: 'long', hair: 'curly-top', beard: 'stubble', brow: 'chill', mouth: 'smirk' },
+  'lu dort': { skin: 'deep', face: 'square', hair: 'short-fade', beard: 'full-beard', brow: 'intense', mouth: 'stoic' },
+  'luguentz dort': { skin: 'deep', face: 'square', hair: 'short-fade', beard: 'full-beard', brow: 'intense', mouth: 'stoic' },
+  'josh hart': { skin: 'tan', face: 'round', hair: 'curly-top', beard: 'full-beard', brow: 'focused', mouth: 'grin' },
+  'donte divincenzo': { skin: 'fair', face: 'oval', hair: 'parted-classic', hairColor: '#A94F2A', beard: 'full-beard', brow: 'focused', mouth: 'smirk' },
+  'julius randle': { skin: 'brown', face: 'square', hair: 'braids', beard: 'full-beard', brow: 'intense', mouth: 'stoic' },
+  'tyler herro': { skin: 'fair', face: 'oval', hair: 'parted-classic', hairColor: '#5B4030', beard: 'stubble', brow: 'arched', mouth: 'smirk' },
+  'dejounte murray': { skin: 'tan', face: 'long', hair: 'dreads', beard: 'goatee', brow: 'focused', mouth: 'stoic' },
+  'myles turner': { skin: 'brown', face: 'long', hair: 'short-fade', beard: 'full-beard', brow: 'focused', mouth: 'grin' },
+  'cj mccollum': { skin: 'medium', face: 'oval', hair: 'short-fade', beard: 'full-beard', brow: 'chill', mouth: 'smirk' },
+  'jalen suggs': { skin: 'medium', face: 'oval', hair: 'curly-top', beard: 'stubble', brow: 'intense', mouth: 'grin', accessories: ['headband'] },
+  'norman powell': { skin: 'brown', face: 'oval', hair: 'short-fade', beard: 'goatee', brow: 'focused', mouth: 'smirk' },
+  'ivica zubac': { skin: 'fair', face: 'wide', hair: 'buzz', hairColor: '#4A3628', beard: 'full-beard', brow: 'focused', mouth: 'stoic' },
+  'dillon brooks': { skin: 'tan', face: 'square', hair: 'braids', beard: 'full-beard', brow: 'intense', mouth: 'smirk' },
+  'jalen green': { skin: 'light', face: 'oval', hair: 'dreads', beard: 'stubble', brow: 'arched', mouth: 'smirk' },
+  'keegan murray': { skin: 'medium', face: 'oval', hair: 'short-fade', beard: 'stubble', brow: 'chill', mouth: 'stoic' },
+  'malik monk': { skin: 'brown', face: 'oval', hair: 'dreads', beard: 'goatee', brow: 'arched', mouth: 'grin' },
+  'bradley beal': { skin: 'medium', face: 'oval', hair: 'short-fade', beard: 'full-beard', brow: 'focused', mouth: 'smirk' },
+  'nic claxton': { skin: 'deep', face: 'long', hair: 'dreads', beard: 'goatee', brow: 'chill', mouth: 'stoic' },
+  'naz reid': { skin: 'brown', face: 'square', hair: 'dreads', beard: 'full-beard', brow: 'focused', mouth: 'smirk' },
+  'jaden mcdaniels': { skin: 'brown', face: 'long', hair: 'braids', beard: 'stubble', brow: 'chill', mouth: 'stoic' },
+  'rj barrett': { skin: 'medium', face: 'oval', hair: 'short-fade', beard: 'stubble', brow: 'focused', mouth: 'smirk' },
+  'tobias harris': { skin: 'medium', face: 'square', hair: 'curly-top', beard: 'full-beard', brow: 'focused', mouth: 'stoic' },
+  'zach lavine': { skin: 'light', face: 'oval', hair: 'short-fade', beard: 'stubble', brow: 'focused', mouth: 'smirk' },
+  'nikola vucevic': { skin: 'fair', face: 'wide', hair: 'buzz', hairColor: '#3D2E22', beard: 'full-beard', brow: 'focused', mouth: 'stoic' },
+  'josh giddey': { skin: 'fair', face: 'oval', hair: 'euro-flop', hairColor: '#4A382B', beard: 'none', brow: 'focused', mouth: 'smirk' },
+  'coby white': { skin: 'medium', face: 'oval', hair: 'curly-top', beard: 'stubble', brow: 'arched', mouth: 'grin' },
 };
+
+function synthesizeFallbackSpec(name: string): CaricatureSpec {
+  const key = normalizeLookupName(name) || 'player';
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const u = (shift: number, len: number) => ((h >>> shift) % len + len) % len;
+  const skins: SkinTone[] = ['fair', 'light', 'tan', 'medium', 'brown', 'deep'];
+  const faces: FaceShape[] = ['oval', 'wide', 'long', 'square', 'round'];
+  const hairs: HairStyle[] = ['short-fade', 'buzz', 'bald', 'curly-top', 'parted-classic', 'high-top'];
+  const beards: FacialHair[] = ['none', 'stubble', 'goatee', 'full-beard', 'chinstrap'];
+  const brows: BrowStyle[] = ['focused', 'chill', 'arched'];
+  const mouths: MouthStyle[] = ['smirk', 'stoic', 'grin'];
+  const skin = skins[u(0, skins.length)];
+  const hair = hairs[u(4, hairs.length)];
+  const lightSkin = skin === 'fair' || skin === 'light';
+  const hairColor = lightSkin ? ['#3A2C23', '#5B4030', '#7A593E', '#2B201A'][u(16, 4)] : undefined;
+  return {
+    skin,
+    face: faces[u(8, faces.length)],
+    hair,
+    hairColor,
+    beard: beards[u(12, beards.length)],
+    brow: brows[u(20, brows.length)],
+    mouth: mouths[u(24, mouths.length)],
+  };
+}
 
 function normalizeLookupName(name = '') {
   return name
@@ -292,7 +398,8 @@ export function PlayerCaricature({
   if (artId && !imgFailed) {
     return (
       <div
-        className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F2EC] shadow-2xs ${sizeClass}`}
+        className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] shadow-2xs ${sizeClass}`}
+        style={{ backgroundColor: '#F4F2EC' }}
         title={player.name || 'Player'}
       >
         <img
@@ -307,43 +414,7 @@ export function PlayerCaricature({
     );
   }
 
-  const spec = CURATED_SPECS[normalizeLookupName(player.name)];
-  if (!spec) {
-    const initials = String(player.name || 'HD')
-      .replace(/\s*\([^)]*\)\s*$/, '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join('')
-      .toUpperCase();
-    const bg = player.teamColor && /^#[0-9a-fA-F]{6}$/.test(player.teamColor) ? player.teamColor : '#1c2523';
-    const accent = player.secondaryColor && /^#[0-9a-fA-F]{6}$/.test(player.secondaryColor) ? player.secondaryColor : '#55f5c4';
-    return (
-      <div className={`relative shrink-0 overflow-hidden rounded-md border border-[#343c3a] bg-[#141a1b] ${sizeClass}`} title={player.name || 'Player'}>
-        <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
-          <rect width="100" height="100" fill="#141a1b" />
-          <path d="M0 78 Q50 56 100 78 L100 100 L0 100 Z" fill={bg} opacity="0.28" />
-          <path d="M22 102 L26 68 Q34 59 50 59 Q66 59 74 68 L78 102 Z" fill={bg} stroke={accent} strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M36 62 Q50 75 64 62" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
-          <circle cx="50" cy="36" r="19" fill={bg} stroke={accent} strokeWidth="2.5" />
-          <text
-            x="50"
-            y="43"
-            textAnchor="middle"
-            fill="#fff6e7"
-            fontFamily="Barlow Condensed, sans-serif"
-            fontWeight="800"
-            fontStyle="italic"
-            fontSize="20"
-            letterSpacing="0.5"
-          >
-            {initials}
-          </text>
-        </svg>
-      </div>
-    );
-  }
+  const spec = CURATED_SPECS[normalizeLookupName(player.name)] || synthesizeFallbackSpec(player.name || 'Player');
   const skin = SKIN_PALETTES[spec.skin];
   const hairCol = spec.hairColor || '#1A1715';
   const teamBg = player.teamColor && /^#[0-9a-fA-F]{6}$/.test(player.teamColor) ? player.teamColor : '#334155';
@@ -360,7 +431,8 @@ export function PlayerCaricature({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F2EC] shadow-2xs ${sizeClass}`}
+      className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] shadow-2xs ${sizeClass}`}
+      style={{ backgroundColor: '#F4F2EC' }}
       title={player.name || 'Player'}
     >
       <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">

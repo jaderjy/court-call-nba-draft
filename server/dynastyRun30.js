@@ -159,6 +159,7 @@ function simulateGamesRange(state, board, starters, sixth, boss, env, count) {
   };
   const bossCfg = buildBossConfigV3(boss.players, boss.arch, series.bossCoverage || 'switch');
   bossCfg.filmRoom = rule.id === 'R21' && (series.pausesUsed || 0) > 0;
+  bossCfg.signatureId = boss.signature?.id || null;
   const sSeed = seriesSeed(state, env);
 
   for (let i = 0; i < count && series.wins < series.target && series.losses < series.target; i++) {
@@ -378,7 +379,7 @@ export function publicV3Board(board) {
     rule: {
       id: rule.id, name: rule.name, desc: rule.desc, budget: rule.budget, slots: rule.slots,
       strict: Boolean(rule.strict), noPureCentre: Boolean(rule.noPureCentre), maxPremium: rule.maxPremium,
-      premiumAt: rule.premiumAt, preScheme: Boolean(rule.preScheme),
+      premiumAt: rule.premiumAt, preScheme: Boolean(rule.preScheme), smallerRaise: Boolean(rule.smallerRaise),
     },
     signature: finals.signature,
     market: market.name,

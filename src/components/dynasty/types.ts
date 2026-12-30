@@ -61,7 +61,7 @@ export interface Board {
   version?: number;
   rows: { cost: number; players: DynastyPlayer[] }[];
   archetype: { id: string; name: string };
-  rule: DynastyRosterRule & { id: string; name: string; desc: string; budget: number; slots: string[]; preScheme?: boolean };
+  rule: DynastyRosterRule & { id: string; name: string; desc: string; budget: number; slots: string[]; preScheme?: boolean; smallerRaise?: boolean };
   signature: Choice | null;
   market: string | null;
   spotlight: Choice[];

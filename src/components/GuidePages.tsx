@@ -118,7 +118,7 @@ export function HowToPlayPage({
               <strong>Minutes &amp; closing five:</strong> On 6–10 man rosters, divide 240 game minutes and pick a crunch-time five before tip-off. <em>Auto-Set</em> can handle lineup, minutes, or both.
             </li>
             <li>
-              <strong>Injuries &amp; Pure Ball Knowledge:</strong> Optional injury sim scales with durability and workload. You can also hide tiers, OVR, and stats entirely.
+              <strong>Injuries &amp; Pro Mode:</strong> Optional injury sim scales with durability and workload. You can also hide tiers, OVR, and stats entirely.
             </li>
           </ul>
         </section>

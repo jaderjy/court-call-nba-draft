@@ -165,6 +165,7 @@ function runBotTrial(botName, board, curveId, seed) {
       hotMult: 1,
     };
     const bossCfg = buildBossConfigV3(boss.players, boss.arch, round >= 8 ? 'blitz' : 'switch');
+    bossCfg.signatureId = boss.signature?.id || null;
 
     // Bo7 with G1-G2 HOT/COLD analysis for Elite & telemetry
     let wins = 0, losses = 0, wearA = {}, wearB = {}, hotA = {}, hotB = {};

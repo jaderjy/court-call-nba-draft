@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, X } from 'lucide-react';
 import { dynastyIdentity } from '../../../shared/dynastyLineup.js';
+import { PlayerAvatar } from '../PlayerCard';
 import type { Attempt, BoxRow, Zones } from './types';
 
 function pct(m: number, a: number) {
@@ -117,7 +118,7 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
   const coverages = attempt.coverages || [
     { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
     { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
-    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1, leaves 4-on-3 short rolls open' },
+    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1 for turnovers; beaten by short-roll bigs or 4+ shooters' },
   ];
   const activeCov = coverages.find(c => c.id === coverage) || coverages[1];
   const changed = primaryId !== init.primaryId || stopperId !== init.stopperId || secondaryId !== init.secondaryId || coverage !== init.coverage || closingOutId !== (attempt.closingSwapOutId || null);
@@ -166,6 +167,42 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
         <span className="dv-meta">Game {series.games.length + 1} Read</span>
         <p>{series.pauseReason?.note ? `${series.pauseReason.note} ` : ''}{analysis.adaptation.chyron}</p>
       </div>
+
+      {/* 3b. Opponent Five + Live Form Badges directly on Pivot Screen */}
+      {attempt.boss.squad?.length > 0 && (
+        <div className="dv-g2-opp-strip" aria-label="Opponent starting five and form">
+          <div className="dv-locker-roster-head">
+            <span className="dv-meta">
+              Opponent five · {attempt.boss.stage || `Round ${attempt.round}`}
+            </span>
+            <div className="dv-g2-opp-pills">
+              {attempt.boss.styleLabel && <span className="dv-style-pill">{attempt.boss.styleLabel}</span>}
+              {attempt.boss.signature?.name && <span className="dv-keys-pill">{attempt.boss.signature.name}</span>}
+            </div>
+          </div>
+          <ul className="dv-g2-opp-grid">
+            {attempt.boss.squad.map(p => {
+              const chip = analysis.theirChips[p.id];
+              return (
+                <li key={p.id} className="dv-g2-opp-card" data-hot={chip?.state || undefined}>
+                  <PlayerAvatar player={p} size="xs" />
+                  <div className="dv-g2-opp-copy">
+                    <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
+                    <strong>{p.name.split(' ').at(-1)}</strong>
+                    {chip?.statLine && <small>{chip.statLine}</small>}
+                    {(chip?.label || chip?.wearBadge) && (
+                      <div className="dv-g2-opp-badges">
+                        {chip?.label && <em className="dv-hc-chip" data-state={chip.state}>{chip.label}</em>}
+                        {chip?.wearBadge && <em className="dv-wear-chip">{chip.wearBadge}</em>}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {/* 4. Compact 5-Card Lineup Dock (~168px) */}
       <div className="dv-g2-roster-wrap">

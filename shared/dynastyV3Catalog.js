@@ -37,7 +37,7 @@ export const COACHES_V3 = Object.freeze([
     kind: 'coach',
     name: 'Pace & Space',
     tagline: 'Faster pace and more threes',
-    desc: 'Faster pace and higher 3PT volume; softer glass without a rim anchor and more turnovers',
+    desc: 'Faster pace and more threes; more turnovers, plus softer rim D and glass without a rim anchor',
   },
   {
     id: 'motion-read',
@@ -75,7 +75,7 @@ export const SYSTEMS_V3 = Object.freeze([
     kind: 'scheme',
     name: '7 Seconds or Less',
     tagline: 'No pure Center, faster pace',
-    desc: 'No pure Center: faster pace, higher 3PT volume, and a Game 4+ efficiency edge',
+    desc: 'No Center on the floor: faster pace, more threes, and a Game 4+ shooting boost',
   },
   {
     id: 'heliocentric-iso',
@@ -96,7 +96,7 @@ export const SYSTEMS_V3 = Object.freeze([
     kind: 'scheme',
     name: 'Spurs Motion',
     tagline: 'Even touches, 2× Continuity',
-    desc: 'Even touch distribution, better rim/3PT efficiency, and 2× Continuity (+0.30/stack)',
+    desc: 'Even touches, disables Usage Clash, better rim/3PT shooting, and 2× Continuity',
   },
   {
     id: 'switch-heavy-lab',
@@ -110,7 +110,7 @@ export const SYSTEMS_V3 = Object.freeze([
     kind: 'scheme',
     name: 'Short Rotation',
     tagline: 'Lower fatigue, no 6th Man',
-    desc: 'Cuts starter fatigue nearly in half across tight series; locks out the 6th Man slot',
+    desc: 'Nearly halves starter fatigue across a series; removes and locks out the 6th Man',
   },
 ]);
 
@@ -147,7 +147,7 @@ export const EVOLUTION_PAIRS = Object.freeze({
 export const COVERAGES_V3 = Object.freeze([
   { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
   { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
-  { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1, leaves 4-on-3 short rolls open' },
+  { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1 for turnovers; beaten by short-roll bigs or 4+ shooters' },
 ]);
 
 export const ALL_COACH_IDS = new Set(COACHES_V3.map(c => c.id));

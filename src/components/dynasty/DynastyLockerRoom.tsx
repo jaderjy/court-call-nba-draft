@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { dynastyIdentity } from '../../../shared/dynastyLineup.js';
+import { capForRound } from '../../../shared/dynastyV3Catalog.js';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyScout } from './DynastyDraftBoard';
 import { SeriesTeamBox } from './DynastySeries';
@@ -98,14 +99,24 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
   const sixth = attempt.sixthMan || null;
   const spend = starters.reduce((s, p) => s + p.capCost, 0) + (sixth ? sixth.capCost : 0);
   const openCash = Math.max(0, attempt.cap - spend);
+  const rule = attempt.rankedBoard?.rule;
+  const prevCap = rule ? capForRound(attempt.round, rule) : null;
+  const maxCap = rule ? capForRound(20, rule) : null;
+  const capPhrase = prevCap !== null && attempt.cap <= prevCap
+    ? maxCap !== null && attempt.cap >= maxCap
+      ? `Cap at $${attempt.cap} max`
+      : rule?.id === 'R19'
+        ? `Cap holds at $${attempt.cap} · Run It Back`
+        : `Cap holds at $${attempt.cap}`
+    : `Cap now $${attempt.cap}`;
 
   if (showRecap && lastRound) {
     const factors = summarizeFactors(lastRound);
     const eyebrow = isChampion
       ? 'Act I Complete · Ring #1'
       : attempt.rings > 1
-        ? `Ring #${attempt.rings} Defended · Cap now $${attempt.cap}`
-        : `Series Won · Cap now $${attempt.cap}`;
+        ? `Ring #${attempt.rings} Defended · ${capPhrase}`
+        : `Series Won · ${capPhrase}`;
     return (
       <section className="dv-win-recap" aria-label="Series win recap">
         <div className="dv-win-recap-head">
@@ -215,7 +226,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
 
       <div className="dv-locker-head">
         <div>
-          <p className="dv-meta dv-accent">Locker Room · Cap now ${attempt.cap}</p>
+          <p className="dv-meta dv-accent">Locker Room · {capPhrase}</p>
           <h2>{isChampion ? 'Prep for Title Defense #1' : `Prep for ${locker.boss.stage || `Round ${locker.nextRound}`}`}</h2>
         </div>
         {attempt.rings > 0 && !isChampion && (

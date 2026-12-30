@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Cpu, Trophy, Users, X } from 'lucide-react';
+import { Trophy, X } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
-import { DraftMode, MODE_META, QuickMatchQueueKey } from '../types';
+import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
 import { hasLocalStorage, local } from '../utils/browserStorage';
 import { useEasternDate } from '../utils/useEasternDate';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { DigitalReadout } from './DigitalReadout';
-import {
-  FORMAT_PREVIEW_META,
-  FormatDuotoneIcon,
-} from './EditorialGraphics';
+import { FormatDuotoneIcon } from './EditorialGraphics';
+import { PlayerCaricature } from './PlayerCaricature';
 
 export interface PresenceInfo {
   online: number;
@@ -47,6 +45,16 @@ type DailyBrief = {
   rule: string;
   budget: number;
   finals: string;
+};
+
+const SAMPLE_LEBRON: PublicPlayer = {
+  id: 'lebron-james',
+  name: 'LeBron James',
+  primaryPos: 'SF',
+  team: 'MIA',
+  teamColor: '#98002E',
+  secondaryColor: '#F9A01B',
+  jersey: '6',
 };
 
 const FORMATS: { id: DraftMode; title: string; desc: string; example: string; setup: string }[] = [
@@ -127,6 +135,7 @@ export function HomeScreen({
   const [brief, setBrief] = useState<DailyBrief | null>(null);
   const [storageAvailable] = useState(hasLocalStorage);
   const [copied, setCopied] = useState('');
+  const [lotState, setLotState] = useState<'open' | 'bid' | 'pass'>('open');
   const [formatsOpen, setFormatsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth > 430));
 
   const today = useEasternDate();
@@ -219,58 +228,119 @@ export function HomeScreen({
       fn();
     }
   };
-  const preview = FORMAT_PREVIEW_META[previewMode] || FORMAT_PREVIEW_META['open-auction'];
+  void onOpenDraftRoute;
+
+  const shotResults = shotRun?.results || [];
+  const tierClass = (r: { valid: boolean; points: number }) => {
+    if (!r.valid) return 'is-miss';
+    if (r.points >= 90) return 'is-mythic';
+    if (r.points >= 70) return 'is-deepcut';
+    if (r.points >= 40) return 'is-solid';
+    return 'is-common';
+  };
 
   return (
     <main className="eb-home">
-      {/* Hero — open on Arena Slate canvas (no enclosing wireframe border) */}
+      {/* 1. Draft-First Hero + Interactive Grounded Sample Lot + Compact Join Strip */}
       <section className="eb-hero" aria-labelledby="draft-heading">
         <div className="eb-hero-copy">
           <div className="eb-eyebrow">Live Draft &amp; Daily Trivia</div>
           <h1 className="eb-display" id="draft-heading">{isDraftRoute ? '1v1 NBA Auction Draft' : '1v1 NBA Draft Game'}</h1>
-          <p>Outbid friends or the CPU in live 1v1 NBA auction drafts across 8 distinct formats, then simulate the bracket.</p>
+          <p>
+            $20 each. Five roster spots. One championship.<br />
+            <strong>How much are you spending on prime LeBron?</strong>
+          </p>
           <div className="eb-hero-ctas">
             <button type="button" className="eb-btn eb-btn-primary" onClick={() => open('host')}>Host a Draft</button>
             <button type="button" className="eb-btn eb-btn-secondary" onClick={() => setDialog('quick')}>Quick 1v1</button>
+            <button type="button" className="eb-hero-cpu-link" onClick={() => open('cpu')}>Play vs CPU →</button>
           </div>
         </div>
 
-        <aside className="eb-join-card" aria-label="Join a draft">
-          <div>
-            <h2>Join a room</h2>
-            <form className="eb-join-form" onSubmit={e => { e.preventDefault(); setDialog('join'); }}>
-              <label className="sr-only" htmlFor="room-code">Room code</label>
-              <input
-                id="room-code"
-                className="font-mono-num"
-                value={code}
-                maxLength={6}
-                placeholder="ROOM CODE"
-                autoCapitalize="characters"
-                onChange={e => setCode(e.target.value.replace(/[^A-Z0-9]/gi, '').toUpperCase())}
-              />
-              <button
-                type="submit"
-                className={code.length >= 4 && !busy ? 'eb-join-submit is-ready' : 'eb-join-submit'}
-                disabled={code.length < 4 || busy}
-              >
-                Join
-              </button>
-            </form>
+        <div className="eb-hero-right">
+          <div className="eb-sample-lot" aria-label="Sample auction lot">
+            <div className="eb-sample-lot-head">
+              <span className="eb-sample-lot-tag font-mono-num">Sample Lot</span>
+              <span className="eb-sample-lot-status font-mono-num">
+                {lotState === 'bid' ? 'You lead · $11' : lotState === 'pass' ? 'Passed · $20 kept' : 'Opening lot · preview'}
+              </span>
+            </div>
+
+            <div className="eb-sample-lot-player">
+              <div className="eb-sample-lot-avatar">
+                <PlayerCaricature player={SAMPLE_LEBRON} size="sm" />
+              </div>
+              <div className="eb-sample-lot-info">
+                <div className="eb-sample-lot-name eb-display">LeBron James</div>
+                <div className="eb-sample-lot-meta font-mono-num">2012–13 · SF · MIA</div>
+              </div>
+              <div className="eb-sample-lot-bid">
+                <div className="eb-sample-lot-bid-lbl font-mono-num">Current bid</div>
+                <div className="eb-sample-lot-bid-val eb-display">{lotState === 'bid' ? '$11' : '$10'}</div>
+              </div>
+            </div>
+
+            <div className="eb-sample-lot-stats">
+              <div className="eb-sample-stat">
+                <div className="eb-sample-stat-lbl font-mono-num">Your budget</div>
+                <div className="eb-sample-stat-val font-mono-num">{lotState === 'bid' ? '$9' : '$20'}</div>
+              </div>
+              <div className="eb-sample-stat">
+                <div className="eb-sample-stat-lbl font-mono-num">Spots left</div>
+                <div className="eb-sample-stat-val font-mono-num">{lotState === 'bid' ? '4' : '5'}</div>
+              </div>
+              <div className="eb-sample-stat">
+                <div className="eb-sample-stat-lbl font-mono-num">Max bid</div>
+                <div className="eb-sample-stat-val is-gold font-mono-num">{lotState === 'bid' ? '$6' : '$16'}</div>
+                <div className="eb-sample-stat-note font-mono-num">$1 reserve</div>
+              </div>
+            </div>
+
+            {lotState === 'open' ? (
+              <div className="eb-sample-lot-actions">
+                <button type="button" className="eb-btn eb-btn-primary" onClick={() => setLotState('bid')}>
+                  Bid $11
+                </button>
+                <button type="button" className="eb-btn eb-btn-secondary" onClick={() => setLotState('pass')}>
+                  Pass
+                </button>
+              </div>
+            ) : (
+              <div className="eb-sample-lot-result" role="status">
+                <span>
+                  {lotState === 'bid'
+                    ? 'You lead at $11 — $9 budget left for 4 spots ($6 max next bid).'
+                    : 'Passed. You keep all $20 ($16 max bid) for the next lot.'}
+                </span>
+                <button type="button" onClick={() => setLotState('open')}>Reset</button>
+              </div>
+            )}
           </div>
 
-          <div className="eb-join-lower">
-            <div className="eb-divider" aria-hidden="true" />
-            <div className="eb-join-rows">
-              <button type="button" className="eb-join-row" onClick={() => open('cpu')}>
-                <Cpu className="eb-row-lead" aria-hidden="true" />
-                <span>Play vs CPU</span>
-                <ArrowRight className="eb-row-trail" aria-hidden="true" />
-              </button>
-              <button type="button" className="eb-join-row" onClick={() => open('local')}>
-                <Users className="eb-row-lead" aria-hidden="true" />
-                <span>Same Screen</span>
-                <ArrowRight className="eb-row-trail" aria-hidden="true" />
+          <aside className="eb-join-strip" aria-label="Join a draft">
+            <div className="eb-join-strip-row">
+              <span className="eb-join-strip-label">Join a room</span>
+              <form className="eb-join-strip-form" onSubmit={e => { e.preventDefault(); setDialog('join'); }}>
+                <label className="sr-only" htmlFor="room-code">Room code</label>
+                <input
+                  id="room-code"
+                  className="font-mono-num"
+                  value={code}
+                  maxLength={6}
+                  placeholder="ROOM CODE"
+                  autoCapitalize="characters"
+                  onChange={e => setCode(e.target.value.replace(/[^A-Z0-9]/gi, '').toUpperCase())}
+                />
+                <button
+                  type="submit"
+                  className={code.length >= 4 && !busy ? 'eb-join-submit is-ready' : 'eb-join-submit'}
+                  disabled={code.length < 4 || busy}
+                >
+                  Join
+                </button>
+              </form>
+              <button type="button" className="eb-join-strip-link" onClick={() => open('local')}>
+                Same Screen
               </button>
             </div>
             {resume && (
@@ -278,97 +348,58 @@ export function HomeScreen({
                 Resume room {resume.code} →
               </button>
             )}
-          </div>
-        </aside>
+          </aside>
+        </div>
       </section>
 
-      {/* 3 Main Game Mode Cards (3-column grid on desktop >= 1024px) */}
-      <section id="daily-games" aria-labelledby="modes-heading">
+      {/* 2. 8 Draft Formats — Directly below Hero (always in DOM inside native <details>) */}
+      <section aria-labelledby="formats-heading">
+        <details className="eb-formats-disclosure" open={formatsOpen}>
+          <summary
+            className="eb-sec-head eb-formats-summary"
+            onClick={(e) => {
+              e.preventDefault();
+              setFormatsOpen(v => !v);
+            }}
+          >
+            <h2 id="formats-heading">8 Draft Formats</h2>
+            <span className="eb-sec-meta">Pick a format to start a lobby · 2–6 players or vs CPU</span>
+            <span className="eb-format-toggle">{formatsOpen ? 'Hide formats' : 'Show formats'}</span>
+          </summary>
+          <div className="eb-formats">
+            {FORMATS.map(f => (
+              <button
+                type="button"
+                key={f.id}
+                aria-pressed={previewMode === f.id}
+                className={'eb-fmt' + (previewMode === f.id ? ' is-preview' : '')}
+                onMouseEnter={() => setPreviewMode(f.id)}
+                onFocus={() => setPreviewMode(f.id)}
+                onClick={() => choose(f.id)}
+              >
+                <span className="eb-icon-well">
+                  <FormatDuotoneIcon mode={f.id} />
+                </span>
+                <span className="eb-fmt-copy">
+                  <strong>{f.title}</strong>
+                  <span>{f.desc}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </details>
+      </section>
+
+      {/* 3. Daily Games / #N — 2-Column Row ($15 Dynasty + Shotclock) */}
+      <section id="daily-games" className="eb-daily-section" aria-labelledby="daily-games-heading">
         <div className="eb-sec-head">
-          <h2 id="modes-heading">Game Modes <span className="eb-daily-num font-mono-num">/ #{number}</span></h2>
-          <span className="eb-sec-meta">Fresh daily boards every midnight ET</span>
+          <div className="eb-sec-head-left">
+            <h2 id="daily-games-heading">Daily Games <span className="eb-daily-num font-mono-num">/ #{number}</span></h2>
+            <span className="eb-sec-meta">New games at midnight ET</span>
+          </div>
         </div>
 
-        <div className="eb-modes-grid">
-          <article className="eb-mode-card eb-draft-card">
-            <div className="eb-mode-head">
-              <h3 className="eb-display">
-                <a href="/1v1-nba-draft" onClick={spaClick(onOpenDraftRoute)}>1v1 NBA Draft</a>
-              </h3>
-              <span className="eb-pick-pill"><i aria-hidden="true" />Live 1v1</span>
-            </div>
-            <p className="eb-mode-desc">Live auction drafts with a $20 cap and 5 roster slots from 362 NBA legends.</p>
-
-            <div className="eb-draft-preview-strip" aria-label="Draft format preview">
-              <div className="eb-dps-top">
-                <span className="eb-dps-clock font-mono-num">00:25</span>
-                <div className="eb-dps-meta">
-                  <strong className="eb-display">{preview.short}</strong>
-                  <span className="font-mono-num">{preview.spec}</span>
-                </div>
-              </div>
-              <div className="eb-bc-rail eb-dps-rail" aria-hidden="true"><span /></div>
-              <div className="eb-dps-tags font-mono-num">
-                <span>2–6 Players</span>
-                <span>362 Legends</span>
-                <span>8 Formats</span>
-              </div>
-            </div>
-
-            <div className="eb-daily-actions">
-              <button type="button" className="eb-btn eb-btn-secondary" onClick={() => setDialog('quick')}>
-                Quick 1v1
-              </button>
-              <button type="button" className="eb-link-quiet" onClick={() => open('cpu')}>
-                Play vs CPU
-              </button>
-            </div>
-            <a href="/how-to-play" className="eb-lb-link" onClick={spaClick(onOpenHowToPlay)}>
-              Rules &amp; 8 formats →
-            </a>
-          </article>
-
-          <article className="eb-mode-card eb-shotclock">
-            <div className="eb-mode-head">
-              <h3 className="eb-display">
-                <a href="/shotclock" onClick={spaClick(() => onOpenDeepCut(false))}>Shotclock</a>
-              </h3>
-              <div className="eb-led-housing eb-led-compact" aria-hidden="true">
-                <DigitalReadout seconds={25} />
-              </div>
-            </div>
-
-            {shotDone ? (
-              <>
-                <p className="eb-result">{shotRun?.totalPoints ?? shotStats.todayPoints ?? '—'} points · {shotStats.streak ?? 0} day streak</p>
-                <ResetClock key={today} />
-              </>
-            ) : (
-              <>
-                <p className="eb-mode-desc">Name an NBA player for each clue. Rarer answers score higher.</p>
-                <span className="eb-daily-sub font-mono-num">7 clues · 25s each · No autocomplete</span>
-              </>
-            )}
-
-            <div className="eb-daily-actions">
-              <a
-                href="/shotclock"
-                className="eb-btn eb-btn-secondary"
-                onClick={spaClick(() => onOpenDeepCut(false))}
-              >
-                {shotDone ? 'Today’s result' : 'Play Today'}
-              </a>
-              <button type="button" className="eb-link-quiet" onClick={() => choose('deep-cut-duel')}>
-                1v1 Duel
-              </button>
-            </div>
-            {shotDone ? resultLinks('deep-cut', !!shotRun) : (
-              <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('deep-cut')}>
-                Leaderboard →
-              </button>
-            )}
-          </article>
-
+        <div className="eb-daily-row">
           <article className="eb-mode-card eb-dynasty">
             <div className="eb-mode-head">
               <h3 className="eb-display">
@@ -394,7 +425,7 @@ export function HomeScreen({
                 <ResetClock key={today} />
               </>
             ) : (
-              <p className="eb-mode-desc">Draft five under $15 and coach a Best-of-7 playoff run.</p>
+              <p className="eb-mode-desc">Build a real five under $15. Team fit, spacing, and roles matter across a Best-of-7 run.</p>
             )}
 
             <a
@@ -440,7 +471,7 @@ export function HomeScreen({
                     const sub = dynastyDone && rr
                       ? `${rr.wins ?? rr.userWins ?? 0}–${rr.losses ?? rr.bossWins ?? 0}`
                       : !dynastyDone
-                        ? (s.r === 4 ? 'Ring #1' : `$${baseCap + (s.r - 1)}`)
+                        ? (s.r === 4 ? 'Ring' : `$${baseCap + (s.r - 1)}`)
                         : '—';
                     return (
                       <span key={s.r} className={`eb-ladder-step is-${state}`}>
@@ -456,62 +487,105 @@ export function HomeScreen({
               </div>
             </a>
 
-            <div className="eb-daily-actions">
-              <a
-                href="/15-dollar-dynasty"
-                className="eb-btn eb-btn-secondary"
-                onClick={spaClick(() => onOpenDailyCap(false))}
-              >
-                {dynastyDone ? 'Today’s result' : 'Build My Five'}
-              </a>
-              <button type="button" className="eb-link-quiet" onClick={() => onOpenDailyCap(true)}>
-                Free Play
-              </button>
+            <div className="eb-mode-foot">
+              <div className="eb-daily-actions">
+                <a
+                  href="/15-dollar-dynasty"
+                  className="eb-btn eb-btn-secondary"
+                  onClick={spaClick(() => onOpenDailyCap(false))}
+                >
+                  {dynastyDone ? 'Today’s result' : 'Build My Five'}
+                </a>
+                <button type="button" className="eb-link-quiet" onClick={() => onOpenDailyCap(true)}>
+                  Free Play
+                </button>
+              </div>
+              {dynastyDone ? resultLinks('dynasty', !!dynastyRun) : (
+                <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('dynasty')}>
+                  Leaderboard →
+                </button>
+              )}
             </div>
-            {dynastyDone ? resultLinks('dynasty', !!dynastyRun) : (
-              <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('dynasty')}>
-                Leaderboard →
-              </button>
+          </article>
+
+          <article className="eb-mode-card eb-shotclock">
+            <div className="eb-mode-head">
+              <h3 className="eb-display">
+                <a href="/shotclock" onClick={spaClick(() => onOpenDeepCut(false))}>Shotclock</a>
+              </h3>
+              <div className="eb-led-housing eb-led-compact" aria-hidden="true">
+                <DigitalReadout seconds={25} />
+              </div>
+            </div>
+
+            {shotDone ? (
+              <>
+                <p className="eb-result">{shotRun?.totalPoints ?? shotStats.todayPoints ?? '—'} points · {shotStats.streak ?? 0} day streak</p>
+                {shotResults.length > 0 && (
+                  <div className="eb-sc-done-strip" aria-label="Today’s Shotclock prompt scores">
+                    {Array.from({ length: 7 }, (_, i) => {
+                      const r = shotResults[i];
+                      if (!r) return <span key={i} className="eb-sc-done-tile is-empty font-mono-num">·</span>;
+                      return (
+                        <span key={i} className={`eb-sc-done-tile ${tierClass(r)} font-mono-num`}>
+                          {r.valid ? r.points : '✕'}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+                <ResetClock key={today} />
+              </>
+            ) : (
+              <>
+                <p className="eb-mode-desc">Name an NBA player for each clue. Rarer answers score higher.</p>
+                <div className="eb-sc-sample" aria-label="Sample Shotclock clue">
+                  <div className="eb-sc-sample-head font-mono-num">
+                    <strong>Sample clue</strong>
+                    <span>82 eligible</span>
+                  </div>
+                  <div className="eb-sc-sample-clue eb-display">Kansas Jayhawk</div>
+                  <div className="eb-sc-sample-rows">
+                    <div className="eb-sc-sample-row">
+                      <span className="eb-sc-sample-name">Joel Embiid</span>
+                      <span className="eb-sc-sample-score">
+                        <span className="eb-tier-badge eb-tier-common font-mono-num">COMMON</span>
+                        <strong className="eb-sc-pts font-mono-num">+16 pts</strong>
+                      </span>
+                    </div>
+                    <div className="eb-sc-sample-row is-deepcut">
+                      <span className="eb-sc-sample-name">Sherron Collins</span>
+                      <span className="eb-sc-sample-score">
+                        <span className="eb-tier-badge eb-tier-deepcut font-mono-num">DEEP CUT</span>
+                        <strong className="eb-sc-pts is-deepcut font-mono-num">+77 pts</strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </>
             )}
+
+            <div className="eb-mode-foot">
+              <div className="eb-daily-actions">
+                <a
+                  href="/shotclock"
+                  className="eb-btn eb-btn-secondary"
+                  onClick={spaClick(() => onOpenDeepCut(false))}
+                >
+                  {shotDone ? 'Today’s result' : 'Play Today'}
+                </a>
+                <button type="button" className="eb-link-quiet" onClick={() => choose('deep-cut-duel')}>
+                  1v1 Duel
+                </button>
+              </div>
+              {shotDone ? resultLinks('deep-cut', !!shotRun) : (
+                <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('deep-cut')}>
+                  Leaderboard →
+                </button>
+              )}
+            </div>
           </article>
         </div>
-      </section>
-
-      {/* 8 Draft Formats — Always in DOM inside native <details> */}
-      <section aria-labelledby="formats-heading">
-        <details className="eb-formats-disclosure" open={formatsOpen}>
-          <summary
-            className="eb-sec-head eb-formats-summary"
-            onClick={(e) => {
-              e.preventDefault();
-              setFormatsOpen(v => !v);
-            }}
-          >
-            <h2 id="formats-heading">8 Draft Formats</h2>
-            <span className="eb-sec-meta">Uniform rules · Pick a format in the lobby</span>
-            <span className="eb-format-toggle">{formatsOpen ? 'Hide formats' : 'Show formats'}</span>
-          </summary>
-          <div className="eb-formats">
-            {FORMATS.map(f => (
-              <button
-                type="button"
-                key={f.id}
-                className={'eb-fmt' + (previewMode === f.id ? ' is-preview' : '')}
-                onMouseEnter={() => setPreviewMode(f.id)}
-                onFocus={() => setPreviewMode(f.id)}
-                onClick={() => choose(f.id)}
-              >
-                <span className="eb-icon-well">
-                  <FormatDuotoneIcon mode={f.id} />
-                </span>
-                <span className="eb-fmt-copy">
-                  <strong>{f.title}</strong>
-                  <span>{f.desc}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </details>
       </section>
 
       {/* Compact, collapsed crawlable accordion just above footer */}
@@ -596,7 +670,7 @@ export function HomeScreen({
                     disabled={!!quickMatchMode}
                     onClick={() => setQueueRuleset('ball-knower')}
                   >
-                    <strong>Ball Knower</strong>
+                    <strong>Pro</strong>
                     <span>7-man rotation · $24 · hidden OVR · Peak/Washed · 240-min</span>
                   </button>
                 </div>
@@ -626,7 +700,7 @@ export function HomeScreen({
               {nameField}
               {quickMatchMode ? (
                 <>
-                  <p role="status">Looking for a {queueRuleset === 'ball-knower' ? 'Ball Knower' : 'Standard'} opponent…</p>
+                  <p role="status">Looking for a {queueRuleset === 'ball-knower' ? 'Pro' : 'Standard'} opponent…</p>
                   <button type="button" className="eb-btn eb-btn-secondary w-full" onClick={onCancelMatch}>Cancel search</button>
                 </>
               ) : (

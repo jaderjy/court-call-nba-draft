@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2026-12-30 (Asia/Singapore)
-- **Latest verified code commit:** `79a7b3f6` on `jaderjy/court-call-nba-draft` `main`
+- **Latest verified code commit:** Phase C pending deploy (over `fe463a3c` Phase B) on `jaderjy/court-call-nba-draft` `main`
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
 - **Source of truth:** Read this file at the start of every new conversation. Keep **Shipped & Live**, **Pending Roadmap**, and **Discussed / Open Decisions** strictly separated.
@@ -18,11 +18,15 @@
 - **Live auction desk (`src/components/AuctionStage.tsx`):** `YOUR BUDGET` (never `"YOUR CAP"`), `Bid to Take` / `Force on Opponent` tabs (`aria-pressed`), target row shown even for 1 opponent, editable `$` stepper, `+$2 / +$5 / Max ($X)` chips, two-line live consequence math (`getForceBailoutCost`), crimson `#DC2626` Force CTA.
 - **WCAG AA contrast (`src/night-court.css`, `DESIGN.md`):** Dark `--text-tertiary` `#8993A4` (`5.12:1` on `#1E222E`); Light `--accent-court` `#C4420B` (`5.08:1` on `#FFFFFF`), `--accent-court-hi` `#A33407`, `--text-tertiary` `#5B6472`. Self-hosted `Barlow Condensed`, `Inter`, and `IBM Plex Mono` preserved with full Dark + Light parity.
 
-### `$15 Dynasty` v3 (LIVE)
+### `$15 Dynasty` v3 (LIVE — Unified Kernel in Phase C)
 - `G/G/F/F/FLEX` 5×5 daily & random cap draft (`$15` Act I → Act II endless defense with `$20` soft cap ceiling), hidden OVRs, 25 house rules (`server/dynastyVariety.js`), 15 board layouts, Head Coach / System cards, 6th Man, Hand Him the Keys, Post-G2 Pivot (`src/components/dynasty/DynastyPostG2.tsx`), and 30-day archive already live.
-- **Rule honesty & Finals Wrinkles:** All 6 `FINALS_SIGNATURES` (`press`, `drop`, `box-one`, `small`, `hack`, `crowd`) wired via `bossCfg.signatureId` into `server/dynastyRun30.js` + `shared/dynastyV3Engine.js`. Updated honest literal descriptions for 11 House Rules (`R05, R06, R07, R08, R09, R15, R18, R19, R21, R22, R24`) and 5 Coach/System/Coverage cards (`Spurs Motion`, `Short Rotation`, `7 Seconds or Less`, `Pace & Space`, `BLITZ`).
-- **Coaching visibility & cap clarity:** Opponent 5-man lineup visible on **all** drafting & coaching screens (`DynastyDraftBoard`, `DynastyPreTip`, `DynastyPostG2` including Games 1–2 PPG / `HOT`/`COLD` / wear badges, `DynastyLockerRoom`) with zero invented team names. Added inline cap-hold clarity (`Cap holds at $X · Run It Back` / `Cap at $X max`).
-- **Verified soak balance (`scripts/soak-dynasty-v3.mjs`, `B_SOFT_20`):** Naive `5.9%`, Smart `30.1%`, Elite `53.2%`, `R14+` `0.0%`.
+- **Unified possession kernel (`shared/dynastyV3Engine.js` → `shared/possessionKernel.js` + `shared/simProfiles.js`):** Chapter-aware BRef profile adapter preserving season-specific overrides (`FT%`, `3P%`, `3PA`, `usage`, pre-prime → prime caliber shift), 4-rest-stint 48-min rotation (`38.1–38.2 MIN` stars, positive replacement bench PPG), optional tactical hooks (`tovDelta`, `zoneBias`, `orbDelta`, `shooterLogitDelta`, `hackCheck`, `onShotOutcome`), and all 6 Finals Wrinkles (`press`, `drop`, `box-one`, `small`, `hack`, `crowd`).
+- **Modern scoring band & verified 10,000-seed soak (`scripts/soak-dynasty-v3.mjs`, `B_SOFT_20`, `343.3s`):** `111.4 PPG` (`46.8% FG`, `34.3%–36.1% 3PT`, `76.5% FT`, fixing the prior `80s` depression); Naive **`7.4%`**, Smart **`31.9%`**, Elite **`56.5%`**, `R7` **`15.8%`**, `R14+` **`0.0%`**, `sixthDelta` **`+20.4pp`**, `keysClear` **`85.2%`**, `HOT` momentum **`88.9%` vs `65.8%`**.
+- **Rule honesty & coaching visibility:** Updated honest literal descriptions for 11 House Rules (`R05, R06, R07, R08, R09, R15, R18, R19, R21, R22, R24`) and 5 Coach/System/Coverage cards. Opponent 5-man lineup visible on all drafting & coaching screens (`DynastyDraftBoard`, `DynastyPreTip`, `DynastyPostG2`, `DynastyLockerRoom`) with inline cap-hold clarity.
+
+### Live 1v1–6P Draft Showdowns (LIVE — Unified Kernel in Phase C)
+- **Possession-driven simulation (`shared/gameEngine.js` → `shared/possessionKernel.js` + `shared/simProfiles.js`):** Replaced legacy aggregate score-then-box-score generation with a minute-proportional stint scheduler (`EXACT 240` reg / `265` OT min, `0m => 0pts`, emergency replacement rows for `<5`-healthy 5-man injury edge cases, Closing 5 final 5 min of Q4 + OT) and single authoritative event stream reconciling final scores, box scores, and `plays[]` **1-to-1 across every stat column (`PTS/REB/AST/STL/BLK/FGM/FGA/3PM/3PA`)**.
+- **Verified (`scripts/verify-phase-c.mjs`, `npm.cmd run test:engine`, `verify-remediation.mjs`, `verify-release.mjs`):** `113.6 PPG` across 5/7/8/10-man rosters, all 5 gameplans, season variant differentiation, `24/24` engine + Socket.IO suites, `10,000` remediation games (`172` OT, zero clock/score/workload/MVP discrepancies), and `160` release series (`close: 78`, `blowout: 198`, `overtime: 20`, `sweep: 25`, `seven: 31`).
 
 ### `Final 24` (`/final-24`, Replaces Shotclock)
 - **Offline BRef profile compiler (`scripts/build-player-profiles.mjs` → `shared/simProfiles.js` + `.d.ts`):** Compiled `1,207` real Basketball-Reference profiles (`358/362` curated = `98.9%`, plus `849` rotation players) and `10` era-relative historical defense summaries from public CSV tables, preserving `null` for unrecorded pre-1980 3PT / pre-1978 TOV / pre-1974 STL-BLK-ORB-DRB stats.
@@ -37,8 +41,7 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
-### Phase C — Full Engine Unification (Next)
-- Unify `$15 Dynasty` (fixing current 1980s scoring depression while holding `scripts/soak-dynasty-v3.mjs` target bands) and `Live Drafts` (`shared/gameEngine.js`) onto `shared/possessionKernel.js` + `shared/simProfiles.js` (`docs/simulation-engine-research.md` Phases 6–8).
+- **Phases A, B, and C complete!** Next product milestone awaits owner go-ahead on **Phase 1 monetization / Pro boundary** (see Section 3 below) or new content packs (e.g., 30–50+ additional `Final 24` scenarios).
 
 ---
 
@@ -72,6 +75,8 @@
 
 | Commit | Summary |
 | --- | --- |
+| *(pending)* | **Phase C — Full Engine Unification:** Migrated `$15 Dynasty` v3 (`shared/dynastyV3Engine.js`) and Live Draft Showdowns (`shared/gameEngine.js`) onto `shared/possessionKernel.js` + `shared/simProfiles.js` with optional tactical hooks, exact 240/265-min stint scheduling, 1-to-1 PBP === box-score reconciliation, hot-path `assignMatchups`/`WeakMap` speedups, and `scripts/verify-phase-c.mjs`. Verified `10,000`-seed Dynasty soak (`B_SOFT_20`: Naive `7.4%`, Smart `31.9%`, Elite `56.5%`, `R14+` `0.0%`, `111.4 PPG`), `10,000`-game remediation (`0` discrepancies), `24/24` engine suites, and `160`-series release highlights. |
+| `fe463a3c` | **Phase B — Shared Possession Kernel, BRef Profiles & `Final 24`:** Compiled `1,207` BRef profiles (`shared/simProfiles.js`), built `shared/possessionKernel.js` (`111.1 PPG` calibrated), shipped `Final 24` (`/final-24`) replacing Shotclock in nav/home/rankings/sitemap with `/shotclock` & `/deep-cut` 302 redirects and strict status-first Postgres leaderboard. |
 | `79a7b3f6` | Reverted duplicate Hero Daily pill; split `Play` nav tab into scroll-synced `Draft` / `Daily` tabs (Cloud Run check `success`, `GET /` 200, `GET /api/health` postgres ok). |
 | `6c9c7095` | Bumped `AVATAR_KEY` to `hd_avatar_mode_v2` so all browsers default cleanly to caricatures. |
 | `0914a31e` | Earlier Hero Daily jump pill experiment (reverted in `79a7b3f6`). |

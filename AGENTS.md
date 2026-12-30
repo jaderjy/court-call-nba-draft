@@ -91,6 +91,7 @@ scripts/
   verify-remediation.mjs   # Multiplayer remediation checks
   verify-release.mjs       # Release verification suite
   verify-night-court.mjs   # Editorial/asset/API leakage checks
+  verify-phase-c.mjs       # Phase C unified kernel checks (Dynasty v3 + Live Drafts)
 .agents/
   rules/project-state.md   # Always-on rule: read & update PROJECT_STATUS.md
   rules/ui-design.md       # Glob-scoped UI/copy/responsive rules

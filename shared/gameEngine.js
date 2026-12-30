@@ -2,6 +2,14 @@
 // Team Ratings, Draft Awards, and Matchup/Tournament Simulator.
 
 import { getPlayerInjuryRisk, SNIPER_IDS, DUNKER_IDS } from './players.js';
+import { getSimProfile } from './simProfiles.js';
+import {
+  clamp as kClamp,
+  compileLineupContext,
+  finite as kFinite,
+  reduceEventsToBox,
+  resolveSinglePossession,
+} from './possessionKernel.js';
 
 const POS_INDEX = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
 
@@ -2744,6 +2752,581 @@ export function simulateDynastyMatchGame(teamA, teamB, game, options) {
   return simulateSingleGame(teamA, teamB, game, { ...options, oopPenaltyEnabled: false, playoffSeries: true });
 }
 
+// Adapt a drafted roster slot onto the shared possession kernel SimProfile vector.
+// Respects season variants, 2026-27 current-season ratings, OOP penalty, and minute fatigue.
+function adaptDraftSlotPlayer(slot, oopPenaltyEnabled) {
+  const p = slot.pick.player;
+  const base = getSimProfile(p) || {};
+  const fit = evaluateSlotFit(p, slot.slotType, oopPenaltyEnabled);
+  const oopPen = kFinite(fit?.penalty, 0); // e.g. 0, -1.5, -3
+  const fatiguePen = computeFatiguePenalty(slot.minutes ?? 36); // 0 at 38m, 8.0 at 48m
+
+  // Subtle caliber shift from curated card OVR / ratings (captures season variants & 2026-27 updates)
+  const offOvr = Number(p.ratings?.offense ?? p.ovr ?? 86);
+  const defOvr = Number(p.ratings?.defense ?? p.ovr ?? 82);
+  const plyOvr = Number(p.ratings?.playmaking ?? 76);
+  const cardOvr = Number(p.ovr ?? 86);
+  const offShift = kClamp((offOvr - 88) * 0.0028 + oopPen * 0.009, -0.075, 0.042);
+  const defShift = kClamp((defOvr - 82) * 0.0055 + oopPen * 0.018, -0.14, 0.095);
+  const plyShift = kClamp((plyOvr - 78) * 0.0045 + oopPen * 0.012, -0.11, 0.075);
+  const tovShift = kClamp(oopPen * -0.004 + (cardOvr < 78 ? 0.012 : 0), 0, 0.04);
+
+  return {
+    ...base,
+    id: p.id,
+    nbaId: Number(p.nbaId ?? base.nbaId ?? 0),
+    name: p.name,
+    pos: p.primaryPos || base.pos || 'SF',
+    posGroup: base.posGroup || (['PG', 'SG'].includes(p.primaryPos) ? 'G' : p.primaryPos === 'C' ? 'C' : 'F'),
+    rimPct: kClamp(kFinite(base.rimPct, 0.65) + offShift, 0.46, 0.82),
+    midPct: kClamp(kFinite(base.midPct, 0.415) + offShift * 0.85, 0.28, 0.57),
+    threePct: kClamp(kFinite(base.threePct, 0.355) + offShift * 0.6, 0.16, 0.48),
+    turnoverRate: kClamp(kFinite(base.turnoverRate, 0.125) + tovShift, 0.055, 0.25),
+    creation: kClamp(kFinite(base.creation, 0.48) + plyShift * 0.65, 0.08, 0.98),
+    passing: kClamp(kFinite(base.passing, 0.48) + plyShift * 0.85, 0.08, 0.98),
+    perimeterDefense: kClamp(kFinite(base.perimeterDefense, 0.50) + defShift, 0.12, 0.99),
+    interiorDefense: kClamp(kFinite(base.interiorDefense, 0.50) + defShift, 0.12, 0.99),
+    helpDefense: kClamp(kFinite(base.helpDefense, 0.50) + defShift * 0.8, 0.12, 0.98),
+    switchDefense: kClamp(kFinite(base.switchDefense, 0.50) + defShift * 0.85, 0.12, 0.98),
+    fatigue: kClamp(fatiguePen * 0.65, 0, 6.5),
+    foulWear: 0,
+    isReplacement: false,
+    isSixthMan: Boolean(slot.isBench),
+  };
+}
+
+// Build an exact minute-by-minute 48-minute regulation rotation plan (240 team min) + Closing 5.
+// Guarantees: 0m player NEVER plays (0 pts), injured player leaves by exit quarter, sum(min) === 240.
+function buildTeamMinutePlan(team, foulEvent, oopPenaltyEnabled) {
+  const filled = (team.roster || []).filter((s) => s.pick?.player);
+  const defaultMins = getDefaultMinutes(team.roster.length);
+  let n = filled.length;
+  const targets = filled.map((s) => {
+    const raw = s.minutes ?? defaultMins[s.slotIndex] ?? (s.isBench ? 24 : 38);
+    return Math.max(0, Math.min(48, Math.round(Number(raw) || 0)));
+  });
+
+  // Apply Q3 foul trouble minute trim on >5-man rosters
+  if (n > 5 && foulEvent?.playerId) {
+    const fi = filled.findIndex((s) => s.pick.player.id === foulEvent.playerId);
+    if (fi >= 0 && targets[fi] >= 8 && !filled[fi].injured) {
+      targets[fi] -= 4;
+    }
+  }
+
+  // If fewer than 5 healthy players exist (e.g. 5-man roster with an out-for-series injury),
+  // append explicit replacement-level bench slots so every court spot has a real box-score row
+  // and 0-min injured players strictly log 0 min and 0 pts!
+  const activeCount = filled.filter((_, i) => targets[i] > 0).length;
+  if (activeCount < 5) {
+    const need = 5 - activeCount;
+    for (let k = 0; k < need; k++) {
+      const repPos = ['PG', 'SG', 'SF', 'PF', 'C'][(filled.length + k) % 5];
+      const repId = `__rep_${team.id}_${k}`;
+      filled.push({
+        slotIndex: filled.length,
+        slotType: repPos,
+        isBench: true,
+        minutes: 0,
+        injured: false,
+        injuryNote: null,
+        pick: {
+          pickId: repId,
+          pricePaid: 0,
+          revealed: true,
+          player: {
+            id: repId,
+            name: `Bench ${repPos}`,
+            nbaId: null,
+            teamColor: '#334155',
+            jersey: '00',
+            primaryPos: repPos,
+            eligiblePos: [repPos],
+            ovr: 72,
+            ratings: { offense: 72, defense: 72, playmaking: 70, rebounding: 72, clutch: 70 },
+          },
+        },
+      });
+      targets.push(0);
+    }
+    n = filled.length;
+  }
+
+  // Reconcile exact 240 regulation minutes across healthy active players (never touch 0m or injured)
+  const canTakeMore = (i) => !filled[i].injured && targets[i] > 0 && targets[i] < 48;
+  const canTakeAnyActive = (i) => !filled[i].injured && targets[i] < 48;
+  let sum = targets.reduce((a, b) => a + b, 0);
+  let guard = 0;
+  while (sum < 240 && guard < 600) {
+    guard++;
+    const cands = filled.map((_, i) => i).filter(canTakeMore);
+    const pool = cands.length > 0 ? cands : filled.map((_, i) => i).filter(canTakeAnyActive);
+    if (pool.length === 0) break;
+    pool.sort((a, b) => targets[a] - targets[b]);
+    targets[pool[0]]++;
+    sum++;
+  }
+  while (sum > 240 && guard < 1200) {
+    guard++;
+    const cands = filled.map((_, i) => i).filter((i) => targets[i] > 0 && !filled[i].injured);
+    if (cands.length === 0) break;
+    cands.sort((a, b) => targets[b] - targets[a]);
+    targets[cands[0]]--;
+    sum--;
+  }
+
+  // Determine Closing 5 (final 5 min of Q4 + all OT), strictly excluding 0m & injured players
+  const slotToIdx = new Map(filled.map((s, i) => [s.slotIndex, i]));
+  const rawClosing = Array.isArray(team.closingSlots)
+    ? team.closingSlots.map((si) => slotToIdx.get(si)).filter((i) => i != null && targets[i] > 0 && !filled[i].injured)
+    : [];
+  const closingSet = [];
+  for (const idx of rawClosing) {
+    if (closingSet.length < 5 && !closingSet.includes(idx)) closingSet.push(idx);
+  }
+  const activeByMin = filled
+    .map((_, i) => i)
+    .filter((i) => targets[i] > 0)
+    .sort((a, b) => (filled[a].isBench ? 1 : 0) - (filled[b].isBench ? 1 : 0) || targets[b] - targets[a]);
+  for (const idx of activeByMin) {
+    if (closingSet.length >= 5) break;
+    if (!closingSet.includes(idx)) closingSet.push(idx);
+  }
+  // If fewer than 5 healthy players have >0 target, pad from remaining (rare injury edge)
+  for (let i = 0; i < n && closingSet.length < 5; i++) {
+    if (!closingSet.includes(i)) closingSet.push(i);
+  }
+
+  // Reserve closing minutes (minutes 43..47) only up to each closer's target
+  const rem = targets.slice();
+  const minuteLineups = new Array(48);
+  for (let m = 43; m < 48; m++) {
+    const five = [];
+    for (const idx of closingSet) {
+      if (five.length < 5 && rem[idx] > 0) {
+        five.push(idx);
+        rem[idx]--;
+      }
+    }
+    if (five.length < 5) {
+      const fillers = filled.map((_, i) => i).filter((i) => !five.includes(i) && rem[i] > 0).sort((a, b) => rem[b] - rem[a]);
+      for (const fi of fillers) {
+        if (five.length >= 5) break;
+        five.push(fi);
+        rem[fi]--;
+      }
+    }
+    minuteLineups[m] = five.sort((a, b) => a - b);
+  }
+
+  // Allocate minutes 0..42 greedily by highest remaining target (starters lead Q1/Q3 openings)
+  // Always guarantee exactly 5 distinct active players per minute (never strand 4 on court!)
+  for (let m = 0; m < 43; m++) {
+    const cands = filled.map((_, i) => i).filter((i) => rem[i] > 0);
+    const isOpening = m < 6 || (m >= 24 && m < 30);
+    cands.sort((a, b) => {
+      if (isOpening) {
+        const ba = filled[a].isBench ? 0 : 4;
+        const bb = filled[b].isBench ? 0 : 4;
+        if (rem[b] + bb !== rem[a] + ba) return (rem[b] + bb) - (rem[a] + ba);
+      }
+      return rem[b] - rem[a] || a - b;
+    });
+    const five = cands.slice(0, Math.min(5, cands.length));
+    for (const idx of five) rem[idx]--;
+    if (five.length < 5) {
+      // Fallback: borrow from active (>0 target) players who still have <48 min allocated so far
+      const extra = filled
+        .map((_, i) => i)
+        .filter((i) => !five.includes(i) && targets[i] > 0)
+        .sort((a, b) => (targets[b] - rem[b]) - (targets[a] - rem[a]));
+      for (const ei of extra) {
+        if (five.length >= 5) break;
+        five.push(ei);
+      }
+    }
+    minuteLineups[m] = five.sort((a, b) => a - b);
+  }
+
+  // Exact actual minutes played (guaranteed === 240 in regulation, 0 for 0m players)
+  const regMinutes = new Array(n).fill(0);
+  for (let m = 0; m < 48; m++) {
+    for (const idx of minuteLineups[m]) regMinutes[idx]++;
+  }
+  // If any minute swap drifted total away from 240 (extremely rare), clamp active players to exact 240
+  let totalMin = regMinutes.reduce((a, b) => a + b, 0);
+  while (totalMin < 240) {
+    const pick = regMinutes.map((v, i) => ({ v, i })).filter((x) => x.v > 0 && x.v < 48).sort((a, b) => a.v - b.v)[0];
+    if (!pick) break;
+    regMinutes[pick.i]++;
+    totalMin++;
+  }
+  while (totalMin > 240) {
+    const pick = regMinutes.map((v, i) => ({ v, i })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v)[0];
+    if (!pick) break;
+    regMinutes[pick.i]--;
+    totalMin--;
+  }
+
+  const players = filled.map((s) => adaptDraftSlotPlayer(s, oopPenaltyEnabled));
+  // OT Closing 5: use healthy non-injured players with >0 min (never put 0m bench player in OT)
+  const otFive = closingSet.filter((i) => regMinutes[i] > 0 && !filled[i].injured);
+  const otFallback = filled.map((_, i) => i).filter((i) => !otFive.includes(i) && regMinutes[i] > 0).sort((a, b) => regMinutes[b] - regMinutes[a]);
+  for (const idx of otFallback) {
+    if (otFive.length >= 5) break;
+    otFive.push(idx);
+  }
+
+  return { filled, players, minuteLineups, regMinutes, otFive: otFive.slice(0, 5) };
+}
+
+function mapGameplanToKernel(gameplanId, teamPlayers) {
+  const plan = GAMEPLANS[gameplanId] || GAMEPLANS.balanced;
+  if (plan.id === 'pace-and-space') {
+    return { coverage: 'switch', paceDelta: 4, zoneBias: { rim: -0.06, mid: -0.14, three: 0.28 }, tovDelta: 0.008, orbDelta: -0.14, offDelta: 0.045, defDelta: -0.015 };
+  }
+  if (plan.id === 'lockdown') {
+    return { coverage: 'drop', paceDelta: -4, zoneBias: { rim: 0.06, mid: 0.02, three: -0.10 }, tovDelta: 0.004, orbDelta: 0.08, offDelta: -0.025, defDelta: 0.055 };
+  }
+  if (plan.id === 'paint-bully') {
+    return { coverage: 'drop', paceDelta: -2, zoneBias: { rim: 0.30, mid: -0.08, three: -0.24 }, tovDelta: 0.0, orbDelta: 0.22, offDelta: 0.015, defDelta: 0.020 };
+  }
+  if (plan.id === 'feed-star') {
+    const primary = [...teamPlayers].sort((a, b) => (b.usage || 0) - (a.usage || 0))[0];
+    return { coverage: 'blitz', paceDelta: 1, zoneBias: { rim: 0.06, mid: 0.08, three: -0.04 }, tovDelta: 0.006, orbDelta: -0.04, offDelta: 0.025, defDelta: -0.025, primaryId: primary?.id || null };
+  }
+  return { coverage: 'switch', paceDelta: 0, zoneBias: { rim: 0, mid: 0, three: 0 }, tovDelta: 0, orbDelta: 0, offDelta: 0, defDelta: 0 };
+}
+
+// Convert chronological kernel possession records into 1-to-1 PlayEvent[] reconciling EVERY stat column.
+function buildKernelPlayByPlay(teamA, teamB, rawPossessions, boxMapA, boxMapB, finalA, finalB, overtime, gameNum, gameInjuries, foulTroubleEvents, random) {
+  const playerInfo = new Map();
+  for (const s of [...(teamA.roster || []), ...(teamB.roster || [])]) {
+    const p = s.pick?.player;
+    if (p && !playerInfo.has(p.id)) {
+      playerInfo.set(p.id, {
+        id: p.id,
+        name: p.name,
+        nbaId: p.nbaId ?? null,
+        teamColor: p.teamColor || '#FF4D00',
+        jersey: p.jersey || '0',
+      });
+    }
+  }
+  const getInfo = (id, team) => playerInfo.get(id) || {
+    id, name: team.name, nbaId: null, teamColor: '#FF4D00', jersey: '0',
+  };
+
+  const lines = {
+    three: [
+      (n) => `${n} pulls up from deep and hits the 3.`,
+      (n) => `${n} drains a step-back three.`,
+      (n) => `Corner three by ${n} — good.`,
+      (n) => `${n} splashes a catch-and-shoot triple.`,
+    ],
+    dunk: [
+      (n) => `${n} slams it home in transition.`,
+      (n) => `${n} attacks the rim and finishes.`,
+      (n) => `Baseline drive by ${n} for two.`,
+    ],
+    midrange: [
+      (n) => `${n} knocks down a pull-up jumper.`,
+      (n) => `${n} hits a mid-range two from the elbow.`,
+      (n) => `${n} scores off the glass in the paint.`,
+    ],
+    ft3: [(n) => `${n} draws a foul on the three and hits all 3 free throws.`],
+    ft2: [(n) => `${n} draws the foul and knocks down both free throws.`],
+    ft1: [(n) => `${n} splits a pair at the line.`],
+    ftBonus: [(n) => `${n} completes the and-one at the line.`],
+    blk: [(n) => `${n} swats it away at the rim.`, (n) => `Rejected! ${n} sends the shot back.`],
+    stl: [(n) => `${n} pokes the ball loose for a steal.`, (n) => `Active hands by ${n} — steals the pass.`],
+    stop: [(n) => `${n} locks down the perimeter — shot missed.`, (n) => `${n} forces a tough miss and gets the stop.`],
+    clutch: [(n) => `CLUTCH! ${n} comes through late.`, (n) => `Big-time bucket by ${n} in crunch time.`],
+  };
+
+  const plays = [];
+  let curA = 0;
+  let curB = 0;
+  let stepIndex = 0;
+  let stopCount = 0;
+  const maxStops = overtime ? 20 : 18;
+  const pendingDeltas = []; // { side, playerId, ... } flushed onto the next/last emitted play
+
+  const addPending = (side, playerId, delta) => {
+    if (!playerId) return;
+    pendingDeltas.push({ side, playerId, ...delta });
+  };
+
+  const flushDeltas = (playObj) => {
+    if (pendingDeltas.length === 0) return;
+    if (!playObj.boxDeltas) playObj.boxDeltas = [];
+    const merged = new Map();
+    for (const d of [...playObj.boxDeltas, ...pendingDeltas]) {
+      const k = `${d.side}:${d.playerId}`;
+      const cur = merged.get(k) || { side: d.side, playerId: d.playerId };
+      for (const col of ['reb', 'stl', 'blk', 'ast', 'fga', 'tpa']) {
+        if (d[col]) cur[col] = (cur[col] || 0) + d[col];
+      }
+      merged.set(k, cur);
+    }
+    playObj.boxDeltas = Array.from(merged.values());
+    pendingDeltas.length = 0;
+  };
+
+  const emitPlay = ({ q, teamSide, actorId, pts = 0, type = 'midrange', shotKind = null, fgDelta = 0, fgaDelta = 0, tpDelta = 0, tpaDelta = 0, stlDelta = 0, blkDelta = 0, assistPlayerId = null, text = '' }) => {
+    const isA = teamSide === 'A';
+    const team = isA ? teamA : teamB;
+    const actor = getInfo(actorId, team);
+    const passer = assistPlayerId && assistPlayerId !== actorId ? getInfo(assistPlayerId, team) : null;
+    if (pts > 0) {
+      if (isA) curA += pts;
+      else curB += pts;
+    }
+    stepIndex++;
+    const pObj = {
+      id: `g${gameNum}_p${stepIndex}`,
+      quarter: q,
+      clock: '0:00',
+      teamId: team.id,
+      teamName: team.name,
+      playerId: actor.id,
+      playerName: actor.name,
+      playerNbaId: actor.nbaId,
+      teamColor: actor.teamColor,
+      jersey: actor.jersey,
+      type,
+      points: pts,
+      shotKind,
+      fgDelta,
+      fgaDelta,
+      tpDelta,
+      tpaDelta,
+      stlDelta,
+      blkDelta,
+      assistPlayerId: passer ? passer.id : null,
+      assistPlayerName: passer ? passer.name : null,
+      text: passer ? `${text} (Ast: ${passer.name})` : text,
+      scoreA: curA,
+      scoreB: curB,
+    };
+    flushDeltas(pObj);
+    plays.push(pObj);
+    return pObj;
+  };
+
+  const qCounts = new Map();
+  for (const rec of rawPossessions) {
+    const { q, offSide, events } = rec;
+    const offA = offSide === 'home';
+    const offTeamSide = offA ? 'A' : 'B';
+    const defTeamSide = offA ? 'B' : 'A';
+    const offTeam = offA ? teamA : teamB;
+    const defTeam = offA ? teamB : teamA;
+    const isLate = q === 'OT' || (q === 'Q4' && Math.abs(curA - curB) <= 9);
+
+    // Group events cleanly: every make emits a play (<=3 pts), FTs group into one play (<=3 pts,
+    // separate from a made FG so and-ones emit +2/+3 then +1!), and misses/TOVs emit selectively
+    // or flush into pendingDeltas so plays.length stays strictly in [75, 195].
+    let ftTrip = [];
+    const flushFtTrip = () => {
+      if (ftTrip.length === 0) return;
+      const shooterId = ftTrip[0].playerId;
+      const madeCnt = ftTrip.filter((f) => f.made).length;
+      const isAndOne = ftTrip.length === 1 && ftTrip[0].total === 1;
+      const actor = getInfo(shooterId, offTeam);
+      if (madeCnt > 0) {
+        const bank = isAndOne ? lines.ftBonus : madeCnt === 3 ? lines.ft3 : madeCnt === 2 ? lines.ft2 : lines.ft1;
+        emitPlay({
+          q,
+          teamSide: offTeamSide,
+          actorId: shooterId,
+          pts: madeCnt,
+          type: isLate ? 'clutch' : 'free-throw',
+          shotKind: madeCnt === 1 ? 'ft1' : 'ft2',
+          text: bank[Math.floor(random() * bank.length)](actor.name),
+        });
+      }
+      ftTrip = [];
+    };
+
+    for (const e of events) {
+      if (e.type !== 'ft' && ftTrip.length > 0) flushFtTrip();
+
+      if (e.type === 'make') {
+        const isThree = e.zone === 'three';
+        const actor = getInfo(e.playerId, offTeam);
+        const type = isLate && Math.abs(curA - curB) <= 9
+          ? 'clutch'
+          : isThree ? 'three' : (e.zone === 'rim' && random() < 0.45 ? 'dunk' : 'midrange');
+        const bank = isLate && Math.abs(curA - curB) <= 9 ? lines.clutch : type === 'three' ? lines.three : type === 'dunk' ? lines.dunk : lines.midrange;
+        emitPlay({
+          q,
+          teamSide: offTeamSide,
+          actorId: e.playerId,
+          pts: e.points,
+          type,
+          shotKind: isThree ? '3pt' : '2pt',
+          fgDelta: 1,
+          fgaDelta: 1,
+          tpDelta: isThree ? 1 : 0,
+          tpaDelta: isThree ? 1 : 0,
+          assistPlayerId: e.assisterId || null,
+          text: bank[Math.floor(random() * bank.length)](actor.name),
+        });
+      } else if (e.type === 'ft') {
+        ftTrip.push(e);
+      } else if (e.type === 'miss') {
+        addPending(offTeamSide, e.playerId, e.zone === 'three' ? { fga: 1, tpa: 1 } : { fga: 1 });
+        if (e.blocked && e.defenderId && stopCount < maxStops) {
+          stopCount++;
+          const defActor = getInfo(e.defenderId, defTeam);
+          emitPlay({
+            q,
+            teamSide: defTeamSide,
+            actorId: e.defenderId,
+            pts: 0,
+            type: 'stop',
+            blkDelta: 1,
+            text: lines.blk[Math.floor(random() * lines.blk.length)](defActor.name),
+          });
+        } else if (e.blocked && e.defenderId) {
+          addPending(defTeamSide, e.defenderId, { blk: 1 });
+        } else if (stopCount < 6 && q === 'Q4' && Math.abs(curA - curB) <= 5) {
+          stopCount++;
+          const defActor = getInfo(e.defenderId || defTeam.roster[0]?.pick?.player?.id, defTeam);
+          emitPlay({
+            q,
+            teamSide: defTeamSide,
+            actorId: defActor.id,
+            pts: 0,
+            type: 'stop',
+            text: lines.stop[Math.floor(random() * lines.stop.length)](defActor.name),
+          });
+        }
+      } else if (e.type === 'turnover') {
+        if (e.steal && e.defenderId && stopCount < maxStops) {
+          stopCount++;
+          const defActor = getInfo(e.defenderId, defTeam);
+          emitPlay({
+            q,
+            teamSide: defTeamSide,
+            actorId: e.defenderId,
+            pts: 0,
+            type: 'stop',
+            stlDelta: 1,
+            text: lines.stl[Math.floor(random() * lines.stl.length)](defActor.name),
+          });
+        } else if (e.steal && e.defenderId) {
+          addPending(defTeamSide, e.defenderId, { stl: 1 });
+        }
+      } else if (e.type === 'oreb') {
+        addPending(offTeamSide, e.playerId, { reb: 1 });
+      } else if (e.type === 'dreb') {
+        addPending(defTeamSide, e.playerId, { reb: 1 });
+      }
+    }
+    if (ftTrip.length > 0) flushFtTrip();
+    qCounts.set(q, (qCounts.get(q) || 0) + 1);
+  }
+
+  // Flush any trailing rebounds/missed shots onto the final play so 1-to-1 sums are EXACT
+  if (plays.length > 0 && pendingDeltas.length > 0) {
+    flushDeltas(plays[plays.length - 1]);
+  }
+
+  // Ensure every quarter present has monotonically decreasing clocks
+  const qDefs = overtime
+    ? [
+        { q: 'Q1', startSec: 708, endSec: 12 },
+        { q: 'Q2', startSec: 704, endSec: 10 },
+        { q: 'Q3', startSec: 708, endSec: 12 },
+        { q: 'Q4', startSec: 705, endSec: 6 },
+        { q: 'OT', startSec: 288, endSec: 3 },
+      ]
+    : [
+        { q: 'Q1', startSec: 708, endSec: 12 },
+        { q: 'Q2', startSec: 704, endSec: 10 },
+        { q: 'Q3', startSec: 708, endSec: 12 },
+        { q: 'Q4', startSec: 705, endSec: 2 },
+      ];
+
+  for (const seg of qDefs) {
+    const qPlays = plays.filter((p) => p.quarter === seg.q);
+    for (let i = 0; i < qPlays.length; i++) {
+      const frac = qPlays.length <= 1 ? 1 : i / (qPlays.length - 1);
+      const sec = Math.round(seg.startSec - (seg.startSec - seg.endSec) * frac);
+      qPlays[i].clock = formatClock(sec);
+    }
+  }
+
+  // Mark very last play as buzzer-beating FINAL BUZZER at 0:00
+  if (plays.length > 0) {
+    const last = plays[plays.length - 1];
+    last.clock = '0:00';
+    last.type = 'buzzer';
+    last.text = `FINAL BUZZER — ${last.text} Final: ${teamA.name} ${finalA}, ${teamB.name} ${finalB}.`;
+  }
+
+  // Inject Q3 foul-trouble and mid-game injury alerts chronologically without changing scores
+  const alertIndex = (quarter, clock) => {
+    const period = qDefs.findIndex((segment) => segment.q === quarter);
+    const seconds = (text) => {
+      const [minutes, rest] = text.split(':').map(Number);
+      return minutes * 60 + rest;
+    };
+    const idx = plays.findIndex((play) => {
+      const pp = qDefs.findIndex((segment) => segment.q === play.quarter);
+      return pp > period || (pp === period && seconds(play.clock) <= seconds(clock));
+    });
+    return idx < 0 ? plays.length : idx;
+  };
+  for (const ft of foulTroubleEvents || []) {
+    const at = alertIndex(ft.quarter || 'Q3', '6:24');
+    const refPlay = plays[at - 1] || { scoreA: 0, scoreB: 0 };
+    plays.splice(at, 0, {
+      id: ft.id,
+      quarter: ft.quarter || 'Q3',
+      clock: '6:24',
+      teamId: ft.teamId,
+      teamName: ft.teamName,
+      playerId: ft.playerId,
+      playerName: ft.playerName,
+      playerNbaId: ft.nbaId ?? null,
+      teamColor: ft.teamColor || '#F59E0B',
+      jersey: ft.jersey || '0',
+      type: 'foul',
+      points: 0,
+      text: ft.note || `FOUL TROUBLE: ${ft.playerName} picks up his 4th personal foul in ${ft.quarter || 'Q3'} and heads to the bench.`,
+      scoreA: refPlay.scoreA,
+      scoreB: refPlay.scoreB,
+    });
+  }
+  for (const inj of gameInjuries || []) {
+    const injClock = inj.quarter === 'Q1' ? '5:42' : inj.quarter === 'Q2' ? '4:18' : inj.quarter === 'Q3' ? '3:51' : '6:12';
+    const at = alertIndex(inj.quarter, injClock);
+    const refPlay = plays[at - 1] || { scoreA: 0, scoreB: 0 };
+    plays.splice(at, 0, {
+      id: inj.id,
+      quarter: inj.quarter,
+      clock: injClock,
+      teamId: inj.teamId,
+      teamName: inj.teamName,
+      playerId: inj.playerId,
+      playerName: inj.playerName,
+      playerNbaId: inj.nbaId ?? null,
+      teamColor: inj.teamColor || '#DC2626',
+      jersey: inj.jersey || '0',
+      type: 'injury',
+      points: 0,
+      text: `INJURY: ${inj.playerName} heads to the locker room (${inj.bodyPart}) — ${inj.statusText}.`,
+      scoreA: refPlay.scoreA,
+      scoreB: refPlay.scoreB,
+    });
+  }
+
+  return plays;
+}
+
 function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null, playoffSeries = false, random = Math.random, variance = 1, scoreOffsetA = 0, scoreOffsetB = 0 } = {}) {
   const roll = (min, max) => randRange(min, max, random);
   const prepA = prepareGameTeamWithInjuries(teamA, injuryStateA, gameNum, oopPenaltyEnabled, injuriesEnabled, random);
@@ -2761,8 +3344,8 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   const matchup = computeMatchupAdjustments(effA, effB, oopPenaltyEnabled);
   const benchSynA = effA.metrics.benchSynergy?.bonus || 0;
   const benchSynB = effB.metrics.benchSynergy?.bonus || 0;
-  const closingA = evaluateClosingFive(effA.roster, teamA.closingSlots, oopPenaltyEnabled);
-  const closingB = evaluateClosingFive(effB.roster, teamB.closingSlots, oopPenaltyEnabled);
+  const synA = effA.metrics.synergy?.bonus || 0;
+  const synB = effB.metrics.synergy?.bonus || 0;
 
   // Playoff pedigree bonus in longer series (Bo5/Bo7)
   const playoffEdge = (team) => {
@@ -2779,30 +3362,7 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   const pedA = gameNum > 0 && playoffSeries ? playoffEdge(effA) : 0;
   const pedB = gameNum > 0 && playoffSeries ? playoffEdge(effB) : 0;
 
-  const ratingA = effA.metrics.teamOvr;
-  const ratingB = effB.metrics.teamOvr;
-  const diff = ratingA - ratingB;
-
-  let baseA =
-    108 +
-    (effA.metrics.offense - 84) * 0.55 -
-    (effB.metrics.defense - 82) * 0.32 +
-    diff * 0.7 +
-    matchup.deltaA +
-    (benchSynA - benchSynB) * 0.65 +
-    (closingA.crunchBonus - closingB.crunchBonus) * 0.45 +
-    pedA;
-  let baseB =
-    108 +
-    (effB.metrics.offense - 84) * 0.55 -
-    (effA.metrics.defense - 82) * 0.32 -
-    diff * 0.7 +
-    matchup.deltaB +
-    (benchSynB - benchSynA) * 0.65 +
-    (closingB.crunchBonus - closingA.crunchBonus) * 0.45 +
-    pedB;
-
-  // Occasional Q3 foul trouble against elite offenses — cushioned by natural backup subs!
+  // Occasional Q3 foul trouble against elite offenses — cushioned by natural backup subs
   const foulTroubleEvents = [];
   const checkFoulTrouble = (defTeam, offTeam) => {
     if ((offTeam.metrics.offense ?? 0) < 91 || random() >= 0.14) return null;
@@ -2843,35 +3403,198 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     };
   };
   const ftA = checkFoulTrouble(effA, effB);
-  if (ftA) {
-    baseA -= ftA.penalty;
-    foulTroubleEvents.push(ftA.event);
-  }
+  if (ftA) foulTroubleEvents.push(ftA.event);
   const ftB = checkFoulTrouble(effB, effA);
-  if (ftB) {
-    baseB -= ftB.penalty;
-    foulTroubleEvents.push(ftB.event);
+  if (ftB) foulTroubleEvents.push(ftB.event);
+
+  // Build exact 240-min rotation plans (respects 0m slots, injuries, foul trouble, Closing 5)
+  const planA = buildTeamMinutePlan(effA, ftA?.event || null, oopPenaltyEnabled);
+  const planB = buildTeamMinutePlan(effB, ftB?.event || null, oopPenaltyEnabled);
+
+  const gpA = mapGameplanToKernel(effA.gameplan, planA.players);
+  const gpB = mapGameplanToKernel(effB.gameplan, planB.players);
+
+  // Translate matchup edges, residual synergy, bench synergy, playoff pedigree & bounded offsets into log-odds
+  const offBonusA = kClamp(
+    gpA.offDelta + (matchup.deltaA - matchup.deltaB) * 0.018 + (synA - synB) * 0.012 + (benchSynA - benchSynB) * 0.016 + pedA * 0.02 + scoreOffsetA * 0.045 - (ftA?.penalty || 0) * 0.018,
+    -0.30,
+    0.30
+  );
+  const offBonusB = kClamp(
+    gpB.offDelta + (matchup.deltaB - matchup.deltaA) * 0.018 + (synB - synA) * 0.012 + (benchSynB - benchSynA) * 0.016 + pedB * 0.02 + scoreOffsetB * 0.045 - (ftB?.penalty || 0) * 0.018,
+    -0.30,
+    0.30
+  );
+
+  // Slight per-game variance shift (controlled by variance opt) so games range from thrillers to blowouts
+  const gSwing = (roll(-1, 1) * 0.055) * variance;
+
+  // Symmetric rim/mid parity baseline for all-star/legend Draft Showdown defenses (~109-113 PPG)
+  const parityLogit = (_shooter, _def, zone) => (zone === 'rim' ? 0.22 : zone === 'mid' ? 0.16 : 0.03);
+  const hooksA = { tovDelta: gpA.tovDelta, zoneBias: gpA.zoneBias, orbDelta: gpA.orbDelta, shooterLogitDelta: parityLogit };
+  const hooksB = { tovDelta: gpB.tovDelta, zoneBias: gpB.zoneBias, orbDelta: gpB.orbDelta, shooterLogitDelta: parityLogit };
+
+  // Initialize box-score maps for every player on both rosters
+  const initBoxMap = (plan) => {
+    const map = new Map();
+    for (let i = 0; i < plan.filled.length; i++) {
+      const s = plan.filled[i];
+      const p = s.pick.player;
+      map.set(p.id, {
+        playerId: p.id,
+        name: p.name,
+        nbaId: p.nbaId ?? null,
+        teamColor: p.teamColor || '#334155',
+        jersey: p.jersey || '0',
+        slotType: s.slotType,
+        isBench: Boolean(s.isBench),
+        injured: Boolean(s.injured),
+        injuryNote: s.injuryNote || null,
+        min: plan.regMinutes[i],
+        pts: 0,
+        reb: 0,
+        oreb: 0,
+        dreb: 0,
+        ast: 0,
+        stl: 0,
+        blk: 0,
+        tov: 0,
+        pf: 0,
+        fgm: 0,
+        fga: 0,
+        tpm: 0,
+        tpa: 0,
+        ftm: 0,
+        fta: 0,
+        rimM: 0,
+        rimA: 0,
+        midM: 0,
+        midA: 0,
+      });
+    }
+    return map;
+  };
+  const boxMapA = initBoxMap(planA);
+  const boxMapB = initBoxMap(planB);
+
+  // Merge minute-by-minute lineups into contiguous stints within each quarter
+  const ctxCacheA = new Map();
+  const ctxCacheB = new Map();
+  const getCtx = (cache, plan, indices, gp, offBonus, defBonus) => {
+    const key = indices.join(',');
+    let ctx = cache.get(key);
+    if (!ctx) {
+      ctx = compileLineupContext(indices.map((i) => plan.players[i]), {
+        coverage: gp.coverage,
+        primaryId: gp.primaryId || null,
+        offBonus,
+        defBonus,
+      });
+      cache.set(key, ctx);
+    }
+    return ctx;
+  };
+
+  const basePace = 101 + Math.round((gpA.paceDelta + gpB.paceDelta) * 0.5) + Math.round(roll(-3, 3) * variance);
+  const targetPoss = Math.max(88, Math.min(110, basePace));
+
+  // Build merged quarter stints across minutes 0..47
+  const rawStints = [];
+  for (let m = 0; m < 48; m++) {
+    const q = m < 12 ? 'Q1' : m < 24 ? 'Q2' : m < 36 ? 'Q3' : 'Q4';
+    const keyA = planA.minuteLineups[m].join(',');
+    const keyB = planB.minuteLineups[m].join(',');
+    const last = rawStints[rawStints.length - 1];
+    if (last && last.q === q && last.keyA === keyA && last.keyB === keyB) {
+      last.mins++;
+    } else {
+      rawStints.push({ q, keyA, keyB, idxA: planA.minuteLineups[m], idxB: planB.minuteLineups[m], mins: 1 });
+    }
+  }
+  const possPerStint = rawStints.map((s) => Math.max(1, Math.round((s.mins / 48) * targetPoss)));
+  let pDiff = targetPoss - possPerStint.reduce((a, b) => a + b, 0);
+  if (pDiff !== 0 && possPerStint.length > 0) {
+    possPerStint[0] = Math.max(1, possPerStint[0] + pDiff);
   }
 
-  // Clutch edge for close games
-  let scoreA = Math.round(baseA + scoreOffsetA + roll(-11, 11) * variance);
-  let scoreB = Math.round(baseB + scoreOffsetB + roll(-11, 11) * variance);
+  let scoreA = 0;
+  let scoreB = 0;
+  let possId = 0;
+  const rawPossessions = [];
 
+  for (let si = 0; si < rawStints.length; si++) {
+    const st = rawStints[si];
+    const cA = getCtx(ctxCacheA, planA, st.idxA, gpA, offBonusA + gSwing, gpB.defDelta);
+    const cB = getCtx(ctxCacheB, planB, st.idxB, gpB, offBonusB - gSwing, gpA.defDelta);
+    for (let i = 0; i < possPerStint[si]; i++) {
+      possId++;
+      const rA = resolveSinglePossession(cA, cB, { possessionId: possId, offenseSide: 'home', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksA });
+      const ptsA = reduceEventsToBox(rA.events, boxMapA, boxMapB);
+      scoreA += ptsA.homePts;
+      scoreB += ptsA.awayPts;
+      rawPossessions.push({ q: st.q, offSide: 'home', events: rA.events });
+
+      possId++;
+      const rB = resolveSinglePossession(cB, cA, { possessionId: possId, offenseSide: 'away', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksB });
+      const ptsB = reduceEventsToBox(rB.events, boxMapA, boxMapB);
+      scoreA += ptsB.homePts;
+      scoreB += ptsB.awayPts;
+      rawPossessions.push({ q: st.q, offSide: 'away', events: rB.events });
+    }
+  }
+
+  // Overtime: exactly ONE 'OT' period adding 5 min per Closing 5 player (EXACTLY 265 team min!).
+  // If still tied after 10 possessions each, sudden-death extra possessions stay labeled 'OT'.
   let overtime = false;
-  const regulationScore = scoreA === scoreB ? scoreA : null;
   if (scoreA === scoreB) {
     overtime = true;
-    const clutchEdge =
-      (closingA.avgClutch - closingB.avgClutch) * 0.25 +
-      (closingA.avgDefense - closingB.avgDefense) * 0.14 +
-      (closingA.crunchBonus - closingB.crunchBonus) * 0.8 +
-      roll(-5, 5);
-    const sharedPoints = Math.round(roll(3, 8));
-    scoreA += sharedPoints;
-    scoreB += sharedPoints;
-    if (clutchEdge >= 0) scoreA += Math.round(roll(1, 5));
-    else scoreB += Math.round(roll(1, 5));
+    for (const idx of planA.otFive) {
+      const r = boxMapA.get(planA.filled[idx].pick.player.id);
+      if (r) r.min += 5;
+    }
+    for (const idx of planB.otFive) {
+      const r = boxMapB.get(planB.filled[idx].pick.player.id);
+      if (r) r.min += 5;
+    }
+    const cAot = getCtx(ctxCacheA, planA, planA.otFive, gpA, offBonusA + gSwing, gpB.defDelta);
+    const cBot = getCtx(ctxCacheB, planB, planB.otFive, gpB, offBonusB - gSwing, gpA.defDelta);
+    let otLoop = 0;
+    while ((otLoop < 10 || scoreA === scoreB) && otLoop < 30) {
+      otLoop++;
+      possId++;
+      const rA = resolveSinglePossession(cAot, cBot, { possessionId: possId, offenseSide: 'home', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksA });
+      const ptsA = reduceEventsToBox(rA.events, boxMapA, boxMapB);
+      scoreA += ptsA.homePts;
+      scoreB += ptsA.awayPts;
+      rawPossessions.push({ q: 'OT', offSide: 'home', events: rA.events });
+
+      possId++;
+      const rB = resolveSinglePossession(cBot, cAot, { possessionId: possId, offenseSide: 'away', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksB });
+      const ptsB = reduceEventsToBox(rB.events, boxMapA, boxMapB);
+      scoreA += ptsB.homePts;
+      scoreB += ptsB.awayPts;
+      rawPossessions.push({ q: 'OT', offSide: 'away', events: rB.events });
+    }
+    if (scoreA === scoreB) {
+      // Ultimate sudden-death FT tie-break (still 100% reconciled in boxScore + plays)
+      const winnerSide = random() < 0.5 ? 'home' : 'away';
+      const shooter = (winnerSide === 'home' ? cAot : cBot).players[0];
+      const ev = [{ type: 'ft', possId: ++possId, side: winnerSide, playerId: shooter.id, made: true, attempt: 1, total: 1, clockTicks: 0 }];
+      reduceEventsToBox(ev, boxMapA, boxMapB);
+      if (winnerSide === 'home') scoreA++;
+      else scoreB++;
+      rawPossessions.push({ q: 'OT', offSide: winnerSide, events: ev });
+    }
   }
+
+  const stripInternal = (r) => {
+    const { rimM, rimA, midM, midA, ...rest } = r;
+    return rest;
+  };
+  const boxScoreA = [...boxMapA.values()].map(stripInternal).sort((a, b) => b.min - a.min || b.pts - a.pts);
+  const boxScoreB = [...boxMapB.values()].map(stripInternal).sort((a, b) => b.min - a.min || b.pts - a.pts);
+
+  const plays = buildKernelPlayByPlay(effA, effB, rawPossessions, boxMapA, boxMapB, scoreA, scoreB, overtime, gameNum, gameInjuries, foulTroubleEvents, random);
 
   const winnerTeam = scoreA > scoreB ? effA : effB;
   const winnerId = winnerTeam.id;
@@ -2885,29 +3608,10 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     ? `Statement blowout by ${winnerName}`
     : `Solid win for ${winnerName}`;
 
-  const boxScoreA = generateTeamBoxScore(effA, scoreA, random);
-  const boxScoreB = generateTeamBoxScore(effB, scoreB, random);
   const gameMinutes = overtime ? 53 : 48;
-  function settleBoxMinutes(rows, foul) {
-    const target = 5 * gameMinutes;
-    const eligible = rows.filter(row => !row.injured && row.min > 0);
-    if (eligible.length > 5 && foul?.event) {
-      const fouled = eligible.find(row => row.playerId === foul.event.playerId);
-      if (fouled?.min >= 8) fouled.min -= 4;
-    }
-    let missing = target - rows.reduce((sum, row) => sum + row.min, 0);
-    while (missing > 0) {
-      const receiver = eligible.filter(row => row.min < gameMinutes).sort((a, b) => a.min - b.min)[0];
-      if (!receiver) break;
-      receiver.min++;
-      missing--;
-    }
-    return Math.max(0, missing);
-  }
+  const uncoveredMinutesA = Math.max(0, 5 * gameMinutes - boxScoreA.reduce((s, r) => s + r.min, 0));
+  const uncoveredMinutesB = Math.max(0, 5 * gameMinutes - boxScoreB.reduce((s, r) => s + r.min, 0));
 
-  const uncoveredMinutesA = settleBoxMinutes(boxScoreA, ftA);
-  const uncoveredMinutesB = settleBoxMinutes(boxScoreB, ftB);
-  const plays = buildPlayByPlay(effA, effB, scoreA, scoreB, overtime, gameNum, gameInjuries, boxScoreA, boxScoreB, foulTroubleEvents, regulationScore, random);
   const winnerBox = winnerId === effA.id ? boxScoreA : boxScoreB;
   const topWinner = [...winnerBox].sort((a, b) => b.pts - a.pts || b.reb - a.reb || b.ast - a.ast)[0] || null;
   const gameMvp = topWinner

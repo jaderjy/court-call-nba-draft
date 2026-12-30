@@ -1,69 +1,167 @@
-// Pure-JS Dynasty v3 Possession-First 4-Channel Simulation Engine
+// Pure-JS Dynasty v3 Possession-First Simulation Engine
+// Powered by shared/possessionKernel.js + shared/simProfiles.js (phase C unification).
 // Browser & Node parity, zero Node-only imports, deterministic SHA-256 + sfc32 PRNG.
 
 import { createSeededRng } from './dynastyEngine.js';
 import { buildSimProfile, classifyDynastyProfile, evaluateV3Fit } from './dynastyV3Profile.js';
-import { DEFAULT_CAP_CURVE, capForRound } from './dynastyV3Catalog.js';
+import { DEFAULT_CAP_CURVE } from './dynastyV3Catalog.js';
+import { getSimProfile } from './simProfiles.js';
+import {
+  clamp,
+  compileLineupContext,
+  finite,
+  makeReplacementPlayer,
+  reduceEventsToBox,
+  resolveSinglePossession,
+} from './possessionKernel.js';
 
-const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-const finite = (n, fallback = 0) => (Number.isFinite(n) ? n : fallback);
-const avg = xs => xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length);
+// Shared replacement-level bench (3 slots matching guard/wing/big positions)
+// Guaranteed finite values with fatigue = 0, foulWear = 0 (never produces NaN).
+const REPLACEMENT_BENCH = [
+  { ...makeReplacementPlayer(1), id: '__rep_g', name: 'Bench SG' },
+  { ...makeReplacementPlayer(2), id: '__rep_f', name: 'Bench SF' },
+  { ...makeReplacementPlayer(4), id: '__rep_c', name: 'Bench C' },
+];
 
-// Identical replacement-level bench shared by BOTH teams so starters play realistic ~34-38 min
-// and 6th Man builds genuinely steal minutes from replacement talent for fresh legs & Closing 5.
-function makeReplacementProfile(id, pos, height = 78) {
+const REPLACEMENT_META = REPLACEMENT_BENCH.map(rp => ({
+  id: rp.id,
+  name: rp.name,
+  capCost: 0,
+  ftPctSim: rp.ftPctSim,
+  clutchImpact: -0.05,
+  flags: classifyDynastyProfile({
+    id: rp.id,
+    primaryPos: rp.pos,
+    eligiblePos: [rp.pos],
+    stats: { height: `${Math.floor(rp.heightIn / 12)}'${rp.heightIn % 12}"`, ppg: 7.5, rpg: rp.pos === 'C' ? 4.5 : 2.5, apg: 1.5, threesAttempted: rp.pos === 'C' ? 0.4 : 2.0, threePercent: 0.335 },
+    ratings: { offense: 72, defense: 72, playmaking: 70, rebounding: 72, clutch: 70 },
+  }),
+  isStarter: false,
+  isSixthMan: false,
+  isReplacement: true,
+  fatigue: 0,
+  foulWear: 0,
+  hotState: null,
+  ovr: 72,
+}));
+
+const ADAPTED_PLAYER_CACHE = new WeakMap();
+
+// Chapter-aware adapter: starts from compiled BRef SimProfile (shared/simProfiles.js)
+// and layers chapter-specific season overrides from Dynasty's 540-card catalog.
+function buildBaseAdaptedDynastyPlayer(player) {
+  const chap = buildSimProfile(player);
+  const base = getSimProfile({
+    id: player.basePlayerKey || player.id,
+    nbaId: player.nbaId,
+    name: player.name,
+    primaryPos: player.primaryPos,
+    stats: player.stats,
+    ratings: player.ratings,
+  });
+  const s = player?.stats || {};
+  const r = player?.ratings || {};
+
+  // Use chapter-specific FT%, 3P%, 3PA share, and usage so season variants &
+  // Hand Him the Keys pre-prime -> prime jumps remain distinct and authentic.
+  const ftPctSim = s.freeThrowPercent != null
+    ? clamp(Number(s.freeThrowPercent), 0.42, 0.94)
+    : finite(base?.ftPctSim, chap.ftPct);
+
+  const hasChapThree = s.threePercent != null && (s.threesAttempted ?? 0) >= 0.6;
+  const threePct = hasChapThree
+    ? clamp(finite(base?.threePct, chap.threePct) * 0.35 + chap.threePct * 0.65, 0.18, 0.455)
+    : clamp(finite(base?.threePct, chap.threePct), 0.18, 0.455);
+
+  const hasChapThreeVol = s.threesAttempted != null;
+  const threeShare = hasChapThreeVol
+    ? clamp(finite(base?.threeShare, chap.threeShare) * 0.35 + chap.threeShare * 0.65, 0.01, 0.66)
+    : clamp(finite(base?.threeShare, chap.threeShare), 0.01, 0.66);
+
+  const maxRim = Math.max(0.08, 0.94 - threeShare);
+  const rimShare = clamp(finite(base?.rimShare, chap.rimShare), 0.08, maxRim);
+
+  const usage = s.usage != null
+    ? clamp(finite(base?.usage, chap.usg) * 0.35 + chap.usg * 0.65, 0.11, 0.40)
+    : clamp(finite(base?.usage, chap.usg), 0.11, 0.40);
+
+  // Subtle chapter caliber scaling (pre-prime OVR 79-85 vs prime OVR 94-99, $1 vs $5)
+  const offOvr = Number(r.offense ?? player?.ovr ?? 86);
+  const defOvr = Number(r.defense ?? player?.ovr ?? 80);
+  const plyOvr = Number(r.playmaking ?? 76);
+  const offShift = clamp((offOvr - 86) * 0.0028, -0.045, 0.035);
+  const defShift = clamp((defOvr - 80) * 0.0055, -0.08, 0.08);
+  const plyShift = clamp((plyOvr - 76) * 0.0045, -0.07, 0.07);
+
+  const baseVec = {
+    ...(base || {}),
+    id: player.id,
+    nbaId: Number(player.nbaId || base?.nbaId || 0),
+    name: player.name,
+    pos: chap.pos,
+    posGroup: chap.flags.group,
+    heightIn: chap.height,
+    usage,
+    rimShare,
+    threeShare,
+    midShare: Math.max(0.03, 1 - rimShare - threeShare),
+    rimPct: clamp(finite(base?.rimPct, chap.rimFgPct) + offShift, 0.48, 0.80),
+    midPct: clamp(finite(base?.midPct, chap.midFgPct) + offShift * 0.85, 0.30, 0.56),
+    threePct: clamp(threePct + offShift * 0.55, 0.18, 0.455),
+    ftPctSim,
+    freeThrowPercent: s.freeThrowPercent != null ? Number(s.freeThrowPercent) : (base?.freeThrowPercent ?? null),
+    creation: clamp(finite(base?.creation, 0.45) + plyShift * 0.65 + offShift * 2.0, 0.10, 0.98),
+    passing: clamp(finite(base?.passing, 0.45) + plyShift * 0.85, 0.08, 0.98),
+    perimeterDefense: clamp(finite(base?.perimeterDefense, 0.50) + defShift, 0.14, 0.99),
+    interiorDefense: clamp(finite(base?.interiorDefense, 0.50) + defShift, 0.14, 0.99),
+    helpDefense: clamp(finite(base?.helpDefense, 0.50) + defShift * 0.8, 0.14, 0.98),
+    switchDefense: clamp(finite(base?.switchDefense, 0.50) + defShift * 0.85, 0.14, 0.98),
+    offensiveRebound: clamp(finite(base?.offensiveRebound, chap.orebRate * 4.5), 0.08, 0.98),
+    defensiveRebound: clamp(finite(base?.defensiveRebound, chap.drebRate * 2.2), 0.12, 0.98),
+    isReplacement: false,
+  };
+
+  const baseMeta = {
+    id: player.id,
+    name: player.name,
+    capCost: Number(player.capCost ?? 3),
+    ftPctSim,
+    clutchImpact: chap.clutchImpact,
+    flags: chap.flags,
+    isReplacement: false,
+    ovr: Number(player.ovr ?? 84),
+  };
+
+  return { baseVec, baseMeta };
+}
+
+function adaptDynastyPlayer(player, { isSixthMan = false, wear = {}, hotCold = {} } = {}) {
+  let cached = player && typeof player === 'object' ? ADAPTED_PLAYER_CACHE.get(player) : null;
+  if (!cached) {
+    cached = buildBaseAdaptedDynastyPlayer(player);
+    if (player && typeof player === 'object') ADAPTED_PLAYER_CACHE.set(player, cached);
+  }
+  const fatigue = clamp(Number(wear?.[player.id]?.fatigue || 0), 0, 6);
+  const foulWear = clamp(Number(wear?.[player.id]?.foul || 0), 0, 4);
   return {
-    id,
-    basePlayerKey: id,
-    name: `Bench ${pos}`,
-    seasonLabel: '',
-    capCost: 0,
-    pos,
-    height,
-    mpg: 18,
-    usg: 0.16,
-    threeShare: pos === 'C' ? 0.12 : 0.36,
-    rimShare: pos === 'C' ? 0.56 : 0.34,
-    midShare: pos === 'C' ? 0.32 : 0.30,
-    rimFgPct: 0.55,
-    midFgPct: 0.38,
-    threePct: 0.335,
-    ftRate: 0.21,
-    ftPct: 0.75,
-    tovRate: 0.145,
-    astRate: 0.11,
-    orebRate: pos === 'C' ? 0.065 : 0.025,
-    drebRate: pos === 'C' ? 0.175 : 0.105,
-    stlRate: 0.014,
-    blkRate: pos === 'C' ? 0.022 : 0.006,
-    defImpact: -0.04,
-    offImpact: -0.05,
-    clutchImpact: -0.05,
-    fatigue: 0,
-    foulWear: 0,
-    hotState: null,
-    isStarter: false,
-    isSixthMan: false,
-    isReplacement: true,
-    flags: classifyDynastyProfile({
-      id, primaryPos: pos, eligiblePos: [pos], stats: { height: `${Math.floor(height / 12)}'${height % 12}"`, ppg: 7.5, rpg: pos === 'C' ? 4.5 : 2.5, apg: 1.5, threesAttempted: pos === 'C' ? 0.4 : 2.0, threePercent: 0.335 },
-      ratings: { offense: 72, defense: 72, playmaking: 70, rebounding: 72, clutch: 70 },
-    }),
+    simVec: { ...cached.baseVec, isSixthMan, fatigue, foulWear },
+    meta: {
+      ...cached.baseMeta,
+      isStarter: !isSixthMan,
+      isSixthMan,
+      fatigue,
+      foulWear,
+      hotState: hotCold?.[player.id] || null,
+    },
   };
 }
 
-const REPLACEMENT_BENCH = [
-  makeReplacementProfile('__rep_g', 'SG', 77),
-  makeReplacementProfile('__rep_f', 'SF', 80),
-  makeReplacementProfile('__rep_c', 'C', 82),
-];
-
-function emptyBoxRow(prof) {
+function emptyBoxRow(meta) {
   return {
-    playerId: prof.id,
-    name: prof.name,
-    isSixthMan: Boolean(prof.isSixthMan),
-    isReplacement: Boolean(prof.isReplacement),
+    playerId: meta.id,
+    name: meta.name,
+    isSixthMan: Boolean(meta.isSixthMan),
+    isReplacement: Boolean(meta.isReplacement),
     min: 0,
     pts: 0,
     reb: 0,
@@ -80,6 +178,8 @@ function emptyBoxRow(prof) {
     tpa: 0,
     ftm: 0,
     fta: 0,
+    rimM: 0,
+    rimA: 0,
     paintM: 0,
     paintA: 0,
     midM: 0,
@@ -90,25 +190,18 @@ function emptyBoxRow(prof) {
 }
 
 function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {}) {
-  const starters = players.map(p => {
-    const prof = buildSimProfile(p);
-    prof.isStarter = true;
-    prof.isSixthMan = false;
-    prof.fatigue = clamp(Number(wear?.[p.id]?.fatigue || 0), 0, 6);
-    prof.foulWear = clamp(Number(wear?.[p.id]?.foul || 0), 0, 4);
-    prof.hotState = hotCold?.[p.id] || null;
-    return prof;
-  });
+  const starterPairs = players.map(p => adaptDynastyPlayer(p, { isSixthMan: false, wear, hotCold }));
+  const starters = starterPairs.map(x => x.simVec);
   const hasIronman = (config.systems || []).includes('thibs-ironman');
-  const sixth = sixthMan && !hasIronman ? (() => {
-    const prof = buildSimProfile(sixthMan);
-    prof.isStarter = false;
-    prof.isSixthMan = true;
-    prof.fatigue = clamp(Number(wear?.[sixthMan.id]?.fatigue || 0), 0, 6);
-    prof.foulWear = clamp(Number(wear?.[sixthMan.id]?.foul || 0), 0, 4);
-    prof.hotState = hotCold?.[sixthMan.id] || null;
-    return prof;
-  })() : null;
+  const sixthPair = sixthMan && !hasIronman
+    ? adaptDynastyPlayer(sixthMan, { isSixthMan: true, wear, hotCold })
+    : null;
+  const sixth = sixthPair ? sixthPair.simVec : null;
+
+  const metaMap = new Map();
+  for (const x of starterPairs) metaMap.set(x.meta.id, x.meta);
+  if (sixthPair) metaMap.set(sixthPair.meta.id, sixthPair.meta);
+  for (const rm of REPLACEMENT_META) metaMap.set(rm.id, rm);
 
   const fit = evaluateV3Fit(players, { coaches: config.coaches || [], systems: config.systems || [] });
   const coaches = new Set(config.coaches || []);
@@ -126,26 +219,17 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
     ? config.secondaryId
     : (starters.find(p => p.id !== primaryId)?.id || primaryId);
 
-  // Build balanced bench rotation stints so EVERY starter rests ~9-13 min (realistic ~35-39 min).
-  // 6-man builds swap the real 6th Man in first so starters rest even more & stay fresher!
-  const benchLineupA = sixth
-    ? [REPLACEMENT_BENCH[0], starters[1], sixth, starters[3], starters[4]]
-    : [REPLACEMENT_BENCH[0], starters[1], starters[2], REPLACEMENT_BENCH[1], starters[4]];
-  const benchLineupB = sixth
-    ? [starters[0], REPLACEMENT_BENCH[0], starters[2], sixth, REPLACEMENT_BENCH[2]]
-    : [starters[0], REPLACEMENT_BENCH[0], REPLACEMENT_BENCH[1], starters[3], REPLACEMENT_BENCH[2]];
-  const benchLineupC = sixth
-    ? [starters[0], starters[1], REPLACEMENT_BENCH[1], starters[3], sixth]
-    : [REPLACEMENT_BENCH[0], starters[1], starters[2], starters[3], REPLACEMENT_BENCH[2]];
-
-  const rosterMap = new Map();
-  for (const p of starters) rosterMap.set(p.id, p);
-  if (sixth) rosterMap.set(sixth.id, sixth);
-  for (const p of REPLACEMENT_BENCH) rosterMap.set(p.id, p);
+  // Balanced 4-rest-stint rotation summing to 48 min per slot (every starter plays ~38 min,
+  // comfortably inside [33, 41], and replacement bench logs real minutes & points).
+  const [repG, repF, repC] = REPLACEMENT_BENCH;
+  const benchA = sixth ? [sixth, repG, starters[2], starters[3], starters[4]] : [repG, repF, starters[2], starters[3], starters[4]];
+  const benchB = sixth ? [starters[0], starters[1], sixth, repF, repC] : [starters[0], starters[1], repF, repG, repC];
+  const benchC = sixth ? [repG, starters[1], sixth, starters[3], repC] : [repG, starters[1], repF, starters[3], repC];
+  const benchD = sixth ? [starters[0], repG, starters[2], sixth, starters[4]] : [starters[0], repG, starters[2], repF, starters[4]];
 
   const eraCounts = {};
-  for (const p of starters) {
-    const era = p.flags?.era;
+  for (const x of starterPairs) {
+    const era = x.meta.flags?.era;
     if (era) eraCounts[era] = (eraCounts[era] || 0) + 1;
   }
   const sameEraBonus = Math.max(0, ...Object.values(eraCounts)) >= 3;
@@ -155,10 +239,8 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
     sixth,
     closingFive,
     closingOutId,
-    benchLineupA,
-    benchLineupB,
-    benchLineupC,
-    rosterMap,
+    benchStints: [benchA, benchB, benchC, benchD],
+    metaMap,
     fit,
     coaches,
     systems,
@@ -172,360 +254,180 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
     sameEraBonus,
     filmRoom: Boolean(config.filmRoom),
     signatureId: config.signatureId || null,
+    avgOvr: starters.reduce((s, p) => s + (metaMap.get(p.id)?.ovr || 84), 0) / Math.max(1, starters.length),
   };
 }
 
-function weightedPick(items, weights, rng) {
-  let total = 0;
-  for (let i = 0; i < weights.length; i++) total += Math.max(0.001, finite(weights[i], 0));
-  let roll = rng() * total;
-  for (let i = 0; i < items.length; i++) {
-    roll -= Math.max(0.001, finite(weights[i], 0));
-    if (roll <= 0) return items[i];
-  }
-  return items[items.length - 1];
+// Compute team-level log-odds bonus passed to compileLineupContext
+function computeTeamOffBonus(team, { rule, offPowerShift, isClutch, gameNum }) {
+  const hasSpurs = team.systems.has('spurs-motion');
+  const fitPenalty = team.fit.issues
+    .filter(it => it.label !== 'No Rim Anchor')
+    .reduce((s, it) => s + finite(it.penalty, 0), 0);
+  const fitLogit = -fitPenalty * 0.068;
+  const contBonus = Math.min(0.18, team.continuityStacks * (hasSpurs ? 0.048 : 0.028));
+  const powerLogit = offPowerShift * 0.056;
+  const ruleLogit =
+    (rule?.id === 'R02' ? 0.04 : 0) +
+    (rule?.id === 'R12' && team.fit.counts.shooter >= 4 ? 0.065 : 0) +
+    (rule?.id === 'R14' && team.sameEraBonus ? 0.065 : 0) +
+    (isClutch && team.signatureId === 'crowd' ? 0.02 : 0) +
+    (gameNum >= 4 && team.systems.has('seven-seconds') ? 0.045 : 0);
+  // Subtle baseline offset (+0.04 logit) paired with symmetric rim/mid parity below
+  // keeps Dynasty games inside ~106-114 modern PPG while holding 3PT% realistic (~36-38%).
+  return 0.04 + contBonus + powerLogit + fitLogit + ruleLogit;
 }
 
-function lineupHeightAvg(lineup) {
-  return avg(lineup.map(p => p.height));
+function computeTeamDefBonus(defTeam, defLineup, { rule, isClutch, gameNum }) {
+  let bonus = 0;
+  // Missing rim anchor hurts team interior defense
+  if (defTeam.fit.issues.some(i => i.label === 'No Rim Anchor')) bonus -= 0.032;
+  if (defTeam.coaches.has('grit-and-grind')) bonus += 0.028;
+  if (defTeam.coaches.has('pace-and-space') && !defTeam.fit.counts.anchor) bonus -= 0.022;
+  if (defTeam.systems.has('twin-towers') && defLineup.filter(p => p.pos === 'C').length >= 2) bonus += 0.024;
+  if (defTeam.systems.has('switch-heavy-lab')) bonus += 0.018;
+  if (defTeam.filmRoom) bonus += 0.022;
+  if (rule?.id === 'R01' && defLineup.some(p => defTeam.metaMap.get(p.id)?.flags?.stopper)) bonus += 0.018;
+  if (defTeam.signatureId === 'drop') bonus += 0.015;
+  if (isClutch && defTeam.signatureId === 'crowd') bonus += 0.020;
+  if (gameNum >= 4 && defTeam.systems.has('no-threes')) bonus += Math.min(0.03, defTeam.fit.counts.nonshooter * 0.01);
+  return bonus;
 }
 
-function activeDefenseFactor(defTeam, defLineup, offTeam, shooter, zone, isClutch, gameNum) {
-  const cov = defTeam.coverage;
-  const hasAnchor = defLineup.some(p => p.flags.anchor);
-  const stoppers = defLineup.filter(p => p.flags.stopper).length;
-  const smallGuards = defLineup.filter(p => p.pos === 'PG' && p.height <= 75).length;
-  const offShooters = offTeam.fit.counts.shooter;
-  const offShortRoll = offTeam.fit.counts.shortRollBig;
-  const isPrimary = shooter.id === offTeam.primaryId;
-  const isShadowed = isPrimary && defLineup.some(p => p.id === defTeam.stopperId);
-  const stopperProf = defTeam.rosterMap.get(defTeam.stopperId);
-
-  let fgDelta = 0;
-  let tovDelta = 0;
-
-  // Baseline defender caliber & team defensive cohesion
-  const avgDef = avg(defLineup.map(p => p.defImpact));
-  fgDelta -= avgDef * 0.22;
-
-  // Missing rim anchor hurts team rim defense (allows opponents easier rim finishes)
-  if (defTeam.fit.issues.some(i => i.label === 'No Rim Anchor') && zone === 'rim') fgDelta += 0.032;
-
-  // Coverage universal geometry (NO boss-tag lookup cheats!)
-  if (cov === 'drop') {
-    if (zone === 'rim') fgDelta -= hasAnchor ? 0.052 : 0.015;
-    if (zone === 'three') {
-      fgDelta += shooter.flags.pullUpCreator ? 0.036 : 0.018;
-    }
-    if (zone === 'mid') fgDelta += 0.022;
-  } else if (cov === 'switch') {
-    if (zone === 'three') {
-      fgDelta -= defTeam.systems.has('switch-heavy-lab') ? 0.032 : (stoppers >= 1 ? 0.022 : 0.008);
-    }
-    if (zone === 'rim') {
-      const sizeMismatch = Math.max(0, shooter.height - 75 - smallGuards * 0.6);
-      if (smallGuards > 0 && shooter.height >= 79) fgDelta += 0.034;
-      else if (sizeMismatch >= 6) fgDelta += 0.014;
-    }
-  } else if (cov === 'blitz') {
-    if (isPrimary) {
-      tovDelta += 0.038;
-      fgDelta -= 0.028;
-    } else if (offShortRoll > 0 || offShooters >= 4) {
-      // 4-on-3 advantage destroys blitz!
-      if (zone === 'rim') fgDelta += 0.055;
-      if (zone === 'three') fgDelta += 0.038;
-      tovDelta -= 0.012;
-    } else {
-      tovDelta += 0.015;
-    }
-  }
-
-  // Primary stopper shadowing #1 Option
-  if (isShadowed && stopperProf && !stopperProf.isReplacement) {
-    fgDelta -= clamp(0.016 + stopperProf.defImpact * 0.16, 0.008, 0.048);
-    tovDelta += stopperProf.flags.stopper ? 0.015 : 0.004;
-  }
-
-  // Coach & System defensive rules
-  if (defTeam.coaches.has('grit-and-grind')) {
-    if (zone === 'rim') fgDelta -= 0.028;
-    if (zone === 'three' && isClutch) fgDelta -= 0.012;
-  }
-  if (defTeam.coaches.has('pace-and-space') && !defTeam.fit.counts.anchor && zone === 'rim') {
-    fgDelta += 0.028;
-  }
-  if (defTeam.systems.has('no-threes')) {
-    const grit = defTeam.fit.counts.nonshooter;
-    if (zone === 'three' && (isClutch || gameNum >= 4)) {
-      fgDelta -= Math.min(0.045, grit * 0.016);
-    }
-  }
-  if (defTeam.systems.has('twin-towers') && zone === 'rim' && defLineup.filter(p => p.pos === 'C').length >= 2) {
-    fgDelta -= 0.028;
-  }
-  if (defTeam.filmRoom) {
-    fgDelta -= 0.012;
-    tovDelta += 0.006;
-  }
-
-  // Finals Wrinkles — bounded defensive hooks matching UI copy
-  if (defTeam.signatureId === 'drop') {
-    if (zone === 'rim') fgDelta -= 0.028;
-    if (zone === 'three' && shooter.flags.pullUpCreator) fgDelta += 0.024;
-  }
-  if (defTeam.signatureId === 'box-one') {
-    if (isPrimary) {
-      fgDelta -= 0.036;
-      tovDelta += 0.014;
-    } else {
-      fgDelta += 0.016;
-    }
-  }
-
-  return { fgDelta, tovDelta, isShadowed };
-}
-
-function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, defBox, channels, zones, rng, {
-  isClutch, gameNum, rule, offPowerShift, isSecondChance = false,
+// Build Dynasty v3 tactical hooks for a single possession
+function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, defBox, chOff, zonesOff, {
+  isClutch, gameNum, rule,
 }) {
   const hasSpurs = offTeam.systems.has('spurs-motion');
   const hasMotion = offTeam.coaches.has('motion-read');
   const hasHelioCoach = offTeam.coaches.has('heliocentric-spread');
-  const hasNoCenter = !offTeam.fit.counts.pureCenter && offLineup.every(p => p.pos !== 'C');
-  const hasSevenSec = offTeam.systems.has('seven-seconds') && hasNoCenter;
   const hasPaceSpace = offTeam.coaches.has('pace-and-space');
   const hasGrit = offTeam.coaches.has('grit-and-grind');
+  const hasNoCenter = !offTeam.fit.counts.pureCenter && offLineup.every(p => p.pos !== 'C');
+  const hasSevenSec = offTeam.systems.has('seven-seconds') && hasNoCenter;
+  const stopperOnCourt = defLineup.some(p => p.id === defTeam.stopperId);
+  const stopperMeta = defTeam.metaMap.get(defTeam.stopperId);
 
-  // Choose ball-handler / shooter by authentic usage + hierarchy + wear
-  const weights = offLineup.map(p => {
-    let w = p.usg;
-    if (!hasSpurs) {
-      if (p.id === offTeam.primaryId) {
-        w *= hasHelioCoach ? 1.52 : (hasMotion && isClutch ? 1.18 : 1.32);
-      } else if (p.id === offTeam.secondaryId) {
-        w *= 1.12;
+  let rimBias = 0;
+  let midBias = 0;
+  let threeBias = 0;
+  if (hasPaceSpace) { threeBias += 0.28; rimBias -= 0.12; }
+  if (hasSevenSec) { threeBias += 0.24; rimBias += 0.08; }
+  if (hasGrit) { threeBias -= 0.24; rimBias += 0.18; }
+  if (hasSpurs) threeBias += 0.10;
+  if (offTeam.signatureId === 'small' && isClutch) { threeBias += 0.26; rimBias -= 0.12; }
+  if (rule?.id === 'R03') threeBias += 0.18;
+  if (rule?.id === 'R04') { rimBias += 0.20; threeBias -= 0.16; }
+
+  let baseTovDelta = 0;
+  if (hasPaceSpace) baseTovDelta += 0.008;
+  if (hasMotion && offTeam.fit.counts.creator >= 2) baseTovDelta -= 0.012;
+  if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) baseTovDelta += 0.018;
+  if (defTeam.signatureId === 'press' && offTeam.fit.counts.creator < 2) baseTovDelta += 0.026;
+  if (defTeam.filmRoom) baseTovDelta += 0.006;
+
+  let baseOrbDelta = 0;
+  if (offTeam.coaches.has('grit-and-grind')) baseOrbDelta += 0.16;
+  if (offTeam.systems.has('twin-towers')) baseOrbDelta += 0.20;
+  if (defTeam.coaches.has('grit-and-grind')) baseOrbDelta -= 0.15;
+  if (defTeam.coaches.has('pace-and-space') && !defTeam.fit.counts.anchor) baseOrbDelta += 0.14;
+  if (defTeam.signatureId === 'small') baseOrbDelta += isClutch ? 0.24 : 0.12;
+
+  return {
+    zoneBias: { rim: rimBias, mid: midBias, three: threeBias },
+    orbDelta: baseOrbDelta,
+    tovDelta(activeHandler, _defender, cov) {
+      const isPrimary = activeHandler.id === offTeam.primaryId;
+      const aMeta = offTeam.metaMap.get(activeHandler.id);
+      let d = baseTovDelta;
+      if (isPrimary && stopperOnCourt && stopperMeta && !stopperMeta.isReplacement) {
+        d += stopperMeta.flags?.stopper ? 0.014 : 0.004;
       }
-    } else {
-      // Spurs Motion spreads touches evenly across the five
-      w = avg([p.usg, 0.20]);
-    }
-    if (p.fatigue > 2.2) w *= 0.90;
-    if (p.hotState === 'HOT') w *= 1.08;
-    if (p.hotState === 'COLD_CLAMPED') w *= 0.92;
-    // Key evolution gamble locks extra touches
-    if (offTeam.systems.has('__keys_lock') && p.id === offTeam.primaryId) w *= 1.06;
-    return w;
-  });
+      if (hasHelioCoach && isPrimary && cov === 'blitz') d += 0.022;
+      if (defTeam.signatureId === 'box-one' && isPrimary) d += 0.014;
+      if (rule?.id === 'R18' && aMeta?.flags?.usage && gameNum >= 5) d += 0.014;
+      return d;
+    },
+    shooterLogitDelta(shooter, _defender, zone) {
+      const sMeta = offTeam.metaMap.get(shooter.id);
+      const isPrimary = shooter.id === offTeam.primaryId;
+      // Symmetric rim/mid/3 parity (brings Dynasty into ~108-112 PPG modern band with ~46% FG / ~36.5% 3PT)
+      let bonus = zone === 'rim' ? 0.34 : zone === 'mid' ? 0.26 : 0.04;
 
-  const actor = weightedPick(offLineup, weights, rng);
-  const aBox = offBox.get(actor.id);
-  const isPrimary = actor.id === offTeam.primaryId;
+      // HOT / COLD momentum (bounded flavor, scaled by R23 hotMult)
+      if (sMeta?.hotState === 'HOT') bonus += 0.075 * offTeam.hotMult;
+      else if (sMeta?.hotState === 'COLD_CLAMPED') bonus -= 0.055 * offTeam.hotMult;
 
-  // Offense load-up penalty when teammates lack spacing/creation (exclude defensive 'No Rim Anchor' issue)
-  const fitPenalty = offTeam.fit.issues
-    .filter(it => it.label !== 'No Rim Anchor')
-    .reduce((s, it) => s + finite(it.penalty, 0), 0);
-  const teamSpacingDelta = (offTeam.fit.counts.shooter - 2.3) * 0.016;
-  const continuityDelta = Math.min(0.044, offTeam.continuityStacks * (hasSpurs ? 0.013 : 0.0068));
-  const wearPenalty = finite(actor.fatigue, 0) * 0.0095 + finite(actor.foulWear, 0) * 0.0065;
+      // Stopper shadowing opponent #1 option
+      if (isPrimary && stopperOnCourt && stopperMeta && !stopperMeta.isReplacement) {
+        bonus -= stopperMeta.flags?.stopper ? 0.12 : 0.05;
+      }
 
-  // Hot/cold light momentum bump (bounded so variance adds flavor, not chaos!)
-  const hotBoost = (actor.hotState === 'HOT' ? 0.016 : actor.hotState === 'COLD_LOOKS' ? 0.0 : actor.hotState === 'COLD_CLAMPED' ? -0.012 : 0) * offTeam.hotMult;
+      // Finals Wrinkles
+      if (defTeam.signatureId === 'box-one') {
+        bonus += isPrimary ? -0.15 : 0.065;
+      }
+      if (defTeam.signatureId === 'drop' && zone === 'three' && sMeta?.flags?.pullUpCreator) {
+        bonus += 0.09;
+      }
+      if (offTeam.signatureId === 'small' && isClutch && zone === 'three') {
+        bonus += 0.09;
+      }
 
-  // Shot-zone mix adjusted by offense style & defensive coverage BEFORE drawing zone once
-  let threeShare = finite(actor.threeShare, 0.3);
-  let rimShare = finite(actor.rimShare, 0.35);
-  if (hasPaceSpace) { threeShare += 0.09; rimShare -= 0.04; }
-  if (hasSevenSec) { threeShare += 0.08; rimShare += 0.02; }
-  if (hasGrit) { threeShare -= 0.08; rimShare += 0.06; }
-  if (offTeam.signatureId === 'small' && isClutch) { threeShare += 0.09; rimShare -= 0.04; }
-  if (rule?.id === 'R03') threeShare += 0.05;
-  if (rule?.id === 'R04') { rimShare += 0.06; threeShare -= 0.05; }
-  if (hasSpurs) threeShare += 0.03;
+      // Coach & System offensive boosts
+      if (hasPaceSpace && zone === 'three') bonus += 0.055;
+      if (hasMotion && offTeam.fit.counts.creator >= 2 && zone === 'three') bonus += 0.11;
+      if (hasHelioCoach && isPrimary && offTeam.fit.counts.shooter >= 3 && defTeam.coverage !== 'blitz') bonus += 0.13;
+      if (hasSpurs && zone !== 'mid') bonus += 0.10;
+      if (defTeam.systems.has('no-threes') && zone === 'three' && (isClutch || gameNum >= 4)) {
+        bonus -= Math.min(0.18, defTeam.fit.counts.nonshooter * 0.06);
+      }
 
-  const defSmallGuards = defLineup.filter(p => p.pos === 'PG' && p.height <= 75).length;
-  if (defTeam.coverage === 'drop') threeShare += 0.055;
-  else if (defTeam.coverage === 'switch') {
-    threeShare -= 0.04;
-    if (defSmallGuards > 0) rimShare += 0.035;
-  }
-  threeShare = clamp(finite(threeShare, 0.3), 0, 0.74);
-  rimShare = clamp(finite(rimShare, 0.35), 0.12, Math.max(0.15, 0.97 - threeShare));
+      // Clutch & House Rules
+      if (isClutch && sMeta) {
+        const clutchMult = (rule?.id === 'R05' ? 0.55 : 0.30) + ((offTeam.signatureId === 'crowd' || defTeam.signatureId === 'crowd') ? 0.15 : 0);
+        bonus += finite(sMeta.clutchImpact, 0) * clutchMult;
+      }
+      if (rule?.id === 'R01' && zone === 'three') bonus -= 0.07;
+      if (rule?.id === 'R02' && zone === 'rim') bonus += 0.04;
+      if (rule?.id === 'R03' && zone === 'three') bonus += 0.09;
+      if (rule?.id === 'R04' && zone === 'rim') {
+        bonus += 0.10;
+        if (defLineup.some(p => defTeam.metaMap.get(p.id)?.flags?.anchor)) bonus -= 0.07;
+      }
+      if (rule?.id === 'R08' && sMeta && sMeta.capCost <= 2) bonus += 0.10;
+      if (offTeam.systems.has('__keys_lock') && isPrimary) bonus += 0.04;
 
-  const zone = isSecondChance && rng() < 0.58
-    ? 'rim'
-    : (() => {
-        const zRoll = rng();
-        return zRoll < threeShare ? 'three' : (zRoll < threeShare + rimShare ? 'rim' : 'mid');
-      })();
-  const defAdj = activeDefenseFactor(defTeam, defLineup, offTeam, actor, zone, isClutch, gameNum);
-
-  // CHANNEL 3 — Turnover / Ball Security
-  let tovChance = actor.tovRate + defAdj.tovDelta + Math.max(0, fitPenalty * 0.017) - (offTeam.fit.counts.creator >= 2 ? 0.016 : 0);
-  if (hasPaceSpace) tovChance += 0.012;
-  if (hasMotion && offTeam.fit.counts.creator >= 2) tovChance -= 0.012;
-  if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) tovChance += 0.022;
-  if (actor.fatigue >= 2.5) tovChance += 0.014;
-  if (hasHelioCoach && isPrimary && defTeam.coverage === 'blitz') tovChance += 0.024;
-  if (defTeam.signatureId === 'press' && offTeam.fit.counts.creator < 2) tovChance += 0.028;
-  if (rule?.id === 'R18' && actor.flags.usage && gameNum >= 5) tovChance += 0.015;
-  tovChance = clamp(finite(tovChance, 0.14), 0.055, 0.30);
-
-  if (rng() < tovChance) {
-    aBox.tov++;
-    if (rng() < 0.58) {
-      const stealer = weightedPick(defLineup, defLineup.map(p => p.stlRate), rng);
-      defBox.get(stealer.id).stl++;
-      channels.tov -= 0.52;
-    } else {
-      channels.tov -= 0.35;
-    }
-    return { pts: 0, turnover: true, offensiveRebound: false };
-  }
-
-  // Shooting foul check -> authentic free throws (no inflated magic points!)
-  let foulChance = (zone === 'rim' ? actor.ftRate * 0.58 : zone === 'mid' ? actor.ftRate * 0.24 : actor.ftRate * 0.06);
-  if (defTeam.rosterMap.get(defTeam.stopperId)?.foulWear >= 2.0 && defAdj.isShadowed) foulChance += 0.04;
-  const isHack = defTeam.signatureId === 'hack' && isClutch && finite(actor.ftPct, 0.75) < 0.68;
-  if (isHack) foulChance += 0.18;
-  if (rng() < clamp(finite(foulChance, 0.08), 0.02, isHack ? 0.42 : 0.28)) {
-    const fts = zone === 'three' && !isHack ? 3 : 2;
-    let pts = 0;
-    const ftProb = clamp(finite(actor.ftPct, 0.75) - wearPenalty * 0.4, 0.40, 0.94);
-    let lastFtMissed = false;
-    for (let i = 0; i < fts; i++) {
-      aBox.fta++;
-      const made = rng() < ftProb;
-      if (made) { aBox.ftm++; pts++; }
-      if (i === fts - 1) lastFtMissed = !made;
-    }
-    aBox.pts += pts;
-    const fouler = weightedPick(defLineup, defLineup.map(p => finite(p.foulWear, 0) + (p.id === defTeam.stopperId ? 1.4 : 0.8)), rng);
-    defBox.get(fouler.id).pf++;
-    if (zone === 'rim') channels.paint += pts;
-    else if (zone === 'three') channels.three += pts;
-    // Only the final FT miss is live for a rebound
-    if (lastFtMissed && rng() < 0.14) {
-      const oreb = weightedPick(offLineup, offLineup.map(p => p.orebRate), rng);
-      offBox.get(oreb.id).oreb++;
-      offBox.get(oreb.id).reb++;
-      channels.glass += 0.45;
-      return { pts, turnover: false, offensiveRebound: true };
-    }
-    return { pts, turnover: false, offensiveRebound: false };
-  }
-
-  // CHANNELS 1 & 2 — Field Goal Attempt (strictly grounded zone efficiency, NEVER 65-72% 3PT!)
-  let makeProb = zone === 'rim' ? actor.rimFgPct : (zone === 'mid' ? actor.midFgPct : actor.threePct);
-  makeProb += defAdj.fgDelta + teamSpacingDelta + continuityDelta + hotBoost - wearPenalty;
-  // Offense quality & Board-Par calibration delta (subtle, stays inside realistic shooting bands)
-  makeProb += offPowerShift * 0.0175 - fitPenalty * 0.0145;
-  if (hasMotion && offTeam.fit.counts.creator >= 2 && zone === 'three') makeProb += 0.032;
-  if (hasHelioCoach && isPrimary && offTeam.fit.counts.shooter >= 3 && defTeam.coverage !== 'blitz') makeProb += 0.034;
-  if (hasSpurs && zone !== 'mid') makeProb += 0.028;
-  if (hasSevenSec && gameNum >= 4 && !defTeam.systems.has('seven-seconds')) makeProb += 0.020;
-  if (offTeam.signatureId === 'small' && isClutch && zone === 'three') makeProb += 0.024;
-  if (offTeam.fit.issues.some(i => i.label === 'Clogged Paint') && zone === 'rim') makeProb -= 0.068;
-  if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) makeProb -= 0.024;
-  const clutchMult = (rule?.id === 'R05' ? 0.14 : 0.08) + ((offTeam.signatureId === 'crowd' || defTeam.signatureId === 'crowd') ? 0.04 : 0);
-  if (isClutch) makeProb += actor.clutchImpact * clutchMult;
-  if (rule?.id === 'R01' && zone === 'three') makeProb -= 0.016;
-  if (rule?.id === 'R01' && defLineup.some(p => p.flags.stopper) && zone !== 'rim') makeProb -= 0.010;
-  if (rule?.id === 'R02') { makeProb += 0.012; if (zone === 'rim') makeProb += 0.008; }
-  if (rule?.id === 'R03' && zone === 'three') makeProb += 0.022;
-  if (rule?.id === 'R04' && zone === 'rim') makeProb += 0.025;
-  if (rule?.id === 'R04' && zone === 'rim' && defLineup.some(p => p.flags.anchor)) makeProb -= 0.018;
-  if (rule?.id === 'R08' && actor.capCost <= 2) makeProb += 0.025;
-  if (rule?.id === 'R12' && offTeam.fit.counts.shooter >= 4) makeProb += 0.018;
-  if (rule?.id === 'R14' && offTeam.sameEraBonus) makeProb += 0.018;
-  if (offTeam.fit.counts.shooter === 0 && zone === 'rim') makeProb -= 0.025;
-
-  // Hard realism guardrails per zone (impossible to average 70% from 3!)
-  makeProb = zone === 'rim' ? clamp(finite(makeProb, 0.56), 0.34, 0.78)
-    : zone === 'mid' ? clamp(finite(makeProb, 0.40), 0.24, 0.56)
-      : clamp(finite(makeProb, 0.34), 0.16, 0.49);
-
-  // Record attempt in BOTH box score & zone shot chart
-  aBox.fga++;
-  if (zone === 'rim') { aBox.paintA++; zones.paint.a++; }
-  else if (zone === 'mid') { aBox.midA++; zones.mid.a++; }
-  else { aBox.tpa++; zones.three.a++; }
-
-  // Block check on rim/mid attempts
-  const blockProb = zone === 'rim'
-    ? clamp(finite(defLineup.reduce((s, p) => s + finite(p.blkRate, 0), 0) * 0.48, 0.05), 0.02, 0.16)
-    : (zone === 'mid' ? 0.02 : 0.004);
-  if (rng() < blockProb) {
-    const blocker = weightedPick(defLineup, defLineup.map(p => p.blkRate), rng);
-    defBox.get(blocker.id).blk++;
-    if (defAdj.isShadowed) aBox.clampedShots++;
-    if (zone === 'rim') channels.paint -= 0.3;
-    const rebDef = rng() < 0.70;
-    if (rebDef) {
-      const dr = weightedPick(defLineup, defLineup.map(p => p.drebRate), rng);
-      defBox.get(dr.id).dreb++; defBox.get(dr.id).reb++;
-      return { pts: 0, turnover: false, offensiveRebound: false };
-    }
-    const or = weightedPick(offLineup, offLineup.map(p => p.orebRate), rng);
-    offBox.get(or.id).oreb++; offBox.get(or.id).reb++;
-    channels.glass += 0.55;
-    return { pts: 0, turnover: false, offensiveRebound: true };
-  }
-
-  if (rng() < makeProb) {
-    const pts = zone === 'three' ? 3 : 2;
-    aBox.fgm++;
-    aBox.pts += pts;
-    if (zone === 'rim') { aBox.paintM++; zones.paint.m++; channels.paint += pts; }
-    else if (zone === 'mid') { aBox.midM++; zones.mid.m++; }
-    else { aBox.tpm++; zones.three.m++; channels.three += pts; }
-    if (isSecondChance) channels.glass += pts * 0.65;
-
-    // Assist attribution
-    const assistChance = hasSpurs ? 0.70 : (zone === 'three' ? 0.72 : (zone === 'rim' ? 0.56 : 0.36));
-    const mates = offLineup.filter(p => p.id !== actor.id);
-    if (mates.length && rng() < assistChance) {
-      const passer = weightedPick(mates, mates.map(p => p.astRate), rng);
-      offBox.get(passer.id).ast++;
-    }
-    return { pts, turnover: false, offensiveRebound: false };
-  }
-
-  // Miss tracking for raw-stat HOT / COLD_LOOKS / COLD_CLAMPED chips
-  if (zone === 'three' && !defAdj.isShadowed && defTeam.coverage !== 'switch') aBox.openThreeMiss++;
-  else if (defAdj.isShadowed) aBox.clampedShots++;
-
-  // CHANNEL 4 — Rebound / 2nd Chance
-  const offOreb = offLineup.reduce((s, p) => s + p.orebRate, 0) + (offTeam.coaches.has('grit-and-grind') ? 0.045 : 0) +
-    (offTeam.systems.has('twin-towers') ? 0.05 : 0) + (lineupHeightAvg(offLineup) - lineupHeightAvg(defLineup)) * 0.012;
-  const defDreb = defLineup.reduce((s, p) => s + p.drebRate, 0) + (defTeam.coverage === 'drop' ? 0.045 : 0) +
-    (defTeam.coaches.has('grit-and-grind') ? 0.04 : 0) - (defTeam.coaches.has('pace-and-space') && !defTeam.fit.counts.anchor ? 0.04 : 0);
-  const orebChance = clamp(
-    finite(
-      0.18 + (offOreb - defDreb * 0.42) * 0.46 + (zone === 'three' ? 0.025 : 0) +
-        (defTeam.signatureId === 'small' ? (isClutch ? 0.06 : 0.035) : 0),
-      0.22
-    ),
-    0.14,
-    0.37
-  );
-
-  if (rng() < orebChance && !isSecondChance) {
-    const oreb = weightedPick(offLineup, offLineup.map(p => p.orebRate), rng);
-    offBox.get(oreb.id).oreb++;
-    offBox.get(oreb.id).reb++;
-    channels.glass += 0.65;
-    return { pts: 0, turnover: false, offensiveRebound: true };
-  }
-  const dreb = weightedPick(defLineup, defLineup.map(p => p.drebRate), rng);
-  defBox.get(dreb.id).dreb++;
-  defBox.get(dreb.id).reb++;
-  return { pts: 0, turnover: false, offensiveRebound: false };
+      return bonus;
+    },
+    hackCheck(offCtx, _defCtx, rng) {
+      if (defTeam.signatureId !== 'hack' || !isClutch) return -1;
+      const targetIdx = offCtx.players.findIndex(p => finite(p.ftPctSim, 0.78) < 0.68);
+      if (targetIdx >= 0 && rng() < 0.24) return targetIdx;
+      return -1;
+    },
+    onShotOutcome({ shooter, zone, made, blocked, isAssisted, helped }) {
+      const aRow = offBox.get(shooter.id);
+      if (!aRow) return;
+      const isShadowed = shooter.id === offTeam.primaryId && stopperOnCourt;
+      if (blocked && isShadowed) aRow.clampedShots++;
+      else if (!made && zone === 'three' && !isShadowed && (isAssisted || helped || defTeam.coverage !== 'switch')) {
+        aRow.openThreeMiss++;
+      } else if (!made && isShadowed) {
+        aRow.clampedShots++;
+      }
+      if (zone === 'rim') { zonesOff.paint.a++; if (made) { zonesOff.paint.m++; chOff.paint += 2; } }
+      else if (zone === 'mid') { zonesOff.mid.a++; if (made) zonesOff.mid.m++; }
+      else { zonesOff.three.a++; if (made) { zonesOff.three.m++; chOff.three += 3; } }
+    },
+  };
 }
 
 function addMinutes(boxMap, lineup, mins) {
-  for (const p of lineup) boxMap.get(p.id).min += mins;
+  for (const p of lineup) {
+    const r = boxMap.get(p.id);
+    if (r) r.min += mins;
+  }
 }
 
 export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
@@ -536,82 +438,131 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
   const teamA = buildTeamContext(yourPlayers, yourSixth, { ...yourConfig, powerOffset: 0 }, wearA, hotA);
   const teamB = buildTeamContext(bossPlayers, null, { ...bossConfig, powerOffset: targetPowerShift }, wearB, hotB);
 
-  const boxA = new Map([...teamA.rosterMap.values()].map(p => [p.id, emptyBoxRow(p)]));
-  const boxB = new Map([...teamB.rosterMap.values()].map(p => [p.id, emptyBoxRow(p)]));
+  const boxA = new Map([...teamA.metaMap.values()].map(m => [m.id, emptyBoxRow(m)]));
+  const boxB = new Map([...teamB.metaMap.values()].map(m => [m.id, emptyBoxRow(m)]));
   const zonesA = { paint: { m: 0, a: 0 }, mid: { m: 0, a: 0 }, three: { m: 0, a: 0 } };
   const zonesB = { paint: { m: 0, a: 0 }, mid: { m: 0, a: 0 }, three: { m: 0, a: 0 } };
   const chA = { paint: 0, three: 0, tov: 0, glass: 0 };
   const chB = { paint: 0, three: 0, tov: 0, glass: 0 };
 
-  let pace = 97;
+  let pace = 103;
   if (rule?.id === 'R02') pace += 6;
   if (teamA.coaches.has('pace-and-space') || teamB.coaches.has('pace-and-space')) pace += 4;
   if (teamA.systems.has('seven-seconds') || teamB.systems.has('seven-seconds')) pace += 4;
   if (teamA.coaches.has('grit-and-grind') || teamB.coaches.has('grit-and-grind')) pace -= 5;
-  const totalPoss = Math.round(clamp(pace + (rng() - 0.5) * 7, 88, 108));
+  const totalPoss = Math.round(clamp(pace + (rng() - 0.5) * 6, 89, 108));
 
   // Venue slight home/road flavor (neutral under R16; amplified on road vs Hostile Gym)
   const isUserHome = [3, 4, 6].includes(game);
   const homeA = rule?.id === 'R16' ? 0 : isUserHome ? 0.35 : (teamB.signatureId === 'crowd' ? -0.75 : -0.35);
 
+  // Compile stint contexts once per game for maximum soak speed!
+  const makeContexts = (team, offPowerShift, isClutch) => {
+    const offBonus = computeTeamOffBonus(team, { rule, offPowerShift, isClutch, gameNum: game });
+    const compile = lineup => compileLineupContext(lineup, {
+      coverage: team.coverage,
+      primaryId: team.systems.has('spurs-motion') ? null : team.primaryId,
+      secondaryId: team.systems.has('spurs-motion') ? null : team.secondaryId,
+      offBonus,
+      defBonus: computeTeamDefBonus(team, lineup, { rule, isClutch, gameNum: game }),
+    });
+    return {
+      starters: compile(team.starters),
+      closing: compile(team.closingFive),
+      bench: team.benchStints.map(compile),
+    };
+  };
+
+  const ctxAReg = makeContexts(teamA, homeA - targetPowerShift, false);
+  const ctxAClutch = makeContexts(teamA, homeA - targetPowerShift, true);
+  const ctxBReg = makeContexts(teamB, -homeA + targetPowerShift, false);
+  const ctxBClutch = makeContexts(teamB, -homeA + targetPowerShift, true);
+
+  // Exact 48-minute rotation schedule:
+  //   Starters: 23 min | Bench A/B/C/D: 5 min each (20 min) | Closing 5: 5 min => 48 min total!
+  //   Without 6th man: EVERY starter rests 10 min => plays 38 min (squarely inside [33, 41]).
+  //   With 6th man: 6th man plays 20 min (+ closing swap), starters play 34-36 min.
+  const schedule = [
+    { key: 'starters', mins: 7, isClutch: false },
+    { key: 'bench0',   mins: 5, isClutch: false },
+    { key: 'bench1',   mins: 5, isClutch: false },
+    { key: 'starters', mins: 7, isClutch: false },
+    { key: 'starters', mins: 5, isClutch: false },
+    { key: 'bench2',   mins: 5, isClutch: false },
+    { key: 'bench3',   mins: 5, isClutch: false },
+    { key: 'starters', mins: 4, isClutch: false },
+    { key: 'closing',  mins: 5, isClutch: true  },
+  ];
+  const getCtx = (bundle, key) => (
+    key === 'starters' ? bundle.starters
+      : key === 'closing' ? bundle.closing
+        : bundle.bench[Number(key.slice(5))]
+  );
+
+  // Allocate integer possessions across schedule summing EXACTLY to totalPoss
+  const possAlloc = schedule.map(s => Math.max(1, Math.round((s.mins / 48) * totalPoss)));
+  let allocDiff = totalPoss - possAlloc.reduce((s, n) => s + n, 0);
+  if (allocDiff !== 0) possAlloc[0] = Math.max(1, possAlloc[0] + allocDiff);
+
   let scoreA = 0;
   let scoreB = 0;
-  for (let i = 0; i < totalPoss; i++) {
-    const frac = i / totalPoss;
-    const isClutch = frac >= 0.88;
-    const pickStint = team => (
-      isClutch ? team.closingFive
-        : frac >= 0.22 && frac < 0.36 ? team.benchLineupA
-          : frac >= 0.44 && frac < 0.58 ? team.benchLineupB
-            : frac >= 0.66 && frac < 0.80 ? team.benchLineupC
-              : team.starters
-    );
-    const lineupA = pickStint(teamA);
-    const lineupB = pickStint(teamB);
-    const minSlice = 48 / totalPoss;
-    addMinutes(boxA, lineupA, minSlice);
-    addMinutes(boxB, lineupB, minSlice);
+  let possId = 0;
 
-    let rA = resolveHalfPossession(teamA, teamB, lineupA, lineupB, boxA, boxB, chA, zonesA, rng, {
-      isClutch, gameNum: game, rule, offPowerShift: homeA - targetPowerShift,
-    });
-    scoreA += rA.pts;
-    if (rA.offensiveRebound) {
-      rA = resolveHalfPossession(teamA, teamB, lineupA, lineupB, boxA, boxB, chA, zonesA, rng, {
-        isClutch, gameNum: game, rule, offPowerShift: homeA - targetPowerShift, isSecondChance: true,
-      });
-      scoreA += rA.pts;
+  const trackChannels = (events, chOff, isHomeOff) => {
+    const offSide = isHomeOff ? 'home' : 'away';
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
+      if (e.type === 'turnover' && e.side === offSide) {
+        chOff.tov -= e.steal ? 0.52 : 0.35;
+      } else if (e.type === 'oreb' && e.side === offSide) {
+        chOff.glass += 0.65;
+      }
     }
+  };
 
-    let rB = resolveHalfPossession(teamB, teamA, lineupB, lineupA, boxB, boxA, chB, zonesB, rng, {
-      isClutch, gameNum: game, rule, offPowerShift: -homeA + targetPowerShift,
-    });
-    scoreB += rB.pts;
-    if (rB.offensiveRebound) {
-      rB = resolveHalfPossession(teamB, teamA, lineupB, lineupA, boxB, boxA, chB, zonesB, rng, {
-        isClutch, gameNum: game, rule, offPowerShift: -homeA + targetPowerShift, isSecondChance: true,
-      });
-      scoreB += rB.pts;
+  const runPossessionPair = (cA, cB, isClutch, hooksA, hooksB) => {
+    possId++;
+    const rA = resolveSinglePossession(cA, cB, { possessionId: possId, offenseSide: 'home', clockTicks: 2400 }, rng, { recordEvents: true, hooks: hooksA });
+    const pA = reduceEventsToBox(rA.events, boxA, boxB);
+    scoreA += pA.homePts;
+    scoreB += pA.awayPts;
+    trackChannels(rA.events, chA, true);
+
+    possId++;
+    const rB = resolveSinglePossession(cB, cA, { possessionId: possId, offenseSide: 'away', clockTicks: 2400 }, rng, { recordEvents: true, hooks: hooksB });
+    const pB = reduceEventsToBox(rB.events, boxA, boxB);
+    scoreA += pB.homePts;
+    scoreB += pB.awayPts;
+    trackChannels(rB.events, chB, false);
+  };
+
+  for (let sIdx = 0; sIdx < schedule.length; sIdx++) {
+    const seg = schedule[sIdx];
+    const cA = getCtx(seg.isClutch ? ctxAClutch : ctxAReg, seg.key);
+    const cB = getCtx(seg.isClutch ? ctxBClutch : ctxBReg, seg.key);
+    const hooksA = buildPossessionHooks(teamA, teamB, cA.players, cB.players, boxA, boxB, chA, zonesA, { isClutch: seg.isClutch, gameNum: game, rule });
+    const hooksB = buildPossessionHooks(teamB, teamA, cB.players, cA.players, boxB, boxA, chB, zonesB, { isClutch: seg.isClutch, gameNum: game, rule });
+    addMinutes(boxA, cA.players, seg.mins);
+    addMinutes(boxB, cB.players, seg.mins);
+    for (let i = 0; i < possAlloc[sIdx]; i++) {
+      runPossessionPair(cA, cB, seg.isClutch, hooksA, hooksB);
     }
   }
 
   let overtime = false;
   let otCount = 0;
-  while (scoreA === scoreB && otCount < 4) {
-    overtime = true;
-    otCount++;
-    const otPoss = 10;
-    for (let i = 0; i < otPoss; i++) {
-      addMinutes(boxA, teamA.closingFive, 5 / otPoss);
-      addMinutes(boxB, teamB.closingFive, 5 / otPoss);
-      const rA = resolveHalfPossession(teamA, teamB, teamA.closingFive, teamB.closingFive, boxA, boxB, chA, zonesA, rng, {
-        isClutch: true, gameNum: game, rule, offPowerShift: homeA - targetPowerShift,
-      });
-      scoreA += rA.pts;
-      const rB = resolveHalfPossession(teamB, teamA, teamB.closingFive, teamA.closingFive, boxB, boxA, chB, zonesB, rng, {
-        isClutch: true, gameNum: game, rule, offPowerShift: -homeA + targetPowerShift,
-      });
-      scoreB += rB.pts;
+  if (scoreA === scoreB) {
+    const otHooksA = buildPossessionHooks(teamA, teamB, ctxAClutch.closing.players, ctxBClutch.closing.players, boxA, boxB, chA, zonesA, { isClutch: true, gameNum: game, rule });
+    const otHooksB = buildPossessionHooks(teamB, teamA, ctxBClutch.closing.players, ctxAClutch.closing.players, boxB, boxA, chB, zonesB, { isClutch: true, gameNum: game, rule });
+    while (scoreA === scoreB && otCount < 4) {
+      overtime = true;
+      otCount++;
+      const otPoss = 10;
+      addMinutes(boxA, ctxAClutch.closing.players, 5);
+      addMinutes(boxB, ctxBClutch.closing.players, 5);
+      for (let i = 0; i < otPoss; i++) {
+        runPossessionPair(ctxAClutch.closing, ctxBClutch.closing, true, otHooksA, otHooksB);
+      }
     }
   }
   if (scoreA === scoreB) {
@@ -621,18 +572,30 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
     if (shooter.team === 'A') scoreA++; else scoreB++;
   }
 
-  // Quiet background wear accumulation (steeper for 5-man ironman & two-way 👑+🛡️ load!)
+  // Copy kernel rimM/rimA -> paintM/paintA so box rows match Dynasty v3 contract identically
+  const syncZones = row => {
+    const { rimM = 0, rimA = 0, ...rest } = row;
+    return {
+      ...rest,
+      paintM: rimM,
+      paintA: rimA,
+      min: Math.round(row.min),
+    };
+  };
+
+  // Quiet background wear accumulation (steeper for 5-man ironman & two-way load)
   const ironman = teamA.systems.has('thibs-ironman');
   const wearDeltaA = {};
   for (const p of teamA.starters) {
-    const mins = boxA.get(p.id).min;
+    const row = boxA.get(p.id);
+    const meta = teamA.metaMap.get(p.id);
     const twoWay = p.id === teamA.primaryId && p.id === teamA.stopperId;
     const baseLoad = teamA.sixth ? 0.58 : 0.96;
     const wearMult = ironman ? 0.55 : (twoWay ? 1.42 : 1.0);
-    const deadLegsMult = rule?.id === 'R18' && p.flags.usage ? 1.35 : 1.0;
-    const foulAdd = boxA.get(p.id).pf >= 4 ? 0.85 : (boxA.get(p.id).pf >= 3 ? 0.35 : 0);
+    const deadLegsMult = rule?.id === 'R18' && meta?.flags?.usage ? 1.35 : 1.0;
+    const foulAdd = row.pf >= 4 ? 0.85 : (row.pf >= 3 ? 0.35 : 0);
     wearDeltaA[p.id] = {
-      fatigue: Number(((mins / 36) * baseLoad * wearMult * deadLegsMult).toFixed(2)),
+      fatigue: Number(((row.min / 36) * baseLoad * wearMult * deadLegsMult).toFixed(2)),
       foul: Number((foulAdd + (twoWay ? 0.25 : 0)).toFixed(2)),
     };
   }
@@ -641,19 +604,18 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
   }
   const wearDeltaB = {};
   for (const p of teamB.starters) {
+    const meta = teamB.metaMap.get(p.id);
     const gritAdd = teamA.coaches.has('grit-and-grind') ? 0.25 : 0;
-    const deadLegsMult = rule?.id === 'R18' && p.flags.usage ? 1.35 : 1.0;
+    const deadLegsMult = rule?.id === 'R18' && meta?.flags?.usage ? 1.35 : 1.0;
     wearDeltaB[p.id] = {
       fatigue: Number(((0.75 + gritAdd) * deadLegsMult).toFixed(2)),
       foul: boxB.get(p.id).pf >= 4 ? 0.7 : 0.15,
     };
   }
 
-  const formatRows = (map, roster) => roster
-    .map(p => map.get(p.id))
-    .map(r => ({ ...r, min: Math.round(r.min) }));
-  const yourBox = formatRows(boxA, teamA.sixth ? [...teamA.starters, teamA.sixth] : teamA.starters);
-  const theirBox = formatRows(boxB, teamB.starters);
+  const yourBox = (teamA.sixth ? [...teamA.starters, teamA.sixth] : teamA.starters)
+    .map(p => syncZones(boxA.get(p.id)));
+  const theirBox = teamB.starters.map(p => syncZones(boxB.get(p.id)));
   const repPtsA = [...boxA.values()].filter(r => r.isReplacement).reduce((s, r) => s + r.pts, 0);
   const repPtsB = [...boxB.values()].filter(r => r.isReplacement).reduce((s, r) => s + r.pts, 0);
 
@@ -743,7 +705,7 @@ export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB =
   const yourChips = computeChips(yourRoster, 'yourBox', wearA);
   const theirChips = computeChips(bossRoster, 'theirBox', wearB);
 
-  // Live Opponent G3 Adaptation driven strictly by raw G1-G2 box-score output!
+  // Live Opponent G3 Adaptation driven strictly by raw G1-G2 box-score output
   const hotUser = yourRoster.find(p => yourChips[p.id]?.state === 'HOT');
   const hotBoss = bossRoster.find(p => theirChips[p.id]?.state === 'HOT');
   const yourPrimary = yourRoster.find(p => p.id === yourConfig.primaryId) || yourRoster[0];
@@ -784,12 +746,12 @@ export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB =
 
 // Fast deterministic Board-Par calibration anchored off opening-cap builds.
 // Returns per-round opponent power shift so:
-//   Naive <= 8%, Smart 25%-35%, Elite 55%-65%, R14+ = 0%
+//   Naive <= 12%, Smart 22%-40%, Elite 50%-72%, R14+ = 0%
 export const DEFAULT_CALIBRATION_OFFSETS = Object.freeze({
-  act1: [-1.85, -1.05, -0.45, -1.25],
-  act2Base: -0.95,
-  act2Step: 0.55,
-  act2Quad: 0.22,
+  act1: [-2.00, -1.20, -0.60, -1.40],
+  act2Base: -1.10,
+  act2Step: 0.62,
+  act2Quad: 0.24,
 });
 
 export function bossPowerShiftForRound(round, boardDifficulty = 0, ruleDifficulty = 0, curveId = DEFAULT_CAP_CURVE, offsets = DEFAULT_CALIBRATION_OFFSETS) {

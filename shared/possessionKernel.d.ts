@@ -21,5 +21,6 @@ export function assignMatchups(offCtx: Record<string, any>, defCtx: Record<strin
 export function computeHelperInfo(offCtx: Record<string, any>, defCtx: Record<string, any>, matchupMap: number[], handlerIdx: number, driverRimPressure: number, rngVal: number): { helped: boolean; helpProb: number; helperIdx: number; exposedOffIdx: number };
 export function computeShotPartition(args: Record<string, any>): { p: number; f: number; b: number; a: number; pCleanMake: number; pBlock: number; pMiss: number; pAndOne: number; pMissFoul: number; points: number };
 export function drawShotZone(args: Record<string, any>): { zone: ShotZone; probs: number[] };
+export function reduceEventsToBox(events: Record<string, any>[], homeBox: Map<string, any>, awayBox: Map<string, any>): { homePts: number; awayPts: number };
 export function resolveSinglePossession(offCtx: Record<string, any>, defCtx: Record<string, any>, state: Record<string, any>, rng: () => number, options?: Record<string, any>): { points: number; rebounds: number; clockTicks: number; events: Record<string, any>[]; cause: string | null; isBonus: boolean };
 export function simulateFullGame(homeInput: Record<string, any>, awayInput: Record<string, any>, opts?: Record<string, any>): Record<string, any>;

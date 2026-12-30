@@ -368,12 +368,11 @@ export function compileLineupContext(playersInput, opts = {}) {
 
 // Matchup assignment: pair offensive height rank to defensive height rank
 export function assignMatchups(offCtx, defCtx) {
-  const offOrder = [0, 1, 2, 3, 4].sort(
-    (a, b) => offCtx.players[b].heightIn - offCtx.players[a].heightIn || offCtx.players[a].id.localeCompare(offCtx.players[b].id)
-  );
+  const offOrder = offCtx.defHeightOrder;
+  const defOrder = defCtx.defHeightOrder;
   const map = new Array(5);
   for (let r = 0; r < 5; r++) {
-    map[offOrder[r]] = defCtx.defHeightOrder[r];
+    map[offOrder[r]] = defOrder[r];
   }
   return map;
 }
@@ -580,12 +579,54 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
   const isBonus = Boolean(state.isBonus);
   const matchupMap = assignMatchups(offCtx, defCtx);
   const forcedPlay = options.forcedPlay || null;
+  const hooks = options.hooks || null;
   let clockTicks = Math.max(0, Math.round(finite(state.clockTicks, 1400)));
   let totalPoints = 0;
   let reboundCount = 0;
   let active = true;
   let watchdog = 0;
   let lastCause = null;
+
+  // Optional intentional-foul ("hack") hook before live half-court action
+  if (hooks && typeof hooks.hackCheck === 'function') {
+    const hackIdx = hooks.hackCheck(offCtx, defCtx, rng);
+    if (Number.isInteger(hackIdx) && hackIdx >= 0 && hackIdx < 5) {
+      const target = offCtx.players[hackIdx];
+      const fouler = defCtx.players[defCtx.defHeightOrder[Math.min(4, Math.floor(rng() * 5))]];
+      let ptsThis = 0;
+      let lastFtMade = false;
+      for (let fti = 1; fti <= 2; fti++) {
+        const ftMade = rng() < target.ftPctSim;
+        lastFtMade = ftMade;
+        if (ftMade) ptsThis += 1;
+        if (events) events.push({ type: 'ft', possId, side: offenseSide, playerId: target.id, made: ftMade, attempt: fti, total: 2, foulById: fti === 1 ? fouler.id : null, intentional: true, clockTicks });
+      }
+      totalPoints += ptsThis;
+      if (lastFtMade) {
+        return { points: totalPoints, rebounds: 0, clockTicks, events: events || [], cause: 'hack', isBonus };
+      }
+      const zoneOrbBase = 0.16;
+      const pOrb = clamp(
+        sigmoid(logit(zoneOrbBase) + 0.72 * (offCtx.avgOreb - 0.32) - 0.68 * (defCtx.avgDreb - 0.45) + (hooks.orbDelta || 0)),
+        0.08,
+        0.34
+      );
+      if (rng() < pOrb) {
+        const oWeights = offCtx.players.map((p) => p.offensiveRebound);
+        const oSum = Math.max(0.01, oWeights.reduce((s, x) => s + x, 0));
+        const rbIdx = pickIndex(oWeights.map((w) => w / oSum), rng());
+        if (events) events.push({ type: 'oreb', possId, side: offenseSide, playerId: offCtx.players[rbIdx].id, clockTicks });
+        reboundCount = 1;
+        // Continue into normal action below for the second-chance possession
+      } else {
+        const dWeights = defCtx.players.map((p) => p.defensiveRebound);
+        const dSum = Math.max(0.01, dWeights.reduce((s, x) => s + x, 0));
+        const drbIdx = pickIndex(dWeights.map((w) => w / dSum), rng());
+        if (events) events.push({ type: 'dreb', possId, side: offenseSide === 'home' ? 'away' : 'home', playerId: defCtx.players[drbIdx].id, clockTicks });
+        return { points: totalPoints, rebounds: 0, clockTicks, events: events || [], cause: 'hack', isBonus };
+      }
+    }
+  }
 
   // Pick initial handler
   let handlerIdx = options.forcedHandlerIdx != null
@@ -688,6 +729,7 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
     const histTovDelta = defCtx.teamDefMod ? clamp((defCtx.teamDefMod.oppTovDelta || 0) * 0.008, -0.02, 0.03) : 0;
 
     // 1. Turnover Check
+    const hookTovDelta = hooks ? finite(typeof hooks.tovDelta === 'function' ? hooks.tovDelta(activeHandler, defender, cov, blitzEscaped) : hooks.tovDelta, 0) : 0;
     const pTov = clamp(
       activeHandler.turnoverRate
       + offCtx.spacing.tov
@@ -695,6 +737,7 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
       + covTovDelta
       + cantCreateTov
       + histTovDelta
+      + hookTovDelta
       + (defender.stealRate - 0.014) * 1.4
       + wearPenalty * 0.45,
       0.045,
@@ -780,13 +823,23 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
     const shotDefender = cov === 'switch' ? defender : defCtx.players[shotDefIdx];
 
     // 3. Single Softmax Shot-Zone Draw (§2.2)
+    const hookZoneBias = hooks && hooks.zoneBias
+      ? (typeof hooks.zoneBias === 'function' ? hooks.zoneBias(shooter, defender, cov) : hooks.zoneBias)
+      : null;
+    const effZoneBias = hookZoneBias
+      ? {
+          rim: covZoneBias.rim + finite(hookZoneBias.rim, 0),
+          mid: covZoneBias.mid + finite(hookZoneBias.mid, 0),
+          three: covZoneBias.three + finite(hookZoneBias.three, 0),
+        }
+      : covZoneBias;
     const { zone } = drawShotZone({
       shooter,
       offCtx,
       defCtx,
       actionType: forcedPlay || (isAssisted && shooter.threeShare > 0.32 ? 'flare' : 'pnr'),
       spacing: offCtx.spacing,
-      coverageZoneBias: covZoneBias,
+      coverageZoneBias: effZoneBias,
       mismatchAdv,
       rngVal: rng(),
       isLateClock,
@@ -794,6 +847,9 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
     });
 
     // 4. Coherent Shot / Block / Foul / And-One Partition (§8.4)
+    const hookShooterLogit = hooks && typeof hooks.shooterLogitDelta === 'function'
+      ? finite(hooks.shooterLogitDelta(shooter, shotDefender, zone, isAssisted, helperInfo.helped && shooterIdx === handlerIdx), 0)
+      : 0;
     const part = computeShotPartition({
       shooter,
       zone,
@@ -810,7 +866,7 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
       coverageMidDelta: covMidLogit,
       coverageThreeDelta: covThreeLogit,
       wearPenaltyLogit: wearPenalty,
-      shotQualityBonus: blitzEscaped ? 0.14 : 0,
+      shotQualityBonus: (blitzEscaped ? 0.14 : 0) + hookShooterLogit,
     });
 
     const uShot = rng();
@@ -875,6 +931,19 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
     }
 
     totalPoints += ptsThis;
+    if (hooks && typeof hooks.onShotOutcome === 'function') {
+      hooks.onShotOutcome({
+        shooter,
+        defender: shotDefender,
+        zone,
+        made,
+        blocked,
+        fouled,
+        isAssisted,
+        helped: helperInfo.helped && shooterIdx === handlerIdx,
+        contestDelta: hookShooterLogit,
+      });
+    }
     if (!liveReboundEligible) {
       active = false;
       break;
@@ -884,6 +953,7 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
     const zoneOrbBase = zone === 'rim' ? 0.295 : zone === 'mid' ? 0.235 : 0.215;
     const covOrbDelta = cov === 'drop' ? -0.10 : cov === 'switch' ? 0.06 : 0.08;
     const histDrbDelta = defCtx.teamDefMod ? clamp(-(defCtx.teamDefMod.drbPctDelta || 0) * 0.04, -0.18, 0.18) : 0;
+    const hookOrbDelta = hooks ? finite(typeof hooks.orbDelta === 'function' ? hooks.orbDelta(offCtx, defCtx, zone) : hooks.orbDelta, 0) : 0;
     const pOrb = clamp(
       sigmoid(
         logit(zoneOrbBase)
@@ -892,6 +962,7 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
         + 0.035 * (offCtx.avgHeight - defCtx.avgHeight)
         + covOrbDelta
         + histDrbDelta
+        + hookOrbDelta
       ),
       0.11,
       0.44
@@ -957,7 +1028,7 @@ function emptyBox(p) {
   };
 }
 
-function reduceEventsToBox(events, homeBox, awayBox) {
+export function reduceEventsToBox(events, homeBox, awayBox) {
   let homePts = 0;
   let awayPts = 0;
   for (let i = 0; i < events.length; i++) {

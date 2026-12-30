@@ -247,13 +247,20 @@ export function HomeScreen({
           <div className="eb-eyebrow">Live Draft &amp; Daily Trivia</div>
           <h1 className="eb-display" id="draft-heading">{isDraftRoute ? '1v1 NBA Auction Draft' : '1v1 NBA Draft Game'}</h1>
           <p>
-            $20 each. Five roster spots. One championship.<br />
+            $20 each. Five roster spots. Outbid friends or the CPU across 8 live draft formats, then sim a Best-of-7 scored on team fit, spacing, and synergy.<br />
             <strong>How much are you spending on prime LeBron?</strong>
           </p>
           <div className="eb-hero-ctas">
             <button type="button" className="eb-btn eb-btn-primary" onClick={() => open('host')}>Host a Draft</button>
             <button type="button" className="eb-btn eb-btn-secondary" onClick={() => setDialog('quick')}>Quick 1v1</button>
             <button type="button" className="eb-hero-cpu-link" onClick={() => open('cpu')}>Play vs CPU →</button>
+          </div>
+          <div className="eb-hero-specs font-mono-num">
+            <span>Team Fit &amp; Synergy Sim</span>
+            <span>·</span>
+            <span>362 Legends</span>
+            <span>·</span>
+            <span>2–6 Players</span>
           </div>
         </div>
 
@@ -266,6 +273,7 @@ export function HomeScreen({
               <div className="eb-sample-lot-info">
                 <div className="eb-sample-lot-name eb-display">LeBron James</div>
                 <div className="eb-sample-lot-meta font-mono-num">2012–13 · SF · MIA</div>
+                <div className="eb-sample-lot-statsline font-mono-num">26.8 PPG · 8.0 RPG · 7.3 APG</div>
               </div>
               <div className="eb-sample-lot-bid">
                 <div className="eb-sample-lot-bid-lbl font-mono-num">Current bid</div>

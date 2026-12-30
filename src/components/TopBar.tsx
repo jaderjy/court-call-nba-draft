@@ -1,5 +1,5 @@
 import { copyText } from '../utils/copyText';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
@@ -54,10 +54,36 @@ export function TopBar({
   const [avatarMode, setAvatarMode] = useAvatarMode();
   const [streamerMode, setStreamerMode] = useStreamerMode();
   const [theme, toggleTheme] = useThemeMode();
+  const [homeSection, setHomeSection] = useState<'draft' | 'daily'>('draft');
   const dailyNumber = getDailyChallengeNumber(getTodayDateKey());
   const showPresenceCount = Boolean(presence && presence.online >= 25);
 
+  useEffect(() => {
+    if (room || soloView !== 'home') return;
+    const syncSection = () => {
+      const el = document.getElementById('daily-games');
+      if (!el) return;
+      setHomeSection(el.getBoundingClientRect().top <= 160 ? 'daily' : 'draft');
+    };
+    syncSection();
+    window.addEventListener('scroll', syncSection, { passive: true });
+    return () => window.removeEventListener('scroll', syncSection);
+  }, [room, soloView]);
+
+  const jumpToDraft = () => {
+    setHomeSection('draft');
+    if (soloView !== 'home' && onNavigateSolo) {
+      onNavigateSolo('home');
+      window.setTimeout(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const jumpToDaily = () => {
+    setHomeSection('daily');
     if (soloView !== 'home' && onNavigateSolo) {
       onNavigateSolo('home');
       window.setTimeout(() => {
@@ -115,11 +141,17 @@ export function TopBar({
           {!room && onNavigateSolo && (
             <nav className="eb-nav-links" aria-label="Primary navigation">
               {([
-                { id: 'home' as const, href: '/', label: 'Play' },
+                { id: 'draft' as const, href: '/', label: 'Draft' },
+                { id: 'daily' as const, href: '/#daily-games', label: 'Daily' },
                 { id: 'rankings' as const, href: '/rankings', label: 'Rankings' },
                 { id: 'how-to-play' as const, href: '/how-to-play', label: 'How to Play' },
               ]).map((tab) => {
-                const active = soloView === tab.id || (tab.id === 'home' && ['1v1-nba-draft', 'deep-cut', 'daily-cap'].includes(soloView));
+                const active =
+                  tab.id === 'draft'
+                    ? soloView === '1v1-nba-draft' || (soloView === 'home' && homeSection === 'draft')
+                    : tab.id === 'daily'
+                    ? soloView === 'deep-cut' || soloView === 'daily-cap' || (soloView === 'home' && homeSection === 'daily')
+                    : soloView === tab.id;
                 return (
                   <a
                     key={tab.id}
@@ -127,7 +159,9 @@ export function TopBar({
                     onClick={(e) => {
                       if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                         e.preventDefault();
-                        onNavigateSolo(tab.id);
+                        if (tab.id === 'draft') jumpToDraft();
+                        else if (tab.id === 'daily') jumpToDaily();
+                        else onNavigateSolo(tab.id);
                       }
                     }}
                     className={`eb-nav-link flex h-full items-center border-b-2 transition ${
@@ -179,7 +213,7 @@ export function TopBar({
               title="Jump to today's daily games"
             >
               <i aria-hidden="true" />
-              Daily #{dailyNumber} <span aria-hidden="true">↓</span>
+              Daily #{dailyNumber}
             </button>
           ) : null}
           {room && (

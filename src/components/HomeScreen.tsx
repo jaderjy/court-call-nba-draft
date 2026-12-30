@@ -262,16 +262,6 @@ export function HomeScreen({
             <span>·</span>
             <span>2–6 Players</span>
           </div>
-          <button
-            type="button"
-            className="eb-daily-jump"
-            onClick={() => document.getElementById('daily-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          >
-            <i aria-hidden="true" />
-            <span className="font-mono-num">Daily #{number}:</span>
-            <strong>$15 Dynasty &amp; Shotclock</strong>
-            <span aria-hidden="true">↓</span>
-          </button>
         </div>
 
         <div className="eb-hero-right">

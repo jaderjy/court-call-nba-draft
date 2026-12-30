@@ -190,11 +190,11 @@ html, body {
   width: 100%;
   max-width: 1360px;
   margin: 0 auto;
-  padding: 28px clamp(14px, 2.5vw, 32px) 28px;
+  padding: 20px clamp(14px, 2.5vw, 32px) 28px;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
 }
 
 /* Buttons */
@@ -267,13 +267,51 @@ html, body {
   margin-bottom: 20px;
 }
 .eb-hero-specs {
-  margin-top: 16px;
+  margin-top: 14px;
   font-size: 11.5px;
   letter-spacing: 0.04em;
   color: var(--text-tertiary);
   display: flex;
   flex-wrap: wrap;
   gap: 6px 10px;
+}
+.eb-daily-jump {
+  margin-top: 14px;
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 36%, var(--border-subtle));
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  cursor: pointer;
+  transition: background 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+}
+.eb-daily-jump:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+}
+.eb-daily-jump i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  flex-shrink: 0;
+}
+.eb-daily-jump strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.eb-daily-jump span[aria-hidden="true"] {
+  color: var(--accent-gold);
+  font-weight: 700;
 }
 .eb-hero-copy p strong {
   color: var(--text-primary);
@@ -317,10 +355,10 @@ html, body {
     var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  padding: 20px 22px;
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 .eb-sample-lot-player {
@@ -509,7 +547,7 @@ html, body {
 /* 2-Column Daily Games Row */
 .eb-daily-section {
   border-top: 1px solid var(--border-subtle);
-  padding-top: 20px;
+  padding-top: 14px;
 }
 .eb-daily-row {
   display: grid;
@@ -947,7 +985,7 @@ html, body {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: 11px 14px;
   display: flex;
   align-items: center;
   gap: 14px;

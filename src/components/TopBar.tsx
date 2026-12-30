@@ -179,7 +179,7 @@ export function TopBar({
               title="Jump to today's daily games"
             >
               <i aria-hidden="true" />
-              Daily #{dailyNumber}
+              Daily #{dailyNumber} <span aria-hidden="true">↓</span>
             </button>
           ) : null}
           {room && (

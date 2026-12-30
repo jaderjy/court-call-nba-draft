@@ -201,33 +201,80 @@ export function DeepCutGame({
   const [transitionTarget, setTransitionTarget] = useState<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const [shotEvent, setShotEvent] = useState<ShotEvent | null>(null);
+  const [pendingReveal, setPendingReveal] = useState<
+    | {
+        nonce: number;
+        type: 'lock';
+        entry: DeepCutResult;
+        rankedEntries?: DeepCutResult[];
+        rankedComplete?: boolean;
+      }
+    | {
+        nonce: number;
+        type: 'wrong-try';
+        feedbackMsg: string;
+        remainingMs: number;
+        playerId: string;
+        nextTries: number;
+        isRanked: boolean;
+      }
+    | null
+  >(null);
   const shotNonceRef = useRef(0);
   const lastTickSecRef = useRef<number | null>(null);
-  const sfxTimersRef = useRef<number[]>([]);
+  const pendingRevealRef = useRef(pendingReveal);
+  pendingRevealRef.current = pendingReveal;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lockedAtRef = useRef<number>(0);
 
-  const tierKindForPoints = (points: number): ShotSwishTier =>
-    points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'star';
+  const shotInFlight = pendingReveal !== null;
 
-  const clearSfxTimers = () => {
-    for (const id of sfxTimersRef.current) window.clearTimeout(id);
-    sfxTimersRef.current = [];
+  const tierKindForPoints = (points: number): ShotSwishTier =>
+    points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'common';
+
+  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; quick?: boolean }): number => {
+    shotNonceRef.current += 1;
+    const nonce = shotNonceRef.current;
+    setShotEvent({ nonce, kind, buzzerBeater: opts?.buzzerBeater, quick: opts?.quick });
+    return nonce;
   };
 
-  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; playSfx?: boolean }) => {
-    clearSfxTimers();
-    shotNonceRef.current += 1;
-    setShotEvent({ nonce: shotNonceRef.current, kind, buzzerBeater: opts?.buzzerBeater });
-    if (opts?.playSfx === false) return;
-    if (kind === 'star' || kind === 'solid' || kind === 'deep-cut' || kind === 'mythic') {
-      const swishDelay = kind === 'mythic' ? 470 : kind === 'deep-cut' ? 405 : kind === 'solid' ? 360 : 320;
-      const id = window.setTimeout(() => sfx.swish(kind), swishDelay);
-      sfxTimersRef.current.push(id);
-    } else if (kind === 'timeout') {
-      sfx.buzzer();
-      const id = window.setTimeout(() => sfx.rimClank(), 250);
-      sfxTimersRef.current.push(id);
+  const resolvePendingReveal = (nonce?: number) => {
+    const p = pendingRevealRef.current;
+    if (!p) return;
+    if (nonce !== undefined && p.nonce !== nonce) return;
+    pendingRevealRef.current = null;
+    setPendingReveal(null);
+
+    if (p.type === 'lock') {
+      lockedAtRef.current = Date.now();
+      inputRef.current?.blur();
+      if (p.rankedEntries) {
+        setResults(p.rankedEntries);
+        if (p.rankedComplete) {
+          saveFinishedRun(p.rankedEntries, true);
+        }
+      } else {
+        setResults((prev) => [...prev, p.entry]);
+      }
+      setLockedResult(p.entry);
+      setFeedback(null);
+      setPendingCorrection(null);
+      setQuery('');
+      setNameChoices([]);
+    } else {
+      // Wrong NBA player finished rimming out: restore paused clock (local) & show mismatch
+      if (!p.isRanked) {
+        deadlineRef.current = performance.now() + p.remainingMs;
+        setTimeLeft(Math.max(1, Math.ceil(p.remainingMs / 1000)));
+        setTriesLeft(p.nextTries);
+        setTriedWrongIds((prev) => [...prev, p.playerId]);
+      }
+      setShakeNonce((n) => n + 1);
+      try { navigator.vibrate?.(35); } catch {}
+      setFeedback({ tone: 'red', title: '', message: p.feedbackMsg });
+      setQuery('');
+      window.setTimeout(() => inputRef.current?.focus(), 20);
     }
   };
 
@@ -264,18 +311,18 @@ export function DeepCutGame({
       window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
     }
-    clearSfxTimers();
   }, []);
 
   const triggerInvalidShake = () => {
     setInvalidShakeNonce((n) => n + 1);
-    emitShot('invalid', { playSfx: false });
+    emitShot('invalid');
     try { navigator.vibrate?.(35); } catch {}
     inputRef.current?.focus();
   };
 
   useEffect(() => {
-    if (!playing || !currentPrompt) {
+    if (!playing || !currentPrompt || shotInFlight) {
+      if (shotInFlight) return;
       lastTickSecRef.current = null;
       return;
     }
@@ -284,7 +331,7 @@ export function DeepCutGame({
       setTimeLeft(seconds);
       if (seconds >= 1 && seconds <= 5 && seconds !== lastTickSecRef.current) {
         lastTickSecRef.current = seconds;
-        sfx.shotTick();
+        sfx.shotTick(seconds);
       } else if (seconds > 5) {
         lastTickSecRef.current = null;
       }
@@ -300,7 +347,7 @@ export function DeepCutGame({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [playing, currentPrompt, usedIds, ranked, rankedError]);
+  }, [playing, currentPrompt, usedIds, ranked, rankedError, shotInFlight]);
 
   const sendRanked = async (type: 'start' | 'sync' | 'guess' | 'skip' | 'next', playerId?: string, autocorrected?: boolean) => {
     if (rankedRequest.current) return;
@@ -344,21 +391,55 @@ export function DeepCutGame({
       setTimeLeft(Math.ceil(remaining / 1000));
       const showCard = attempt.status === 'complete' && (type === 'start' || type === 'next');
       const locked = (attempt.status === 'review' || (attempt.status === 'complete' && !showCard)) ? entries.at(-1) || null : null;
+
+      if (locked && type !== 'start' && type !== 'next' && type !== 'skip') {
+        const secLeft = Math.ceil(remaining / 1000);
+        const kind: ShotEventKind = locked.valid
+          ? tierKindForPoints(locked.points)
+          : remaining <= 0
+          ? 'timeout'
+          : 'wrong';
+        const nonce = emitShot(kind, { buzzerBeater: locked.valid && secLeft <= 3 });
+        setFeedback(null);
+        setPendingCorrection(null);
+        setNameChoices([]);
+        setQuery('');
+        inputRef.current?.blur();
+        setPendingReveal({
+          nonce,
+          type: 'lock',
+          entry: locked,
+          rankedEntries: entries,
+          rankedComplete: attempt.status === 'complete',
+        });
+        return;
+      }
+
+      if (type === 'guess' && attempt.status === 'question' && playerId && attempt.misses.includes(playerId)) {
+        const wrong = evaluateDeepCutAnswer(prompts[attempt.round], playerId, correct);
+        const remainingTries = 3 - attempt.misses.length;
+        const nonce = emitShot('wrong', { quick: true });
+        setPendingCorrection(null);
+        setNameChoices([]);
+        setQuery('');
+        setPendingReveal({
+          nonce,
+          type: 'wrong-try',
+          feedbackMsg: `${wrong.reason} ${remainingTries} ${remainingTries === 1 ? 'try' : 'tries'} left.`,
+          remainingMs: remaining,
+          playerId,
+          nextTries: remainingTries,
+          isRanked: true,
+        });
+        return;
+      }
+
       lockedAtRef.current = locked ? Date.now() : 0;
+      setPendingReveal(null);
       setLockedResult(locked);
-      if (locked && type !== 'start' && type !== 'next') {
-        if (locked.valid) {
-          const secLeft = Math.ceil(remaining / 1000);
-          emitShot(tierKindForPoints(locked.points), { buzzerBeater: secLeft <= 3 });
-        } else if (type === 'skip') {
-          emitShot('skip', { playSfx: false });
-        } else if (remaining <= 0) {
-          emitShot('timeout');
-        } else {
-          emitShot('skip', { playSfx: false });
-        }
+      if (type === 'skip') {
+        emitShot('skip');
       } else if (type === 'start' || type === 'next') {
-        clearSfxTimers();
         setShotEvent(null);
         lastTickSecRef.current = null;
       }
@@ -369,13 +450,6 @@ export function DeepCutGame({
       if (locked) inputRef.current?.blur();
       else window.setTimeout(() => inputRef.current?.focus(), 20);
       if (showCard) saveFinishedRun(entries, true);
-      if (type === 'guess' && attempt.status === 'question' && playerId && attempt.misses.includes(playerId)) {
-        const wrong = evaluateDeepCutAnswer(prompts[attempt.round], playerId, correct);
-        const remainingTries = 3 - attempt.misses.length;
-        setShakeNonce((n) => n + 1);
-        emitShot('invalid', { playSfx: false });
-        setFeedback({ tone: 'red', title: '', message: `${wrong.reason} ${remainingTries} ${remainingTries === 1 ? 'try' : 'tries'} left.` });
-      }
     } catch (error) {
       if (rankedRequest.current === request) {
         setTransitionTarget(null);
@@ -406,27 +480,36 @@ export function DeepCutGame({
       void sendRanked(skipped ? 'skip' : 'sync');
       return;
     }
-    if (!currentPrompt || lockedResult || lockedAtRef.current) return;
+    if (!currentPrompt || lockedResult || lockedAtRef.current || pendingRevealRef.current) return;
     const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
     const entry: DeepCutResult = { prompt: currentPrompt, ...evalRes, autocorrected, ...(skipped ? { reason: 'Skipped this one.', rarityTier: 'SKIPPED' } : {}) };
-    lockedAtRef.current = Date.now();
-    inputRef.current?.blur();
-    setLockedResult(entry);
-    setResults((prev) => [...prev, entry]);
-    emitShot(skipped ? 'skip' : 'timeout', { playSfx: !skipped });
     setFeedback(null);
     setPendingCorrection(null);
     setQuery('');
     setNameChoices([]);
+    inputRef.current?.blur();
+    if (skipped) {
+      lockedAtRef.current = Date.now();
+      setLockedResult(entry);
+      setResults((prev) => [...prev, entry]);
+      emitShot('skip');
+      return;
+    }
+    const nonce = emitShot(playerId ? 'wrong' : 'timeout');
+    setPendingReveal({ nonce, type: 'lock', entry });
   };
 
   const handleGuessSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (shotInFlight) {
+      resolvePendingReveal();
+      return;
+    }
     submitGuess(query.trim());
   };
 
   const submitGuess = (raw: string) => {
-    if (!playing || !currentPrompt || lockedAtRef.current || rankedBusy || rankedError) return;
+    if (!playing || !currentPrompt || lockedAtRef.current || rankedBusy || rankedError || pendingRevealRef.current) return;
     if (performance.now() >= deadlineRef.current) {
       lockMiss(null);
       return;
@@ -442,39 +525,38 @@ export function DeepCutGame({
       }
 
       const evalRes = evaluateDeepCutAnswer(currentPrompt, playerId, usedIds) as Omit<DeepCutResult, 'prompt'>;
+      const remainingMs = Math.max(0, deadlineRef.current - performance.now());
       if (evalRes.valid) {
         const entry: DeepCutResult = {
           prompt: currentPrompt,
           ...evalRes,
           autocorrected: wasAutocorrected,
         };
-        lockedAtRef.current = Date.now();
         inputRef.current?.blur();
-        setLockedResult(entry);
-        setResults((prev) => [...prev, entry]);
-        const secLeft = Math.max(0, Math.ceil((deadlineRef.current - performance.now()) / 1000));
-        emitShot(tierKindForPoints(entry.points), { buzzerBeater: secLeft <= 3 });
         setFeedback(null);
         setPendingCorrection(null);
         setQuery('');
+        const nonce = emitShot(tierKindForPoints(entry.points), { buzzerBeater: remainingMs <= 3000 });
+        setPendingReveal({ nonce, type: 'lock', entry });
         return;
       }
 
       setPendingCorrection(null);
-      setShakeNonce((n) => n + 1);
-      emitShot('invalid', { playSfx: false });
-      try { navigator.vibrate?.(35); } catch {}
+      setFeedback(null);
+      setQuery('');
+      inputRef.current?.blur();
       if (triesLeft > 1) {
         const nextTries = triesLeft - 1;
-        setTriesLeft(nextTries);
-        setTriedWrongIds((prev) => [...prev, playerId]);
-        setFeedback({
-          tone: 'red',
-          title: '',
-          message: `${evalRes.reason} ${nextTries} ${nextTries === 1 ? 'try' : 'tries'} left.`,
+        const nonce = emitShot('wrong');
+        setPendingReveal({
+          nonce,
+          type: 'wrong-try',
+          feedbackMsg: `${evalRes.reason} ${nextTries} ${nextTries === 1 ? 'try' : 'tries'} left.`,
+          remainingMs,
+          playerId,
+          nextTries,
+          isRanked: false,
         });
-        setQuery('');
-        inputRef.current?.focus();
       } else {
         setTriesLeft(0);
         lockMiss(playerId, wasAutocorrected);
@@ -592,7 +674,7 @@ export function DeepCutGame({
     }
 
     // Brief pre-prompt loading transition before starting the next 25s clock
-    clearSfxTimers();
+    setPendingReveal(null);
     setShotEvent(null);
     lastTickSecRef.current = null;
     lockedAtRef.current = 0;
@@ -620,6 +702,11 @@ export function DeepCutGame({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (pendingRevealRef.current && e.key === 'Enter') {
+        e.preventDefault();
+        resolvePendingReveal();
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
@@ -646,7 +733,7 @@ export function DeepCutGame({
     }
     setTransitionTarget(null);
     setPendingCorrection(null);
-    clearSfxTimers();
+    setPendingReveal(null);
     setShotEvent(null);
     lastTickSecRef.current = null;
     setRanked(null);
@@ -891,8 +978,12 @@ export function DeepCutGame({
             <ShotclockBackboard
               secondsLeft={timeLeft}
               maxSeconds={25}
+              deadlineMs={playing && !shotInFlight ? deadlineRef.current : null}
+              paused={shotInFlight}
               phase={lockedResult ? 'review' : 'live'}
               shotEvent={shotEvent}
+              onShotResolve={resolvePendingReveal}
+              onSkipFlight={shotInFlight ? () => resolvePendingReveal() : undefined}
             />
 
             <div className="text-center">
@@ -933,17 +1024,18 @@ export function DeepCutGame({
                       }}
                       aria-label="Player name"
                       enterKeyHint="send"
-                      placeholder="Player name"
+                      placeholder={shotInFlight ? 'Ball in the air…' : 'Player name'}
+                      disabled={shotInFlight}
                       style={{ paddingLeft: '2.5rem' }}
-                      className="eb-sc-input w-full rounded-md border py-3 pr-3 text-base font-medium focus:outline-none"
+                      className="eb-sc-input w-full rounded-md border py-3 pr-3 text-base font-medium focus:outline-none disabled:opacity-60"
                     />
                   </div>
                   <button
                     type="submit"
-                    disabled={!query.trim() || rankedBusy || Boolean(rankedError)}
+                    disabled={shotInFlight || !query.trim() || rankedBusy || Boolean(rankedError)}
                     className="ledger-button ledger-primary shrink-0"
                   >
-                    Submit
+                    {shotInFlight ? '…' : 'Submit'}
                   </button>
                 </div>
 
@@ -977,8 +1069,10 @@ export function DeepCutGame({
                     </div>
                   </fieldset>
                 )}
-                <button type="button" className="ledger-link min-h-11" disabled={rankedBusy || Boolean(rankedError)}
-                  onClick={() => lockMiss(null, false, performance.now() < deadlineRef.current)}>Skip prompt</button>
+                <button type="button" className="ledger-link min-h-11" disabled={shotInFlight || rankedBusy || Boolean(rankedError)}
+                  onClick={() => lockMiss(null, false, performance.now() < deadlineRef.current)}>
+                  {shotInFlight ? 'Click board or press Enter to reveal' : 'Skip prompt'}
+                </button>
               </form>
             ) : (
               <div className="animate-card-reveal mt-6 space-y-3">

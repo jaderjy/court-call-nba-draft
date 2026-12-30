@@ -693,7 +693,7 @@ function rarityFromBounds(myWeight, minW, maxW) {
   const multiplier = Number((1 + Math.pow(1 - fameFrac, 2.15) * 99).toFixed(1));
   const pickPct = Number(Math.max(0.1, Math.min(45, (100 / multiplier) * 0.65)).toFixed(1));
 
-  let rarityTier = 'STAR';
+  let rarityTier = 'COMMON';
   let rarityTone = 'amber';
   if (points >= 90) {
     rarityTier = 'MYTHIC';

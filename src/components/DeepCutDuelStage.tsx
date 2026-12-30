@@ -64,32 +64,15 @@ export function DeepCutDuelStage({
   const shotNonceRef = useRef(0);
   const lastTickSecRef = useRef<number | null>(null);
   const lastRoundLockRef = useRef<string>('');
-  const sfxTimersRef = useRef<number[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const tierKindForPoints = (points: number): ShotSwishTier =>
-    points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'star';
+    points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'common';
 
-  const clearSfxTimers = () => {
-    for (const id of sfxTimersRef.current) window.clearTimeout(id);
-    sfxTimersRef.current = [];
-  };
-
-  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; playSfx?: boolean }) => {
-    clearSfxTimers();
+  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; quick?: boolean }) => {
     shotNonceRef.current += 1;
-    setShotEvent({ nonce: shotNonceRef.current, kind, buzzerBeater: opts?.buzzerBeater });
-    if (opts?.playSfx === false) return;
-    if (kind === 'star' || kind === 'solid' || kind === 'deep-cut' || kind === 'mythic') {
-      const swishDelay = kind === 'mythic' ? 470 : kind === 'deep-cut' ? 405 : kind === 'solid' ? 360 : 320;
-      sfxTimersRef.current.push(window.setTimeout(() => sfx.swish(kind), swishDelay));
-    } else if (kind === 'timeout') {
-      sfx.buzzer();
-      sfxTimersRef.current.push(window.setTimeout(() => sfx.rimClank(), 250));
-    }
+    setShotEvent({ nonce: shotNonceRef.current, kind, buzzerBeater: opts?.buzzerBeater, quick: opts?.quick });
   };
-
-  useEffect(() => () => clearSfxTimers(), []);
 
   const isLocal = room.playStyle === 'local';
   const myOnlinePlayer = !isLocal ? dc?.players.find((p) => p.isYou && !p.isBot) || null : null;
@@ -105,7 +88,6 @@ export function DeepCutDuelStage({
   useEffect(() => {
     setQuery('');
     setFeedback(null);
-    clearSfxTimers();
     setShotEvent(null);
     lastTickSecRef.current = null;
     lastRoundLockRef.current = '';
@@ -122,7 +104,7 @@ export function DeepCutDuelStage({
     const sec = Math.max(0, Math.ceil(dc.timeLeft));
     if (sec >= 1 && sec <= 5 && sec !== lastTickSecRef.current) {
       lastTickSecRef.current = sec;
-      sfx.shotTick();
+      sfx.shotTick(sec);
     } else if (sec === 0 && lastTickSecRef.current !== 0) {
       lastTickSecRef.current = 0;
       emitShot('timeout');
@@ -139,7 +121,7 @@ export function DeepCutDuelStage({
     const res = activePlayer.myRoundResult;
     if (res.valid) emitShot(tierKindForPoints(res.points), { buzzerBeater: dc.timeLeft <= 3 });
     else if (dc.timeLeft <= 0) emitShot('timeout');
-    else emitShot('skip', { playSfx: false });
+    else emitShot('skip');
   }, [dc?.roundIdx, dc?.timeLeft, activePlayer?.id, activePlayer?.locked, activePlayer?.myRoundResult, isLocal]);
 
   useEffect(() => {
@@ -170,7 +152,7 @@ export function DeepCutDuelStage({
 
     if (!res.ok) {
       setShakeNonce((n) => n + 1);
-      emitShot('invalid', { playSfx: false });
+      emitShot(res.feedbackTone === 'red' ? 'wrong' : 'invalid', { quick: res.feedbackTone === 'red' });
       try { navigator.vibrate?.(35); } catch {}
       if (res.feedbackTone === 'red') {
         setFeedback({
@@ -441,7 +423,7 @@ export function DeepCutDuelStage({
                   <button
                     type="button"
                     onClick={() => {
-                      emitShot('skip', { playSfx: false });
+                      emitShot('skip');
                       void onSkip(activePlayer.id);
                     }}
                     className="font-medium text-[#52525B] hover:text-[#141413]"

@@ -133,7 +133,7 @@ export function HowToPlayPage({
                 Shotclock
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                7 daily prompts across NBA history with no dropdown. Small typos are forgiven, and misses explain why a pick fell short. Tiers: Star (10–39), Solid (40–69), Deep Cut (70–89), Mythic (90–100).
+                7 daily prompts across NBA history with no dropdown. Small typos are forgiven, and misses explain why a pick fell short. Tiers: Common (10–39), Solid (40–69), Deep Cut (70–89), Mythic (90–100).
               </p>
             </div>
             <div className="rounded-md border border-[#D6D3CB] bg-[#FAF9F6] p-4">

@@ -877,7 +877,7 @@ if (fs.existsSync(DIST)) {
             heading: 'Shotclock — Daily Basketball Trivia',
             lead: 'Answer 7 daily basketball prompts with no dropdown across NBA history. Obscure role players earn higher points.',
             bodyParagraphs: [
-              'Rarity tiers: Star (10–39 pts), Solid (40–69 pts), Deep Cut (70–89 pts), and Mythic (90–100 pts).',
+              'Rarity tiers: Common (10–39 pts), Solid (40–69 pts), Deep Cut (70–89 pts), and Mythic (90–100 pts).',
             ],
           }),
         };

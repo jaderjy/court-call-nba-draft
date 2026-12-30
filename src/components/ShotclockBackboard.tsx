@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { sfx } from '../utils/sound';
 
 export type ShotEventKind =
-  | 'star'
+  | 'common'
   | 'solid'
   | 'deep-cut'
   | 'mythic'
+  | 'wrong'
   | 'timeout'
   | 'skip'
   | 'invalid';
@@ -13,74 +15,108 @@ export interface ShotEvent {
   nonce: number;
   kind: ShotEventKind;
   buzzerBeater?: boolean;
+  quick?: boolean;
 }
 
-interface ShotclockBackboardProps {
+export interface ShotclockBackboardProps {
   secondsLeft: number;
   maxSeconds?: number;
+  deadlineMs?: number | null;
+  paused?: boolean;
   phase: 'live' | 'review' | 'idle';
   shotEvent?: ShotEvent | null;
+  onShotResolve?: (nonce: number) => void;
+  onSkipFlight?: () => void;
   compact?: boolean;
 }
 
-interface AnimState {
-  ballVisible: boolean;
-  ballX: number;
-  ballY: number;
-  ballScale: number;
-  ballRot: number;
-  ballOpacity: number;
-  trail: string;
-  netDispY: number;
-  netSwayX: number;
-  netFlare: number;
-  recoilX: number;
-  recoilY: number;
-  ledRedPulse: number;
-  ledOrangePulse: number;
-  ledGoldPulse: number;
-  rimFlash: number;
-  forceRedFrame: boolean;
+// Logical coordinate space (responsive fit inside DPR-scaled canvas)
+const LW = 560;
+const LH = 148;
+const RIM_CX = 414;
+const RIM_CY = 82;
+const RIM_RX = 21;
+const RIM_RY = 4.6;
+const NET_ROWS = 4;
+const NET_COLS = 6;
+const NET_LEN = 31;
+const GRAVITY = 520;
+const BALL_R = 8.4;
+
+interface ThemeColors {
+  bg: string;
+  card: string;
+  border: string;
+  borderStrong: string;
+  textPrimary: string;
+  textTertiary: string;
+  court: string;
+  courtHi: string;
+  gold: string;
+  red: string;
+  isLight: boolean;
 }
 
-const RIM_CX = 406;
-const RIM_CY = 63;
-const RIM_RX = 18;
-const RIM_RY = 3.8;
-const NET_H = 26;
+function readTheme(): ThemeColors {
+  if (typeof window === 'undefined') {
+    return {
+      bg: '#0A0C10',
+      card: '#161922',
+      border: '#272C3A',
+      borderStrong: '#343B4D',
+      textPrimary: '#F0F2F5',
+      textTertiary: '#788292',
+      court: '#E85D22',
+      courtHi: '#F4733B',
+      gold: '#E5A93C',
+      red: '#EF4444',
+      isLight: false,
+    };
+  }
+  const s = getComputedStyle(document.documentElement);
+  const get = (name: string, fb: string) => s.getPropertyValue(name).trim() || fb;
+  return {
+    bg: get('--surface-input', '#0A0C10'),
+    card: get('--surface-card', '#161922'),
+    border: get('--border-subtle', '#272C3A'),
+    borderStrong: get('--border-strong', '#343B4D'),
+    textPrimary: get('--text-primary', '#F0F2F5'),
+    textTertiary: get('--text-tertiary', '#788292'),
+    court: get('--accent-court', '#E85D22'),
+    courtHi: get('--accent-court-hi', '#F4733B'),
+    gold: get('--accent-gold', '#E5A93C'),
+    red: get('--accent-led-red', '#EF4444'),
+    isLight: document.documentElement.getAttribute('data-theme') === 'light',
+  };
+}
 
-const BASE_ANIM: AnimState = {
-  ballVisible: false,
-  ballX: -40,
-  ballY: 60,
-  ballScale: 1,
-  ballRot: 0,
-  ballOpacity: 0,
-  trail: '',
-  netDispY: 0,
-  netSwayX: 0,
-  netFlare: 0,
-  recoilX: 0,
-  recoilY: 0,
-  ledRedPulse: 0,
-  ledOrangePulse: 0,
-  ledGoldPulse: 0,
-  rimFlash: 0,
-  forceRedFrame: false,
-};
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+  }
+  return hex;
+}
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
 }
 
-function quadBezier(p0: number, p1: number, p2: number, t: number) {
-  const m = 1 - t;
-  return m * m * p0 + 2 * m * t * p1 + t * t * p2;
-}
-
-function cubicBezier(p0: number, p1: number, p2: number, p3: number, t: number) {
-  const m = 1 - t;
-  return m * m * m * p0 + 3 * m * m * t * p1 + 3 * m * t * t * p2 + t * t * t * p3;
+function seededRand(seed: number) {
+  let x = (seed * 1664525 + 1013904223) >>> 0;
+  return () => {
+    x = (x * 1664525 + 1013904223) >>> 0;
+    return x / 4294967296;
+  };
 }
 
 function prefersReducedMotion(): boolean {
@@ -88,605 +124,1046 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function buildNetPaths(dispY: number, swayX: number, flare: number) {
-  const topLeft = RIM_CX - RIM_RX + 2;
-  const topRight = RIM_CX + RIM_RX - 2;
-  const topW = topRight - topLeft;
-  const midY = RIM_CY + 13 + dispY * 0.65;
-  const botY = RIM_CY + NET_H + dispY;
-  const midHalf = RIM_RX * 0.66 + flare * 0.72;
-  const botHalf = RIM_RX * 0.5 + flare * 0.95;
+// 7-segment LED helper (drawn directly on canvas with dim ghost segments)
+const SEG_MAP: Record<string, string> = {
+  '0': 'abcdef',
+  '1': 'bc',
+  '2': 'abdeg',
+  '3': 'abcdg',
+  '4': 'bcfg',
+  '5': 'acdfg',
+  '6': 'acdefg',
+  '7': 'abc',
+  '8': 'abcdefg',
+  '9': 'abcdfg',
+};
 
-  const topPts = [0, 0.2, 0.4, 0.6, 0.8, 1].map((u) => ({
-    x: topLeft + topW * u,
-    y: RIM_CY + (u === 0 || u === 1 ? 1.5 : 3.2),
-  }));
-  const midPts = [0, 0.2, 0.4, 0.6, 0.8, 1].map((u) => ({
-    x: RIM_CX - midHalf + midHalf * 2 * u + swayX * 0.48,
-    y: midY,
-  }));
-  const botPts = [0, 0.2, 0.4, 0.6, 0.8, 1].map((u) => ({
-    x: RIM_CX - botHalf + botHalf * 2 * u + swayX,
-    y: botY,
-  }));
+function drawSevenSegDigit(
+  ctx: CanvasRenderingContext2D,
+  ch: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  t: number,
+  color: string,
+  ghostColor: string,
+  glowAlpha: number
+) {
+  const lit = SEG_MAP[ch] || '';
+  const half = h / 2;
+  const g = t * 0.42;
 
-  const strands: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const t = topPts[i];
-    const m = midPts[i];
-    const b = botPts[i];
-    const c1x = t.x + (m.x - t.x) * 0.65 + (i < 3 ? -flare * 0.22 : flare * 0.22);
-    const c1y = t.y + (m.y - t.y) * 0.55;
-    strands.push(`M${t.x.toFixed(1)} ${t.y.toFixed(1)} C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${m.x.toFixed(1)} ${m.y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`);
+  const segs: Record<string, [number, number, number, number]> = {
+    a: [x + g, y, w - g * 2, t],
+    b: [x + w - t, y + g, t, half - g * 1.4],
+    c: [x + w - t, y + half + g * 0.4, t, half - g * 1.4],
+    d: [x + g, y + h - t, w - g * 2, t],
+    e: [x, y + half + g * 0.4, t, half - g * 1.4],
+    f: [x, y + g, t, half - g * 1.4],
+    g: [x + g, y + half - t / 2, w - g * 2, t],
+  };
+
+  for (const key of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
+    const [sx, sy, sw, sh] = segs[key];
+    const on = lit.includes(key);
+    ctx.save();
+    ctx.fillStyle = on ? color : ghostColor;
+    if (on && glowAlpha > 0) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = glowAlpha;
+    }
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, Math.max(1, sw), Math.max(1, sh), Math.min(sw, sh) * 0.42);
+    ctx.fill();
+    ctx.restore();
   }
-
-  // Diagonal diamond lattice strands
-  for (let i = 0; i < 5; i++) {
-    const t0 = topPts[i];
-    const t1 = topPts[i + 1];
-    const m0 = midPts[i];
-    const m1 = midPts[i + 1];
-    const b0 = botPts[i];
-    const b1 = botPts[i + 1];
-    strands.push(
-      `M${t0.x.toFixed(1)} ${t0.y.toFixed(1)} L${m1.x.toFixed(1)} ${m1.y.toFixed(1)} L${b0.x.toFixed(1)} ${b0.y.toFixed(1)}`,
-      `M${t1.x.toFixed(1)} ${t1.y.toFixed(1)} L${m0.x.toFixed(1)} ${m0.y.toFixed(1)} L${b1.x.toFixed(1)} ${b1.y.toFixed(1)}`
-    );
-  }
-
-  // Lower horizontal tension ring
-  strands.push(
-    `M${botPts[0].x.toFixed(1)} ${botPts[0].y.toFixed(1)} Q${(RIM_CX + swayX).toFixed(1)} ${(botY + 2 + dispY * 0.15).toFixed(1)} ${botPts[5].x.toFixed(1)} ${botPts[5].y.toFixed(1)}`
-  );
-
-  return strands.join(' ');
 }
 
-interface ShotSpec {
-  duration: number;
-  startX: number;
-  startY: number;
-  ctrl1X: number;
-  ctrl1Y: number;
-  ctrl2X: number;
-  ctrl2Y: number;
-  impactT: number;
-  isMake: boolean;
-  isTimeout: boolean;
-  hangApex: boolean;
-  netImpulseY: number;
-  netImpulseX: number;
-  netImpulseFlare: number;
-  recoilMag: number;
-  goldFlash: boolean;
-  orangeFlash: boolean;
+interface NetNode {
+  x: number;
+  y: number;
+  px: number;
+  py: number;
+  pinned: boolean;
 }
 
-function getShotSpec(kind: ShotEventKind): ShotSpec | null {
-  switch (kind) {
-    case 'star':
-      return {
-        duration: 460,
-        startX: 300,
-        startY: 74,
-        ctrl1X: 332,
-        ctrl1Y: 22,
-        ctrl2X: 386,
-        ctrl2Y: 16,
-        impactT: 0.72,
-        isMake: true,
-        isTimeout: false,
-        hangApex: false,
-        netImpulseY: 5.5,
-        netImpulseX: 3.0,
-        netImpulseFlare: 4.5,
-        recoilMag: 0,
-        goldFlash: false,
-        orangeFlash: false,
-      };
-    case 'solid':
-      return {
-        duration: 520,
-        startX: 205,
-        startY: 84,
-        ctrl1X: 274,
-        ctrl1Y: 8,
-        ctrl2X: 374,
-        ctrl2Y: 8,
-        impactT: 0.72,
-        isMake: true,
-        isTimeout: false,
-        hangApex: false,
-        netImpulseY: 7.5,
-        netImpulseX: 4.8,
-        netImpulseFlare: 6.5,
-        recoilMag: 0.6,
-        goldFlash: false,
-        orangeFlash: false,
-      };
-    case 'deep-cut':
-      return {
-        duration: 580,
-        startX: 90,
-        startY: 88,
-        ctrl1X: 196,
-        ctrl1Y: -18,
-        ctrl2X: 360,
-        ctrl2Y: -12,
-        impactT: 0.73,
-        isMake: true,
-        isTimeout: false,
-        hangApex: false,
-        netImpulseY: -2.0, // brief snap/pop before downward ripple handled in impulse
-        netImpulseX: 6.6,
-        netImpulseFlare: 9.2,
-        recoilMag: 1.1,
-        goldFlash: false,
-        orangeFlash: true,
-      };
-    case 'mythic':
-      return {
-        duration: 650,
-        startX: -12,
-        startY: 96,
-        ctrl1X: 140,
-        ctrl1Y: -36,
-        ctrl2X: 356,
-        ctrl2Y: -28,
-        impactT: 0.76,
-        isMake: true,
-        isTimeout: false,
-        hangApex: true,
-        netImpulseY: -4.2,
-        netImpulseX: 8.4,
-        netImpulseFlare: 11.5,
-        recoilMag: 2.1,
-        goldFlash: true,
-        orangeFlash: false,
-      };
-    case 'timeout':
-      return {
-        duration: 430,
-        startX: 145,
-        startY: 90,
-        ctrl1X: 224,
-        ctrl1Y: 22,
-        ctrl2X: 334,
-        ctrl2Y: 16,
-        impactT: 0.6,
-        isMake: false,
-        isTimeout: true,
-        hangApex: false,
-        netImpulseY: 1.8,
-        netImpulseX: -2.2,
-        netImpulseFlare: 1.5,
-        recoilMag: 1.6,
-        goldFlash: false,
-        orangeFlash: false,
-      };
-    default:
-      return null;
+interface NetLink {
+  a: number;
+  b: number;
+  len: number;
+}
+
+function createNet(): { nodes: NetNode[]; links: NetLink[] } {
+  const nodes: NetNode[] = [];
+  const links: NetLink[] = [];
+  for (let r = 0; r < NET_ROWS; r++) {
+    const frac = r / (NET_ROWS - 1);
+    const halfW = (RIM_RX - 2) * (1 - frac * 0.46);
+    const y = RIM_CY + 2.5 + frac * NET_LEN;
+    for (let c = 0; c < NET_COLS; c++) {
+      const u = c / (NET_COLS - 1);
+      const x = RIM_CX - halfW + halfW * 2 * u;
+      nodes.push({ x, y, px: x, py: y, pinned: r === 0 });
+    }
   }
+  const idx = (r: number, c: number) => r * NET_COLS + c;
+  const addLink = (i: number, j: number) => {
+    const a = nodes[i];
+    const b = nodes[j];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    links.push({ a: i, b: j, len: Math.hypot(dx, dy) });
+  };
+  for (let r = 0; r < NET_ROWS; r++) {
+    for (let c = 0; c < NET_COLS; c++) {
+      if (r < NET_ROWS - 1) addLink(idx(r, c), idx(r + 1, c));
+      if (c < NET_COLS - 1 && r > 0) addLink(idx(r, c), idx(r, c + 1));
+      if (r < NET_ROWS - 1 && c < NET_COLS - 1) {
+        addLink(idx(r, c), idx(r + 1, c + 1));
+        addLink(idx(r, c + 1), idx(r + 1, c));
+      }
+    }
+  }
+  return { nodes, links };
+}
+
+function stepNet(
+  net: { nodes: NetNode[]; links: NetLink[] },
+  dt: number,
+  timeSec: number,
+  recoilX: number,
+  recoilY: number,
+  ball?: { x: number; y: number; vx: number; vy: number; active: boolean; tierBoost: number }
+) {
+  const { nodes, links } = net;
+  const drag = 0.92;
+  const gStep = 640 * dt * dt;
+  const breeze = Math.sin(timeSec * 1.45) * 24 * dt * dt + Math.sin(timeSec * 2.7) * 9 * dt * dt;
+
+  // Update pinned top rim hooks with recoil
+  for (let c = 0; c < NET_COLS; c++) {
+    const u = c / (NET_COLS - 1);
+    const n = nodes[c];
+    n.x = RIM_CX - (RIM_RX - 2) + (RIM_RX - 2) * 2 * u + recoilX;
+    n.y = RIM_CY + 2.5 + Math.sin(u * Math.PI) * 2.4 + recoilY;
+    n.px = n.x;
+    n.py = n.y;
+  }
+
+  // Verlet integration
+  for (let i = NET_COLS; i < nodes.length; i++) {
+    const n = nodes[i];
+    const vx = (n.x - n.px) * drag;
+    const vy = (n.y - n.py) * drag;
+    n.px = n.x;
+    n.py = n.y;
+    n.x += vx + breeze * (0.3 + Math.floor(i / NET_COLS) * 0.28);
+    n.y += vy + gStep;
+  }
+
+  // Ball-to-net radial collision wave
+  if (ball?.active) {
+    for (let i = NET_COLS; i < nodes.length; i++) {
+      const n = nodes[i];
+      const dx = n.x - ball.x;
+      const dy = n.y - ball.y;
+      const dist = Math.hypot(dx, dy);
+      const radius = BALL_R + 5.5;
+      if (dist < radius && dist > 0.01) {
+        const push = (radius - dist) * 0.62;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        n.x += nx * push + ball.vx * dt * 0.09 * ball.tierBoost;
+        n.y += ny * push * 0.45 + ball.vy * dt * 0.05 * ball.tierBoost;
+        // Swish flare pushes hem gently outward/upward for deep cuts & mythics
+        if (ball.tierBoost >= 1.4 && i >= NET_COLS * 2 && ball.vy > 40) {
+          n.y -= 1.6 * ball.tierBoost;
+          n.x += nx * 1.4 * ball.tierBoost;
+        }
+      }
+    }
+  }
+
+  // Distance constraints
+  for (let iter = 0; iter < 4; iter++) {
+    for (const l of links) {
+      const a = nodes[l.a];
+      const b = nodes[l.b];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy) || 0.0001;
+      const diff = (d - l.len) / d;
+      if (a.pinned && b.pinned) continue;
+      if (a.pinned) {
+        b.x -= dx * diff;
+        b.y -= dy * diff;
+      } else if (b.pinned) {
+        a.x += dx * diff;
+        a.y += dy * diff;
+      } else {
+        a.x += dx * diff * 0.5;
+        a.y += dy * diff * 0.5;
+        b.x -= dx * diff * 0.5;
+        b.y -= dy * diff * 0.5;
+      }
+    }
+  }
+}
+
+function drawNet(ctx: CanvasRenderingContext2D, net: { nodes: NetNode[] }, colors: ThemeColors, sheenAlpha: number, sheenColor: string) {
+  const { nodes } = net;
+  const idx = (r: number, c: number) => r * NET_COLS + c;
+  ctx.save();
+  ctx.strokeStyle = colors.isLight ? 'rgba(60, 68, 82, 0.72)' : 'rgba(226, 232, 240, 0.62)';
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  // Vertical curved strands
+  for (let c = 0; c < NET_COLS; c++) {
+    const p0 = nodes[idx(0, c)];
+    const p1 = nodes[idx(1, c)];
+    const p2 = nodes[idx(2, c)];
+    const p3 = nodes[idx(3, c)];
+    ctx.moveTo(p0.x, p0.y);
+    ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+  }
+  // Diamond mesh crossings
+  for (let r = 0; r < NET_ROWS - 1; r++) {
+    for (let c = 0; c < NET_COLS - 1; c++) {
+      const a = nodes[idx(r, c)];
+      const b = nodes[idx(r, c + 1)];
+      const d = nodes[idx(r + 1, c)];
+      const e = nodes[idx(r + 1, c + 1)];
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo((a.x + e.x) * 0.5, (a.y + e.y) * 0.5 + 1.2, e.x, e.y);
+      ctx.moveTo(b.x, b.y);
+      ctx.quadraticCurveTo((b.x + d.x) * 0.5, (b.y + d.y) * 0.5 + 1.2, d.x, d.y);
+    }
+  }
+  // Bottom hem
+  ctx.moveTo(nodes[idx(NET_ROWS - 1, 0)].x, nodes[idx(NET_ROWS - 1, 0)].y);
+  for (let c = 1; c < NET_COLS; c++) {
+    const p = nodes[idx(NET_ROWS - 1, c)];
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+
+  if (sheenAlpha > 0.04) {
+    ctx.globalAlpha = sheenAlpha * 0.65;
+    ctx.strokeStyle = sheenColor;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+interface ActiveShot {
+  nonce: number;
+  kind: ShotEventKind;
+  buzzerBeater: boolean;
+  resolved: boolean;
+  stage: 'flight' | 'rim-hang' | 'drop' | 'rim-out' | 'skip-flash' | 'rattle';
+  elapsed: number;
+  flightTime: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  omega: number;
+  g: number;
+  willKissRim: boolean;
+  willBankGlass: boolean;
+  hitSide: 'front' | 'back';
+  tierBoost: number;
+  trail: { x: number; y: number; a: number }[];
+  flashKind: 'none' | 'orange' | 'gold' | 'red';
+  buzzerLitAt: number;
+  frozenSec: number;
+  recoilImpulse: number;
+  rng: () => number;
+}
+
+function solveBallistic(sx: number, sy: number, tx: number, ty: number, g: number, duration: number) {
+  const vx = (tx - sx) / duration;
+  const vy = (ty - sy - 0.5 * g * duration * duration) / duration;
+  return { vx, vy };
+}
+
+function createShot(event: ShotEvent, frozenSec: number): ActiveShot {
+  const rng = seededRand(event.nonce * 7919 + 31);
+  // Ambiguous launch pocket on the left — players can't read outcome from spawn X!
+  const sx = 54 + rng() * 116;
+  const sy = 96 + rng() * 24;
+  const kind = event.kind;
+
+  if (kind === 'skip') {
+    return {
+      nonce: event.nonce, kind, buzzerBeater: false, resolved: false, stage: 'skip-flash',
+      elapsed: 0, flightTime: 0.34, x: -40, y: 0, vx: 0, vy: 0, rot: 0, omega: 0, g: GRAVITY,
+      willKissRim: false, willBankGlass: false, hitSide: 'front', tierBoost: 0, trail: [],
+      flashKind: 'red', buzzerLitAt: 0, frozenSec, recoilImpulse: 0, rng,
+    };
+  }
+  if (kind === 'invalid') {
+    return {
+      nonce: event.nonce, kind, buzzerBeater: false, resolved: false, stage: 'rattle',
+      elapsed: 0, flightTime: 0.24, x: -40, y: 0, vx: 0, vy: 0, rot: 0, omega: 0, g: GRAVITY,
+      willKissRim: false, willBankGlass: false, hitSide: 'front', tierBoost: 0, trail: [],
+      flashKind: 'none', buzzerLitAt: 99, frozenSec, recoilImpulse: 1.8, rng,
+    };
+  }
+
+  let flightTime = 0.88 + rng() * 0.14;
+  let g = GRAVITY;
+  let willKissRim = false;
+  let willBankGlass = false;
+  let hitSide: 'front' | 'back' = rng() < 0.5 ? 'front' : 'back';
+  let tierBoost = 1.0;
+
+  if (kind === 'common') {
+    flightTime = 0.82 + rng() * 0.12;
+    willKissRim = rng() < 0.58;
+    willBankGlass = !willKissRim && rng() < 0.55;
+    tierBoost = 0.9;
+  } else if (kind === 'solid') {
+    flightTime = 0.9 + rng() * 0.14;
+    willKissRim = rng() < 0.44;
+    tierBoost = 1.15;
+  } else if (kind === 'deep-cut') {
+    flightTime = 1.04 + rng() * 0.14;
+    g = 560;
+    willKissRim = rng() < 0.24;
+    tierBoost = 1.5;
+  } else if (kind === 'mythic') {
+    flightTime = 1.18 + rng() * 0.16;
+    g = 590;
+    willKissRim = false;
+    tierBoost = 1.95;
+  } else if (kind === 'wrong') {
+    flightTime = event.quick ? 0.56 + rng() * 0.08 : 0.78 + rng() * 0.14;
+    hitSide = rng() < 0.55 ? 'front' : 'back';
+    tierBoost = 0.5;
+  } else if (kind === 'timeout') {
+    flightTime = 0.62 + rng() * 0.08;
+    hitSide = 'front';
+    tierBoost = 0.45;
+  }
+
+  let targetX = RIM_CX;
+  let targetY = RIM_CY - 3;
+  if (kind === 'wrong' || kind === 'timeout') {
+    targetX = hitSide === 'front' ? RIM_CX - RIM_RX + 2.5 : RIM_CX + RIM_RX - 3;
+    targetY = RIM_CY - 5;
+  } else if (willKissRim) {
+    targetX = hitSide === 'front' ? RIM_CX - RIM_RX + 4 : RIM_CX + RIM_RX - 4;
+    targetY = RIM_CY - 5;
+  } else if (willBankGlass) {
+    targetX = RIM_CX + 22;
+    targetY = RIM_CY - 18;
+  }
+
+  const { vx, vy } = solveBallistic(sx, sy, targetX, targetY, g, flightTime);
+  return {
+    nonce: event.nonce,
+    kind,
+    buzzerBeater: Boolean(event.buzzerBeater),
+    resolved: false,
+    stage: 'flight',
+    elapsed: 0,
+    flightTime,
+    x: sx,
+    y: sy,
+    vx,
+    vy,
+    rot: rng() * Math.PI * 2,
+    omega: -(8.5 + rng() * 4.5), // authentic backspin
+    g,
+    willKissRim,
+    willBankGlass,
+    hitSide,
+    tierBoost,
+    trail: [],
+    flashKind: kind === 'timeout' ? 'red' : 'none',
+    buzzerLitAt: kind === 'timeout' ? 0 : event.buzzerBeater ? flightTime * 0.55 : 99,
+    frozenSec,
+    recoilImpulse: 0,
+    rng,
+  };
 }
 
 export function ShotclockBackboard({
   secondsLeft,
   maxSeconds = 25,
+  deadlineMs = null,
+  paused = false,
   phase,
   shotEvent,
+  onShotResolve,
+  onSkipFlight,
   compact = false,
 }: ShotclockBackboardProps) {
-  const [anim, setAnim] = useState<AnimState>(BASE_ANIM);
-  const rafRef = useRef<number | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const propsRef = useRef({ secondsLeft, maxSeconds, deadlineMs, paused, phase, onShotResolve });
+  propsRef.current = { secondsLeft, maxSeconds, deadlineMs, paused, phase, onShotResolve };
+
+  const shotRef = useRef<ActiveShot | null>(null);
+  const netRef = useRef(createNet());
+  const themeRef = useRef<ThemeColors>(readTheme());
   const lastNonceRef = useRef<number>(0);
+  const lastTickIntRef = useRef<number | null>(null);
+  const redBloomRef = useRef(0);
+  const goldWashRef = useRef(0);
+  const orangeWashRef = useRef(0);
+  const recoilRef = useRef({ x: 0, vx: 0, y: 0, vy: 0 });
+  const frozenDisplayRef = useRef<number>(secondsLeft);
+  const reducedRef = useRef<boolean>(false);
 
-  const clampedSec = Math.max(0, Math.ceil(secondsLeft));
-  const pct = clamp((Math.max(0, secondsLeft) / Math.max(1, maxSeconds)) * 100, 0, 100);
-  const isUrgent = phase === 'live' && clampedSec <= 5 && clampedSec > 0;
-  const isExpired = clampedSec <= 0 || shotEvent?.kind === 'timeout';
-
+  // React to theme toggles smoothly
   useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
+    const sync = () => { themeRef.current = readTheme(); };
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    reducedRef.current = prefersReducedMotion();
+    return () => obs.disconnect();
   }, []);
 
+  // Trigger new shotEvent
   useEffect(() => {
     if (!shotEvent) {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      setAnim(BASE_ANIM);
+      shotRef.current = null;
+      goldWashRef.current = 0;
+      orangeWashRef.current = 0;
+      lastTickIntRef.current = null;
       return;
     }
     if (shotEvent.nonce === lastNonceRef.current) return;
     lastNonceRef.current = shotEvent.nonce;
 
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
+    const p = propsRef.current;
+    const now = performance.now();
+    const remSec =
+      p.deadlineMs != null && !p.paused
+        ? Math.max(0, (p.deadlineMs - now) / 1000)
+        : Math.max(0, p.secondsLeft);
+    frozenDisplayRef.current = remSec;
 
-    const reduced = prefersReducedMotion();
-    if (reduced) {
-      setAnim({
-        ...BASE_ANIM,
-        forceRedFrame: shotEvent.kind === 'timeout' || shotEvent.kind === 'skip' || Boolean(shotEvent.buzzerBeater),
-        ledRedPulse: shotEvent.kind === 'timeout' ? 1 : shotEvent.kind === 'skip' ? 0.55 : shotEvent.buzzerBeater ? 0.9 : 0,
-        ledOrangePulse: shotEvent.kind === 'deep-cut' ? 0.9 : 0,
-        ledGoldPulse: shotEvent.kind === 'mythic' ? 1 : 0,
-        rimFlash: shotEvent.kind === 'deep-cut' || shotEvent.kind === 'mythic' ? 0.8 : 0,
-      });
+    if (reducedRef.current) {
+      goldWashRef.current = shotEvent.kind === 'mythic' ? 1 : 0;
+      orangeWashRef.current = shotEvent.kind === 'deep-cut' ? 0.9 : 0;
+      redBloomRef.current = shotEvent.kind === 'timeout' || shotEvent.kind === 'skip' || shotEvent.buzzerBeater ? 0.95 : 0;
+      shotRef.current = null;
+      p.onShotResolve?.(shotEvent.nonce);
       return;
     }
 
-    const kind = shotEvent.kind;
-    if (kind === 'skip') {
-      const start = performance.now();
-      const dur = 380;
-      const step = (now: number) => {
-        const t = clamp((now - start) / dur, 0, 1);
-        const env = t < 0.2 ? t / 0.2 : Math.max(0.32, 1 - (t - 0.2) * 0.85);
-        setAnim({ ...BASE_ANIM, ledRedPulse: env * 0.65, forceRedFrame: true });
-        if (t < 1) rafRef.current = requestAnimationFrame(step);
-        else rafRef.current = null;
-      };
-      rafRef.current = requestAnimationFrame(step);
-      return;
-    }
-
-    if (kind === 'invalid') {
-      const start = performance.now();
-      const dur = 240;
-      const step = (now: number) => {
-        const t = clamp((now - start) / dur, 0, 1);
-        const damp = 1 - t;
-        setAnim({
-          ...BASE_ANIM,
-          recoilX: Math.sin(t * Math.PI * 6) * 1.5 * damp,
-          recoilY: Math.cos(t * Math.PI * 4) * 0.5 * damp,
-          netSwayX: Math.sin(t * Math.PI * 5) * 2.2 * damp,
-          rimFlash: damp * 0.35,
-        });
-        if (t < 1) rafRef.current = requestAnimationFrame(step);
-        else {
-          setAnim(BASE_ANIM);
-          rafRef.current = null;
-        }
-      };
-      rafRef.current = requestAnimationFrame(step);
-      return;
-    }
-
-    const spec = getShotSpec(kind);
-    if (!spec) return;
-
-    const start = performance.now();
-    let prevTime = start;
-    let netY = 0;
-    let velY = 0;
-    let netX = 0;
-    let velX = 0;
-    let netFlare = 0;
-    let velFlare = 0;
-    let impacted = false;
-    const trailPts: string[] = [];
-
-    const step = (now: number) => {
-      const dt = clamp((now - prevTime) / 1000, 0.001, 0.04);
-      prevTime = now;
-      const elapsed = now - start;
-      const rawT = elapsed / spec.duration;
-      const flightT = clamp(rawT, 0, 1);
-
-      let u = flightT;
-      if (spec.hangApex) {
-        // Subtle ~120ms apex hang-time easing for Mythic rainbow shots
-        u =
-          flightT < 0.35
-            ? (flightT / 0.35) * 0.42
-            : flightT < 0.55
-            ? 0.42 + ((flightT - 0.35) / 0.2) * 0.14
-            : 0.56 + ((flightT - 0.55) / 0.45) * 0.44;
+    const active = createShot(shotEvent, remSec);
+    shotRef.current = active;
+    if (shotEvent.kind === 'invalid') {
+      recoilRef.current.vx = 48;
+      recoilRef.current.vy = -12;
+      if (!active.resolved) {
+        active.resolved = true;
+        p.onShotResolve?.(shotEvent.nonce);
       }
-
-      let bx = spec.startX;
-      let by = spec.startY;
-      let bScale = 1;
-      let bOpacity = 1;
-      let bRot = flightT * 620;
-
-      if (flightT < spec.impactT) {
-        const arcT = u / spec.impactT;
-        const tC = clamp(arcT, 0, 1);
-        const targetX = spec.isMake ? RIM_CX : RIM_CX - 17;
-        const targetY = spec.isMake ? RIM_CY - 2 : RIM_CY - 3;
-        bx = cubicBezier(spec.startX, spec.ctrl1X, spec.ctrl2X, targetX, tC);
-        by = cubicBezier(spec.startY, spec.ctrl1Y, spec.ctrl2Y, targetY, tC);
-        bScale = 1 - 0.12 * Math.sin(tC * Math.PI);
-        if (elapsed % 14 < 16 || trailPts.length < 2) {
-          trailPts.push(`${bx.toFixed(1)},${by.toFixed(1)}`);
-          if (trailPts.length > 14) trailPts.shift();
-        }
+    } else if (shotEvent.kind === 'skip') {
+      redBloomRef.current = 0.7;
+      if (!active.resolved) {
+        active.resolved = true;
+        p.onShotResolve?.(shotEvent.nonce);
+      }
+    } else {
+      if (shotEvent.kind !== 'timeout') {
+        sfx.shotRelease();
       } else {
-        if (!impacted) {
-          impacted = true;
-          velY = spec.isMake ? (kind === 'mythic' ? -98 : kind === 'deep-cut' ? -58 : 74) : 22;
-          velX = spec.netImpulseX * 14;
-          velFlare = spec.netImpulseFlare * 11;
-          netY = spec.isMake && kind === 'star' ? 2 : 0;
-        }
-        const postT = clamp((flightT - spec.impactT) / (1 - spec.impactT), 0, 1);
-        if (spec.isMake) {
-          // Ball drops cleanly through rim and net mesh
-          bx = RIM_CX + Math.sin(postT * Math.PI) * 1.6;
-          by = RIM_CY - 2 + postT * 42;
-          bScale = 0.96 - postT * 0.12;
-          bOpacity = 1 - Math.max(0, (postT - 0.45) / 0.55);
-        } else {
-          // Soft front-iron clank deflection away to the left
-          bx = quadBezier(RIM_CX - 17, RIM_CX - 46, RIM_CX - 76, postT);
-          by = quadBezier(RIM_CY - 3, RIM_CY - 24, RIM_CY + 34, postT);
-          bRot = spec.impactT * 620 - postT * 260;
-          bOpacity = 1 - Math.max(0, (postT - 0.55) / 0.45);
-        }
+        redBloomRef.current = 1;
+        sfx.buzzer();
       }
+    }
+  }, [shotEvent]);
 
-      // Spring-damper physics for nylon net
-      const k = kind === 'mythic' ? 190 : 145;
-      const c = kind === 'mythic' ? 10.5 : 11.5;
-      velY += (-k * netY - c * velY) * dt;
-      netY += velY * dt;
-      velX += (-125 * netX - 10 * velX) * dt;
-      netX += velX * dt;
-      velFlare += (-150 * netFlare - 11.5 * velFlare) * dt;
-      netFlare += velFlare * dt;
+  // Main 60fps Canvas loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-      // Recoil on stanchion after rim/net impact
-      let recoilX = 0;
-      let recoilY = 0;
-      if (impacted && spec.recoilMag > 0) {
-        const sinceImpact = clamp((elapsed - spec.duration * spec.impactT) / 360, 0, 1);
-        const rEnv = 1 - sinceImpact;
-        recoilX = Math.sin(sinceImpact * Math.PI * 5) * spec.recoilMag * rEnv;
-        recoilY = Math.sin(sinceImpact * Math.PI * 3) * (spec.recoilMag * 0.35) * rEnv;
+    let rafId = 0;
+    let lastTime = performance.now();
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
       }
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
 
-      // LED perimeter flash envelopes
-      const sinceImpactMs = Math.max(0, elapsed - spec.duration * spec.impactT);
-      const hitGlow = impacted ? Math.exp(-sinceImpactMs / 320) : 0;
-      const redBuzzer =
-        spec.isTimeout
-          ? 1
-          : shotEvent.buzzerBeater && flightT >= 0.32
-          ? 0.92
-          : 0;
-      const orangeGlow = spec.orangeFlash ? hitGlow : 0;
-      const goldGlow = spec.goldFlash ? Math.min(1, hitGlow * 1.15) : 0;
-      const rimFlash = impacted ? hitGlow * (kind === 'mythic' ? 1 : kind === 'deep-cut' ? 0.85 : 0.4) : 0;
-
-      const settled =
-        elapsed > spec.duration + 580 &&
-        Math.abs(netY) < 0.08 &&
-        Math.abs(netX) < 0.08 &&
-        Math.abs(netFlare) < 0.08;
-
-      setAnim({
-        ballVisible: rawT < 1 && bOpacity > 0.02,
-        ballX: bx,
-        ballY: by,
-        ballScale: bScale,
-        ballRot: bRot,
-        ballOpacity: bOpacity,
-        trail: trailPts.length > 1 ? `M${trailPts.join(' L')}` : '',
-        netDispY: netY,
-        netSwayX: netX,
-        netFlare,
-        recoilX,
-        recoilY,
-        ledRedPulse: redBuzzer,
-        ledOrangePulse: orangeGlow,
-        ledGoldPulse: goldGlow,
-        rimFlash,
-        forceRedFrame: spec.isTimeout || Boolean(shotEvent.buzzerBeater && flightT >= 0.32),
-      });
-
-      if (!settled && elapsed < spec.duration + 850) {
-        rafRef.current = requestAnimationFrame(step);
-      } else {
-        setAnim((prev) => ({
-          ...BASE_ANIM,
-          forceRedFrame: spec.isTimeout,
-          ledRedPulse: spec.isTimeout ? 0.95 : 0,
-        }));
-        rafRef.current = null;
+    const resolveShot = (shot: ActiveShot) => {
+      if (!shot.resolved) {
+        shot.resolved = true;
+        propsRef.current.onShotResolve?.(shot.nonce);
       }
     };
 
-    rafRef.current = requestAnimationFrame(step);
-  }, [shotEvent]);
+    const frame = (now: number) => {
+      const dt = clamp((now - lastTime) / 1000, 0.001, 0.04);
+      lastTime = now;
+      const p = propsRef.current;
+      const c = themeRef.current;
+      const shot = shotRef.current;
 
-  const showRedFrame = isExpired || anim.forceRedFrame || anim.ledRedPulse > 0.02;
-  const showGoldFrame = anim.ledGoldPulse > 0.02;
-  const showOrangeFrame = anim.ledOrangePulse > 0.02;
-  const clockColor = isUrgent || isExpired || anim.forceRedFrame ? 'var(--accent-led-red)' : 'var(--accent-gold)';
-  const displayDigits = String(clampedSec).padStart(2, '0');
-  const netPath = buildNetPaths(anim.netDispY, anim.netSwayX, anim.netFlare);
+      // Compute exact live clock for 60fps tenths under 5.0s
+      let liveSec = Math.max(0, p.secondsLeft);
+      if (p.phase === 'live' && !p.paused && p.deadlineMs != null) {
+        liveSec = Math.max(0, (p.deadlineMs - now) / 1000);
+        frozenDisplayRef.current = liveSec;
+      } else if (shot && shot.stage !== 'rattle') {
+        liveSec = shot.frozenSec;
+      } else if (p.paused || p.phase === 'review') {
+        liveSec = frozenDisplayRef.current;
+      }
 
-  const stageClass = [
-    'eb-bb-stage',
-    compact ? 'is-compact' : '',
-    isUrgent ? 'is-urgent' : '',
-    isExpired ? 'is-expired' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+      const displayCeil = Math.ceil(liveSec);
+      const isUrgent = p.phase === 'live' && !p.paused && liveSec > 0 && liveSec <= 5.0;
+      const isExpired = liveSec <= 0.01 || shot?.kind === 'timeout';
+
+      // Beat-synced red LED bloom on 5, 4, 3, 2, 1
+      if (isUrgent && displayCeil >= 1 && displayCeil <= 5 && displayCeil !== lastTickIntRef.current) {
+        lastTickIntRef.current = displayCeil;
+        redBloomRef.current = 0.85 + (5 - displayCeil) * 0.04;
+      } else if (!isUrgent) {
+        lastTickIntRef.current = null;
+      }
+
+      // Decay flashes
+      if (!isExpired && !(shot && shot.buzzerBeater && shot.elapsed >= shot.buzzerLitAt)) {
+        redBloomRef.current = Math.max(0, redBloomRef.current - dt * 2.2);
+      }
+      goldWashRef.current = Math.max(0, goldWashRef.current - dt * 1.45);
+      orangeWashRef.current = Math.max(0, orangeWashRef.current - dt * 1.9);
+
+      // Recoil spring
+      const rec = recoilRef.current;
+      rec.vx += (-240 * rec.x - 16 * rec.vx) * dt;
+      rec.x += rec.vx * dt;
+      rec.vy += (-240 * rec.y - 16 * rec.vy) * dt;
+      rec.y += rec.vy * dt;
+
+      // Advance active shot physics
+      let ballForNet: { x: number; y: number; vx: number; vy: number; active: boolean; tierBoost: number } | undefined;
+      if (shot) {
+        shot.elapsed += dt;
+        if (shot.buzzerBeater && shot.elapsed >= shot.buzzerLitAt && shot.flashKind !== 'red') {
+          shot.flashKind = 'red';
+          redBloomRef.current = 1.0;
+          if (!shot.resolved) sfx.buzzer();
+        }
+
+        if (shot.stage === 'flight') {
+          shot.vy += shot.g * dt;
+          shot.x += shot.vx * dt;
+          shot.y += shot.vy * dt;
+          shot.rot += shot.omega * dt;
+          shot.trail.push({ x: shot.x, y: shot.y, a: 1 });
+          if (shot.trail.length > 10) shot.trail.shift();
+
+          if (shot.elapsed >= shot.flightTime) {
+            if (shot.kind === 'wrong' || shot.kind === 'timeout') {
+              // Dramatic rim bounce that hangs upward first so you don't know if it'll fall in!
+              sfx.rimBounce(false);
+              rec.vx = shot.hitSide === 'front' ? 42 : -36;
+              rec.vy = 14;
+              shot.stage = 'rim-hang';
+              shot.elapsed = 0;
+              shot.vx = shot.hitSide === 'front' ? -18 + shot.rng() * 34 : -24 + shot.rng() * 20;
+              shot.vy = -(138 + shot.rng() * 22);
+              shot.omega = shot.hitSide === 'front' ? 5 : -6;
+              shot.g = 470;
+            } else if (shot.willKissRim) {
+              // Identical suspenseful rim pop-up that drops IN!
+              sfx.rimBounce(true);
+              rec.vx = shot.hitSide === 'front' ? 28 : -24;
+              rec.vy = 8;
+              shot.stage = 'rim-hang';
+              shot.elapsed = 0;
+              const popDur = 0.42;
+              const sol = solveBallistic(shot.x, shot.y, RIM_CX, RIM_CY - 2, 470, popDur);
+              shot.vx = sol.vx;
+              shot.vy = sol.vy;
+              shot.flightTime = popDur;
+              shot.omega = -3.5;
+              shot.g = 470;
+            } else if (shot.willBankGlass) {
+              // Soft kiss off the shooter's square into the cylinder
+              sfx.rimBounce(true);
+              rec.vx = 22;
+              shot.stage = 'drop';
+              shot.elapsed = 0;
+              shot.vx = -62;
+              shot.vy = 45;
+              shot.g = 520;
+              shot.omega = 2.5;
+            } else {
+              // Clean splash straight through the net
+              shot.stage = 'drop';
+              shot.elapsed = 0;
+              shot.vx *= 0.14;
+              shot.vy = Math.max(115, shot.vy * 0.65);
+              if (shot.kind === 'mythic') {
+                goldWashRef.current = 1;
+                rec.vy = 32;
+                rec.vx = 20;
+                sfx.swish('mythic');
+              } else if (shot.kind === 'deep-cut') {
+                orangeWashRef.current = 1;
+                rec.vy = 18;
+                sfx.swish('deep-cut');
+              } else if (shot.kind === 'solid') {
+                sfx.swish('solid');
+              } else {
+                sfx.swish('common');
+              }
+              resolveShot(shot);
+            }
+          }
+        } else if (shot.stage === 'rim-hang') {
+          shot.vy += shot.g * dt;
+          shot.x += shot.vx * dt;
+          shot.y += shot.vy * dt;
+          shot.rot += shot.omega * dt;
+          shot.trail.push({ x: shot.x, y: shot.y, a: 0.7 });
+          if (shot.trail.length > 8) shot.trail.shift();
+
+          if (shot.kind === 'wrong' || shot.kind === 'timeout') {
+            // At the apex/descent, kick OUT off the rim
+            if (shot.vy > 22) {
+              sfx.rimBounce(true);
+              rec.vx = -22;
+              shot.stage = 'rim-out';
+              shot.elapsed = 0;
+              shot.vx = shot.hitSide === 'front' ? -(92 + shot.rng() * 38) : -(64 + shot.rng() * 30);
+              shot.vy = -(72 + shot.rng() * 24);
+              shot.omega = 7.5;
+              resolveShot(shot);
+            }
+          } else if (shot.elapsed >= shot.flightTime) {
+            // Friendly bounce drops in!
+            shot.stage = 'drop';
+            shot.elapsed = 0;
+            shot.vx = 0;
+            shot.vy = 128;
+            if (shot.kind === 'deep-cut') {
+              orangeWashRef.current = 1;
+              sfx.swish('deep-cut');
+            } else if (shot.kind === 'solid') {
+              sfx.swish('solid');
+            } else {
+              sfx.swish('common');
+            }
+            resolveShot(shot);
+          }
+        } else if (shot.stage === 'drop') {
+          shot.vy += shot.g * dt;
+          shot.x += shot.vx * dt;
+          shot.y += shot.vy * dt;
+          shot.rot += shot.omega * dt;
+          ballForNet = {
+            x: shot.x,
+            y: shot.y,
+            vx: shot.vx,
+            vy: shot.vy,
+            active: shot.y >= RIM_CY - 6 && shot.y <= RIM_CY + NET_LEN + 10,
+            tierBoost: shot.tierBoost,
+          };
+          if (shot.willBankGlass && shot.y >= RIM_CY - 2 && !shot.resolved) {
+            sfx.swish(shot.kind === 'common' ? 'common' : 'solid');
+            resolveShot(shot);
+          }
+          if (shot.y > LH + 36) {
+            shotRef.current = null;
+          }
+        } else if (shot.stage === 'rim-out') {
+          shot.vy += shot.g * dt;
+          shot.x += shot.vx * dt;
+          shot.y += shot.vy * dt;
+          shot.rot += shot.omega * dt;
+          if (shot.elapsed > 0.72 || shot.y > LH + 40) {
+            shotRef.current = null;
+          }
+        } else if (shot.stage === 'skip-flash' || shot.stage === 'rattle') {
+          if (shot.elapsed >= shot.flightTime) shotRef.current = null;
+        }
+      }
+
+      // Decay trail alpha
+      if (shot) {
+        for (const tp of shot.trail) tp.a = Math.max(0, tp.a - dt * 4.5);
+      }
+
+      stepNet(netRef.current, dt, now / 1000, rec.x, rec.y, ballForNet);
+
+      // ==== RENDER STAGE ====
+      const w = canvas.width;
+      const h = canvas.height;
+      const scale = Math.min(w / LW, h / LH);
+      const offsetX = (w - LW * scale) / 2;
+      const offsetY = (h - LH * scale) / 2;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Full-bleed background fill
+      ctx.fillStyle = c.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      // Subtle arena depth / overhead rafters
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, LH);
+      if (c.isLight) {
+        bgGrad.addColorStop(0, 'rgba(20, 23, 31, 0.04)');
+        bgGrad.addColorStop(0.7, 'rgba(20, 23, 31, 0.01)');
+        bgGrad.addColorStop(1, 'rgba(20, 23, 31, 0.06)');
+      } else {
+        bgGrad.addColorStop(0, 'rgba(240, 242, 245, 0.035)');
+        bgGrad.addColorStop(0.55, 'rgba(14, 16, 21, 0)');
+        bgGrad.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, LW, LH);
+
+      // Faint rafter lines (no CAD ruler ticks!)
+      ctx.strokeStyle = c.isLight ? 'rgba(20, 23, 31, 0.045)' : 'rgba(255, 255, 255, 0.03)';
+      ctx.lineWidth = 1;
+      for (const rx of [95, 210, 325, 455]) {
+        ctx.beginPath();
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx - 14, 34);
+        ctx.stroke();
+      }
+
+      // Soft overhead volumetric spotlight aimed at hoop
+      const spotGrad = ctx.createRadialGradient(RIM_CX + 12, 10, 6, RIM_CX + 8, 72, 175);
+      const spotAlpha = c.isLight ? 0.05 : 0.095;
+      spotGrad.addColorStop(0, c.isLight ? `rgba(217, 78, 20, ${spotAlpha})` : `rgba(240, 242, 245, ${spotAlpha})`);
+      spotGrad.addColorStop(0.55, c.isLight ? 'rgba(217, 78, 20, 0.015)' : 'rgba(229, 169, 60, 0.02)');
+      spotGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = spotGrad;
+      ctx.fillRect(0, 0, LW, LH);
+
+      // Final-10s arena tension vignette (escalates gently toward red at <=5s)
+      const tension = p.phase === 'live' && liveSec < 10 ? clamp((10 - liveSec) / 10, 0, 1) : 0;
+      const redAura = Math.max(redBloomRef.current, isExpired ? 0.92 : tension * 0.45);
+      if (redAura > 0.02) {
+        const vig = ctx.createRadialGradient(RIM_CX, RIM_CY, 55, RIM_CX - 60, RIM_CY, 420);
+        vig.addColorStop(0, hexToRgba(c.red, redAura * (c.isLight ? 0.09 : 0.16)));
+        vig.addColorStop(0.6, hexToRgba(c.red, redAura * (c.isLight ? 0.03 : 0.06)));
+        vig.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, LW, LH);
+      }
+
+      // Gold / Orange celebration wash on backboard splash
+      if (goldWashRef.current > 0.02) {
+        const gw = ctx.createRadialGradient(RIM_CX, RIM_CY - 8, 8, RIM_CX, RIM_CY, 190);
+        gw.addColorStop(0, hexToRgba(c.gold, goldWashRef.current * 0.34));
+        gw.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gw;
+        ctx.fillRect(0, 0, LW, LH);
+      }
+      if (orangeWashRef.current > 0.02) {
+        const ow = ctx.createRadialGradient(RIM_CX, RIM_CY - 8, 8, RIM_CX, RIM_CY, 160);
+        ow.addColorStop(0, hexToRgba(c.court, orangeWashRef.current * 0.28));
+        ow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ow;
+        ctx.fillRect(0, 0, LW, LH);
+      }
+
+      // Subtle horizon baseline
+      ctx.strokeStyle = hexToRgba(c.borderStrong, c.isLight ? 0.7 : 0.55);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(14, 134);
+      ctx.lineTo(LW - 14, 134);
+      ctx.stroke();
+
+      // ==== BACKBOARD & STANCHION RIG ====
+      ctx.save();
+      ctx.translate(rec.x, rec.y);
+
+      // Boom arm & hydraulic strut extending to right edge
+      ctx.fillStyle = c.isLight ? '#9CA3AF' : '#262B38';
+      ctx.beginPath();
+      ctx.moveTo(466, 62);
+      ctx.lineTo(LW + 4, 52);
+      ctx.lineTo(LW + 4, 72);
+      ctx.lineTo(466, 78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = c.isLight ? '#B6BCC6' : '#1E222E';
+      ctx.beginPath();
+      ctx.moveTo(466, 86);
+      ctx.lineTo(LW - 14, 68);
+      ctx.lineTo(LW - 14, 78);
+      ctx.lineTo(466, 94);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = c.isLight ? '#6B7280' : '#32394B';
+      ctx.fillRect(460, 58, 9, 36);
+
+      // Connecting strut up to shot-clock box
+      ctx.fillStyle = c.isLight ? '#6B7280' : '#2B3140';
+      ctx.fillRect(435, 34, 8, 12);
+
+      // Mounted 7-segment LED Shot-Clock Box
+      const boxX = 401;
+      const boxY = 6;
+      const boxW = 76;
+      const boxH = 31;
+      ctx.fillStyle = c.isLight ? '#14171F' : '#090B0F';
+      ctx.strokeStyle = isUrgent || isExpired ? hexToRgba(c.red, 0.72) : '#303749';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, boxH, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Acrylic sheen across clock box
+      const acr = ctx.createLinearGradient(boxX, boxY, boxX + boxW * 0.6, boxY + boxH);
+      acr.addColorStop(0, 'rgba(255,255,255,0.08)');
+      acr.addColorStop(0.5, 'rgba(255,255,255,0)');
+      ctx.fillStyle = acr;
+      ctx.fillRect(boxX + 2, boxY + 2, boxW - 4, boxH - 4);
+
+      const useTenths = (isUrgent || (liveSec < 5.0 && liveSec > 0)) && !isExpired;
+      const digitsColor = isUrgent || isExpired || (shot && shot.buzzerBeater && shot.elapsed >= shot.buzzerLitAt) ? c.red : c.gold;
+      const ghostColor = isUrgent || isExpired ? 'rgba(239,68,68,0.14)' : 'rgba(229,169,60,0.12)';
+      const glowBlur = isUrgent || isExpired ? 8 : 5;
+
+      if (useTenths) {
+        const clampedT = Math.max(0, liveSec);
+        const whole = Math.floor(clampedT);
+        const tenth = Math.floor((clampedT - whole) * 10);
+        drawSevenSegDigit(ctx, String(whole), boxX + 14, boxY + 5, 16, 21, 2.8, digitsColor, ghostColor, glowBlur);
+        // Decimal dot
+        ctx.save();
+        ctx.fillStyle = digitsColor;
+        ctx.shadowColor = digitsColor;
+        ctx.shadowBlur = glowBlur;
+        ctx.beginPath();
+        ctx.arc(boxX + 38, boxY + 24, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawSevenSegDigit(ctx, String(tenth), boxX + 46, boxY + 5, 16, 21, 2.8, digitsColor, ghostColor, glowBlur);
+      } else {
+        const s = String(Math.max(0, Math.ceil(liveSec))).padStart(2, '0');
+        drawSevenSegDigit(ctx, s[0], boxX + 15, boxY + 5, 18, 21, 3.0, digitsColor, ghostColor, glowBlur);
+        drawSevenSegDigit(ctx, s[1], boxX + 43, boxY + 5, 18, 21, 3.0, digitsColor, ghostColor, glowBlur);
+      }
+
+      // Tempered glass backboard (3/4 broadcast angle, ~40% larger)
+      const gbPts = [
+        [414, 44],
+        [466, 38],
+        [466, 108],
+        [414, 102],
+      ];
+      ctx.beginPath();
+      ctx.moveTo(gbPts[0][0], gbPts[0][1]);
+      for (let i = 1; i < 4; i++) ctx.lineTo(gbPts[i][0], gbPts[i][1]);
+      ctx.closePath();
+      const glassGrad = ctx.createLinearGradient(414, 44, 466, 108);
+      if (c.isLight) {
+        glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+        glassGrad.addColorStop(0.5, 'rgba(232, 236, 244, 0.65)');
+        glassGrad.addColorStop(1, 'rgba(220, 226, 236, 0.82)');
+      } else {
+        glassGrad.addColorStop(0, 'rgba(226, 232, 240, 0.14)');
+        glassGrad.addColorStop(0.5, 'rgba(30, 34, 46, 0.56)');
+        glassGrad.addColorStop(1, 'rgba(226, 232, 240, 0.10)');
+      }
+      ctx.fillStyle = glassGrad;
+      ctx.fill();
+      ctx.strokeStyle = c.borderStrong;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Diagonal specular glass glint
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(422, 43);
+      ctx.lineTo(440, 41);
+      ctx.lineTo(425, 103);
+      ctx.lineTo(416, 102);
+      ctx.closePath();
+      ctx.fillStyle = c.isLight ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.restore();
+
+      // Inner shooter's square
+      ctx.strokeStyle = hexToRgba(c.court, 0.78);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(428, 69);
+      ctx.lineTo(452, 67);
+      ctx.lineTo(452, 87);
+      ctx.lineTo(428, 86);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Ball glass shadow as it nears the hoop
+      if (shot && shot.x > 330 && shot.x < 475) {
+        const prox = clamp((shot.x - 330) / 110, 0, 1);
+        ctx.save();
+        ctx.fillStyle = `rgba(0,0,0,${(prox * 0.22).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(clamp(shot.x + 12, 420, 458), clamp(shot.y + 4, 48, 98), 7, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // LED Backboard Perimeter Frame (Red, Orange, or Gold light spill!)
+      const activeRed = isExpired ? 1 : redBloomRef.current;
+      const drawLedFrame = (col: string, alpha: number, blur: number, lw: number) => {
+        if (alpha <= 0.02) return;
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.lineWidth = lw;
+        if (!c.isLight) {
+          ctx.shadowColor = col;
+          ctx.shadowBlur = blur;
+        }
+        ctx.beginPath();
+        ctx.moveTo(gbPts[0][0], gbPts[0][1]);
+        for (let i = 1; i < 4; i++) ctx.lineTo(gbPts[i][0], gbPts[i][1]);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      };
+      if (activeRed > 0.02 && (isExpired || isUrgent || (shot && shot.flashKind === 'red'))) {
+        drawLedFrame(c.red, activeRed, 14, isExpired ? 3.8 : 3.0);
+      }
+      drawLedFrame(c.court, orangeWashRef.current, 14, 3.6);
+      drawLedFrame(c.gold, goldWashRef.current, 18, 4.2);
+
+      // Rim mounting bracket + Back half of iron
+      ctx.fillStyle = hexToRgba(c.court, 0.85);
+      ctx.fillRect(435, RIM_CY - 2.5, 10, 5);
+      ctx.strokeStyle = goldWashRef.current > 0.25 ? c.gold : c.court;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(RIM_CX, RIM_CY, RIM_RX, RIM_RY, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+
+      // Shot trail afterimages + basketball
+      if (shot && shot.stage !== 'skip-flash' && shot.stage !== 'rattle') {
+        for (let i = 0; i < shot.trail.length; i++) {
+          const tp = shot.trail[i];
+          const frac = (i + 1) / shot.trail.length;
+          ctx.fillStyle = hexToRgba(goldWashRef.current > 0.2 ? c.gold : c.court, tp.a * frac * 0.2);
+          ctx.beginPath();
+          ctx.arc(tp.x, tp.y, BALL_R * (0.45 + frac * 0.42), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const ballAlpha =
+          shot.stage === 'drop' && shot.y > RIM_CY + NET_LEN
+            ? clamp(1 - (shot.y - (RIM_CY + NET_LEN)) / 32, 0, 1)
+            : shot.stage === 'rim-out'
+            ? clamp(1 - shot.elapsed / 0.65, 0, 1)
+            : 1;
+
+        ctx.save();
+        ctx.translate(shot.x, shot.y);
+        ctx.rotate(shot.rot);
+        ctx.globalAlpha = ballAlpha;
+        const bGrad = ctx.createRadialGradient(-2.6, -2.8, 1.4, 0, 0, BALL_R);
+        bGrad.addColorStop(0, '#FB923C');
+        bGrad.addColorStop(0.55, '#E85D22');
+        bGrad.addColorStop(1, '#7C2D12');
+        ctx.fillStyle = bGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, BALL_R, 0, Math.PI * 2);
+        ctx.fill();
+        // Leather seams
+        ctx.strokeStyle = 'rgba(14,16,21,0.72)';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.moveTo(-BALL_R + 0.5, 0);
+        ctx.lineTo(BALL_R - 0.5, 0);
+        ctx.moveTo(0, -BALL_R + 0.5);
+        ctx.quadraticCurveTo(3.6, 0, 0, BALL_R - 0.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Multi-node Verlet cloth net (drawn in front of dropping ball)
+      const sheenAlpha = Math.max(goldWashRef.current, orangeWashRef.current);
+      const sheenColor = goldWashRef.current >= orangeWashRef.current ? c.gold : c.court;
+      drawNet(ctx, netRef.current, c, sheenAlpha, sheenColor);
+
+      // Front half of iron rim
+      ctx.strokeStyle = goldWashRef.current > 0.25 ? c.gold : c.court;
+      ctx.lineWidth = 3.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(RIM_CX, RIM_CY, RIM_RX, RIM_RY, 0, 0, Math.PI);
+      ctx.stroke();
+
+      ctx.restore(); // end recoil transform
+
+      // Bottom smooth linear countdown rail
+      const pct = clamp(liveSec / Math.max(1, p.maxSeconds), 0, 1);
+      ctx.fillStyle = hexToRgba(c.border, 0.9);
+      ctx.beginPath();
+      ctx.roundRect(14, 140, LW - 28, 3.2, 1.6);
+      ctx.fill();
+      if (pct > 0) {
+        ctx.fillStyle = isUrgent || isExpired ? c.red : c.court;
+        ctx.beginPath();
+        ctx.roundRect(14, 140, (LW - 28) * pct, 3.2, 1.6);
+        ctx.fill();
+      }
+
+      ctx.restore();
+      rafId = requestAnimationFrame(frame);
+    };
+
+    rafId = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, []);
+
+  const clampedDisplay = Math.max(0, Math.ceil(secondsLeft));
+  const label = clampedDisplay <= 0
+    ? 'Shot clock expired, 00 seconds remaining'
+    : `${String(clampedDisplay).padStart(2, '0')} seconds remaining`;
 
   return (
     <div
-      className={stageClass}
+      className={`eb-bb-stage${compact ? ' is-compact' : ''}${secondsLeft <= 0 || shotEvent?.kind === 'timeout' ? ' is-expired' : ''}`}
+      data-flight={Boolean(onSkipFlight)}
       role="img"
-      aria-label={isExpired ? 'Shot clock expired, 00 seconds remaining' : `${displayDigits} seconds remaining`}
+      aria-label={label}
+      onClick={onSkipFlight}
     >
-      <svg
-        className="eb-bb-svg"
-        viewBox="0 0 560 112"
-        preserveAspectRatio="xMidYMid meet"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="eb-glass-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="var(--text-primary)" stopOpacity="0.14" />
-            <stop offset="48%" stopColor="var(--text-primary)" stopOpacity="0.04" />
-            <stop offset="100%" stopColor="var(--text-primary)" stopOpacity="0.11" />
-          </linearGradient>
-          <linearGradient id="eb-ball-grad" x1="0.25" y1="0.2" x2="0.85" y2="0.9">
-            <stop offset="0%" stopColor="#F4733B" />
-            <stop offset="60%" stopColor="#E85D22" />
-            <stop offset="100%" stopColor="#9A3412" />
-          </linearGradient>
-        </defs>
-
-        {/* Subtle arena horizon + distance ticks */}
-        <line x1="16" y1="100" x2="544" y2="100" className="eb-bb-floor" strokeWidth="1.2" />
-        {[88, 198, 304].map((tx) => (
-          <line key={tx} x1={tx} y1="96" x2={tx} y2="104" className="eb-bb-tick" strokeWidth="1.2" />
-        ))}
-        <text x="88" y="93" className="eb-bb-dist" textAnchor="middle">3PT</text>
-        <text x="198" y="93" className="eb-bb-dist" textAnchor="middle">MID</text>
-        <text x="304" y="93" className="eb-bb-dist" textAnchor="middle">PAINT</text>
-
-        {/* Backboard + stanchion rig */}
-        <g transform={`translate(${anim.recoilX.toFixed(2)} ${anim.recoilY.toFixed(2)})`}>
-          {/* Stanchion boom arm from right edge */}
-          <path d="M446 46 L552 38 L552 54 L446 58 Z" className="eb-bb-stanchion" />
-          <path d="M446 66 L526 52 L526 60 L446 72 Z" className="eb-bb-stanchion-dim" />
-          <rect x="441" y="45" width="7" height="26" rx="1.5" className="eb-bb-stanchion" />
-
-          {/* Mounted LED Shot-Clock Box */}
-          <rect x="394" y="3" width="60" height="24" rx="4" className="eb-bb-clock-box" strokeWidth="1.4" />
-          <text
-            x="424"
-            y="20.5"
-            textAnchor="middle"
-            className={`eb-bb-clock-digits${isUrgent ? ' is-urgent' : ''}`}
-            style={{ fill: clockColor }}
-          >
-            {displayDigits}
-          </text>
-          {/* Strut connecting clock box to backboard top */}
-          <rect x="421" y="27" width="6" height="6" className="eb-bb-stanchion" />
-
-          {/* Tempered glass backboard (3/4 broadcast angle) */}
-          <polygon
-            points="406,33 444,29 444,81 406,77"
-            className="eb-bb-glass"
-            strokeWidth="1.8"
-          />
-          <polygon points="406,33 444,29 444,81 406,77" fill="url(#eb-glass-grad)" />
-          {/* Diagonal glass specular reflection */}
-          <polygon points="413,32 426,31 416,78 408,77" fill="var(--text-primary)" opacity="0.065" />
-
-          {/* Shooter's inner square */}
-          <polygon
-            points="417,52 435,51 435,66 417,65"
-            fill="none"
-            className="eb-bb-square"
-            strokeWidth="1.4"
-          />
-
-          {/* Perimeter LED strip (Red for <=5s/timeout/buzzer/skip, Gold for mythic, Orange for deep-cut) */}
-          {(isUrgent || showRedFrame) && (
-            <polygon
-              points="406,33 444,29 444,81 406,77"
-              className={`eb-bb-led-red${isUrgent && !isExpired ? ' is-pulse' : ''}`}
-              style={{ opacity: isExpired ? 1 : anim.ledRedPulse > 0 ? anim.ledRedPulse : undefined }}
-              strokeWidth={isExpired || anim.ledRedPulse > 0.7 ? '3.4' : '2.6'}
-            />
-          )}
-          {showOrangeFrame && (
-            <polygon
-              points="406,33 444,29 444,81 406,77"
-              className="eb-bb-led-orange"
-              style={{ opacity: anim.ledOrangePulse }}
-              strokeWidth="3.2"
-            />
-          )}
-          {showGoldFrame && (
-            <polygon
-              points="406,33 444,29 444,81 406,77"
-              className="eb-bb-led-gold"
-              style={{ opacity: anim.ledGoldPulse }}
-              strokeWidth="3.6"
-            />
-          )}
-
-          {/* Rim bracket + back half of Hardwood Orange iron */}
-          <rect x="421" y="61" width="9" height="4.5" rx="1" className="eb-bb-rim-bracket" />
-          <path
-            d={`M${RIM_CX - RIM_RX} ${RIM_CY} A${RIM_RX} ${RIM_RY} 0 0 1 ${RIM_CX + RIM_RX} ${RIM_CY}`}
-            fill="none"
-            stroke={anim.rimFlash > 0.15 ? 'var(--accent-gold)' : 'var(--accent-court)'}
-            strokeWidth="3"
-            strokeLinecap="round"
-            opacity="0.88"
-          />
-
-          {/* Ball arc trail & ball when passing behind front iron / through net */}
-          {anim.ballVisible && anim.trail && (
-            <path
-              d={anim.trail}
-              fill="none"
-              stroke={showGoldFrame ? 'var(--accent-gold)' : 'var(--accent-court)'}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeOpacity={clamp(anim.ballOpacity * 0.34, 0, 0.36)}
-              strokeDasharray="4 4"
-            />
-          )}
-
-          {anim.ballVisible && (
-            <g
-              transform={`translate(${anim.ballX.toFixed(1)} ${anim.ballY.toFixed(1)}) scale(${anim.ballScale.toFixed(2)}) rotate(${anim.ballRot.toFixed(1)})`}
-              opacity={anim.ballOpacity}
-            >
-              <circle r="7.4" fill="url(#eb-ball-grad)" stroke="#0E1015" strokeWidth="1" />
-              <line x1="-7.2" y1="0" x2="7.2" y2="0" stroke="#0E1015" strokeWidth="0.9" opacity="0.65" />
-              <path d="M0 -7.2 C2.8 -3 2.8 3 0 7.2" fill="none" stroke="#0E1015" strokeWidth="0.9" opacity="0.65" />
-            </g>
-          )}
-
-          {/* Physics-spring nylon net */}
-          <path d={netPath} fill="none" className="eb-bb-net" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-
-          {/* Front half of Hardwood Orange iron (drawn over ball drop-through) */}
-          <path
-            d={`M${RIM_CX - RIM_RX} ${RIM_CY} A${RIM_RX} ${RIM_RY} 0 0 0 ${RIM_CX + RIM_RX} ${RIM_CY}`}
-            fill="none"
-            stroke={anim.rimFlash > 0.25 && showGoldFrame ? 'var(--accent-gold)' : 'var(--accent-court)'}
-            strokeWidth="3.4"
-            strokeLinecap="round"
-          />
-        </g>
-
-        {/* Bottom countdown rail */}
-        <rect x="16" y="106" width="528" height="3" rx="1.5" className="eb-bb-rail-track" />
-        <rect
-          x="16"
-          y="106"
-          width={`${(528 * pct) / 100}`}
-          height="3"
-          rx="1.5"
-          className="eb-bb-rail-fill"
-          style={{
-            fill: isUrgent || isExpired ? 'var(--accent-led-red)' : 'var(--accent-court)',
-          }}
-        />
-      </svg>
+      <canvas ref={canvasRef} className="eb-bb-canvas" aria-hidden="true" />
     </div>
   );
 }

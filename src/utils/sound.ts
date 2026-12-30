@@ -81,7 +81,7 @@ function tone(freq: number, duration: number, type: OscillatorType = 'triangle',
   osc.stop(now + duration + 0.02);
 }
 
-export type ShotSwishTier = 'star' | 'solid' | 'deep-cut' | 'mythic';
+export type ShotSwishTier = 'common' | 'solid' | 'deep-cut' | 'mythic';
 
 export const sfx = {
   bid() {
@@ -91,12 +91,27 @@ export const sfx = {
   tick(urgent = false) {
     tone(urgent ? 880 : 620, 0.05, 'square', urgent ? 0.05 : 0.025);
   },
-  shotTick() {
-    tone(1040, 0.032, 'triangle', 0.028, 820);
+  shotRelease() {
+    noiseBurst(0.07, 'bandpass', 650, 0.9, 0.025, 1150);
+  },
+  shotTick(secLeft = 5) {
+    const urgency = Math.max(0, Math.min(1, (6 - secLeft) / 5));
+    tone(980 + urgency * 180, 0.032, 'triangle', 0.024 + urgency * 0.012, 760);
+    // Subtle heartbeat thump tightening as clock drops 5 -> 1
+    tone(78 + urgency * 10, 0.085, 'sine', 0.028 + urgency * 0.024, 52);
+  },
+  rimBounce(soft = false) {
+    if (soft) {
+      noiseBurst(0.06, 'bandpass', 520, 3.8, 0.045, 360);
+      tone(290, 0.065, 'triangle', 0.045, 210);
+      return;
+    }
+    noiseBurst(0.095, 'bandpass', 440, 3.2, 0.075, 250);
+    tone(210, 0.095, 'triangle', 0.075, 125);
   },
   swish(tier: ShotSwishTier = 'solid') {
-    if (tier === 'star') {
-      noiseBurst(0.14, 'bandpass', 2400, 1.0, 0.045, 1100);
+    if (tier === 'common') {
+      noiseBurst(0.15, 'bandpass', 2400, 1.0, 0.048, 1100);
       return;
     }
     if (tier === 'solid') {
@@ -105,18 +120,18 @@ export const sfx = {
     }
     if (tier === 'deep-cut') {
       noiseBurst(0.22, 'bandpass', 3500, 1.35, 0.085, 1350);
-      noiseBurst(0.12, 'highpass', 4200, 0.7, 0.035, 2200, 0.03);
+      noiseBurst(0.13, 'highpass', 4200, 0.7, 0.038, 2200, 0.03);
       return;
     }
-    // mythic: fuller nylon whip + subtle warm fifth chime
-    noiseBurst(0.26, 'bandpass', 3900, 1.4, 0.1, 1400);
-    noiseBurst(0.14, 'highpass', 4400, 0.8, 0.042, 2300, 0.035);
-    tone(587.33, 0.28, 'sine', 0.042, undefined, 0.05);
-    tone(880, 0.34, 'sine', 0.032, undefined, 0.1);
+    // mythic: deep nylon whip + warm D5/A5/D6 harmonic shimmer
+    noiseBurst(0.28, 'bandpass', 3900, 1.4, 0.1, 1350);
+    noiseBurst(0.15, 'highpass', 4400, 0.8, 0.045, 2200, 0.035);
+    tone(587.33, 0.3, 'sine', 0.042, undefined, 0.05);
+    tone(880, 0.36, 'sine', 0.034, undefined, 0.1);
+    tone(1174.66, 0.42, 'sine', 0.022, undefined, 0.16);
   },
   rimClank() {
-    noiseBurst(0.085, 'bandpass', 480, 3.2, 0.075, 280);
-    tone(220, 0.09, 'triangle', 0.07, 130);
+    this.rimBounce(false);
   },
   buzzer() {
     const ctx = getCtx();

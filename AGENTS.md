@@ -6,7 +6,7 @@ Welcome! This file gives coding agents (Antigravity, Codex, Cursor, etc.) full c
 **HoopDuel** is a full-stack real-time multiplayer + solo daily NBA web game:
 - **Live Drafts (2–6 players or vs CPU bots):** Blind Clue Auction, Open Auction Draft, Team Spin Auction, Draft Class Auction, Mystery Stat Sheet, Secret Sealed-Bid, Salary Cap Board, Random Team Snake, and **Shotclock Duel**.
 - **Shotclock (`/shotclock`, alias `/deep-cut`):** Daily & endless 7-prompt trivia across 5,200+ historical & active NBA players with no autocomplete dropdown, typo forgiveness, `10–100` pt continuous rarity scoring, and `1x–100x` combo odds.
-  - Tiers: `Star 10–39` • `Solid 40–69` • `Deep Cut 70–89` • `Mythic 90–100`.
+  - Tiers: `Common 10–39` • `Solid 40–69` • `Deep Cut 70–89` • `Mythic 90–100`.
   - Current UX standards: Krillion-style inline autocorrect confirmation inside the input (`“raw” → “Suggestion” · submit again to confirm · or edit`), shake + `navigator.vibrate(35)` on invalid answers (no robotic error banner), 680ms transition beat before the next 25s clock, no rarity bar / `"Miss"` label on skipped/missed cards, and natural colloquial mismatch/status copy (never spreadsheet-style `(need ...)` strings).
 - **$15 Dynasty (`/daily`):** Daily & random cap-building playoff challenge. Currently PG–C under `$15` with hidden OVR numbers. See `docs/dynasty-v2-spec.md` for the locked v2 redesign spec.
 

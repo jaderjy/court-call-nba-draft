@@ -141,7 +141,7 @@ export function HowToPlayPage({
                 $15 Dynasty
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                Draft a G/G/F/F/FLEX five under $15 with live Team OVR hidden. Read the Games 1–2 diagnostic, make mid-series and clutch calls, claim Ring #1 after the Finals, then defend your crown with perks, coaching schemes, and seeded Free Agents.
+                Draft five under $15 with Team OVR hidden. Set pre-tip roles and defensive coverage, adjust after Game 2, and between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run.
               </p>
             </div>
           </div>

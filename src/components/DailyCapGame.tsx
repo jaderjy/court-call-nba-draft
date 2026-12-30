@@ -326,7 +326,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         <div>
           <p className="dv-meta dv-accent">{context.mode === 'daily' ? 'Daily' : context.mode === 'random' ? 'Free Play' : context.mode} · {stamp}</p>
           <h1>$15 Dynasty</h1>
-          <p>Build a five. Outcoach the bracket.</p>
         </div>
         <div className="dv-header-actions">
           <button type="button" onClick={onBackHome}>Home</button>
@@ -419,15 +418,19 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           </>
         ) : (
           <>
-            {attempt?.status !== 'coach' && (
-              <section className="dv-rule-sheet" aria-label="Today’s rules">
-                <div><span className="dv-meta">Draft board</span><h2>{activeBoard.archetype.name}</h2></div>
-                <div><span className="dv-meta">House rule</span><h3>{activeBoard.rule.name}</h3><p>{activeBoard.rule.desc}</p></div>
-                {activeBoard.signature && (
-                  <div><span className="dv-meta">Finals wrinkle</span><h3>{activeBoard.signature.name}</h3><p>{activeBoard.signature.desc}</p></div>
-                )}
-              </section>
-            )}
+            {attempt?.status !== 'coach' && (() => {
+              const showRule = activeBoard.rule.id !== 'R00';
+              const showSignature = Boolean(activeBoard.signature);
+              if (!showRule && !showSignature) return null;
+              return (
+                <section className="dv-rule-sheet" data-count={(showRule ? 1 : 0) + (showSignature ? 1 : 0)} aria-label="Today’s rules">
+                  {showRule && <div><span className="dv-meta">House rule</span><h3>{activeBoard.rule.name}</h3><p>{activeBoard.rule.desc}</p></div>}
+                  {showSignature && (
+                    <div><span className="dv-meta">Finals wrinkle</span><h3>{activeBoard.signature!.name}</h3><p>{activeBoard.signature!.desc}</p></div>
+                  )}
+                </section>
+              );
+            })()}
 
             {/* Active Coach / Systems bar during retool */}
             {!isLegacyV22 && attempt && (attempt.coach || (attempt.systems?.length ?? 0) > 0) && renderDraft && (

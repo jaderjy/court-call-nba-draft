@@ -115,9 +115,9 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
 
   const keysLockId = attempt.keysActive?.playerId || null;
   const coverages = attempt.coverages || [
-    { id: 'drop', label: 'DROP', subtitle: 'Guards rim; invites pull-up 3s.' },
-    { id: 'switch', label: 'SWITCH', subtitle: 'Denies 3s; post mismatches open.' },
-    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1; short-roll 4v3s hurt.' },
+    { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
+    { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
+    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1, leaves 4-on-3 short rolls open' },
   ];
   const activeCov = coverages.find(c => c.id === coverage) || coverages[1];
   const changed = primaryId !== init.primaryId || stopperId !== init.stopperId || secondaryId !== init.secondaryId || coverage !== init.coverage || closingOutId !== (attempt.closingSwapOutId || null);

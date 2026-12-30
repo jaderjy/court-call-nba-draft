@@ -49,7 +49,7 @@
 .dv-progress-line { padding: .55rem 0; color: var(--text-secondary); border-block: 1px solid var(--border-subtle); column-gap: 1rem; }
 .dv-progress-line output { text-transform: none; overflow-wrap: anywhere; }
 .dv-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.dv-rule-sheet { display: grid; grid-template-columns: .85fr 1fr 1fr; gap: clamp(.6rem, 2vw, 1.7rem); border-bottom: 1px solid var(--border-subtle); padding: .9rem 0; }
+.dv-rule-sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: clamp(.6rem, 2vw, 1.7rem); border-bottom: 1px solid var(--border-subtle); padding: .9rem 0; }
 .dv-rule-sheet .dv-meta, .dv-scout .dv-meta { color: var(--accent-gold); display: block; margin-bottom: .25rem; }
 .dv-rule-sheet p, .dv-section-head p { font-size: .85rem; margin-top: .24rem; line-height: 1.5; }
 .dv-section-head { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: baseline; margin: 1.2rem 0 .65rem; }
@@ -167,8 +167,7 @@
   .dv-header-actions button, .dv-header-actions select { padding: .35rem .5rem; }
   .dv-header h1 { font-size: clamp(2.1rem, 9.6vw, 2.8rem); }
   .dv-header p, .dv-progress-line { font-size: .72rem; }
-  .dv-rule-sheet { grid-template-columns: 1fr 1fr; gap: .55rem .75rem; }
-  .dv-rule-sheet > div:last-child:nth-child(3) { grid-column: 1 / -1; }
+  .dv-rule-sheet { grid-template-columns: 1fr; gap: .55rem; }
   .dv-rule-sheet p { font-size: .75rem; }
   .dv-rule-sheet h2, .dv-rule-sheet h3 { font-size: 1.35rem; line-height: 1.02; }
   .dv-scout-five { grid-template-columns: minmax(0, 1fr); }

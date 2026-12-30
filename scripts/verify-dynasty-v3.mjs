@@ -42,8 +42,16 @@ const starters = sampleBoard.rows[2].players; // five $3 players
 const pubA = starters.map(p => publicDynastyPlayer(p));
 assertZeroOvr(pubA, 'pubA');
 const pubB = starters.map(p => ({ ...publicDynastyPlayer({ ...p, ovr: p.ovr === 99 ? 65 : 99, ratings: { offense: 50, defense: 50, playmaking: 50, rebounding: 50, clutch: 50 } }) }));
-assert.deepEqual(computePublicDefaults(pubA, { styleLabel: '5-Out Shooters' }), computePublicDefaults(pubB, { styleLabel: '5-Out Shooters' }),
+assert.deepEqual(computePublicDefaults(pubA, { styleLabel: '5-Out' }), computePublicDefaults(pubB, { styleLabel: '5-Out' }),
   'computePublicDefaults must NOT depend on hidden OVR or ratings!');
+const covCheck = computePublicDefaults(pubA, { styleLabel: 'Double Bigs' });
+assert.ok(['drop', 'switch', 'blitz'].includes(covCheck.coverage));
+const covCheckIso = computePublicDefaults(pubA, { styleLabel: 'Iso Heavy' });
+assert.ok(['drop', 'switch', 'blitz'].includes(covCheckIso.coverage));
+const covCheckArc = computePublicDefaults(pubA, { styleLabel: '5-Out' });
+assert.ok(['drop', 'switch', 'blitz'].includes(covCheckArc.coverage));
+const covCheckMatch = computePublicDefaults(pubA, { archetypeId: 'paint-bruisers' });
+assert.equal(covCheckMatch.coverage, covCheck.coverage, 'styleLabel and archetypeId must produce identical default coverage');
 assert.equal(publicV3Board(sampleBoard).rows.flatMap(r => r.players).every(p => !('role' in p)), true, 'No role text on board cards');
 console.log('✓ Zero-OVR leakage & OVR-blind smart defaults / ② inference passed.');
 

@@ -885,7 +885,7 @@ if (fs.existsSync(DIST)) {
         meta = {
           ...meta,
           title: '$15 Dynasty — Tactical NBA Cap Builder | HoopDuel',
-          description: 'Build a G/G/F/F/FLEX five under $15, make mid-series coaching calls, win Ring #1, and defend your crown.',
+          description: 'Draft five under $15, set pre-tip roles and coverage, adjust after Game 2, and add Coaches, Systems, or a 6th Man on your playoff run.',
           imageUrl: `${origin}/previews/dynasty.jpg`,
           noscriptHtml: buildNoscriptHtml({
             heading: '$15 Dynasty — Daily Tactical Basketball Roguelike',

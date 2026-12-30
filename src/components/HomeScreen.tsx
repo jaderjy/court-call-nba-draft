@@ -362,7 +362,7 @@ export function HomeScreen({
                 </>
               ) : (
                 <>
-                  <p>Draft five under $15, coach the series, and defend your crown.</p>
+                  <p>Draft five under $15 and coach a Best-of-7 playoff run.</p>
                   <span className="eb-daily-sub font-mono-num">G/G/F/F/FLEX · 2-Act Run</span>
                 </>
               )}
@@ -399,9 +399,15 @@ export function HomeScreen({
               </div>
 
               <div className="eb-ticket-brief">
-                <strong>{brief?.board || 'Daily $15 Board'}</strong>
+                <strong>
+                  {dynastyDone
+                    ? (brief?.board || 'Daily $15 Board')
+                    : (brief?.rule && brief.rule !== 'Standard' ? brief.rule : 'Daily $15 Board')}
+                </strong>
                 <span className="font-mono-num">
-                  {brief ? `${brief.rule} · Finals: ${brief.finals}` : '4-round playoff bracket'}
+                  {brief
+                    ? (dynastyDone ? `${brief.rule} · Finals: ${brief.finals}` : `Finals: ${brief.finals}`)
+                    : '4-round playoff bracket'}
                 </span>
               </div>
 

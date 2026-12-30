@@ -1,6 +1,7 @@
 // Lightweight Web Audio API sound effects (zero external MP3 assets required).
 
 let audioCtx: AudioContext | null = null;
+let noiseBuffer: AudioBuffer | null = null;
 let muted = false;
 
 export function isSoundMuted() {
@@ -24,6 +25,42 @@ function getCtx(): AudioContext | null {
   return audioCtx;
 }
 
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
+  const length = Math.floor(ctx.sampleRate * 0.5);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  noiseBuffer = buffer;
+  return buffer;
+}
+
+function noiseBurst(duration: number, filterType: BiquadFilterType, freq: number, q: number, volume: number, endFreq?: number, delay = 0) {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime + delay;
+  const src = ctx.createBufferSource();
+  src.buffer = getNoiseBuffer(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(freq, now);
+  if (endFreq !== undefined) {
+    filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), now + duration);
+  }
+  filter.Q.setValueAtTime(q, now);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.014, duration * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
+  src.stop(now + duration + 0.03);
+}
+
 function tone(freq: number, duration: number, type: OscillatorType = 'triangle', volume = 0.08, endFreq?: number, delay = 0) {
   const ctx = getCtx();
   if (!ctx) return;
@@ -44,6 +81,8 @@ function tone(freq: number, duration: number, type: OscillatorType = 'triangle',
   osc.stop(now + duration + 0.02);
 }
 
+export type ShotSwishTier = 'star' | 'solid' | 'deep-cut' | 'mythic';
+
 export const sfx = {
   bid() {
     tone(520, 0.09, 'triangle', 0.08, 760);
@@ -51,6 +90,56 @@ export const sfx = {
   },
   tick(urgent = false) {
     tone(urgent ? 880 : 620, 0.05, 'square', urgent ? 0.05 : 0.025);
+  },
+  shotTick() {
+    tone(1040, 0.032, 'triangle', 0.028, 820);
+  },
+  swish(tier: ShotSwishTier = 'solid') {
+    if (tier === 'star') {
+      noiseBurst(0.14, 'bandpass', 2400, 1.0, 0.045, 1100);
+      return;
+    }
+    if (tier === 'solid') {
+      noiseBurst(0.19, 'bandpass', 3000, 1.2, 0.068, 1250);
+      return;
+    }
+    if (tier === 'deep-cut') {
+      noiseBurst(0.22, 'bandpass', 3500, 1.35, 0.085, 1350);
+      noiseBurst(0.12, 'highpass', 4200, 0.7, 0.035, 2200, 0.03);
+      return;
+    }
+    // mythic: fuller nylon whip + subtle warm fifth chime
+    noiseBurst(0.26, 'bandpass', 3900, 1.4, 0.1, 1400);
+    noiseBurst(0.14, 'highpass', 4400, 0.8, 0.042, 2300, 0.035);
+    tone(587.33, 0.28, 'sine', 0.042, undefined, 0.05);
+    tone(880, 0.34, 'sine', 0.032, undefined, 0.1);
+  },
+  rimClank() {
+    noiseBurst(0.085, 'bandpass', 480, 3.2, 0.075, 280);
+    tone(220, 0.09, 'triangle', 0.07, 130);
+  },
+  buzzer() {
+    const ctx = getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(380, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.02);
+    gain.gain.setValueAtTime(0.055, now + 0.26);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    for (const freq of [110, 113]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.connect(filter);
+      osc.start(now);
+      osc.stop(now + 0.38);
+    }
   },
   gavel() {
     tone(190, 0.16, 'triangle', 0.18, 52);

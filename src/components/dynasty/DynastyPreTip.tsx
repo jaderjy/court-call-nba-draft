@@ -22,9 +22,9 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
   const [closingOutId, setClosingOutId] = useState<string | null>(attempt.closingSwapOutId || null);
   const keysLockId = attempt.keysActive?.playerId || null;
   const coverages = attempt.coverages || [
-    { id: 'drop', label: 'DROP', subtitle: 'Guards rim; invites pull-up 3s.' },
-    { id: 'switch', label: 'SWITCH', subtitle: 'Denies 3s; post mismatches open.' },
-    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1; short-roll 4v3s hurt.' },
+    { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
+    { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
+    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1, leaves 4-on-3 short rolls open' },
   ];
   const activeCov = coverages.find(c => c.id === coverage) || coverages[1];
   const sixth = attempt.sixthMan || null;
@@ -62,7 +62,7 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
 
       {keysLockId && (
         <p className="dv-keys-banner">
-          <strong>Hand Him the Keys active:</strong> #1 Option is locked this series. Win to evolve him into his prime season.
+          <strong>Hand Him the Keys active:</strong> #1 Option is locked this series. Win and he jumps to his prime season.
         </p>
       )}
 

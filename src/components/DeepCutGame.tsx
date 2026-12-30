@@ -1,4 +1,5 @@
-import { DigitalReadout } from './DigitalReadout';
+import { ShotclockBackboard, type ShotEvent, type ShotEventKind } from './ShotclockBackboard';
+import { sfx, type ShotSwishTier } from '../utils/sound';
 import { local } from '../utils/browserStorage';
 import { trackPlay } from '../utils/playMetrics';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -199,8 +200,36 @@ export function DeepCutGame({
   const [pendingCorrection, setPendingCorrection] = useState<{ raw: string; suggestion: string; playerId: string } | null>(null);
   const [transitionTarget, setTransitionTarget] = useState<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
+  const [shotEvent, setShotEvent] = useState<ShotEvent | null>(null);
+  const shotNonceRef = useRef(0);
+  const lastTickSecRef = useRef<number | null>(null);
+  const sfxTimersRef = useRef<number[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lockedAtRef = useRef<number>(0);
+
+  const tierKindForPoints = (points: number): ShotSwishTier =>
+    points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'star';
+
+  const clearSfxTimers = () => {
+    for (const id of sfxTimersRef.current) window.clearTimeout(id);
+    sfxTimersRef.current = [];
+  };
+
+  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; playSfx?: boolean }) => {
+    clearSfxTimers();
+    shotNonceRef.current += 1;
+    setShotEvent({ nonce: shotNonceRef.current, kind, buzzerBeater: opts?.buzzerBeater });
+    if (opts?.playSfx === false) return;
+    if (kind === 'star' || kind === 'solid' || kind === 'deep-cut' || kind === 'mythic') {
+      const swishDelay = kind === 'mythic' ? 470 : kind === 'deep-cut' ? 405 : kind === 'solid' ? 360 : 320;
+      const id = window.setTimeout(() => sfx.swish(kind), swishDelay);
+      sfxTimersRef.current.push(id);
+    } else if (kind === 'timeout') {
+      sfx.buzzer();
+      const id = window.setTimeout(() => sfx.rimClank(), 250);
+      sfxTimersRef.current.push(id);
+    }
+  };
 
   const prompts: DeepCutPrompt[] = useMemo(
     () => getDeepCutRoundPrompts({ mode, dateKey: effectiveDateKey, seed: runSeed }),
@@ -235,19 +264,30 @@ export function DeepCutGame({
       window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
     }
+    clearSfxTimers();
   }, []);
 
   const triggerInvalidShake = () => {
     setInvalidShakeNonce((n) => n + 1);
+    emitShot('invalid', { playSfx: false });
     try { navigator.vibrate?.(35); } catch {}
     inputRef.current?.focus();
   };
 
   useEffect(() => {
-    if (!playing || !currentPrompt) return;
+    if (!playing || !currentPrompt) {
+      lastTickSecRef.current = null;
+      return;
+    }
     const tick = () => {
       const seconds = Math.max(0, Math.ceil((deadlineRef.current - performance.now()) / 1000));
       setTimeLeft(seconds);
+      if (seconds >= 1 && seconds <= 5 && seconds !== lastTickSecRef.current) {
+        lastTickSecRef.current = seconds;
+        sfx.shotTick();
+      } else if (seconds > 5) {
+        lastTickSecRef.current = null;
+      }
       if (seconds === 0) {
         if (ranked) {
           if (!rankedError) void sendRanked('sync');
@@ -306,6 +346,22 @@ export function DeepCutGame({
       const locked = (attempt.status === 'review' || (attempt.status === 'complete' && !showCard)) ? entries.at(-1) || null : null;
       lockedAtRef.current = locked ? Date.now() : 0;
       setLockedResult(locked);
+      if (locked && type !== 'start' && type !== 'next') {
+        if (locked.valid) {
+          const secLeft = Math.ceil(remaining / 1000);
+          emitShot(tierKindForPoints(locked.points), { buzzerBeater: secLeft <= 3 });
+        } else if (type === 'skip') {
+          emitShot('skip', { playSfx: false });
+        } else if (remaining <= 0) {
+          emitShot('timeout');
+        } else {
+          emitShot('skip', { playSfx: false });
+        }
+      } else if (type === 'start' || type === 'next') {
+        clearSfxTimers();
+        setShotEvent(null);
+        lastTickSecRef.current = null;
+      }
       setFeedback(null);
       setPendingCorrection(null);
       setNameChoices([]);
@@ -317,6 +373,7 @@ export function DeepCutGame({
         const wrong = evaluateDeepCutAnswer(prompts[attempt.round], playerId, correct);
         const remainingTries = 3 - attempt.misses.length;
         setShakeNonce((n) => n + 1);
+        emitShot('invalid', { playSfx: false });
         setFeedback({ tone: 'red', title: '', message: `${wrong.reason} ${remainingTries} ${remainingTries === 1 ? 'try' : 'tries'} left.` });
       }
     } catch (error) {
@@ -356,6 +413,7 @@ export function DeepCutGame({
     inputRef.current?.blur();
     setLockedResult(entry);
     setResults((prev) => [...prev, entry]);
+    emitShot(skipped ? 'skip' : 'timeout', { playSfx: !skipped });
     setFeedback(null);
     setPendingCorrection(null);
     setQuery('');
@@ -394,6 +452,8 @@ export function DeepCutGame({
         inputRef.current?.blur();
         setLockedResult(entry);
         setResults((prev) => [...prev, entry]);
+        const secLeft = Math.max(0, Math.ceil((deadlineRef.current - performance.now()) / 1000));
+        emitShot(tierKindForPoints(entry.points), { buzzerBeater: secLeft <= 3 });
         setFeedback(null);
         setPendingCorrection(null);
         setQuery('');
@@ -402,6 +462,7 @@ export function DeepCutGame({
 
       setPendingCorrection(null);
       setShakeNonce((n) => n + 1);
+      emitShot('invalid', { playSfx: false });
       try { navigator.vibrate?.(35); } catch {}
       if (triesLeft > 1) {
         const nextTries = triesLeft - 1;
@@ -531,6 +592,9 @@ export function DeepCutGame({
     }
 
     // Brief pre-prompt loading transition before starting the next 25s clock
+    clearSfxTimers();
+    setShotEvent(null);
+    lastTickSecRef.current = null;
     lockedAtRef.current = 0;
     setNameChoices([]);
     setLockedResult(null);
@@ -582,6 +646,9 @@ export function DeepCutGame({
     }
     setTransitionTarget(null);
     setPendingCorrection(null);
+    clearSfxTimers();
+    setShotEvent(null);
+    lastTickSecRef.current = null;
     setRanked(null);
     setRankedBusy(false);
     setRankedError(null);
@@ -819,27 +886,14 @@ export function DeepCutGame({
                   </span>
                 )}
               </div>
-              {!lockedResult && (
-                <span
-                  className={`flex items-center gap-1 font-mono-num text-lg font-bold ${
-                    timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#141413]'
-                  }`}
-                >
-                  <DigitalReadout seconds={timeLeft}/>
-                </span>
-              )}
             </div>
 
-            {!lockedResult && (
-              <div className="mb-3 h-1 w-full overflow-hidden rounded-full bg-[#E8E6DF]">
-                <div
-                  className={`h-full transition-all duration-700 ease-linear ${
-                    timeLeft <= 5 ? 'bg-[#B91C1C]' : 'bg-[#D9480F]'
-                  }`}
-                  style={{ width: `${(timeLeft / 25) * 100}%` }}
-                />
-              </div>
-            )}
+            <ShotclockBackboard
+              secondsLeft={timeLeft}
+              maxSeconds={25}
+              phase={lockedResult ? 'review' : 'live'}
+              shotEvent={shotEvent}
+            />
 
             <div className="text-center">
               <h2 className="font-display text-3xl font-bold leading-none text-[#141413] sm:text-5xl">

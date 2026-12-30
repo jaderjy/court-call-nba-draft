@@ -81,7 +81,7 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
   return <section className="dv-results">
     <header className="dv-result-heading">
       {result.rings > 0 && <Trophy size={28} aria-hidden="true"/>}
-      <p className="dv-meta">{stamp} · {mode === 'daily' ? 'Official run' : 'Unranked run'}</p>
+      <p className="dv-meta">{stamp} · {board.archetype.name}{board.rule.id !== 'R00' ? ` · ${board.rule.name}` : ''} · {mode === 'daily' ? 'Official run' : 'Unranked run'}</p>
       <h2>{result.rings > 0 ? `${result.rings} ${result.rings === 1 ? 'ring' : 'rings'}` : round?.stage || 'Playoff result'}</h2>
       <p>{record} overall{round?.stage && result.rings > 0 ? ` · ${round.stage}` : ''}</p>
       <div className="dv-actions">
@@ -119,8 +119,8 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
       )}>Copy full debrief</button>
     </section>}
     {report?.tomorrow && mode === 'daily' && <section className="dv-next">
-      <div><p className="dv-meta">Tomorrow · {countdown}</p><h2>{report.tomorrow.board}</h2></div>
-      <p>{report.tomorrow.rule} · Finals: {report.tomorrow.modifier}</p>
+      <div><p className="dv-meta">Tomorrow · {countdown}</p><h2>{report.tomorrow.rule}</h2></div>
+      <p>Finals: {report.tomorrow.modifier}</p>
     </section>}
     <button type="button" className="dv-secondary" onClick={() => onPractice()}>Play in practice</button>
   </section>;

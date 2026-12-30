@@ -1,3 +1,5 @@
+import { ShotclockBackboard, type ShotEvent, type ShotEventKind } from './ShotclockBackboard';
+import { sfx, type ShotSwishTier } from '../utils/sound';
 import { DigitalReadout } from './DigitalReadout';
 import { useState, useEffect, useRef } from 'react';
 import {
@@ -58,7 +60,36 @@ export function DeepCutDuelStage({
   const [feedback, setFeedback] = useState<{ tone: 'red' | 'amber'; title: string; message: string } | null>(null);
   const [localActiveId, setLocalActiveId] = useState<string>('');
   const [shakeNonce, setShakeNonce] = useState(0);
+  const [shotEvent, setShotEvent] = useState<ShotEvent | null>(null);
+  const shotNonceRef = useRef(0);
+  const lastTickSecRef = useRef<number | null>(null);
+  const lastRoundLockRef = useRef<string>('');
+  const sfxTimersRef = useRef<number[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const tierKindForPoints = (points: number): ShotSwishTier =>
+    points >= 90 ? 'mythic' : points >= 70 ? 'deep-cut' : points >= 40 ? 'solid' : 'star';
+
+  const clearSfxTimers = () => {
+    for (const id of sfxTimersRef.current) window.clearTimeout(id);
+    sfxTimersRef.current = [];
+  };
+
+  const emitShot = (kind: ShotEventKind, opts?: { buzzerBeater?: boolean; playSfx?: boolean }) => {
+    clearSfxTimers();
+    shotNonceRef.current += 1;
+    setShotEvent({ nonce: shotNonceRef.current, kind, buzzerBeater: opts?.buzzerBeater });
+    if (opts?.playSfx === false) return;
+    if (kind === 'star' || kind === 'solid' || kind === 'deep-cut' || kind === 'mythic') {
+      const swishDelay = kind === 'mythic' ? 470 : kind === 'deep-cut' ? 405 : kind === 'solid' ? 360 : 320;
+      sfxTimersRef.current.push(window.setTimeout(() => sfx.swish(kind), swishDelay));
+    } else if (kind === 'timeout') {
+      sfx.buzzer();
+      sfxTimersRef.current.push(window.setTimeout(() => sfx.rimClank(), 250));
+    }
+  };
+
+  useEffect(() => () => clearSfxTimers(), []);
 
   const isLocal = room.playStyle === 'local';
   const myOnlinePlayer = !isLocal ? dc?.players.find((p) => p.isYou && !p.isBot) || null : null;
@@ -74,10 +105,42 @@ export function DeepCutDuelStage({
   useEffect(() => {
     setQuery('');
     setFeedback(null);
+    clearSfxTimers();
+    setShotEvent(null);
+    lastTickSecRef.current = null;
+    lastRoundLockRef.current = '';
     if (dc?.status === 'playing' && activePlayer && !activePlayer.locked) {
       inputRef.current?.focus();
     }
   }, [dc?.roundIdx, dc?.status]);
+
+  useEffect(() => {
+    if (!dc || dc.status !== 'playing' || activePlayer?.locked) {
+      lastTickSecRef.current = null;
+      return;
+    }
+    const sec = Math.max(0, Math.ceil(dc.timeLeft));
+    if (sec >= 1 && sec <= 5 && sec !== lastTickSecRef.current) {
+      lastTickSecRef.current = sec;
+      sfx.shotTick();
+    } else if (sec === 0 && lastTickSecRef.current !== 0) {
+      lastTickSecRef.current = 0;
+      emitShot('timeout');
+    } else if (sec > 5) {
+      lastTickSecRef.current = null;
+    }
+  }, [dc?.timeLeft, dc?.status, activePlayer?.locked]);
+
+  useEffect(() => {
+    if (!dc || isLocal || !activePlayer?.locked || !activePlayer.myRoundResult) return;
+    const key = `${dc.roundIdx}:${activePlayer.id}`;
+    if (lastRoundLockRef.current === key) return;
+    lastRoundLockRef.current = key;
+    const res = activePlayer.myRoundResult;
+    if (res.valid) emitShot(tierKindForPoints(res.points), { buzzerBeater: dc.timeLeft <= 3 });
+    else if (dc.timeLeft <= 0) emitShot('timeout');
+    else emitShot('skip', { playSfx: false });
+  }, [dc?.roundIdx, dc?.timeLeft, activePlayer?.id, activePlayer?.locked, activePlayer?.myRoundResult, isLocal]);
 
   useEffect(() => {
     if (!isLocal || !dc || dc.status !== 'playing') return;
@@ -107,6 +170,7 @@ export function DeepCutDuelStage({
 
     if (!res.ok) {
       setShakeNonce((n) => n + 1);
+      emitShot('invalid', { playSfx: false });
       try { navigator.vibrate?.(35); } catch {}
       if (res.feedbackTone === 'red') {
         setFeedback({
@@ -185,7 +249,7 @@ export function DeepCutDuelStage({
               <Swords className="h-3.5 w-3.5 text-[#D9480F]" />
               Shotclock Duel • Round {Math.min(dc.roundIdx + 1, dc.totalRounds)} of {dc.totalRounds}
             </div>
-            {dc.status !== 'finished' && (
+            {dc.status !== 'finished' && dc.status !== 'playing' && (
               <span
                 className={`flex items-center gap-1 font-mono-num text-sm font-bold ${
                   dc.timeLeft <= 5 ? 'text-[#B91C1C]' : 'text-[#141413]'
@@ -268,14 +332,13 @@ export function DeepCutDuelStage({
         {/* PLAYING */}
         {dc.status === 'playing' && dc.currentPrompt && (
           <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs">
-            <div className="mb-4 h-1 w-full overflow-hidden rounded-full bg-[#E8E6DF]">
-              <div
-                className={`h-full transition-all duration-700 ease-linear ${
-                  dc.timeLeft <= 5 ? 'bg-[#B91C1C]' : 'bg-[#D9480F]'
-                }`}
-                style={{ width: `${Math.max(0, (dc.timeLeft / Math.max(1, dc.maxTime)) * 100)}%` }}
-              />
-            </div>
+            <ShotclockBackboard
+              compact
+              secondsLeft={dc.timeLeft}
+              maxSeconds={dc.maxTime || 25}
+              phase={activePlayer?.locked ? 'review' : 'live'}
+              shotEvent={shotEvent}
+            />
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#52525B]">
               <span>
@@ -377,7 +440,10 @@ export function DeepCutDuelStage({
                   </span>
                   <button
                     type="button"
-                    onClick={() => onSkip(activePlayer.id)}
+                    onClick={() => {
+                      emitShot('skip', { playSfx: false });
+                      void onSkip(activePlayer.id);
+                    }}
                     className="font-medium text-[#52525B] hover:text-[#141413]"
                   >
                     Skip

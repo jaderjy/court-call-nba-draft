@@ -120,8 +120,8 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
         {lastRound.evolved && (
           <div className="dv-evolved-banner">
             <span className="dv-meta">Keys paid off</span>
-            <strong>{lastRound.evolved.name} evolved: {lastRound.evolved.from} → {lastRound.evolved.to}</strong>
-            <small>Kept at original ${lastRound.evolved.cost} contract.</small>
+            <strong>{lastRound.evolved.name} jumped to his prime: {lastRound.evolved.from} → {lastRound.evolved.to}</strong>
+            <small>Kept at his ${lastRound.evolved.cost} contract.</small>
           </div>
         )}
 
@@ -208,8 +208,8 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
       {lastRound?.evolved && (
         <div className="dv-evolved-banner">
           <span className="dv-meta">Keys paid off</span>
-          <strong>{lastRound.evolved.name} evolved: {lastRound.evolved.from} → {lastRound.evolved.to}</strong>
-          <small>Kept at original ${lastRound.evolved.cost} contract.</small>
+          <strong>{lastRound.evolved.name} jumped to his prime: {lastRound.evolved.from} → {lastRound.evolved.to}</strong>
+          <small>Kept at his ${lastRound.evolved.cost} contract.</small>
         </div>
       )}
 

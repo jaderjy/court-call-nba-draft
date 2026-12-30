@@ -1689,6 +1689,117 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
 }
 
 /* ===========================
+   SHOTCLOCK GLASS BACKBOARD & LED STAGE
+   =========================== */
+.eb-bb-stage {
+  width: 100%;
+  height: 106px;
+  border-radius: 10px;
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.eb-bb-stage.is-compact {
+  height: 92px;
+  margin-bottom: 10px;
+}
+.eb-bb-stage.is-expired {
+  border-color: color-mix(in srgb, var(--accent-led-red) 55%, var(--border-subtle));
+}
+.eb-bb-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.eb-bb-floor { stroke: var(--border-strong); }
+.eb-bb-tick { stroke: var(--border-subtle); }
+.eb-bb-dist {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 600;
+  fill: var(--text-tertiary);
+  letter-spacing: 0.06em;
+}
+.eb-bb-stanchion { fill: var(--border-strong); }
+.eb-bb-stanchion-dim { fill: var(--border-subtle); }
+.eb-bb-clock-box {
+  fill: #090B0F;
+  stroke: #303749;
+}
+:root[data-theme="light"] .eb-bb-clock-box {
+  fill: #14171F;
+  stroke: #272C3A;
+}
+.eb-bb-clock-digits {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.eb-bb-glass {
+  fill: color-mix(in srgb, var(--surface-card) 82%, transparent);
+  stroke: var(--border-strong);
+}
+.eb-bb-square {
+  stroke: var(--accent-court);
+  opacity: 0.72;
+}
+.eb-bb-rim-bracket {
+  fill: var(--accent-court);
+  opacity: 0.7;
+}
+.eb-bb-net {
+  stroke: var(--text-primary);
+  opacity: 0.62;
+}
+:root[data-theme="light"] .eb-bb-net {
+  stroke: #4B5563;
+  opacity: 0.72;
+}
+.eb-bb-rail-track { fill: var(--border-subtle); }
+.eb-bb-rail-fill { transition: width 160ms linear; }
+.eb-bb-led-red {
+  fill: none;
+  stroke: var(--accent-led-red);
+  filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.75));
+}
+.eb-bb-led-orange {
+  fill: none;
+  stroke: var(--accent-court);
+  filter: drop-shadow(0 0 6px rgba(232, 93, 34, 0.75));
+}
+.eb-bb-led-gold {
+  fill: none;
+  stroke: var(--accent-gold);
+  filter: drop-shadow(0 0 8px rgba(229, 169, 60, 0.85));
+}
+:root[data-theme="light"] .eb-bb-led-red,
+:root[data-theme="light"] .eb-bb-led-orange,
+:root[data-theme="light"] .eb-bb-led-gold {
+  filter: none;
+}
+@keyframes eb-bb-led-pulse {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.96; }
+}
+.eb-bb-led-red.is-pulse {
+  animation: eb-bb-led-pulse 850ms ease-in-out infinite;
+}
+@media (max-width: 600px) {
+  .eb-bb-stage { height: 88px; }
+  .eb-bb-stage.is-compact { height: 80px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eb-bb-led-red.is-pulse { animation: none; opacity: 0.85; }
+  .eb-bb-rail-fill { transition: none; }
+}
+
+/* ===========================
    $15 DYNASTY v2 — EDITORIAL BROADCAST
    =========================== */
 .dy-shell {

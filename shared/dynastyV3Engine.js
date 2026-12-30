@@ -137,6 +137,13 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
   if (sixth) rosterMap.set(sixth.id, sixth);
   for (const p of REPLACEMENT_BENCH) rosterMap.set(p.id, p);
 
+  const eraCounts = {};
+  for (const p of starters) {
+    const era = p.flags?.era;
+    if (era) eraCounts[era] = (eraCounts[era] || 0) + 1;
+  }
+  const sameEraBonus = Math.max(0, ...Object.values(eraCounts)) >= 3;
+
   return {
     starters,
     sixth,
@@ -156,6 +163,8 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
     powerOffset: Number(config.powerOffset || 0),
     continuityStacks: Number(config.continuityStacks || 0),
     hotMult: Number(config.hotMult || 1),
+    sameEraBonus,
+    filmRoom: Boolean(config.filmRoom),
   };
 }
 
@@ -249,6 +258,10 @@ function activeDefenseFactor(defTeam, defLineup, offTeam, shooter, zone, isClutc
   }
   if (defTeam.systems.has('twin-towers') && zone === 'rim' && defLineup.filter(p => p.pos === 'C').length >= 2) {
     fgDelta -= 0.028;
+  }
+  if (defTeam.filmRoom) {
+    fgDelta -= 0.012;
+    tovDelta += 0.006;
   }
 
   return { fgDelta, tovDelta, threeShareShift, rimShareShift, isShadowed };
@@ -386,9 +399,14 @@ function resolveHalfPossession(offTeam, defTeam, offLineup, defLineup, offBox, d
   if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) makeProb -= 0.024;
   if (isClutch) makeProb += actor.clutchImpact * (rule?.id === 'R05' ? 0.14 : 0.08);
   if (rule?.id === 'R01' && zone === 'three') makeProb -= 0.016;
+  if (rule?.id === 'R01' && defLineup.some(p => p.flags.stopper) && zone !== 'rim') makeProb -= 0.010;
+  if (rule?.id === 'R02') { makeProb += 0.012; if (zone === 'rim') makeProb += 0.008; }
   if (rule?.id === 'R03' && zone === 'three') makeProb += 0.022;
   if (rule?.id === 'R04' && zone === 'rim') makeProb += 0.025;
+  if (rule?.id === 'R04' && zone === 'rim' && defLineup.some(p => p.flags.anchor)) makeProb -= 0.018;
   if (rule?.id === 'R08' && actor.capCost <= 2) makeProb += 0.025;
+  if (rule?.id === 'R12' && offTeam.fit.counts.shooter >= 4) makeProb += 0.018;
+  if (rule?.id === 'R14' && offTeam.sameEraBonus) makeProb += 0.018;
   if (offTeam.fit.counts.shooter === 0 && zone === 'rim') makeProb -= 0.025;
 
   // Hard realism guardrails per zone (impossible to average 70% from 3!)
@@ -486,6 +504,7 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
   const chB = { paint: 0, three: 0, tov: 0, glass: 0 };
 
   let pace = 97;
+  if (rule?.id === 'R02') pace += 6;
   if (teamA.coaches.has('pace-and-space') || teamB.coaches.has('pace-and-space')) pace += 4;
   if (teamA.systems.has('seven-seconds') || teamB.systems.has('seven-seconds')) pace += 4;
   if (teamA.coaches.has('grit-and-grind') || teamB.coaches.has('grit-and-grind')) pace -= 5;
@@ -569,9 +588,10 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
     const twoWay = p.id === teamA.primaryId && p.id === teamA.stopperId;
     const baseLoad = teamA.sixth ? 0.58 : 0.96;
     const wearMult = ironman ? 0.55 : (twoWay ? 1.42 : 1.0);
+    const deadLegsMult = rule?.id === 'R18' && p.flags.usage ? 1.35 : 1.0;
     const foulAdd = boxA.get(p.id).pf >= 4 ? 0.85 : (boxA.get(p.id).pf >= 3 ? 0.35 : 0);
     wearDeltaA[p.id] = {
-      fatigue: Number(((mins / 36) * baseLoad * wearMult).toFixed(2)),
+      fatigue: Number(((mins / 36) * baseLoad * wearMult * deadLegsMult).toFixed(2)),
       foul: Number((foulAdd + (twoWay ? 0.25 : 0)).toFixed(2)),
     };
   }
@@ -581,8 +601,9 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
   const wearDeltaB = {};
   for (const p of teamB.starters) {
     const gritAdd = teamA.coaches.has('grit-and-grind') ? 0.25 : 0;
+    const deadLegsMult = rule?.id === 'R18' && p.flags.usage ? 1.35 : 1.0;
     wearDeltaB[p.id] = {
-      fatigue: Number((0.75 + gritAdd).toFixed(2)),
+      fatigue: Number(((0.75 + gritAdd) * deadLegsMult).toFixed(2)),
       foul: boxB.get(p.id).pf >= 4 ? 0.7 : 0.15,
     };
   }
@@ -621,7 +642,7 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
 
 // Aggregate G1-G2 raw public box scores into HOT / COLD·LOOKS / COLD·CLAMPED / GASSED / FOUL TROUBLE chips
 // Strictly ZERO hidden OVR used! Never uses 🔥 (reserved for Continuity).
-export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB = {}, { round = 1, yourConfig = {}, bossConfig = {} } = {}) {
+export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB = {}, { round = 1, yourConfig = {}, bossConfig = {}, rule = null } = {}) {
   const sum = {
     paint: games.reduce((s, g) => s + g.channels.paint, 0),
     three: games.reduce((s, g) => s + g.channels.three, 0),
@@ -687,18 +708,21 @@ export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB =
   const yourPrimary = yourRoster.find(p => p.id === yourConfig.primaryId) || yourRoster[0];
   const userThreePct = zones.your.three.a > 0 ? zones.your.three.m / zones.your.three.a : 0;
   const userPaintEdge = sum.paint;
-  const sharper = round >= 8;
+  const sharper = round >= 8 || rule?.id === 'R21';
+  const ppgThresh = rule?.id === 'R21' ? 22 : 26;
+  const threeThresh = rule?.id === 'R21' ? 0.36 : 0.40;
+  const paintThresh = rule?.id === 'R21' ? 6 : 10;
 
   let nextCoverage = bossConfig.coverage || 'switch';
   let chyron = '';
   const nextGame = games.length + 1;
-  if (hotUser && yourChips[hotUser.id].ppg >= 26 && hotUser.id === yourPrimary.id) {
+  if (hotUser && yourChips[hotUser.id].ppg >= ppgThresh && hotUser.id === yourPrimary.id) {
     nextCoverage = 'blitz';
     chyron = `${hotUser.name.split(' ').at(-1)} dropped ${yourChips[hotUser.id].ppg.toFixed(1)} PPG → Opponent shifts to BLITZ.`;
-  } else if (userThreePct >= 0.40 && zones.your.three.a >= 30) {
+  } else if (userThreePct >= threeThresh && zones.your.three.a >= 30) {
     nextCoverage = 'switch';
     chyron = `Your five shot ${Math.round(userThreePct * 100)}% from three → Opponent switches hard on the arc.`;
-  } else if (userPaintEdge >= 10) {
+  } else if (userPaintEdge >= paintThresh) {
     nextCoverage = 'drop';
     chyron = `You owned the paint (+${userPaintEdge}) → Opponent sinks into DROP coverage.`;
   } else {

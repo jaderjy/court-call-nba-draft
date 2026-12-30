@@ -158,6 +158,7 @@ function simulateGamesRange(state, board, starters, sixth, boss, env, count) {
     hotMult,
   };
   const bossCfg = buildBossConfigV3(boss.players, boss.arch, series.bossCoverage || 'switch');
+  bossCfg.filmRoom = rule.id === 'R21' && (series.pausesUsed || 0) > 0;
   const sSeed = seriesSeed(state, env);
 
   for (let i = 0; i < count && series.wins < series.target && series.losses < series.target; i++) {
@@ -246,6 +247,7 @@ function advanceSeriesToTurningPoint(state, board, starters, sixth, boss, env) {
         round: state.round,
         yourConfig: state.hierarchy,
         bossConfig: bossCfg,
+        rule,
       });
       series.analysis = analysis;
       series.bossCoverage = analysis.adaptation.coverage;

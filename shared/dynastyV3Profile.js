@@ -1,6 +1,8 @@
 // Pure-JS Dynasty v3 Basketball Profile & Zero-OVR Smart Defaults
 // Zero Node-only imports; runs identically in Node and browser.
 
+import { OPPONENT_STYLE_LABELS } from './dynastyV3Catalog.js';
+
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
 export function parseHeightInches(h) {
@@ -206,14 +208,15 @@ export function computePublicDefaults(starters, bossPreview = null, continuity =
     .filter(x => x.player.id !== primary.player.id)
     .sort((a, b) => b.creation - a.creation || b.cost - a.cost || b.cont - a.cont || a.idx - b.idx)[0] || primary;
 
-  // Initial coverage strictly from public traits & opponent public style label
+  // Initial coverage strictly from public traits & opponent public style label / archetype ID
   const hasAnchor = pub.some(x => x.traits.includes('Rim protection'));
   const stopperCount = pub.filter(x => x.traits.includes('Wing defense')).length;
   const style = bossPreview?.styleLabel || '';
+  const archId = bossPreview?.archetypeId || style;
   let coverage = 'switch';
-  if (style === 'Twin-Big Paint' && hasAnchor) coverage = 'drop';
-  else if (style === 'Heliocentric Iso' && !hasAnchor) coverage = 'blitz';
-  else if (style === '5-Out Shooters' && stopperCount >= 1) coverage = 'switch';
+  if ((archId === 'paint-bruisers' || style === OPPONENT_STYLE_LABELS['paint-bruisers']) && hasAnchor) coverage = 'drop';
+  else if ((archId === 'iso-superteam' || style === OPPONENT_STYLE_LABELS['iso-superteam']) && !hasAnchor) coverage = 'blitz';
+  else if ((archId === 'splash-dynasty' || style === OPPONENT_STYLE_LABELS['splash-dynasty']) && stopperCount >= 1) coverage = 'switch';
   else if (hasAnchor && stopperCount === 0) coverage = 'drop';
 
   return {

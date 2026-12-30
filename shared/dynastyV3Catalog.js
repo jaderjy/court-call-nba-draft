@@ -3,11 +3,11 @@
 export const DYNASTY_V3_VERSION = '3.0';
 
 export const OPPONENT_STYLE_LABELS = Object.freeze({
-  'paint-bruisers': 'Twin-Big Paint',
-  'splash-dynasty': '5-Out Shooters',
-  'iso-superteam': 'Heliocentric Iso',
-  'lockdown-factory': 'Half-Court Lockdown',
-  'small-ball-chaos': 'Full-Court Tempo',
+  'paint-bruisers': 'Double Bigs',
+  'splash-dynasty': '5-Out',
+  'iso-superteam': 'Iso Heavy',
+  'lockdown-factory': 'Half-Court D',
+  'small-ball-chaos': 'Push the Pace',
 });
 
 export const CAP_CURVES = Object.freeze({
@@ -36,29 +36,29 @@ export const COACHES_V3 = Object.freeze([
     id: 'pace-and-space',
     kind: 'coach',
     name: 'Pace & Space',
-    tagline: 'More threes & tempo; softer paint.',
-    desc: 'Boosts 3PT volume and pace. 4+ shooters shine; weaker glass without a rim anchor and looser ball security.',
+    tagline: 'Faster pace and more threes',
+    desc: 'Faster pace and higher 3PT volume; softer glass without a rim anchor and more turnovers',
   },
   {
     id: 'motion-read',
     kind: 'coach',
-    name: 'Motion Read',
-    tagline: 'Cuts Usage Clash in half.',
-    desc: 'Halves Usage Clash and sharpens cutting/3PT looks with 2+ passers. Slightly trims pure #1 ISO volume late.',
+    name: 'Read & React',
+    tagline: 'Halves Usage Clash',
+    desc: 'Halves Usage Clash; 2+ creators boost 3PT% and cut turnovers, slightly lower #1 clutch usage',
   },
   {
     id: 'grit-and-grind',
     kind: 'coach',
     name: 'Grit & Grind',
-    tagline: 'Paint lock, glass & heavy legs.',
-    desc: 'Tightens paint defense, boosts second-chance boards, and wears opponents down. Shrinks your own 3PT rate.',
+    tagline: 'Slower pace and paint D',
+    desc: 'Slower pace, tighter paint D, stronger boards, and heavier opponent wear; fewer threes',
   },
   {
     id: 'heliocentric-spread',
     kind: 'coach',
-    name: 'Heliocentric Spread',
-    tagline: 'Supercharge #1 with 3+ spacers.',
-    desc: 'Lifts #1 Option usage and PnR efficiency beside 3+ shooters. Harsher dip if #1 gets blitzed or gassed.',
+    name: 'Spread PnR',
+    tagline: 'Higher #1 usage with shooters',
+    desc: 'Higher #1 usage and 3PT/rim efficiency with 3+ shooters; extra turnovers if #1 is blitzed',
   },
 ]);
 
@@ -67,50 +67,50 @@ export const SYSTEMS_V3 = Object.freeze([
     id: 'twin-towers',
     kind: 'scheme',
     name: 'Twin Towers',
-    tagline: '2 Centers, zero OOP penalty.',
-    desc: 'Play two bigs together with no slot tax. Rim stops fuel transition offense.',
+    tagline: '2 Centers with zero OOP penalty',
+    desc: 'Play 2 Centers with zero OOP penalty; stronger rim D and offensive boards',
   },
   {
     id: 'seven-seconds',
     kind: 'scheme',
     name: '7 Seconds or Less',
-    tagline: 'No-Center lineups run wild.',
-    desc: 'Without a true Center, pace and 3PT volume surge—punishing slow opposing bigs late.',
+    tagline: 'No pure Center, faster pace',
+    desc: 'No pure Center: faster pace, higher 3PT volume, and a Game 4+ efficiency edge',
   },
   {
     id: 'heliocentric-iso',
     kind: 'scheme',
     name: 'One Star, Four Shooters',
-    tagline: 'One $5+ star & four $1–$3.',
-    desc: 'Exactly one $5+ player beside four $1–$3 teammates disables Usage Clash and trims solo star wear.',
+    tagline: 'Disables Usage Clash',
+    desc: 'One $5+ star + four $1–$3 teammates disables Usage Clash',
   },
   {
     id: 'no-threes',
     kind: 'scheme',
-    name: 'No-Threes Grind',
-    tagline: 'Physical defense kills 4Q legs.',
-    desc: 'Each non-shooter ramps up physicality and drags down opponent 4th-quarter three-point accuracy.',
+    name: 'No Threes',
+    tagline: 'Lowers opponent late 3PT%',
+    desc: 'Each non-shooter lowers opponent clutch and Game 4+ 3PT%',
   },
   {
     id: 'spurs-motion',
     kind: 'scheme',
     name: 'Spurs Motion',
-    tagline: 'Shared ball, 2× Continuity.',
-    desc: 'Removes #1 usage skew, boosts off-ball efficiency, and doubles Continuity (+0.30/stack).',
+    tagline: 'Even touches, 2× Continuity',
+    desc: 'Even touch distribution, better rim/3PT efficiency, and 2× Continuity (+0.30/stack)',
   },
   {
     id: 'switch-heavy-lab',
     kind: 'scheme',
-    name: 'Switch-Heavy Lab',
-    tagline: 'Zero wing OOP tax & switch D.',
-    desc: 'SG/SF/PF play any Guard or Forward spot penalty-free and gain sharper perimeter switching.',
+    name: 'Switch Everything',
+    tagline: 'Zero wing OOP penalty',
+    desc: 'SG/SF/PF play any Guard or Forward spot with zero OOP penalty; tighter switch D on threes',
   },
   {
     id: 'thibs-ironman',
     kind: 'scheme',
-    name: 'Ironman Five',
-    tagline: 'Less 5-man wear; no 6th Man.',
-    desc: 'Cuts starter fatigue and foul wear substantially in tight series, but locks out the 6th Man slot.',
+    name: 'Short Rotation',
+    tagline: 'Lower fatigue, no 6th Man',
+    desc: 'Cuts starter fatigue nearly in half across tight series; locks out the 6th Man slot',
   },
 ]);
 
@@ -118,8 +118,8 @@ export const HAND_HIM_THE_KEYS_CARD = Object.freeze({
   id: 'hand-him-the-keys',
   kind: 'keys',
   name: 'Hand Him the Keys',
-  tagline: 'Win one series as #1 → evolve.',
-  desc: 'Lock an eligible pre-prime card as #1 for the next series. Win and he evolves into his real prime season at his original price.',
+  tagline: 'Win one series as #1 to jump to his prime season',
+  desc: 'Make a pre-prime $2–$3 player your #1 option for 1 series. Win and he jumps to his prime season at the same price.',
 });
 
 // 18 authentic pre-prime ($2-$3, OVR 79-86) -> real prime season pairs
@@ -145,9 +145,9 @@ export const EVOLUTION_PAIRS = Object.freeze({
 });
 
 export const COVERAGES_V3 = Object.freeze([
-  { id: 'drop', label: 'DROP', subtitle: 'Guards rim; invites pull-up 3s.' },
-  { id: 'switch', label: 'SWITCH', subtitle: 'Denies 3s; post mismatches open.' },
-  { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1; short-roll 4v3s hurt.' },
+  { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
+  { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
+  { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1, leaves 4-on-3 short rolls open' },
 ]);
 
 export const ALL_COACH_IDS = new Set(COACHES_V3.map(c => c.id));

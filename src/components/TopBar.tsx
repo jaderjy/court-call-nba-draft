@@ -13,7 +13,6 @@ import {
   Shirt,
   Smile,
   Sun,
-  User,
   Users,
   Volume2,
   VolumeX,
@@ -259,30 +258,20 @@ export function TopBar({
           <button
             type="button"
             onClick={() =>
-              setAvatarMode(
-                avatarMode === 'caricatures'
-                  ? 'jerseys'
-                  : avatarMode === 'jerseys'
-                  ? 'headshots'
-                  : 'caricatures'
-              )
+              setAvatarMode(avatarMode === 'caricatures' ? 'jerseys' : 'caricatures')
             }
             className="eb-icon-btn"
             title={
               avatarMode === 'caricatures'
                 ? 'Player style: Art (click for Jerseys)'
-                : avatarMode === 'jerseys'
-                ? 'Player style: Jerseys (click for Photos)'
-                : 'Player style: Photos (click for Art)'
+                : 'Player style: Jerseys (click for Art)'
             }
-            aria-label="Cycle avatar style"
+            aria-label="Toggle player avatar style"
           >
             {avatarMode === 'caricatures' ? (
               <Smile className="h-4 w-4" />
-            ) : avatarMode === 'jerseys' ? (
-              <Shirt className="h-4 w-4" />
             ) : (
-              <User className="h-4 w-4" />
+              <Shirt className="h-4 w-4" />
             )}
           </button>
 

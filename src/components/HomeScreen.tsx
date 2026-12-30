@@ -8,7 +8,7 @@ import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { DigitalReadout } from './DigitalReadout';
 import { FormatDuotoneIcon } from './EditorialGraphics';
-import { PlayerCaricature } from './PlayerCaricature';
+import { PlayerAvatar } from './PlayerCard';
 
 export interface PresenceInfo {
   online: number;
@@ -268,7 +268,7 @@ export function HomeScreen({
           <div className="eb-sample-lot" aria-label="Sample auction lot">
             <div className="eb-sample-lot-player">
               <div className="eb-sample-lot-avatar">
-                <PlayerCaricature player={SAMPLE_LEBRON} size="sm" />
+                <PlayerAvatar player={SAMPLE_LEBRON} size="md" />
               </div>
               <div className="eb-sample-lot-info">
                 <div className="eb-sample-lot-name eb-display">LeBron James</div>

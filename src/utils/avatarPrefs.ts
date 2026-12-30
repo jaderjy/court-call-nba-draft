@@ -1,7 +1,7 @@
 import { local } from './browserStorage';
 import { useState, useEffect } from 'react';
 
-export type AvatarMode = 'caricatures' | 'jerseys' | 'headshots';
+export type AvatarMode = 'caricatures' | 'jerseys';
 
 const AVATAR_KEY = 'hd_avatar_mode';
 const STREAMER_KEY = 'hd_streamer_mode';
@@ -11,7 +11,6 @@ export function getAvatarMode(): AvatarMode {
   if (typeof window === 'undefined') return 'caricatures';
   const raw = local.getItem(AVATAR_KEY);
   if (raw === 'jerseys') return 'jerseys';
-  if (raw === 'headshots') return 'headshots';
   return 'caricatures';
 }
 

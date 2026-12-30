@@ -74,6 +74,7 @@ export function PrepScreen({
   const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
   const [dirtyMinutes, setDirtyMinutes] = useState<Record<string, boolean>>({});
   const [draftClosing, setDraftClosing] = useState<Record<string, number[]>>({});
+  const [autoSetNotice, setAutoSetNotice] = useState<Record<string, string>>({});
   const [tradeOpen, setTradeOpen] = useState(false);
   const defaultMyMgr =
     room.playStyle === 'online'
@@ -455,7 +456,12 @@ export function PrepScreen({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {autoSetNotice[m.id] && (
+                    <span className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 font-mono-num text-[10px] font-semibold uppercase text-[var(--accent-success)]">
+                      <Check className="h-3 w-3" /> {autoSetNotice[m.id]}
+                    </span>
+                  )}
                   {canEdit && (
                     <AutoSetMenu
                       canSetMinutes={minutesEnabled}
@@ -469,6 +475,16 @@ export function PrepScreen({
                           setDirtyMinutes((prev) => ({ ...prev, [m.id]: false }));
                         }
                         onAutoOptimize(m.id, scope);
+                        const label = scope === 'minutes' ? 'Minutes set' : scope === 'both' ? 'Rotation set' : 'Lineup set';
+                        setAutoSetNotice((prev) => ({ ...prev, [m.id]: label }));
+                        window.setTimeout(() => {
+                          setAutoSetNotice((prev) => {
+                            if (prev[m.id] !== label) return prev;
+                            const next = { ...prev };
+                            delete next[m.id];
+                            return next;
+                          });
+                        }, 2000);
                       }}
                     />
                   )}

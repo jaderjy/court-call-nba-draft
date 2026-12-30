@@ -503,6 +503,43 @@ export function validateFinal24Submission(puzzle, recalledIds, blockedIds = []) 
   return { ok: true, players };
 }
 
+// Validate a single candidate pick immediately upon selection so capped/ineligible
+// players never enter a slot — keeps the input open for instant retry with red shake.
+export function validateFinal24PartialPick(puzzle, currentRecalledIds, focusedOpenIdx, candidateId, blockedIds = []) {
+  const blocked = new Set((blockedIds || []).map(String));
+  if (blocked.has(String(candidateId))) {
+    return { ok: false, error: 'You forfeited that player earlier — pick someone else.' };
+  }
+  const placed = placePlayerInLineup(puzzle.lockedPair, currentRecalledIds, focusedOpenIdx, candidateId);
+  if (!placed.ok) return placed;
+
+  const pickedPlayers = placed.recalledIds
+    .filter(Boolean)
+    .map((id) => resolveFinal24Player(id))
+    .filter(Boolean);
+
+  // Theme eligibility
+  const theme = THEME_RULES.find((t) => t.id === puzzle.themeId);
+  if (theme && !theme.test(placed.player)) {
+    return { ok: false, error: `${placed.player.name} doesn't qualify for "${theme.label}".` };
+  }
+
+  // Monotonic star cap checks (reject as soon as adding candidate breaks the cap!)
+  if (puzzle.starCapId && puzzle.starCapId !== 'freestyle') {
+    const cap = STAR_CAPS.find((c) => c.id === puzzle.starCapId);
+    if (cap) {
+      if (pickedPlayers.filter((p) => p.underdogTier === 15).length > 1) {
+        return { ok: false, error: 'Capped days allow at most 1 superstar (All-NBA / 3× All-Star).' };
+      }
+      if (!cap.check(pickedPlayers)) {
+        return { ok: false, error: cap.failMsg };
+      }
+    }
+  }
+
+  return { ok: true, recalledIds: placed.recalledIds, placedIndex: placed.placedIndex, player: placed.player };
+}
+
 // --- Full 5-Man Role Auto-Assign (All 120 Permutations, Canonical Tie-Break) ---
 const PERMS_5 = (() => {
   const out = [];

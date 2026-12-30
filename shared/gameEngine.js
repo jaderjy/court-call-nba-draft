@@ -773,10 +773,39 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
   const k = filledPicks.length;
   const takeCount = Math.min(sCount, k);
 
-  // Precompute penalty matrix [pickIdx][starterPos]
+  // Precompute penalty matrix [pickIdx][starterPos] + progressive positional-distance
+  // & height-to-slot alignment tiebreaker so a 6'1" PG (Rondo) is NEVER placed at C
+  // ahead of a 6'9" forward (Tayshaun Prince) when OOP penalties flatten at -3.
+  const parseHeightIn = (h) => {
+    const m = String(h || '').match(/(\d+)\s*'\s*(\d+)/);
+    return m ? Number(m[1]) * 12 + Number(m[2]) : 78;
+  };
+  const slotPosIdx = (slotType) => {
+    if (slotType === 'G') return 0.5;
+    if (slotType === 'F') return 2.5;
+    return POS_INDEX[slotType] ?? 2;
+  };
+  const distCost = [0, 1.0, 2.8, 5.5, 9.0];
   const penTable = filledPicks.map((pk) =>
     starterIndices.map((si) => evaluateSlotFit(pk.player, roster[si].slotType, oopPenaltyEnabled).penalty)
   );
+  const alignTable = filledPicks.map((pk) => {
+    const p = pk.player;
+    const elig = Array.isArray(p.eligiblePos) && p.eligiblePos.length > 0 ? p.eligiblePos : [p.primaryPos];
+    const hIn = parseHeightIn(p.stats?.height);
+    return starterIndices.map((si) => {
+      const sType = roster[si].slotType;
+      if (sType === 'G' || sType === 'F') {
+        const sIdx = slotPosIdx(sType);
+        const minDist = Math.min(...elig.map((pos) => Math.abs((POS_INDEX[pos] ?? 2) - sIdx)));
+        return -minDist * 1.6 + (hIn - 78) * (sIdx - 2) * 0.15;
+      }
+      const sIdx = POS_INDEX[sType] ?? 2;
+      const minDist = Math.min(...elig.map((pos) => Math.abs((POS_INDEX[pos] ?? 2) - sIdx)));
+      const dCost = distCost[Math.min(4, Math.round(minDist))] || 0;
+      return -dCost + (hIn - 78) * (sIdx - 2) * 0.45;
+    });
+  });
   const ovrs = filledPicks.map((pk) => pk.player.ovr ?? 80);
 
   let bestScore = -Infinity;
@@ -790,14 +819,16 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
     if (pos === takeCount) {
       let effSum = 0;
       let oopCount = 0;
+      let alignSum = 0;
       for (let s = 0; s < takeCount; s++) {
         const pi = curAssign[s];
         const pen = penTable[pi][s];
         effSum += Math.max(55, ovrs[pi] + pen);
+        alignSum += alignTable[pi][s];
         if (pen < 0) oopCount += 1;
       }
       const starterAvg = effSum / Math.max(1, takeCount);
-      const score = starterAvg * 100 - oopCount * 5 + subsetMaskScore;
+      const score = starterAvg * 100 - oopCount * 5 + alignSum * 15 + subsetMaskScore;
       if (score > bestScore) {
         bestScore = score;
         bestStarterAssign = new Array(sCount).fill(-1);
@@ -828,14 +859,16 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
       if (pickPos === k) {
         let effSum = 0;
         let oopCount = 0;
+        let alignSum = 0;
         for (let s = 0; s < sCount; s++) {
           const pi = partialAssign[s];
           if (pi === -1) continue;
           const pen = penTable[pi][s];
           effSum += Math.max(55, ovrs[pi] + pen);
+          alignSum += alignTable[pi][s];
           if (pen < 0) oopCount += 1;
         }
-        const score = (effSum / Math.max(1, k)) * 100 - oopCount * 5;
+        const score = (effSum / Math.max(1, k)) * 100 - oopCount * 5 + alignSum * 15;
         if (score > bestScore) {
           bestScore = score;
           bestStarterAssign = partialAssign.slice();
@@ -2758,16 +2791,28 @@ function adaptDraftSlotPlayer(slot, oopPenaltyEnabled) {
   const p = slot.pick.player;
   const base = getSimProfile(p) || {};
   const fit = evaluateSlotFit(p, slot.slotType, oopPenaltyEnabled);
-  const oopPen = kFinite(fit?.penalty, 0); // e.g. 0, -1.5, -3
+  const oopPen = kFinite(fit?.penalty, 0); // e.g. 0, -1, -3
   const fatiguePen = computeFatiguePenalty(slot.minutes ?? 36); // 0 at 38m, 8.0 at 48m
+
+  // Compute exact positional distance so extreme mismatches (e.g. PG playing C) pay a real price
+  const elig = Array.isArray(p.eligiblePos) && p.eligiblePos.length > 0 ? p.eligiblePos : [p.primaryPos];
+  const slotIdx = !oopPenaltyEnabled || isBenchSlotType(slot.slotType) ? null
+    : slot.slotType === 'G' ? 0.5
+    : slot.slotType === 'F' ? 2.5
+    : (POS_INDEX[slot.slotType] ?? 2);
+  const posDist = slotIdx === null
+    ? 0
+    : Math.min(...elig.map((pos) => Math.abs((POS_INDEX[pos] ?? 2) - slotIdx)));
+  const extremeOopDef = posDist >= 3 ? -0.08 : 0;
+  const extremeOopOff = posDist >= 3 ? -0.03 : 0;
 
   // Subtle caliber shift from curated card OVR / ratings (captures season variants & 2026-27 updates)
   const offOvr = Number(p.ratings?.offense ?? p.ovr ?? 86);
   const defOvr = Number(p.ratings?.defense ?? p.ovr ?? 82);
   const plyOvr = Number(p.ratings?.playmaking ?? 76);
   const cardOvr = Number(p.ovr ?? 86);
-  const offShift = kClamp((offOvr - 88) * 0.0028 + oopPen * 0.009, -0.075, 0.042);
-  const defShift = kClamp((defOvr - 82) * 0.0055 + oopPen * 0.018, -0.14, 0.095);
+  const offShift = kClamp((offOvr - 88) * 0.0028 + oopPen * 0.009 + extremeOopOff, -0.10, 0.042);
+  const defShift = kClamp((defOvr - 82) * 0.0055 + oopPen * 0.018 + extremeOopDef, -0.22, 0.095);
   const plyShift = kClamp((plyOvr - 78) * 0.0045 + oopPen * 0.012, -0.11, 0.075);
   const tovShift = kClamp(oopPen * -0.004 + (cardOvr < 78 ? 0.012 : 0), 0, 0.04);
 
@@ -3416,23 +3461,37 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
 
   // Translate matchup edges, residual synergy, bench synergy, playoff pedigree & bounded offsets into log-odds
   const offBonusA = kClamp(
-    gpA.offDelta + (matchup.deltaA - matchup.deltaB) * 0.018 + (synA - synB) * 0.012 + (benchSynA - benchSynB) * 0.016 + pedA * 0.02 + scoreOffsetA * 0.045 - (ftA?.penalty || 0) * 0.018,
-    -0.30,
-    0.30
+    gpA.offDelta + (matchup.deltaA - matchup.deltaB) * 0.036 + (synA - synB) * 0.012 + (benchSynA - benchSynB) * 0.016 + pedA * 0.02 + scoreOffsetA * 0.045 - (ftA?.penalty || 0) * 0.018,
+    -0.36,
+    0.36
   );
   const offBonusB = kClamp(
-    gpB.offDelta + (matchup.deltaB - matchup.deltaA) * 0.018 + (synB - synA) * 0.012 + (benchSynB - benchSynA) * 0.016 + pedB * 0.02 + scoreOffsetB * 0.045 - (ftB?.penalty || 0) * 0.018,
-    -0.30,
-    0.30
+    gpB.offDelta + (matchup.deltaB - matchup.deltaA) * 0.036 + (synB - synA) * 0.012 + (benchSynB - benchSynA) * 0.016 + pedB * 0.02 + scoreOffsetB * 0.045 - (ftB?.penalty || 0) * 0.018,
+    -0.36,
+    0.36
   );
 
   // Slight per-game variance shift (controlled by variance opt) so games range from thrillers to blowouts
   const gSwing = (roll(-1, 1) * 0.055) * variance;
 
+  // Detect real No-Big Interior Collapse: true center (max height >= 82") vs no-big lineup (<= 80" or guard at C)
+  const analyzeBig = (plan) => {
+    const heights = plan.players.filter((p) => !p.isSixthMan).map((p) => Number(p.heightIn || 78));
+    const maxH = Math.max(0, ...(heights.length ? heights : plan.players.map((p) => Number(p.heightIn || 78))));
+    const cSlot = plan.filled.find((s) => s.slotType === 'C');
+    const cGuard = Boolean(cSlot?.pick?.player && ['PG', 'SG'].includes(cSlot.pick.player.primaryPos));
+    return { hasTrueBig: maxH >= 82, noBig: maxH <= 80 || cGuard };
+  };
+  const bigA = analyzeBig(planA);
+  const bigB = analyzeBig(planB);
+  const collapseA = bigA.hasTrueBig && bigB.noBig;
+  const collapseB = bigB.hasTrueBig && bigA.noBig;
+
   // Symmetric rim/mid parity baseline for all-star/legend Draft Showdown defenses (~109-113 PPG)
-  const parityLogit = (_shooter, _def, zone) => (zone === 'rim' ? 0.22 : zone === 'mid' ? 0.16 : 0.03);
-  const hooksA = { tovDelta: gpA.tovDelta, zoneBias: gpA.zoneBias, orbDelta: gpA.orbDelta, shooterLogitDelta: parityLogit };
-  const hooksB = { tovDelta: gpB.tovDelta, zoneBias: gpB.zoneBias, orbDelta: gpB.orbDelta, shooterLogitDelta: parityLogit };
+  const makeShotHook = (collapse) => (_shooter, _def, zone) =>
+    (zone === 'rim' ? 0.22 + (collapse ? 0.18 : 0) : zone === 'mid' ? 0.16 : 0.03);
+  const hooksA = { tovDelta: gpA.tovDelta, zoneBias: gpA.zoneBias, orbDelta: gpA.orbDelta + (collapseA ? 0.22 : 0), shooterLogitDelta: makeShotHook(collapseA) };
+  const hooksB = { tovDelta: gpB.tovDelta, zoneBias: gpB.zoneBias, orbDelta: gpB.orbDelta + (collapseB ? 0.22 : 0), shooterLogitDelta: makeShotHook(collapseB) };
 
   // Initialize box-score maps for every player on both rosters
   const initBoxMap = (plan) => {

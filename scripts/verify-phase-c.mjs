@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { PLAYERS, SEASON_VARIANT_PLAYERS } from '../shared/players.js';
-import { createEmptyRoster, GAMEPLANS, simulateShowdown } from '../shared/gameEngine.js';
+import { createEmptyRoster, GAMEPLANS, optimizeRosterPositions, simulateShowdown } from '../shared/gameEngine.js';
+import { RoomManager } from '../server/roomManager.js';
 import { bossPowerShiftForRound, buildBossConfigV3, simulateV3Game } from '../shared/dynastyV3Engine.js';
 import { buildV22Opponent, getDynastyV22Board, publicDynastyPlayer } from '../server/dynastyDraft.js';
 
@@ -154,4 +155,31 @@ const wbSim = simulateShowdown([makeWbTeam('peak', peakWb), makeWbTeam('lal22', 
 assert.ok(wbSim.series.games.length >= 4 && wbSim.series.games.length <= 7);
 for (const gm of wbSim.series.games) assertPlayByPlayReconciles(gm, 'peak', 'lal22', `wb-g${gm.game}`);
 console.log(`✓ Season variant showdown verified (peak WB vs '22 LAL WB: ${wbSim.series.winnerName} ${wbSim.series.seriesScore}).`);
+
+// 5. Regression: Auto-Set never puts 6'1" Rajon Rondo at C ahead of 6'9" Tayshaun Prince
+const rondoRoster = createEmptyRoster(5, 'strict');
+['Andre Miller', 'Mikal Bridges', 'Tayshaun Prince', 'Michael Jordan', 'Rajon Rondo'].forEach((n, i) => {
+  const pl = PLAYERS.find(p => p.name === n);
+  assert.ok(pl, `Missing ${n}`);
+  rondoRoster[i].pick = { pickId: `rr_${i}`, player: pl, pricePaid: 3, revealed: true };
+});
+const optRondo = optimizeRosterPositions(rondoRoster, true);
+assert.equal(optRondo[4].pick.player.name, 'Tayshaun Prince', `Expected 6'9" Tayshaun Prince at C, got ${optRondo[4].pick.player.name}`);
+assert.notEqual(optRondo[4].pick.player.name, 'Rajon Rondo', '6\'1" Rajon Rondo must never be assigned to Center');
+console.log(`✓ Auto-Set positional alignment verified: ${optRondo.map(s => `${s.slotType}=${s.pick.player.name}`).join(', ')}.`);
+
+// 6. Regression: Draft Class Auction prefers full classes (>= 5 curated players in all-time pool)
+const rmCheck = new RoomManager(() => {});
+const dcRoom = rmCheck.createRoom({ hostSocketId: 'dcChk', hostName: 'Host', playStyle: 'online', initialSettings: { mode: 'draft-class-auction', poolPreset: 'all-time' } });
+dcRoom.poolPlayers = PLAYERS;
+const validClasses = rmCheck.getValidDraftClassesInPool(dcRoom);
+assert.ok(validClasses.length >= 20, `Expected >= 20 full draft classes in all-time pool, got ${validClasses.length}`);
+for (const cls of validClasses) {
+  const avail = rmCheck.getAvailableDraftClassPlayers(dcRoom, cls.year);
+  assert.ok(avail.length >= 5, `Draft class ${cls.year} only had ${avail.length} players (expected >= 5)`);
+}
+rmCheck.clearTimers(dcRoom);
+clearInterval(rmCheck.cleanupInterval);
+console.log(`✓ Draft Class Auction pool filter verified (${validClasses.length} classes, every class >= 5 players).`);
+
 console.log('ALL PHASE C UNIFICATION CHECKS PASSED!');

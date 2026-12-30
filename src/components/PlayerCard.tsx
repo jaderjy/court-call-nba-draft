@@ -197,7 +197,7 @@ export function PlayerCard({
                 Redacted Player
               </div>
               <div className="text-xs font-semibold text-[#141413]">
-                Drafted {s?.draftYear} ({s?.draftPick ? `#${s.draftPick} overall` : 'Undrafted'}) • {s?.height}
+                {s?.draftPick === 0 ? `Undrafted (${s?.draftYear})` : `Drafted ${s?.draftYear}${s?.draftPick ? ` (#${s.draftPick} overall)` : ''}`} • {s?.height}
               </div>
             </div>
           </div>
@@ -358,7 +358,7 @@ export function PlayerCard({
                 <span>{player.stats.allStars}x AS</span>
                 {player.stats.mvps > 0 && <span className="text-[#141413]">• {player.stats.mvps}x MVP</span>}
                 {player.stats.dpoys > 0 && <span className="text-[#141413]">• {player.stats.dpoys}x DPOY</span>}
-                <span>• Draft {player.stats.draftYear}</span>
+                <span>• {player.stats.draftPick === 0 ? `Undrafted (${player.stats.draftYear})` : `Drafted ${player.stats.draftYear}`}</span>
                 {pricePaid !== undefined && (
                   <span className="rounded bg-[#DCFCE7] px-1.5 py-0.5 font-mono-num text-[#15803D]">
                     Paid ${pricePaid}

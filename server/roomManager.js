@@ -1507,11 +1507,12 @@ export class RoomManager {
       if (room.draftedIds.has(p.id) || !p.stats?.draftYear) continue;
       counts.set(p.stats.draftYear, (counts.get(p.stats.draftYear) || 0) + 1);
     }
-    let years = Array.from(counts.entries())
-      .filter(([, c]) => c >= 2)
-      .map(([y]) => y);
-    if (years.length === 0) {
-      years = Array.from(counts.keys());
+    let years = [];
+    for (const minSize of [5, 4, 3, 2, 1]) {
+      years = Array.from(counts.entries())
+        .filter(([, c]) => c >= minSize)
+        .map(([y]) => y);
+      if (years.length > 0) break;
     }
     if (years.length === 0) {
       const globalCounts = new Map();

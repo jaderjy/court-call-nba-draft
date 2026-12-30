@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2026-12-30 (Asia/Singapore)
-- **Latest verified code commit:** Phase C pending deploy (over `fe463a3c` Phase B) on `jaderjy/court-call-nba-draft` `main`
+- **Latest verified code commit:** `24914ece` (Phase C) + live QA bugfix patch pending deploy on `jaderjy/court-call-nba-draft` `main`
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
 - **Source of truth:** Read this file at the start of every new conversation. Keep **Shipped & Live**, **Pending Roadmap**, and **Discussed / Open Decisions** strictly separated.
@@ -75,7 +75,8 @@
 
 | Commit | Summary |
 | --- | --- |
-| *(pending)* | **Phase C — Full Engine Unification:** Migrated `$15 Dynasty` v3 (`shared/dynastyV3Engine.js`) and Live Draft Showdowns (`shared/gameEngine.js`) onto `shared/possessionKernel.js` + `shared/simProfiles.js` with optional tactical hooks, exact 240/265-min stint scheduling, 1-to-1 PBP === box-score reconciliation, hot-path `assignMatchups`/`WeakMap` speedups, and `scripts/verify-phase-c.mjs`. Verified `10,000`-seed Dynasty soak (`B_SOFT_20`: Naive `7.4%`, Smart `31.9%`, Elite `56.5%`, `R14+` `0.0%`, `111.4 PPG`), `10,000`-game remediation (`0` discrepancies), `24/24` engine suites, and `160`-series release highlights. |
+| *(pending)* | **8 Live QA Fixes:** Fixed Final 24 search icon overlap, full position labels (`Guard` / `Forward` / `Flex (any position)`), immediate partial-pick star-cap/theme rejection with Shotclock-style red shake; changed `"Draft YYYY"` → `"Drafted YYYY"` / `"Undrafted (YYYY)"`; fixed Dark Mode `AutoSetMenu` & final scoreboard contrast (`123`/`118`/`GAME N · OT`); added `Auto-Set` inline confirmation badge; fixed `optimizeRosterPositions` positional-distance + height alignment (no `6'1"` PG at `C`) + stronger extreme-OOP & No-Big interior collapse physics; restricted Draft Class Auction to full classes (`>= 5` players in `all-time`); fixed spinning class/team card proportions. |
+| `24914ece` | **Phase C — Full Engine Unification:** Migrated `$15 Dynasty` v3 (`shared/dynastyV3Engine.js`) and Live Draft Showdowns (`shared/gameEngine.js`) onto `shared/possessionKernel.js` + `shared/simProfiles.js` with optional tactical hooks, exact 240/265-min stint scheduling, 1-to-1 PBP === box-score reconciliation, hot-path `assignMatchups`/`WeakMap` speedups, and `scripts/verify-phase-c.mjs`. Verified `10,000`-seed Dynasty soak (`B_SOFT_20`: Naive `7.4%`, Smart `31.9%`, Elite `56.5%`, `R14+` `0.0%`, `111.4 PPG`), `10,000`-game remediation (`0` discrepancies), `24/24` engine suites, and `160`-series release highlights. |
 | `fe463a3c` | **Phase B — Shared Possession Kernel, BRef Profiles & `Final 24`:** Compiled `1,207` BRef profiles (`shared/simProfiles.js`), built `shared/possessionKernel.js` (`111.1 PPG` calibrated), shipped `Final 24` (`/final-24`) replacing Shotclock in nav/home/rankings/sitemap with `/shotclock` & `/deep-cut` 302 redirects and strict status-first Postgres leaderboard. |
 | `79a7b3f6` | Reverted duplicate Hero Daily pill; split `Play` nav tab into scroll-synced `Draft` / `Daily` tabs (Cloud Run check `success`, `GET /` 200, `GET /api/health` postgres ok). |
 | `6c9c7095` | Bumped `AVATAR_KEY` to `hd_avatar_mode_v2` so all browsers default cleanly to caricatures. |

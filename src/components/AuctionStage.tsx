@@ -858,17 +858,18 @@ export function AuctionStage({
       {/* Team Spin / Draft Class Auction: Spinning Wheel */}
       {(room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') &&
         auction.status === 'team-spinning' && (
-        <div className="flex flex-col items-center justify-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] py-10">
-          <div className="draw-surface">
-            <span className="font-display text-4xl font-bold tracking-wider text-[#141413]">
-              {room.settings.mode === 'draft-class-auction' ? 'Drawing a draft class…' : 'Drawing a team…'}
-            </span>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[#52525B]">
+        <div className="flex flex-col items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-5 py-10 text-center">
+          <div className="draw-surface flex w-full max-w-md flex-col items-center justify-center gap-2.5 rounded-lg border border-[var(--border-strong)] px-6 py-7">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-gold)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-court)] animate-pulse" />
               Spinning
             </span>
-          </div>
-          <div className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-[#141413]">
-            {POOL_LABELS[room.settings.poolPreset].label} Pool
+            <span className="font-display text-2xl font-bold uppercase tracking-wide text-[var(--text-primary)] sm:text-3xl">
+              {room.settings.mode === 'draft-class-auction' ? 'Drawing a draft class…' : 'Drawing a team…'}
+            </span>
+            <span className="font-mono-num text-[11px] uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+              {POOL_LABELS[room.settings.poolPreset].label} Pool
+            </span>
           </div>
         </div>
       )}

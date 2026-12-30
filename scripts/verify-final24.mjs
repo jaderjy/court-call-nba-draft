@@ -17,6 +17,7 @@ import {
   placePlayerInLineup,
   resolveFinal24Player,
   searchFinal24Players,
+  validateFinal24PartialPick,
   validateFinal24Submission,
 } from '../shared/final24Engine.js';
 import { COMPILED_SIM_PROFILES_BY_NBA_ID } from '../shared/simProfiles.js';
@@ -194,6 +195,17 @@ const shareShortMiss = buildFinal24ShareText({
 });
 assert.ok(shareShortMiss.includes('✕ MISS · 3/3 tries · SHORT') && !shareShortMiss.includes('forfeited'));
 console.log('✓ Exact clipboard share text format passed.');
+
+// 6b. Partial pick immediate rejection on capped days (reject 2nd superstar before slotting!)
+const capTestPuzzle = getFinal24DailyPuzzle('2026-12-30');
+const forcedCapped = { ...capTestPuzzle, themeId: '2010s', starCapId: 'max-1-allstar' };
+const step1 = validateFinal24PartialPick(forcedCapped, [null, null, null], 0, 'lebron-james', []);
+assert.equal(step1.ok, true, 'First eligible superstar should be accepted');
+const step2 = validateFinal24PartialPick(forcedCapped, step1.recalledIds, 1, 'stephen-curry', []);
+assert.equal(step2.ok, false, 'Second superstar on capped day must be rejected immediately');
+const stepTheme = validateFinal24PartialPick(forcedCapped, [null, null, null], 0, 'bill-russell', []);
+assert.equal(stepTheme.ok, false, 'Out-of-theme player must be rejected immediately');
+console.log('✓ Immediate partial-pick rejection (star cap & theme) passed.');
 
 // 7. Strict status-first leaderboard sort unit check (all CLEARED above all SHORT even if SHORT score > CLEARED!)
 const unitDir = await mkdtemp(join(tmpdir(), 'hoopduel-f24-lb-'));

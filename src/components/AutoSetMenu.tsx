@@ -68,20 +68,20 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
       {open && (
         <div
           role="menu"
-          className={`absolute ${alignLeft ? 'left-0' : 'right-0'} z-30 mt-1.5 min-w-[215px] divide-y divide-[#E6E4DC] rounded-md border border-[#D6D3CB] bg-[#FFFFFF] shadow-xs`}
+          className={`absolute ${alignLeft ? 'left-0' : 'right-0'} z-30 mt-1.5 min-w-[225px] divide-y divide-[var(--border-subtle)] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] shadow-xl`}
         >
           <button
             type="button"
             role="menuitem"
             onClick={() => handlePick('lineup')}
-            className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition hover:bg-[#FEF3C7]"
+            className="flex w-full items-start gap-2.5 bg-[var(--surface-card)] px-3 py-2.5 text-left transition hover:bg-[var(--surface-hover)]"
           >
-            <LayoutGrid className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#141413]" />
+            <LayoutGrid className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-primary)]" />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#141413]">
+              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-primary)]">
                 Lineup Only
               </div>
-              <div className="text-[10px] font-medium text-[#52525B]">
+              <div className="text-[10px] font-medium text-[var(--text-secondary)]">
                 Best PG–C &amp; bench slots
               </div>
             </div>
@@ -92,19 +92,19 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
             role="menuitem"
             disabled={!canSetMinutes}
             onClick={() => handlePick('minutes')}
-            className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition hover:bg-[#FEF3C7] disabled:cursor-not-allowed disabled:bg-[#F4F3EE] disabled:opacity-55"
+            className="flex w-full items-start gap-2.5 bg-[var(--surface-card)] px-3 py-2.5 text-left transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:bg-[var(--surface-input)] disabled:opacity-60"
           >
-            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#141413]" />
+            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wide text-[#141413]">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-primary)]">
                 <span>Minutes Only</span>
                 {!canSetMinutes && (
-                  <span className="border border-[#141413] bg-[#E8E6DF] px-1 text-[8px] font-bold text-[#52525B]">
-                    Minutes OFF
+                  <span className="shrink-0 whitespace-nowrap rounded border border-[var(--border-strong)] bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase text-[var(--text-tertiary)]">
+                    Minutes Off
                   </span>
                 )}
               </div>
-              <div className="text-[10px] font-medium text-[#52525B]">
+              <div className="text-[10px] font-medium text-[var(--text-secondary)]">
                 Smart rotation &amp; fatigue split
               </div>
             </div>
@@ -115,19 +115,19 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
             role="menuitem"
             disabled={!canSetMinutes}
             onClick={() => handlePick('both')}
-            className="flex w-full items-start gap-2.5 bg-[#DCFCE7]/50 px-3 py-2.5 text-left transition hover:bg-[#FEF3C7] disabled:cursor-not-allowed disabled:bg-[#F4F3EE] disabled:opacity-55"
+            className="flex w-full items-start gap-2.5 bg-[var(--surface-card)] px-3 py-2.5 text-left transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:bg-[var(--surface-input)] disabled:opacity-60"
           >
-            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-success)]" />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wide text-[#141413]">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-primary)]">
                 <span>Lineup + Minutes</span>
                 {!canSetMinutes && (
-                  <span className="border border-[#141413] bg-[#E8E6DF] px-1 text-[8px] font-bold text-[#52525B]">
-                    Minutes OFF
+                  <span className="shrink-0 whitespace-nowrap rounded border border-[var(--border-strong)] bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase text-[var(--text-tertiary)]">
+                    Minutes Off
                   </span>
                 )}
               </div>
-              <div className="text-[10px] font-medium text-[#52525B]">
+              <div className="text-[10px] font-medium text-[var(--text-secondary)]">
                 Optimize both together
               </div>
             </div>

@@ -7,10 +7,10 @@ import {
   getFinal24DailyPuzzle,
   getFinal24PracticePuzzle,
   getLineupSlotLayout,
-  placePlayerInLineup,
   resolveFinal24Player,
   sanitizeFinal24PuzzleForClient,
   searchFinal24Players,
+  validateFinal24PartialPick,
   validateFinal24Submission,
   type Final24EvalResult,
   type Final24PlayId,
@@ -150,7 +150,27 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
   const [replayNonce, setReplayNonce] = useState(1);
   const [forfeitConfirm, setForfeitConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+  const shakeTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const triggerInputShake = useCallback((msg: string) => {
+    setErrorMsg(msg);
+    setIsShaking(false);
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    // Double RAF ensures CSS animation retriggers cleanly without remounting/blurring input
+    window.requestAnimationFrame(() => {
+      setIsShaking(true);
+      shakeTimerRef.current = window.setTimeout(() => setIsShaking(false), 480);
+    });
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate(35); } catch {}
+    }
+  }, []);
+
+  useEffect(() => () => {
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+  }, []);
 
   const loadDaily = useCallback(async () => {
     setLoading(true);
@@ -190,7 +210,6 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
 
   const layout = useMemo(() => getLineupSlotLayout(puzzle.lockedPair), [puzzle.lockedPair]);
   const blockedIds = useMemo(() => (tab === 'daily' ? attempt?.blockedPlayerIds || [] : []), [tab, attempt]);
-  const blockedSet = useMemo(() => new Set(blockedIds), [blockedIds]);
 
   const excludeForSearch = useMemo(() => {
     const out = [...puzzle.lockedPair.map((p) => p.id)];
@@ -207,19 +226,17 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
 
   const handleSelectCandidate = (candidateId: string) => {
     setErrorMsg(null);
-    if (blockedSet.has(candidateId)) {
-      setErrorMsg('You forfeited that player earlier — pick someone else.');
+    const check = validateFinal24PartialPick(puzzle, recalledIds, focusedOpenIdx, candidateId, blockedIds);
+    if (!check.ok) {
+      setAcOpen(false);
+      triggerInputShake(check.error);
+      inputRef.current?.focus();
       return;
     }
-    const placed = placePlayerInLineup(puzzle.lockedPair, recalledIds, focusedOpenIdx, candidateId);
-    if (!placed.ok) {
-      setErrorMsg(placed.error);
-      return;
-    }
-    setRecalledIds(placed.recalledIds);
+    setRecalledIds(check.recalledIds);
     setQuery('');
     setAcOpen(false);
-    const nextEmpty = placed.recalledIds.findIndex((x) => x === null);
+    const nextEmpty = check.recalledIds.findIndex((x) => x === null);
     if (nextEmpty >= 0) setFocusedOpenIdx(nextEmpty);
   };
 
@@ -791,8 +808,12 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
           </div>
 
           {/* Blind Name-Only Autocomplete */}
+          {(() => {
+            const slotCode = layout.openSlotTypes[focusedOpenIdx] || 'FLEX';
+            const slotLabel = slotCode === 'G' ? 'Guard' : slotCode === 'F' ? 'Forward' : 'Flex (any position)';
+            return (
           <div className="f24-search-box">
-            <div className="f24-search-wrap">
+            <div className={`f24-search-wrap ${isShaking ? 'is-invalid' : ''}`}>
               <Search className="f24-search-icon h-4 w-4" />
               <input
                 ref={inputRef}
@@ -806,13 +827,18 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
                 onFocus={() => setAcOpen(true)}
                 onBlur={() => window.setTimeout(() => setAcOpen(false), 160)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && suggestions.length > 0) {
+                  if (e.key === 'Enter') {
                     e.preventDefault();
-                    handleSelectCandidate(suggestions[0].id);
+                    if (suggestions.length > 0) {
+                      handleSelectCandidate(suggestions[0].id);
+                    } else if (query.trim().length > 0) {
+                      setAcOpen(false);
+                      triggerInputShake(`No NBA player found for "${query.trim()}".`);
+                    }
                   }
                 }}
-                placeholder={`Type any NBA player name for ${layout.openSlotTypes[focusedOpenIdx] || 'FLEX'}…`}
-                aria-label="Search NBA player by name"
+                placeholder={`Type any NBA player name for ${slotLabel}...`}
+                aria-label={`Search NBA player by name for ${slotLabel}`}
                 className="f24-search-input"
               />
             </div>
@@ -836,6 +862,8 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
             )}
             {errorMsg && <p className="f24-error" role="alert">{errorMsg}</p>}
           </div>
+            );
+          })()}
 
           {/* 3-Play Selector */}
           <div className="f24-plays-section">

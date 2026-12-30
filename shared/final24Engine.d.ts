@@ -142,6 +142,13 @@ export function placePlayerInLineup(
   candidateId: string
 ): { ok: true; recalledIds: (string | null)[]; placedIndex: number; player: any } | { ok: false; error: string };
 export function validateFinal24Submission(puzzle: Final24Puzzle, recalledIds: string[], blockedIds?: string[]): { ok: true; players: any[] } | { ok: false; error: string };
+export function validateFinal24PartialPick(
+  puzzle: Final24Puzzle,
+  currentRecalledIds: (string | null)[],
+  focusedOpenIdx: number,
+  candidateId: string,
+  blockedIds?: string[]
+): { ok: true; recalledIds: (string | null)[]; placedIndex: number; player: any } | { ok: false; error: string };
 export function assignFinal24Roles(fiveInput: any[], playId?: Final24PlayId): any;
 export function continuationWinValue(scoreDiff: number, timeLeftSec: number, oppHasBall?: boolean): number;
 export function computeFinal24Score(args: { winProb: number; recalledTiers: number[]; targetWinProb?: number }): {

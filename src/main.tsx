@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { applyInitialTheme } from './utils/themePrefs';
+import { AuthProvider } from './utils/authContext';
 import './index.css';
 import './night-court.css';
 import './home-overhaul.css';
@@ -13,7 +14,9 @@ applyInitialTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AuthProvider>
+      <App />
+    </AuthProvider>
   </StrictMode>
 );
 

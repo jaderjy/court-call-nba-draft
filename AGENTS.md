@@ -23,7 +23,8 @@ Welcome! This file gives coding agents (Antigravity, Codex, Cursor, etc.) full c
   - **Trigger:** `cloudrun-hoopduel-us-central1-jaderjy-court-call-nba-draft-muij`
   - **CRITICAL:** Keep Cloud Run **`max-instances = 1`** and **session affinity ON** while active multiplayer rooms live in server RAM.
   - Env vars (`DATABASE_URL`, etc.) live in Cloud Run & Render — **never** print, hardcode, or commit secrets.
-- **Database:** Neon Postgres (`DATABASE_URL`) stores daily leaderboards, ranked daily attempts, friend leagues, and `/match/:id` recaps. Without `DATABASE_URL`, `server/leaderboardStore.js` falls back to local `server/data/leaderboards.json` (gitignored).
+- **Database:** Neon Postgres (`DATABASE_URL`) stores daily leaderboards, ranked daily attempts, friend leagues, `/match/:id` recaps, and user `profiles`. Without `DATABASE_URL`, `server/leaderboardStore.js` falls back to local `server/data/leaderboards.json` (gitignored).
+- **Accounts (Optional, Option A):** Supabase Auth (Auth-only, server-side `@supabase/supabase-js` behind `server/auth.js` + `server/authCookies.js` using `HttpOnly; SameSite=Lax; Secure` cookies). Activate on Cloud Run by setting `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Never import `@supabase/supabase-js` in `src/`. Guest play stays 100% open.
 - **Backup Host:** Render (`https://court-call-nba-draft.onrender.com`, manual deploy via `render.yaml`).
 - **Daily Rollover Timezone:** Midnight **US Eastern Time (`America/New_York`)** in both `shared/soloEngine.js` (`getTodayDateKey`) and `server/leaderboardStore.js` (`sanitizeDateKey`).
 - **Legacy Keys & Contracts (DO NOT break):**
@@ -64,14 +65,19 @@ src/
     DailyLeaderboardPanel.tsx # Shared daily & group standings UI
     PlayerCaricature.tsx   # Set 2 JPG lookup + synthesized #F4F2EC editorial ink SVG fallback
     PlayerCard.tsx         # Player card & <PlayerAvatar /> (caricatures | jerseys only)
+    AuthPages.tsx          # /login, /signup, /forgot-password, /reset-password (Google/Discord + Email)
+    AccountSettingsPage.tsx # Protected /account settings (profile, email, password, logout, delete)
     GuidePages.tsx         # /how-to-play, /about, /contact
     LegalFooter.tsx        # Unified brand mark + /privacy, /terms
   utils/
+    authContext.tsx        # <AuthProvider> + useAuth() (hydrates /api/me, syncs cc_name)
     avatarPrefs.ts         # Art/Jerseys mode persistence (hd_avatar_mode_v2, default caricatures)
     themePrefs.ts          # Dark/Light theme persistence (hd_theme_v1)
     matchupCard.ts         # Canvas PNG share card generators
 server/
   index.js                 # Express API, Socket.IO, live presence/queue, OG tags, /api/shotclock/attempt
+  auth.js                  # Supabase Auth Express adapter + rate limits + safe account linking + OAuth PKCE
+  authCookies.js           # HttpOnly/SameSite=Lax/Secure cookie helpers (hd_at, hd_rt, hd_oauth_pkce)
   rankedDaily.js           # Server-authoritative daily attempt & verification helpers
   roomManager.js           # In-memory rooms, auctions, bots, trades, Shotclock Duel
   dynastyRun30.js          # $15 Dynasty v3 run/series orchestration & Finals signature wiring
@@ -88,6 +94,7 @@ shared/
   dailyCalendar.js         # Eastern Time date keys & streak helpers
 scripts/
   verify-engine.mjs        # 24 engine + Socket.IO E2E suites
+  verify-auth.mjs          # Account system verification (AUTH_TEST_MODE=1 isolated server)
   verify-dynasty-v3.mjs    # $15 Dynasty v3 verification suite
   soak-dynasty-v3.mjs      # $15 Dynasty v3 balance & win-rate soak suite
   verify-remediation.mjs   # Multiplayer remediation checks
@@ -112,7 +119,8 @@ docs/
 - **Verification commands:**
   ```powershell
   npm.cmd run build
-  npm.cmd run test:engine
+  node scripts/verify-engine.mjs
+  node scripts/verify-auth.mjs
   node scripts/verify-dynasty-v3.mjs
   node scripts/verify-remediation.mjs
   node scripts/verify-release.mjs

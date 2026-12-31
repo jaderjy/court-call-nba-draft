@@ -422,6 +422,22 @@ export function getRouteSeoData({
       <p>Virtual budgets and simulations have no real-world monetary value. HoopDuel is an independent fan-built basketball game.</p>
     </main>`,
     });
+  } else if (cleanPath === '/login' || cleanPath === '/signup' || cleanPath === '/forgot-password' || cleanPath === '/reset-password' || cleanPath === '/account') {
+    robots = 'noindex, nofollow';
+    const metaByPath = {
+      '/login': ['Log In | HoopDuel', 'Sign in to your HoopDuel account.'],
+      '/signup': ['Create Account | HoopDuel', 'Create an optional HoopDuel account in seconds.'],
+      '/forgot-password': ['Forgot Password | HoopDuel', 'Request a one-time password reset link.'],
+      '/reset-password': ['Reset Password | HoopDuel', 'Set a new password for your HoopDuel account.'],
+      '/account': ['Account Settings | HoopDuel', 'Manage your HoopDuel profile, email, and password.'],
+    };
+    [title, description] = metaByPath[cleanPath];
+    canonicalUrl = `${cleanCanonical}${cleanPath}`;
+    rootHtml = renderShell({
+      dailyNumber,
+      activePath: cleanPath,
+      mainHtml: `<main class="mx-auto max-w-md px-4 py-12 pb-20"><h1 class="eb-display">${escapeHtml(title.replace(' | HoopDuel', ''))}</h1><p>${escapeHtml(description)}</p></main>`,
+    });
   } else {
     status = 404;
     robots = 'noindex, nofollow';

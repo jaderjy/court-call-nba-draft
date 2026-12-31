@@ -148,7 +148,8 @@ export class LeaderboardStore {
              AND to_regclass('public.ranked_shotclock_attempts') IS NOT NULL
              AND to_regclass('public.ranked_dynasty_attempts') IS NOT NULL
              AND to_regclass('public.ranked_final24_attempts') IS NOT NULL
-             AND to_regclass('public.final24_leaderboard_entries') IS NOT NULL AS ready;
+             AND to_regclass('public.final24_leaderboard_entries') IS NOT NULL
+             AND to_regclass('public.profiles') IS NOT NULL AS ready;
         `);
 
         if (!check.rows?.[0]?.ready) {
@@ -230,6 +231,13 @@ export class LeaderboardStore {
             );
             CREATE INDEX IF NOT EXISTS idx_final24_lb_rank
             ON final24_leaderboard_entries (date_key, scope_key, score DESC, win_prob DESC, updated_at ASC);
+            CREATE TABLE IF NOT EXISTS profiles (
+              user_id TEXT PRIMARY KEY,
+              display_name TEXT NOT NULL,
+              avatar_url TEXT NOT NULL DEFAULT '',
+              created_at BIGINT NOT NULL,
+              updated_at BIGINT NOT NULL
+            );
           `);
         }
         this.pool = pool;
@@ -1250,5 +1258,162 @@ export class LeaderboardStore {
       throw error;
     }
     return { ...this._tallyVotes(row.votes), myVote: managerId };
+  }
+
+  async getProfile(rawUserId) {
+    await this.ensureReady();
+    this.requireStorage();
+    const userId = String(rawUserId || '').trim();
+    if (!userId) return null;
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT user_id, display_name, avatar_url, created_at, updated_at FROM profiles WHERE user_id = $1`,
+        [userId]
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return {
+        userId: row.user_id,
+        displayName: row.display_name,
+        avatarUrl: row.avatar_url || '',
+        createdAt: Number(row.created_at || 0),
+        updatedAt: Number(row.updated_at || 0),
+      };
+    }
+
+    const row = this.data.__profiles?.[userId];
+    if (!row) return null;
+    return {
+      userId: row.userId,
+      displayName: row.displayName,
+      avatarUrl: row.avatarUrl || '',
+      createdAt: Number(row.createdAt || 0),
+      updatedAt: Number(row.updatedAt || 0),
+    };
+  }
+
+  async ensureProfile({ userId: rawUserId, displayName, avatarUrl = '' }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const userId = String(rawUserId || '').trim();
+    if (!userId) throw new Error('Missing userId for profile.');
+    const cleanName = String(displayName || 'Hooper').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Hooper';
+    const cleanAvatar = String(avatarUrl || '').trim().slice(0, 500);
+    const now = Date.now();
+
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO profiles (user_id, display_name, avatar_url, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $4)
+         ON CONFLICT (user_id) DO NOTHING`,
+        [userId, cleanName, cleanAvatar, now]
+      );
+      return this.getProfile(userId);
+    }
+
+    if (!this.data.__profiles || typeof this.data.__profiles !== 'object') {
+      this.data.__profiles = {};
+    }
+    const existing = this.data.__profiles[userId];
+    if (existing) {
+      return {
+        userId: existing.userId,
+        displayName: existing.displayName,
+        avatarUrl: existing.avatarUrl || '',
+        createdAt: Number(existing.createdAt || 0),
+        updatedAt: Number(existing.updatedAt || 0),
+      };
+    }
+    const row = {
+      userId,
+      displayName: cleanName,
+      avatarUrl: cleanAvatar,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.__profiles[userId] = row;
+    try {
+      this._save();
+    } catch (err) {
+      delete this.data.__profiles[userId];
+      throw err;
+    }
+    return { ...row };
+  }
+
+  async updateProfile({ userId: rawUserId, displayName, avatarUrl }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const userId = String(rawUserId || '').trim();
+    if (!userId) throw new Error('Missing userId for profile update.');
+    const cleanName = String(displayName || 'Hooper').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Hooper';
+    const cleanAvatar = String(avatarUrl || '').trim().slice(0, 500);
+    const now = Date.now();
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `INSERT INTO profiles (user_id, display_name, avatar_url, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $4)
+         ON CONFLICT (user_id) DO UPDATE
+           SET display_name = EXCLUDED.display_name,
+               avatar_url = EXCLUDED.avatar_url,
+               updated_at = EXCLUDED.updated_at
+         RETURNING user_id, display_name, avatar_url, created_at, updated_at`,
+        [userId, cleanName, cleanAvatar, now]
+      );
+      const row = res.rows[0];
+      return {
+        userId: row.user_id,
+        displayName: row.display_name,
+        avatarUrl: row.avatar_url || '',
+        createdAt: Number(row.created_at || 0),
+        updatedAt: Number(row.updated_at || 0),
+      };
+    }
+
+    if (!this.data.__profiles || typeof this.data.__profiles !== 'object') {
+      this.data.__profiles = {};
+    }
+    const prev = this.data.__profiles[userId] ? { ...this.data.__profiles[userId] } : null;
+    const row = {
+      userId,
+      displayName: cleanName,
+      avatarUrl: cleanAvatar,
+      createdAt: prev?.createdAt || now,
+      updatedAt: now,
+    };
+    this.data.__profiles[userId] = row;
+    try {
+      this._save();
+    } catch (err) {
+      if (prev) this.data.__profiles[userId] = prev;
+      else delete this.data.__profiles[userId];
+      throw err;
+    }
+    return { ...row };
+  }
+
+  async deleteProfile(rawUserId) {
+    await this.ensureReady();
+    this.requireStorage();
+    const userId = String(rawUserId || '').trim();
+    if (!userId) return false;
+
+    if (this.pool) {
+      const res = await this.pool.query(`DELETE FROM profiles WHERE user_id = $1`, [userId]);
+      return (res.rowCount || 0) > 0;
+    }
+
+    if (!this.data.__profiles || !this.data.__profiles[userId]) return false;
+    const prev = this.data.__profiles[userId];
+    delete this.data.__profiles[userId];
+    try {
+      this._save();
+    } catch (err) {
+      this.data.__profiles[userId] = prev;
+      throw err;
+    }
+    return true;
   }
 }

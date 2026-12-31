@@ -12,6 +12,7 @@ import { CANONICAL_ORIGIN, escapeHtml, getRouteSeoData, injectSeoIntoHtml, isSta
 import { RoomManager } from './roomManager.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
+import { createAuthRouter } from './auth.js';
 import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
 
@@ -284,6 +285,8 @@ const io = new Server(httpServer, {
 
 const socketRoomMap = new Map();
 const leaderboardStore = new LeaderboardStore();
+const auth = createAuthRouter({ leaderboardStore, getSiteOrigin });
+app.use(auth.router);
 const quickQueue = new Map(); // mode -> [{ socketId, name, joinedAt }]
 
 function pruneQuickQueue() {
@@ -390,6 +393,7 @@ app.get('/api/health', async (_req, res) => {
     online: presence.online,
     queue: presence.queue,
     leaderboardStorage: leaderboardStore.storageMode,
+    authConfigured: auth.isAuthConfigured(),
     publicUrl: activePublicUrl,
   });
 });

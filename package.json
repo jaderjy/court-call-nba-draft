@@ -15,6 +15,7 @@
     "test:engine": "node scripts/verify-engine.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "express": "^5.1.0",
     "lucide-react": "^0.511.0",
     "motion": "^15.0.4",

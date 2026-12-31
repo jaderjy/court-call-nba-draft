@@ -14,7 +14,9 @@ import { getOrCreateClientId } from './utils/challengeLink';
 import { getStreamerMode } from './utils/avatarPrefs';
 import { CONTAINER } from './utils/layout';
 import {
+  loadAccountSettings,
   loadAuctionStage,
+  loadAuthPages,
   loadDailyCap,
   loadDeepCutDuel,
   loadFinal24,
@@ -45,6 +47,10 @@ const HowToPlayPage = lazy(() => loadGuidePages().then((m) => ({ default: m.HowT
 const RankingsScreen = lazy(loadRankings);
 const AboutPage = lazy(() => loadGuidePages().then((m) => ({ default: m.AboutPage })));
 const ContactPage = lazy(() => loadGuidePages().then((m) => ({ default: m.ContactPage })));
+const AuthPage = lazy(() => loadAuthPages().then((m) => ({ default: m.AuthPage })));
+const ForgotPasswordPage = lazy(() => loadAuthPages().then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => loadAuthPages().then((m) => ({ default: m.ResetPasswordPage })));
+const AccountSettingsPage = lazy(loadAccountSettings);
 
 function LazyFallback() {
   return (
@@ -69,6 +75,11 @@ type SoloView =
   | 'contact'
   | 'privacy'
   | 'terms'
+  | 'login'
+  | 'signup'
+  | 'forgot-password'
+  | 'reset-password'
+  | 'account'
   | 'missing';
 
 const CANONICAL_ORIGIN = 'https://hoopduel.app';
@@ -129,6 +140,36 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
     title: 'Terms of Use | HoopDuel',
     description: 'Terms of use and independent fan-made basketball game disclaimer for HoopDuel.',
     canonicalPath: '/terms',
+  },
+  login: {
+    title: 'Log In | HoopDuel',
+    description: 'Sign in to your HoopDuel account.',
+    canonicalPath: '/login',
+    robots: 'noindex, nofollow',
+  },
+  signup: {
+    title: 'Create Account | HoopDuel',
+    description: 'Create an optional HoopDuel account.',
+    canonicalPath: '/signup',
+    robots: 'noindex, nofollow',
+  },
+  'forgot-password': {
+    title: 'Forgot Password | HoopDuel',
+    description: 'Request a password reset link.',
+    canonicalPath: '/forgot-password',
+    robots: 'noindex, nofollow',
+  },
+  'reset-password': {
+    title: 'Reset Password | HoopDuel',
+    description: 'Set a new password for your HoopDuel account.',
+    canonicalPath: '/reset-password',
+    robots: 'noindex, nofollow',
+  },
+  account: {
+    title: 'Account Settings | HoopDuel',
+    description: 'Manage your HoopDuel profile, email, and password.',
+    canonicalPath: '/account',
+    robots: 'noindex, nofollow',
   },
   'match-recap': {
     title: 'Match Recap | HoopDuel',
@@ -197,6 +238,11 @@ function getInitialSoloView(): SoloView {
   const p = window.location.pathname.replace(/\/+$/, '') || '/';
   if (p === '/privacy') return 'privacy';
   if (p === '/terms') return 'terms';
+  if (p === '/login') return 'login';
+  if (p === '/signup') return 'signup';
+  if (p === '/forgot-password') return 'forgot-password';
+  if (p === '/reset-password') return 'reset-password';
+  if (p === '/account') return 'account';
   if (p === '/rankings') return 'rankings';
   if (p === '/how-to-play') return 'how-to-play';
   if (p === '/about') return 'about';
@@ -586,6 +632,11 @@ export default function App() {
       contact: '/contact',
       privacy: '/privacy',
       terms: '/terms',
+      login: '/login',
+      signup: '/signup',
+      'forgot-password': '/forgot-password',
+      'reset-password': '/reset-password',
+      account: '/account',
       missing: window.location.pathname,
     };
     const nextPath = pathMap[view];
@@ -874,6 +925,53 @@ export default function App() {
       {!room && (soloView === 'privacy' || soloView === 'terms') && (
         <>
           <LegalPage kind={soloView} onBack={() => navigateSolo('home')} />
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && (soloView === 'login' || soloView === 'signup') && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <AuthPage
+              initialTab={soloView}
+              routeSearch={routeSearch}
+              onNavigate={(view, search) => navigateSolo(view, search)}
+              onRedirect={(relativePath) => {
+                window.history.replaceState({}, '', relativePath);
+                setSoloView(getInitialSoloView());
+                setRouteSearch(window.location.search);
+                setMatchRecapId(getInitialMatchId());
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }}
+            />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'forgot-password' && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <ForgotPasswordPage onNavigate={(view) => navigateSolo(view)} />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'reset-password' && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <ResetPasswordPage routeSearch={routeSearch} onNavigate={(view, search) => navigateSolo(view, search)} />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'account' && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <AccountSettingsPage onNavigate={(view, search) => navigateSolo(view, search)} />
+          </Suspense>
           <LegalFooter {...footerProps} />
         </>
       )}

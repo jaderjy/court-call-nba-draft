@@ -7,9 +7,11 @@ import {
   EyeOff,
   Home,
   LayoutGrid,
+  LogOut,
   Moon,
   Pause,
   Play,
+  Settings,
   Shirt,
   Sun,
   User,
@@ -23,9 +25,10 @@ import type { PresenceInfo } from './HomeScreen';
 import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
 import { useThemeMode } from '../utils/themePrefs';
+import { useAuth } from '../utils/authContext';
 import { HoopBrandMark } from './EditorialGraphics';
 import { CONTAINER } from '../utils/layout';
-import { loadDailyCap, loadFinal24, loadGuidePages, loadRankings } from '../utils/preloadRoutes';
+import { loadAccountSettings, loadAuthPages, loadDailyCap, loadFinal24, loadGuidePages, loadRankings } from '../utils/preloadRoutes';
 
 interface TopBarProps {
   room: RoomState | null;
@@ -37,7 +40,7 @@ interface TopBarProps {
   inSoloView?: boolean;
   soloView?: string;
   presence?: PresenceInfo | null;
-  onNavigateSolo?: (view: 'home' | 'rankings' | 'final-24' | 'deep-cut' | 'daily-cap' | 'how-to-play') => void;
+  onNavigateSolo?: (view: 'home' | 'rankings' | 'final-24' | 'deep-cut' | 'daily-cap' | 'how-to-play' | 'login' | 'account') => void;
 }
 
 function HoopLogoMark() { return <HoopBrandMark className="eb-brandmark" />; }
@@ -57,10 +60,36 @@ export function TopBar({
   const [avatarMode, setAvatarMode] = useAvatarMode();
   const [streamerMode, setStreamerMode] = useStreamerMode();
   const [theme, toggleTheme] = useThemeMode();
+  const { user, profile, loading: authLoading, logout } = useAuth();
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const [homeSection, setHomeSection] = useState<'draft' | 'daily'>('draft');
   const headerRef = useRef<HTMLElement | null>(null);
   const dailyNumber = getDailyChallengeNumber(getTodayDateKey());
   const showPresenceCount = Boolean(presence && presence.online >= 25);
+
+  useEffect(() => {
+    setAvatarBroken(false);
+  }, [profile?.avatarUrl]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onClick);
+    };
+  }, [accountMenuOpen]);
 
   const getScrollBehavior = (): ScrollBehavior =>
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -259,7 +288,7 @@ export function TopBar({
             <span
               className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium"
               style={{
-                borderColor: 'rgba(229, 181, 79, 0.28)',
+                borderColor: 'rgba(59, 130, 246, 0.36)',
                 background: 'var(--surface-pill)',
                 color: 'var(--text-primary)',
               }}
@@ -451,6 +480,90 @@ export function TopBar({
           >
             {muted ? <VolumeX className="h-4 w-4 text-[#EF4444]" /> : <Volume2 className="h-4 w-4" />}
           </button>
+
+          {!room && onNavigateSolo && !authLoading && (
+            user ? (
+              <div ref={accountMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((v) => !v)}
+                  onPointerEnter={() => { void loadAccountSettings().catch(() => {}); }}
+                  onFocus={() => { void loadAccountSettings().catch(() => {}); }}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Account menu"
+                  title={profile?.displayName || user.email}
+                  className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-pill)] text-[11px] font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                >
+                  {profile?.avatarUrl && !avatarBroken ? (
+                    <img
+                      src={profile.avatarUrl}
+                      alt=""
+                      onError={() => setAvatarBroken(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    ((profile?.displayName || user.email || 'H').trim().slice(0, 2)).toUpperCase()
+                  )}
+                </button>
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-[calc(100%+8px)] z-50 w-52 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] py-1 shadow-lg"
+                  >
+                    <div className="border-b border-[var(--border-subtle)] px-3 py-2">
+                      <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                        {profile?.displayName || 'Hooper'}
+                      </div>
+                      <div className="truncate text-[11px] text-[var(--text-tertiary)]">
+                        {user.email}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onNavigateSolo('account');
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                    >
+                      <Settings className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      Account settings
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={async () => {
+                        setAccountMenuOpen(false);
+                        await logout();
+                        onNavigateSolo('home');
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#EF4444] transition hover:bg-[#EF4444]/10"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Log out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <a
+                href="/login"
+                onPointerEnter={() => { void loadAuthPages().catch(() => {}); }}
+                onFocus={() => { void loadAuthPages().catch(() => {}); }}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    onNavigateSolo('login');
+                  }
+                }}
+                className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-[var(--border-strong)] bg-[var(--surface-card)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)] sm:px-3"
+              >
+                Log in
+              </a>
+            )
+          )}
 
           {room && (
             <button

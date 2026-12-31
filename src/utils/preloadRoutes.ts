@@ -53,6 +53,12 @@ export const loadGuidePages = memoizeLoader(() =>
 export const loadRankings = memoizeLoader(() =>
   import('../components/RankingsScreen').then((m) => ({ default: m.RankingsScreen }))
 );
+export const loadAuthPages = memoizeLoader(() =>
+  import('../components/AuthPages')
+);
+export const loadAccountSettings = memoizeLoader(() =>
+  import('../components/AccountSettingsPage').then((m) => ({ default: m.AccountSettingsPage }))
+);
 
 export function canIdlePreload(): boolean {
   if (typeof window === 'undefined') return false;

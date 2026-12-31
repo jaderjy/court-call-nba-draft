@@ -234,8 +234,8 @@ const read = (p) => readFileSync(p, 'utf8');
   const searchIdx = builderSlice.indexOf('f24-search-box');
   const defIdx = builderSlice.indexOf('{defenseCard}');
   const playsIdx = builderSlice.indexOf('f24-plays-section');
-  assert.ok(ruleIdx < slotsIdx && slotsIdx < searchIdx && searchIdx < defIdx && defIdx < playsIdx,
-    `#06 Builder DOM order wrong: rule=${ruleIdx}, slots=${slotsIdx}, search=${searchIdx}, defense=${defIdx}, plays=${playsIdx}`);
+  assert.ok(slotsIdx < ruleIdx && ruleIdx < searchIdx && searchIdx < defIdx && defIdx < playsIdx,
+    `#06 Builder DOM order wrong: slots=${slotsIdx}, rule=${ruleIdx}, search=${searchIdx}, defense=${defIdx}, plays=${playsIdx}`);
 
   const nc = read('src/night-court.css');
   assert.match(nc, /\.f24-ac-item\s*\{[^}]*min-height:\s*44px;/, '#06 Autocomplete items must be >= 44px');
@@ -254,14 +254,14 @@ const read = (p) => readFileSync(p, 'utf8');
 
   // Verify double-cap primary-rule-first error order on max-1-allstar
   const basePuz = buildFinal24Puzzle({ dateKey: '2026-12-30' });
-  const forcedAllStarCap = { ...basePuz, themeId: '2010s', starCapId: 'max-1-allstar' };
-  const partial1 = validateFinal24PartialPick(forcedAllStarCap, [null, null, null], 0, 'lebron-james', []);
+  const forcedAllStarCap = { ...basePuz, themeId: '1990s', starCapId: 'max-1-allstar' };
+  const partial1 = validateFinal24PartialPick(forcedAllStarCap, [null, null, null], 0, 'michael-jordan', []);
   assert.equal(partial1.ok, true);
-  const partial2 = validateFinal24PartialPick(forcedAllStarCap, partial1.recalledIds, 1, 'stephen-curry', []);
+  const partial2 = validateFinal24PartialPick(forcedAllStarCap, partial1.recalledIds, 1, 'karl-malone', []);
   assert.equal(partial2.ok, false);
   assert.match(partial2.error, /All-Star/i, `Expected primary named cap error (All-Star), got: ${partial2.error}`);
 
-  const subRes = validateFinal24Submission(forcedAllStarCap, ['lebron-james', 'stephen-curry', 'danny-green'], []);
+  const subRes = validateFinal24Submission(forcedAllStarCap, ['michael-jordan', 'derek-fisher', 'karl-malone'], []);
   assert.equal(subRes.ok, false);
   assert.match(subRes.error, /All-Star/i, `Expected primary named cap error on submit, got: ${subRes.error}`);
   console.log('✓ #10 Upfront forfeit preview & double-cap primary-rule-first errors passed.');

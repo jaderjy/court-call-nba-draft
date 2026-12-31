@@ -490,6 +490,15 @@ export interface FeedItem {
   ts: number;
 }
 
+export interface RoomChatMessage {
+  id: string;
+  senderName: string;
+  text: string;
+  isBot?: boolean;
+  isYou?: boolean;
+  ts: number;
+}
+
 export interface LastSoldBanner {
   id: string;
   managerId: string;
@@ -772,6 +781,7 @@ export interface RoomState {
   } | null;
   pendingTrades?: PendingTrade[];
   feed: FeedItem[];
+  chat?: RoomChatMessage[];
   lastSoldBanner: LastSoldBanner | null;
   revealRemaining: number;
   currentReveal: RevealEntry | null;

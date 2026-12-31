@@ -193,34 +193,34 @@ const shareShortMiss = buildFinal24ShareText({
   made: false,
   clockLeft: 0.0,
 });
-assert.ok(shareShortMiss.includes('✕ MISS · 3/3 tries · SHORT') && !shareShortMiss.includes('forfeited'));
+assert.ok(shareShortMiss.includes('✕ MISS · 3/3 tries') && !shareShortMiss.includes('SHORT') && !shareShortMiss.includes('forfeited'));
 console.log('✓ Exact clipboard share text format passed.');
 
 // 6b. Partial pick immediate rejection on capped days (reject 2nd superstar before slotting!)
 const capTestPuzzle = getFinal24DailyPuzzle('2026-12-30');
-const forcedCapped = { ...capTestPuzzle, themeId: '2010s', starCapId: 'max-1-allstar' };
-const step1 = validateFinal24PartialPick(forcedCapped, [null, null, null], 0, 'lebron-james', []);
+const forcedCapped = { ...capTestPuzzle, themeId: 'no-ring', starCapId: 'max-1-allstar' };
+const step1 = validateFinal24PartialPick(forcedCapped, [null, null, null], 0, 'allen-iverson', []);
 assert.equal(step1.ok, true, 'First eligible superstar should be accepted');
-const step2 = validateFinal24PartialPick(forcedCapped, step1.recalledIds, 1, 'stephen-curry', []);
+const step2 = validateFinal24PartialPick(forcedCapped, step1.recalledIds, 1, 'charles-barkley', []);
 assert.equal(step2.ok, false, 'Second superstar on capped day must be rejected immediately');
-const stepTheme = validateFinal24PartialPick(forcedCapped, [null, null, null], 0, 'bill-russell', []);
+const stepTheme = validateFinal24PartialPick(forcedCapped, [null, null, null], 0, 'michael-jordan', []);
 assert.equal(stepTheme.ok, false, 'Out-of-theme player must be rejected immediately');
 console.log('✓ Immediate partial-pick rejection (star cap & theme) passed.');
 
-// 7. Strict status-first leaderboard sort unit check (all CLEARED above all SHORT even if SHORT score > CLEARED!)
+// 7. Pure score-first leaderboard sort unit check (no 50% CLEARED/SHORT cliff!)
 const unitDir = await mkdtemp(join(tmpdir(), 'hoopduel-f24-lb-'));
 try {
   const lb = new LeaderboardStore({ databaseUrl: '', dataFile: join(unitDir, 'lb.json') });
-  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'shortHigh123', name: 'ShortHigh', score: 66.0, tiebreaker: 49, meta: { cleared: false, winProb: 49, triesUsed: 3 } });
-  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'clearLow123', name: 'ClearLow', score: 52.0, tiebreaker: 50, meta: { cleared: true, winProb: 50, triesUsed: 1 } });
-  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'clearTop123', name: 'ClearTop', score: 73.8, tiebreaker: 58, meta: { cleared: true, winProb: 58, triesUsed: 2 } });
+  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'shortHigh123', name: 'MidScore', score: 66.0, tiebreaker: 49, meta: { cleared: true, winProb: 49, triesUsed: 3 } });
+  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'clearLow123', name: 'LowScore', score: 52.0, tiebreaker: 50, meta: { cleared: true, winProb: 50, triesUsed: 1 } });
+  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'clearTop123', name: 'TopScore', score: 73.8, tiebreaker: 58, meta: { cleared: true, winProb: 58, triesUsed: 2 } });
   const board = await lb.getBoard({ mode: 'final24', dateKey: todayKey, clientId: 'clearLow123' });
-  assert.deepEqual(board.top.map((r) => [r.name, r.cleared, r.score]), [
-    ['ClearTop', true, 73.8],
-    ['ClearLow', true, 52.0],
-    ['ShortHigh', false, 66.0],
+  assert.deepEqual(board.top.map((r) => [r.name, r.score]), [
+    ['TopScore', 73.8],
+    ['MidScore', 66.0],
+    ['LowScore', 52.0],
   ]);
-  console.log('✓ Strict status-first leaderboard sort passed.');
+  console.log('✓ Pure score-first leaderboard sort passed.');
 } finally {
   await rm(unitDir, { recursive: true, force: true });
 }

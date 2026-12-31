@@ -8,6 +8,7 @@ import {
   getFinal24PracticePuzzle,
   getLineupSlotLayout,
   normalizeFinal24SearchText,
+  playerFitsSlot,
   resolveFinal24Player,
   sanitizeFinal24PuzzleForClient,
   searchFinal24Players,
@@ -25,6 +26,7 @@ import { useEasternDate } from '../utils/useEasternDate';
 import { PlayerAvatar } from './PlayerCard';
 import { Final24CourtSim } from './Final24CourtSim';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
+import { SegmentedToggle } from './SegmentedToggle';
 
 const STATS_KEY = 'hd_final24_v1';
 const RUNS_KEY = 'hd_final24_runs_v1';
@@ -181,10 +183,14 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
   const [recalledIds, setRecalledIds] = useState<(string | null)[]>([null, null, null]);
   const [focusedOpenIdx, setFocusedOpenIdx] = useState(0);
   const [explicitSlotTarget, setExplicitSlotTarget] = useState<number | null>(null);
+  const [swapSourceIdx, setSwapSourceIdx] = useState<number | null>(null);
+  const [clipSnapNonce, setClipSnapNonce] = useState(0);
   const [query, setQuery] = useState('');
   const [acOpen, setAcOpen] = useState(false);
   const [activeAcIdx, setActiveAcIdx] = useState(-1);
+  const [hoveredAcIdx, setHoveredAcIdx] = useState(-1);
   const [playId, setPlayId] = useState<Final24PlayId>('flare');
+  const [playDrawNonce, setPlayDrawNonce] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [simResult, setSimResult] = useState<Final24EvalResult | null>(null);
@@ -229,9 +235,11 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     setRecalledIds([null, null, null]);
     setFocusedOpenIdx(0);
     setExplicitSlotTarget(null);
+    setSwapSourceIdx(null);
     setQuery('');
     setAcOpen(false);
     setActiveAcIdx(-1);
+    setHoveredAcIdx(-1);
     setSimResult(null);
     setSimPlaying(false);
     setForfeitConfirm(false);
@@ -329,6 +337,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       setDailySyncing(false);
     }
 
+    setClipSnapNonce((n) => n + 1);
     setTab(nextTab);
   }, [dateKey, onSyncSearch, practiceSeed, resetTransientState]);
 
@@ -419,10 +428,12 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
 
   const handleSelectCandidate = (candidateId: string) => {
     setErrorMsg(null);
-    const check = validateFinal24PartialPick(puzzle, recalledIds, focusedOpenIdx, candidateId, blockedIds);
+    setSwapSourceIdx(null);
+    const check = validateFinal24PartialPick(puzzle, recalledIds, explicitSlotTarget ?? focusedOpenIdx, candidateId, blockedIds);
     if (!check.ok) {
       setAcOpen(false);
       setActiveAcIdx(-1);
+      setHoveredAcIdx(-1);
       triggerInputShake(check.error);
       inputRef.current?.focus();
       return;
@@ -431,12 +442,14 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     setQuery('');
     setAcOpen(false);
     setActiveAcIdx(-1);
+    setHoveredAcIdx(-1);
     setExplicitSlotTarget(null);
     const nextEmpty = check.recalledIds.findIndex((x) => x === null);
     if (nextEmpty >= 0) setFocusedOpenIdx(nextEmpty);
   };
 
   const handleRemoveSlot = (openIdx: number) => {
+    setSwapSourceIdx(null);
     setRecalledIds((prev) => {
       const next = [...prev];
       next[openIdx] = null;
@@ -448,6 +461,61 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     window.requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
+  };
+
+  const handleToggleSwapSource = (openIdx: number) => {
+    setErrorMsg(null);
+    setAcOpen(false);
+    setActiveAcIdx(-1);
+    setHoveredAcIdx(-1);
+    setSwapSourceIdx((prev) => (prev === openIdx ? null : openIdx));
+  };
+
+  const handleExecuteSwap = (targetIdx: number) => {
+    if (swapSourceIdx === null || swapSourceIdx === targetIdx) {
+      setSwapSourceIdx(null);
+      return;
+    }
+    const sourceId = recalledIds[swapSourceIdx];
+    const targetId = recalledIds[targetIdx];
+    const sourcePlayer = sourceId ? resolveFinal24Player(sourceId) : null;
+    const targetPlayer = targetId ? resolveFinal24Player(targetId) : null;
+    if (!sourcePlayer) {
+      setSwapSourceIdx(null);
+      return;
+    }
+    const sourceSlotType = layout.openSlotTypes[swapSourceIdx];
+    const targetSlotType = layout.openSlotTypes[targetIdx];
+    const canMoveToTarget = playerFitsSlot(sourcePlayer, targetSlotType);
+    const canMoveBack = !targetPlayer || playerFitsSlot(targetPlayer, sourceSlotType);
+    if (!canMoveToTarget || !canMoveBack) {
+      setErrorMsg('Those positions are not compatible for a swap.');
+      return;
+    }
+    setRecalledIds((prev) => {
+      const next = [...prev];
+      next[swapSourceIdx] = targetId;
+      next[targetIdx] = sourceId;
+      return next;
+    });
+    setSwapSourceIdx(null);
+    setFocusedOpenIdx(targetIdx);
+    setExplicitSlotTarget(null);
+    setErrorMsg(null);
+  };
+
+  const handleResetBoard = () => {
+    if (submittingRef.current || submitting) return;
+    setRecalledIds([null, null, null]);
+    setFocusedOpenIdx(0);
+    setExplicitSlotTarget(null);
+    setSwapSourceIdx(null);
+    setQuery('');
+    setAcOpen(false);
+    setActiveAcIdx(-1);
+    setHoveredAcIdx(-1);
+    setErrorMsg(null);
+    setClipSnapNonce((n) => n + 1);
   };
 
   const handleRunPlay = async () => {
@@ -656,14 +724,26 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     window.scrollTo({ top: targetY, behavior });
   }, [activePhase, tab, dailySyncing]);
 
+  // Cancel swap mode on Escape anywhere inside the page
+  useEffect(() => {
+    if (swapSourceIdx === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSwapSourceIdx(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [swapSourceIdx]);
+
   const leaderboardSubmission = useMemo(() => {
     if (!official) return null;
     return {
       score: official.score,
       tiebreaker: official.winProb,
       meta: {
-        cleared: official.status === 'CLEARED',
-        status: official.status,
+        cleared: true,
         winProb: official.winProb,
         multiplierDisplay: official.multiplierDisplay,
         playName: official.playName,
@@ -676,7 +756,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
   }, [
     official?.score,
     official?.winProb,
-    official?.status,
     official?.multiplierDisplay,
     official?.playName,
     official?.triesUsed,
@@ -765,45 +844,61 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     </section>
   );
 
+  const allThreeFilled = recalledIds.every((x) => Boolean(x));
+  const isSearchActive = query.trim().length > 0 || isListOpen || hoveredAcIdx >= 0;
+  const searchHighlightIdx = isSearchActive ? (explicitSlotTarget ?? focusedOpenIdx) : -1;
+
+  const swapSourcePlayer = swapSourceIdx !== null && recalledIds[swapSourceIdx]
+    ? resolveFinal24Player(recalledIds[swapSourceIdx] as string)
+    : null;
+
   return (
-    <main className="f24-page">
-      {/* Top Bar / Mode Toggle */}
-      <div className="f24-hud">
-        <div className="f24-hud-left">
-          <h1 className="eb-display f24-title">Final 24</h1>
-          <span className="f24-meta-pill font-mono-num">
-            {tab === 'daily' ? `#${puzzle.challengeNumber}` : 'FREE PLAY'} · {puzzle.scenario.label.toUpperCase()} · {puzzle.scenario.clockSeconds.toFixed(1)}s
-          </span>
-          <span className="f24-goal-pill font-mono-num">Goal: ≥ {puzzle.targetWinProb}%</span>
-        </div>
-        <div className="f24-hud-right">
-          {tab === 'daily' && (
-            <span className="f24-try-pill font-mono-num">
-              {official ? `${official.triesUsed}/3 tries · ${official.status}` : `Try ${activeTryNum}/3`}
-            </span>
-          )}
-          <div className="f24-mode-tabs" role="tablist" aria-label="Final 24 mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'daily'}
-              disabled={submitting}
-              onClick={() => switchMode('daily', { pushHistory: true })}
-            >
-              Daily
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'practice'}
-              disabled={submitting}
-              onClick={() => switchMode('practice', { pushHistory: true })}
-            >
-              Free Play
-            </button>
+    <div className="f24-arena-shell">
+      <div className="f24-arena-vignette" aria-hidden="true" />
+      <main className="f24-page">
+        <div className="f24-clipboard">
+          {/* Brushed-metal top clip assembly with micro-latch snap animation */}
+          <div
+            key={clipSnapNonce}
+            className={`f24-clip-assembly${clipSnapNonce > 0 ? ' is-snapping' : ''}`}
+            aria-hidden="true"
+          >
+            <div className="f24-clip-base">
+              <div className="f24-clip-bar" />
+              <span className="f24-clip-rivet is-left" />
+              <span className="f24-clip-rivet is-right" />
+            </div>
           </div>
-        </div>
-      </div>
+
+          {/* Clipboard Header */}
+          <header className="f24-hud">
+            <div className="f24-hud-left">
+              <div className="f24-hud-kicker font-mono-num">
+                {tab === 'daily'
+                  ? `DAILY #${puzzle.challengeNumber} · CLUTCH SITUATION · ${official ? `${official.triesUsed}/3 TRIES` : `TRY ${activeTryNum}/3`}`
+                  : 'FREE PLAY · CLUTCH SITUATION'}
+              </div>
+              <div className="f24-title-row">
+                <h1 className="eb-display f24-title">FINAL 24</h1>
+                <span className="f24-led-header font-mono-num" aria-label="24.0 seconds">24.0s</span>
+                <span className="f24-situation-badge font-mono-num">
+                  {puzzle.scenario.label.toUpperCase()} · {puzzle.scenario.clockSeconds.toFixed(1)}S · CLUTCH
+                </span>
+              </div>
+            </div>
+            <div className="f24-hud-right">
+              <SegmentedToggle
+                ariaLabel="Final 24 mode"
+                size="sm"
+                value={tab}
+                onChange={(next) => switchMode(next === 'practice' ? 'practice' : 'daily', { pushHistory: true })}
+                options={[
+                  { id: 'daily', label: 'Daily', disabled: submitting },
+                  { id: 'practice', label: 'Free Play', disabled: submitting },
+                ]}
+              />
+            </div>
+          </header>
 
       {/* Sync Retry Banner when Daily attempt could not be fetched */}
       {tab === 'daily' && !dailyReady && !dailySyncing && (
@@ -855,12 +950,12 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                   </div>
                   <div className="f24-score-line">
                     <strong className="eb-display f24-big-score">{official.score.toFixed(1)}</strong>
-                    <span className={`f24-status-badge font-mono-num ${official.status === 'CLEARED' ? 'is-cleared' : 'is-short'}`}>
-                      {official.triesUsed}/3 · {official.status}
+                    <span className="f24-status-badge font-mono-num is-neutral">
+                      {official.triesUsed}/3 TRIES
                     </span>
                   </div>
                   <p className="f24-formula font-mono-num">{official.formulaText}</p>
-                  <p className="f24-wp-caption font-mono-num">{official.winProb}% Win Prob vs {official.targetWinProb}% target</p>
+                  <p className="f24-wp-caption font-mono-num">{official.winProb}% win chance · {official.multiplierDisplay}× underdog multiplier</p>
                   {official.forfeitedScore != null && (
                     <p className="f24-forfeit-note font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</p>
                   )}
@@ -911,8 +1006,8 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                 <div className="f24-share-card-mid">
                   <div>
                     <strong className="eb-display">{official.score.toFixed(1)}</strong>
-                    <span className={`f24-share-status font-mono-num ${official.status === 'CLEARED' ? 'is-cleared' : 'is-short'}`}>
-                      Try {official.triesUsed}/3 · {official.status}
+                    <span className="f24-share-status font-mono-num is-neutral">
+                      Try {official.triesUsed}/3
                     </span>
                     {official.forfeitedScore != null && (
                       <span className="f24-share-forfeit font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</span>
@@ -937,7 +1032,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                   </div>
                 </div>
                 <div className="f24-share-foot font-mono-num">
-                  <span>No names spoiled · Can you clear it?</span>
+                  <span>No names spoiled · Can you beat this score?</span>
                   <span>hoopduel.app/final-24</span>
                 </div>
               </div>
@@ -966,12 +1061,12 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
               </div>
               <div className="f24-score-line">
                 <strong className="eb-display f24-big-score">{displayedTry.score.toFixed(1)}</strong>
-                <span className={`f24-status-badge font-mono-num ${displayedTry.status === 'CLEARED' ? 'is-cleared' : 'is-short'}`}>
-                  {displayedTry.status}
+                <span className="f24-status-badge font-mono-num is-neutral">
+                  {displayedTry.winProb}% WIN CHANCE
                 </span>
               </div>
               <p className="f24-formula font-mono-num">{displayedTry.formulaText}</p>
-              <p className="f24-wp-caption font-mono-num">{displayedTry.winProb}% Win Prob (100-sim model) · Goal ≥ {displayedTry.targetWinProb}%</p>
+              <p className="f24-wp-caption font-mono-num">{displayedTry.winProb}% win chance from 100 simulations · {displayedTry.multiplierDisplay}× underdog multiplier</p>
             </div>
             <span className={`f24-shot-badge font-mono-num ${displayedTry.replay.made ? 'is-made' : 'is-miss'}`}>
               {displayedTry.replay.made ? `✓ MADE · ${displayedTry.replay.clockLeft.toFixed(1)}s` : '✕ MISS'}
@@ -1073,14 +1168,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       {/* Untimed 2 Locked + Recall 3 Lineup Builder */}
       {!simPlaying && !official && !pendingTry && (
         <section className="f24-builder" aria-label="Lineup builder">
-          <div className="f24-rule-banner">
-            <div>
-              <span className="f24-rule-tag font-mono-num">RULE</span>
-              <strong>{puzzle.ruleSummary}</strong>
-            </div>
-            <span className="f24-rule-meta font-mono-num">Locked pair excluded from rule &amp; underdog score</span>
-          </div>
-
           {blockedIds.length > 0 && (
             <div className="f24-blocked-bar font-mono-num">
               <Lock className="h-3.5 w-3.5" />
@@ -1138,16 +1225,38 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                 const pickedId = recalledIds[openIdx];
                 const picked = pickedId ? resolveFinal24Player(pickedId) : null;
                 const isFocused = focusedOpenIdx === openIdx;
+                const isSwapSource = swapSourceIdx === openIdx;
+                const isSearchTarget = swapSourceIdx === null && searchHighlightIdx === openIdx;
+                const isSwapTarget =
+                  swapSourceIdx !== null &&
+                  swapSourceIdx !== openIdx &&
+                  swapSourcePlayer !== null &&
+                  playerFitsSlot(swapSourcePlayer, layout.openSlotTypes[openIdx]) &&
+                  (!picked || playerFitsSlot(picked, layout.openSlotTypes[swapSourceIdx]));
+
                 return (
                   <div
                     key={slotIdx}
-                    className={`f24-slot-card ${isFocused ? 'is-focused' : ''} ${picked ? 'is-filled' : 'is-empty'}`}
+                    className={`f24-slot-card ${isFocused ? 'is-focused' : ''} ${picked ? 'is-filled' : 'is-empty'} ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''} ${isSearchTarget ? 'is-search-target' : ''}`}
                   >
                     <button
                       ref={(el) => { slotTriggerRefs.current[openIdx] = el; }}
                       type="button"
-                      aria-pressed={isFocused}
+                      aria-pressed={isSwapSource || isFocused}
                       onClick={() => {
+                        if (swapSourceIdx !== null) {
+                          if (isSwapSource) {
+                            setSwapSourceIdx(null);
+                          } else if (isSwapTarget) {
+                            handleExecuteSwap(openIdx);
+                          } else {
+                            setSwapSourceIdx(null);
+                            setFocusedOpenIdx(openIdx);
+                            setExplicitSlotTarget(openIdx);
+                            inputRef.current?.focus();
+                          }
+                          return;
+                        }
                         setFocusedOpenIdx(openIdx);
                         setExplicitSlotTarget(openIdx);
                         inputRef.current?.focus();
@@ -1156,7 +1265,13 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                     >
                       <div className="f24-slot-top font-mono-num">
                         <span>{slotLabel}</span>
-                        {!picked && <span>OPEN</span>}
+                        {isSwapTarget ? (
+                          <span className="f24-swap-target-badge">{picked ? 'SWAP HERE' : 'MOVE HERE'}</span>
+                        ) : isSwapSource ? (
+                          <span className="f24-swap-source-badge">MOVING</span>
+                        ) : !picked ? (
+                          <span>OPEN</span>
+                        ) : null}
                       </div>
                       {picked ? (
                         <div className="f24-slot-body">
@@ -1174,18 +1289,34 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                           />
                           <div className="min-w-0">
                             <div className="f24-slot-name">{picked.name}</div>
-                            <span className="f24-swap-pill font-mono-num">
-                              <ArrowLeftRight className="h-2.5 w-2.5" aria-hidden="true" /> Swap
-                            </span>
+                            {isSwapTarget ? (
+                              <span className="f24-swap-cta font-mono-num">Swap here</span>
+                            ) : isSwapSource ? (
+                              <span className="f24-swap-cta is-cancel font-mono-num">Cancel</span>
+                            ) : null}
                           </div>
                         </div>
                       ) : (
                         <div className="f24-slot-empty-copy">
-                          <span>Pick a player</span>
-                          <span className="font-mono-num">No timer</span>
+                          <span>{isSwapTarget ? 'Move here' : 'Pick a player'}</span>
                         </div>
                       )}
                     </button>
+                    {picked && !isSwapTarget && (
+                      <button
+                        type="button"
+                        aria-pressed={isSwapSource}
+                        aria-label={isSwapSource ? `Cancel moving ${picked.name}` : `Swap ${picked.name} to another slot`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleSwapSource(openIdx);
+                        }}
+                        className={`f24-swap-pill font-mono-num ${isSwapSource ? 'is-active' : ''}`}
+                      >
+                        <ArrowLeftRight className="h-2.5 w-2.5" aria-hidden="true" />
+                        {isSwapSource ? 'Cancel' : 'Swap'}
+                      </button>
+                    )}
                     {picked && (
                       <button
                         type="button"
@@ -1200,6 +1331,27 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                 );
               })}
             </div>
+          </div>
+
+          {/* Swap Mode Notice */}
+          {swapSourceIdx !== null && swapSourcePlayer && (
+            <div className="f24-swap-banner font-mono-num" role="status">
+              <span>
+                Moving <strong>{swapSourcePlayer.name}</strong> — click a highlighted slot to swap, or press Esc.
+              </span>
+              <button type="button" className="f24-swap-cancel-btn" onClick={() => setSwapSourceIdx(null)}>
+                Cancel
+              </button>
+            </div>
+          )}
+
+          {/* Bold, Eye-Catching Rule Banner Directly Above ADD A PLAYER Search */}
+          <div className="f24-rule-banner">
+            <div className="f24-rule-main">
+              <span className="f24-rule-tag font-mono-num">RULE</span>
+              <strong className="f24-rule-text">{puzzle.ruleSummary}</strong>
+            </div>
+            <span className="f24-rule-meta font-mono-num">Applies to your 3 added players · locked pair excluded</span>
           </div>
 
           {/* Blind Name-Only Accessible Combobox */}
@@ -1222,6 +1374,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                   if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
                     setAcOpen(false);
                     setActiveAcIdx(-1);
+                    setHoveredAcIdx(-1);
                   }
                 }}
               >
@@ -1246,8 +1399,10 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                     onCompositionEnd={() => { isComposingRef.current = false; }}
                     onChange={(e) => {
                       setQuery(e.target.value);
+                      setSwapSourceIdx(null);
                       setAcOpen(true);
                       setActiveAcIdx(-1);
+                      setHoveredAcIdx(-1);
                       setErrorMsg(null);
                     }}
                     onFocus={() => setAcOpen(true)}
@@ -1280,6 +1435,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                           e.preventDefault();
                           setAcOpen(false);
                           setActiveAcIdx(-1);
+                          setHoveredAcIdx(-1);
                         }
                         return;
                       }
@@ -1320,6 +1476,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                     style={{ maxHeight: `${acMaxHeight}px` }}
                     role="listbox"
                     aria-label="Player suggestions"
+                    onMouseLeave={() => setHoveredAcIdx(-1)}
                   >
                     {suggestions.map((item, idx) => (
                       <li
@@ -1329,7 +1486,10 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                         aria-selected={idx === clampedActiveIdx}
                         className={`f24-ac-item ${idx === clampedActiveIdx ? 'is-active' : ''}`}
                         onMouseDown={(e) => e.preventDefault()}
-                        onMouseEnter={() => setActiveAcIdx(idx)}
+                        onMouseEnter={() => {
+                          setActiveAcIdx(idx);
+                          setHoveredAcIdx(idx);
+                        }}
                         onClick={() => handleSelectCandidate(item.id)}
                       >
                         {item.displayName}
@@ -1352,77 +1512,129 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
           {/* Defense five placed below search during builder phase (#06) */}
           {defenseCard}
 
-          {/* 3-Play Selector */}
+          {/* 3-Play Selector with SVG chalk stroke-dashoffset draw animation */}
           <div className="f24-plays-section">
             <div className="f24-kicker font-mono-num">Call the Play</div>
             <div className="f24-plays-grid">
-              {FINAL24_PLAYS.map((pl) => (
-                <button
-                  key={pl.id}
-                  type="button"
-                  aria-pressed={playId === pl.id}
-                  onClick={() => setPlayId(pl.id as Final24PlayId)}
-                  className={`f24-play-card ${playId === pl.id ? 'is-active' : ''}`}
-                >
-                  <svg viewBox="0 0 120 88" className="f24-play-svg" aria-hidden="true">
-                    <line x1="6" y1="6" x2="114" y2="6" className="f24-line" strokeWidth="1.3" />
-                    <line x1="6" y1="6" x2="6" y2="88" className="f24-line" strokeWidth="1.3" />
-                    <line x1="114" y1="6" x2="114" y2="88" className="f24-line" strokeWidth="1.3" />
-                    <rect x="40" y="6" width="40" height="44" fill="none" className="f24-line" strokeWidth="1.2" />
-                    <circle cx="60" cy="18" r="3.5" fill="none" stroke="#E85D22" strokeWidth="1.5" />
-                    <path d="M14 6 L14 38 A48 48 0 0 0 106 38 L106 6" fill="none" className="f24-line" strokeWidth="1.2" />
-                    {pl.id === 'flare' && (
-                      <>
-                        <path d="M84 68 Q94 42 102 26" stroke="#34D399" strokeWidth="2.5" fill="none" strokeDasharray="4 3" />
-                        <path d="M58 64 L82 48" stroke="#E5A93C" strokeWidth="2" fill="none" />
-                        <circle cx="58" cy="64" r="5.5" fill="#E85D22" />
-                        <circle cx="48" cy="44" r="5.5" fill="#E5A93C" />
-                        <circle cx="84" cy="68" r="5.5" fill="#34D399" />
-                      </>
-                    )}
-                    {pl.id === 'pnr' && (
-                      <>
-                        <path d="M55 72 Q55 44 68 24" stroke="#E85D22" strokeWidth="2.5" fill="none" strokeDasharray="4 3" />
-                        <circle cx="38" cy="54" r="5.5" fill="#E5A93C" />
-                        <circle cx="55" cy="72" r="5.5" fill="#E85D22" />
-                        <circle cx="96" cy="40" r="5.5" fill="#34D399" />
-                      </>
-                    )}
-                    {pl.id === 'iso' && (
-                      <>
-                        <path d="M60 74 L60 32" stroke="#E5A93C" strokeWidth="2.5" fill="none" strokeDasharray="4 3" />
-                        <circle cx="18" cy="30" r="5.5" fill="#E85D22" />
-                        <circle cx="60" cy="74" r="5.5" fill="#E5A93C" />
-                        <circle cx="102" cy="30" r="5.5" fill="#34D399" />
-                      </>
-                    )}
-                  </svg>
-                  <div className="min-w-0">
-                    <div className="eb-display f24-play-name">{pl.name}</div>
-                    <div className="f24-play-sub">{pl.subtitle}</div>
-                  </div>
-                </button>
-              ))}
+              {FINAL24_PLAYS.map((pl) => {
+                const isSelected = playId === pl.id;
+                return (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setPlayId(pl.id as Final24PlayId);
+                      setPlayDrawNonce((n) => n + 1);
+                    }}
+                    className={`f24-play-card ${isSelected ? 'is-active' : ''}`}
+                  >
+                    <svg
+                      key={isSelected ? `${pl.id}-${playDrawNonce}` : pl.id}
+                      viewBox="0 0 120 88"
+                      className="f24-play-svg"
+                      aria-hidden="true"
+                    >
+                      <line x1="6" y1="6" x2="114" y2="6" className="f24-line" strokeWidth="1.3" />
+                      <line x1="6" y1="6" x2="6" y2="88" className="f24-line" strokeWidth="1.3" />
+                      <line x1="114" y1="6" x2="114" y2="88" className="f24-line" strokeWidth="1.3" />
+                      <rect x="40" y="6" width="40" height="44" fill="none" className="f24-line" strokeWidth="1.2" />
+                      <circle cx="60" cy="18" r="3.5" fill="none" stroke="#E85D22" strokeWidth="1.5" />
+                      <path d="M14 6 L14 38 A48 48 0 0 0 106 38 L106 6" fill="none" className="f24-line" strokeWidth="1.2" />
+                      {pl.id === 'flare' && (
+                        <>
+                          <path
+                            d="M84 68 Q94 42 102 26"
+                            stroke="#34D399"
+                            strokeWidth="2.5"
+                            fill="none"
+                            pathLength={100}
+                            className={isSelected ? 'f24-chalk-path is-drawing' : 'f24-chalk-path'}
+                          />
+                          <path
+                            d="M58 64 L82 48"
+                            stroke="#E5B54F"
+                            strokeWidth="2"
+                            fill="none"
+                            pathLength={100}
+                            className={isSelected ? 'f24-chalk-path is-drawing' : 'f24-chalk-path'}
+                          />
+                          <circle cx="58" cy="64" r="5.5" fill="#E85D22" />
+                          <circle cx="48" cy="44" r="5.5" fill="#E5B54F" />
+                          <circle cx="84" cy="68" r="5.5" fill="#34D399" />
+                        </>
+                      )}
+                      {pl.id === 'pnr' && (
+                        <>
+                          <path
+                            d="M55 72 Q55 44 68 24"
+                            stroke="#E85D22"
+                            strokeWidth="2.5"
+                            fill="none"
+                            pathLength={100}
+                            className={isSelected ? 'f24-chalk-path is-drawing' : 'f24-chalk-path'}
+                          />
+                          <circle cx="38" cy="54" r="5.5" fill="#E5B54F" />
+                          <circle cx="55" cy="72" r="5.5" fill="#E85D22" />
+                          <circle cx="96" cy="40" r="5.5" fill="#34D399" />
+                        </>
+                      )}
+                      {pl.id === 'iso' && (
+                        <>
+                          <path
+                            d="M60 74 L60 32"
+                            stroke="#E5B54F"
+                            strokeWidth="2.5"
+                            fill="none"
+                            pathLength={100}
+                            className={isSelected ? 'f24-chalk-path is-drawing' : 'f24-chalk-path'}
+                          />
+                          <circle cx="18" cy="30" r="5.5" fill="#E85D22" />
+                          <circle cx="60" cy="74" r="5.5" fill="#E5B54F" />
+                          <circle cx="102" cy="30" r="5.5" fill="#34D399" />
+                        </>
+                      )}
+                    </svg>
+                    <div className="min-w-0">
+                      <div className="eb-display f24-play-name">{pl.name}</div>
+                      <div className="f24-play-sub">{pl.subtitle}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="f24-submit-row">
-            <span className="f24-submit-note">
-              <Shield className="h-3.5 w-3.5" /> Scored by 100-sim Win Prob × Underdog multiplier (goal ≥ {puzzle.targetWinProb}%)
-            </span>
+            <div className="f24-submit-meta">
+              <span className="f24-submit-clock font-mono-num">
+                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                {puzzle.scenario.clockSeconds.toFixed(1)}s · {puzzle.scenario.label.toUpperCase()}
+              </span>
+              <button
+                type="button"
+                onClick={handleResetBoard}
+                disabled={submitting || (!recalledIds.some(Boolean) && !query)}
+                className="f24-reset-btn font-mono-num"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset Board
+              </button>
+            </div>
             <button
               type="button"
               onClick={handleRunPlay}
-              disabled={submitting || (tab === 'daily' && !dailyReady) || recalledIds.some((x) => !x)}
+              disabled={submitting || (tab === 'daily' && !dailyReady) || !allThreeFilled}
               aria-busy={submitting || (tab === 'daily' && dailySyncing) || undefined}
-              className="eb-btn eb-btn-primary f24-run-btn"
+              className={`f24-run-btn hd-tactile-btn${allThreeFilled && !submitting && (tab !== 'daily' || dailyReady) ? ' is-ready hd-cta-sheen' : ''}`}
             >
-              {submitting ? 'Simulating…' : tab === 'daily' && dailySyncing ? 'Syncing run…' : 'Inbound & Run 24.0s →'}
+              {submitting ? 'SIMULATING…' : tab === 'daily' && dailySyncing ? 'SYNCING RUN…' : 'FINALISE POSSESSION →'}
             </button>
           </div>
         </section>
       )}
       </div>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }

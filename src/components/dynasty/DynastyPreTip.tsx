@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyCoverageSelector } from './DynastyCoverageSelector';
 import { DynastyRoleStrip } from './DynastyRoleStrip';
@@ -53,7 +54,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
                 <div>
                   <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
                   <strong>{p.name}</strong>
-                  <small>{p.seasonLabel || p.team || ''}</small>
+                  <small>{normalizeSeasonLabel(p.seasonLabel || normalizeTeamCode(p.team))}</small>
                 </div>
               </li>
             ))}

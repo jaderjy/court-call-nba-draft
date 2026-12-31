@@ -7,7 +7,7 @@ const THEME_KEY = 'hd_theme_v1';
 
 export function getSavedTheme(): ThemeMode {
   const saved = local.getItem(THEME_KEY);
-  return saved === 'light' ? 'light' : 'dark';
+  return saved === 'dark' ? 'dark' : 'light';
 }
 
 export function applyTheme(theme: ThemeMode): void {
@@ -29,13 +29,13 @@ export function useThemeMode(): [ThemeMode, () => void] {
     applyTheme(theme);
     const onStorage = (e: StorageEvent) => {
       if (e.key === THEME_KEY) {
-        const next = e.newValue === 'light' ? 'light' : 'dark';
+        const next = e.newValue === 'dark' ? 'dark' : 'light';
         setTheme(next);
         applyTheme(next);
       }
     };
     const onCustom = (e: Event) => {
-      const next = (e as CustomEvent<ThemeMode>).detail === 'light' ? 'light' : 'dark';
+      const next = (e as CustomEvent<ThemeMode>).detail === 'dark' ? 'dark' : 'light';
       setTheme(next);
       applyTheme(next);
     };

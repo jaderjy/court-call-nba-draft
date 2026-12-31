@@ -1,0 +1,767 @@
+/* Wave 2 Subagent 4: Final 24 Deep Modern NBA Sideline Clipboard & Overhaul Styles */
+
+/* Full-bleed Arena Sideline Backdrop */
+.f24-arena-shell {
+  position: relative;
+  width: 100%;
+  min-height: calc(100vh - 60px);
+  background-color: #12100E;
+  background-image: url('/night-court/f24-arena-sideline.jpg');
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  overflow-x: clip;
+}
+
+.f24-arena-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 58% at 50% 24%, rgba(18, 16, 14, 0.42) 0%, rgba(12, 10, 8, 0.86) 72%, rgba(10, 9, 8, 0.94) 100%),
+    linear-gradient(180deg, rgba(12, 10, 8, 0.55) 0%, rgba(12, 10, 8, 0.72) 55%, rgba(12, 10, 8, 0.94) 100%);
+}
+
+:root[data-theme="light"] .f24-arena-shell {
+  background-color: #F6F3EC;
+  background-image: none;
+}
+
+:root[data-theme="light"] .f24-arena-vignette {
+  display: none;
+}
+
+/* Container aligned inside 1240px site grid, clipboard centered at ~1080px */
+.f24-arena-shell .f24-page {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: var(--hd-container-max, 1240px);
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+@media (min-width: 640px) {
+  .f24-arena-shell .f24-page {
+    padding: 32px 24px 72px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .f24-arena-shell .f24-page {
+    padding: 36px 32px 80px;
+  }
+}
+
+/* Anodized Dark Slate-Charcoal Tactical Clipboard */
+.f24-clipboard {
+  /* Scope high-contrast dark tactical tokens inside the physical clipboard in BOTH Light & Dark mode */
+  --bg-canvas: #121418;
+  --surface-card: #1B1E24;
+  --surface-pill: #232730;
+  --surface-hover: #272C36;
+  --surface-input: #101216;
+  --border-subtle: rgba(255, 244, 228, 0.12);
+  --border-strong: rgba(255, 244, 228, 0.24);
+  --text-primary: #F5F1EA;
+  --text-secondary: #B8B0A4;
+  --text-tertiary: #958D81;
+  --disabled-bg: #2A2520;
+  --disabled-ink: #8C8378;
+  --accent-court: #D24B0C;
+  --accent-court-hi: #F06D2F;
+  --primary-ink: #FFFFFF;
+  --accent-gold: #E5B54F;
+  --accent-gold-deep: #D4A037;
+  --accent-led-red: #EF4444;
+  --accent-success: #34D399;
+
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 24px 24px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 244, 228, 0.16);
+  background:
+    radial-gradient(ellipse 90% 42% at 50% 0%, rgba(229, 181, 79, 0.06), transparent 64%),
+    linear-gradient(180deg, #1E2128 0%, #171A20 42%, #13161B 100%);
+  color: var(--text-primary);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 228, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 26px 64px rgba(0, 0, 0, 0.54),
+    0 4px 16px rgba(0, 0, 0, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+:root[data-theme="light"] .f24-clipboard {
+  border-color: rgba(28, 25, 23, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 228, 0.14),
+    0 24px 52px rgba(28, 25, 23, 0.22),
+    0 6px 18px rgba(28, 25, 23, 0.12);
+}
+
+/* Brushed-Metal Top Clip Assembly */
+.f24-clip-assembly {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.f24-clip-base {
+  position: relative;
+  width: 168px;
+  height: 28px;
+  border-radius: 9px 9px 6px 6px;
+  background: linear-gradient(180deg, #686E78 0%, #444952 44%, #2B2F36 100%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.f24-clip-bar {
+  width: 96px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1E2126 0%, #3E434D 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.f24-clip-rivet {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: radial-gradient(circle at 35% 35%, #9DA3AE, #393D45);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+}
+
+.f24-clip-rivet.is-left {
+  left: 14px;
+}
+
+.f24-clip-rivet.is-right {
+  right: 14px;
+}
+
+@keyframes f24-clip-snap {
+  0% { transform: translateX(-50%) translateY(0) scaleY(1); }
+  30% { transform: translateX(-50%) translateY(3px) scaleY(0.92); }
+  65% { transform: translateX(-50%) translateY(-1.5px) scaleY(1.04); }
+  100% { transform: translateX(-50%) translateY(0) scaleY(1); }
+}
+
+.f24-clip-assembly.is-snapping {
+  animation: f24-clip-snap 280ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+/* Clipboard Header */
+.f24-clipboard .f24-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.f24-clipboard .f24-hud-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.f24-hud-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+
+.f24-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.f24-clipboard .f24-title {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 0.96;
+  letter-spacing: 0.03em;
+}
+
+.f24-led-header {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: #090B0E;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: var(--accent-led-red);
+  font-size: clamp(1rem, 2.1vw, 1.3rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 10px rgba(239, 68, 68, 0.52);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 12px rgba(239, 68, 68, 0.16);
+}
+
+.f24-situation-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(229, 181, 79, 0.1);
+  border: 1px solid rgba(229, 181, 79, 0.32);
+  color: var(--accent-gold);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* Lineup Slots & Real Swap Affordances */
+.f24-clipboard .f24-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.f24-clipboard .f24-slot-card {
+  position: relative;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.f24-clipboard .f24-slot-card.is-locked {
+  background: linear-gradient(180deg, #22262E 0%, #1B1E24 100%);
+  border-color: rgba(229, 181, 79, 0.24);
+}
+
+.f24-clipboard .f24-slot-card.is-focused {
+  border-color: rgba(210, 75, 12, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(210, 75, 12, 0.35);
+}
+
+/* Crisp amber rim while typing or hovering autocomplete suggestions */
+.f24-clipboard .f24-slot-card.is-search-target {
+  border-color: var(--accent-gold);
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 181, 79, 0.55),
+    0 0 0 2px rgba(229, 181, 79, 0.22);
+  background: linear-gradient(180deg, rgba(229, 181, 79, 0.08), var(--surface-card));
+}
+
+/* Swap mode states */
+.f24-clipboard .f24-slot-card.is-swap-source {
+  border: 1.5px dashed var(--accent-gold);
+  background: rgba(229, 181, 79, 0.09);
+  box-shadow: 0 0 0 2px rgba(229, 181, 79, 0.16);
+}
+
+.f24-clipboard .f24-slot-card.is-swap-target {
+  border: 1.5px solid var(--accent-court);
+  background: rgba(210, 75, 12, 0.14);
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 181, 79, 0.35),
+    0 0 16px rgba(210, 75, 12, 0.24);
+  cursor: pointer;
+}
+
+.f24-clipboard .f24-slot-card.is-swap-target:hover {
+  background: rgba(210, 75, 12, 0.22);
+}
+
+.f24-swap-target-badge {
+  color: var(--accent-gold);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.f24-swap-source-badge {
+  color: var(--accent-gold);
+  font-weight: 800;
+}
+
+.f24-swap-cta {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--accent-court);
+  color: #FFFFFF;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.f24-swap-cta.is-cancel {
+  background: var(--surface-hover);
+  color: var(--accent-gold);
+  border: 1px solid rgba(229, 181, 79, 0.4);
+}
+
+/* Standalone Swap button on filled recall cards */
+.f24-clipboard .f24-swap-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--surface-pill);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.f24-clipboard .f24-swap-pill:hover,
+.f24-clipboard .f24-swap-pill:focus-visible {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  background: rgba(229, 181, 79, 0.1);
+}
+
+.f24-clipboard .f24-swap-pill.is-active {
+  border-color: var(--accent-gold);
+  background: var(--accent-gold);
+  color: #12100E;
+}
+
+.f24-clipboard .f24-slot-clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 34px;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(39, 44, 54, 0.85);
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  cursor: pointer;
+  border-radius: 0 9px 0 8px;
+}
+
+.f24-clipboard .f24-slot-clear:hover {
+  background: var(--accent-led-red);
+  color: #FFFFFF;
+}
+
+.f24-swap-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px dashed rgba(229, 181, 79, 0.55);
+  background: rgba(229, 181, 79, 0.1);
+  color: var(--text-primary);
+  font-size: 11.5px;
+}
+
+.f24-swap-cancel-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(229, 181, 79, 0.5);
+  background: var(--surface-card);
+  color: var(--accent-gold);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Larger, Bolder, Eye-Catching Rule Banner Directly ABOVE ADD A PLAYER */
+.f24-clipboard .f24-rule-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(229, 181, 79, 0.18) 0%, rgba(210, 75, 12, 0.12) 100%);
+  border: 1.5px solid rgba(229, 181, 79, 0.58);
+  border-left: 4px solid var(--accent-gold);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+}
+
+.f24-rule-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.f24-clipboard .f24-rule-tag {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--accent-gold);
+  color: #12100E;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.f24-rule-text {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFBF4;
+  line-height: 1.25;
+}
+
+.f24-clipboard .f24-rule-meta {
+  font-size: 11px;
+  color: #E2D6C3;
+  font-weight: 500;
+}
+
+/* Search Bar */
+.f24-clipboard .f24-search-label {
+  color: var(--accent-gold);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.f24-clipboard .f24-search-wrap input.f24-search-input {
+  background: #101216;
+  border: 1.5px solid rgba(229, 181, 79, 0.42);
+  color: var(--text-primary);
+}
+
+.f24-clipboard .f24-search-wrap input.f24-search-input:focus {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 3px rgba(229, 181, 79, 0.22);
+}
+
+.f24-clipboard .f24-search-icon {
+  color: var(--accent-gold);
+}
+
+.f24-clipboard .f24-ac-list {
+  background: #1B1E24;
+  border-color: rgba(255, 244, 228, 0.24);
+}
+
+.f24-clipboard .f24-ac-item {
+  color: var(--text-primary);
+}
+
+.f24-clipboard .f24-ac-item:hover,
+.f24-clipboard .f24-ac-item.is-active {
+  background: rgba(210, 75, 12, 0.22);
+  color: #FFFFFF;
+}
+
+/* Neutral Status Badge (no CLEARED/SHORT cliff) */
+.f24-status-badge.is-neutral,
+.f24-share-status.is-neutral {
+  background: rgba(229, 181, 79, 0.14);
+  color: var(--accent-gold);
+  border: 1px solid rgba(229, 181, 79, 0.4);
+}
+
+/* Call the Play: High-contrast Slate Backing + SVG stroke-dashoffset draw animation */
+.f24-clipboard .f24-play-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.f24-clipboard .f24-play-card:hover {
+  border-color: rgba(229, 181, 79, 0.4);
+}
+
+.f24-clipboard .f24-play-card.is-active {
+  border-color: var(--accent-court);
+  box-shadow: inset 0 0 0 1px var(--accent-court), 0 4px 16px rgba(210, 75, 12, 0.18);
+  background: rgba(210, 75, 12, 0.1);
+}
+
+.f24-clipboard .f24-play-svg {
+  background: #0D1014;
+  border: 1px solid rgba(255, 244, 228, 0.16);
+}
+
+.f24-clipboard .f24-play-svg .f24-line {
+  stroke: rgba(245, 241, 234, 0.24);
+}
+
+.f24-chalk-path {
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes f24-chalk-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.f24-chalk-path.is-drawing {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: f24-chalk-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Bottom Bar & FINALISE POSSESSION CTA */
+.f24-clipboard .f24-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.f24-submit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.f24-submit-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.f24-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.f24-reset-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.f24-reset-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.f24-clipboard .f24-run-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 236px;
+  min-height: 46px;
+  padding: 10px 22px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.f24-clipboard .f24-run-btn.is-ready {
+  border-color: #E05E22;
+  background: var(--accent-court);
+  color: #FFFFFF;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(210, 75, 12, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.f24-clipboard .f24-run-btn.is-ready:hover:not(:disabled) {
+  background: #B83E08;
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .f24-clip-assembly.is-snapping,
+  .f24-chalk-path.is-drawing {
+    animation: none;
+  }
+  .f24-chalk-path.is-drawing {
+    stroke-dasharray: 6 4;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Mobile 390px Slim Bezel (preserves Wave 4 above-the-fold search <= 560px bottom edge) */
+@media (max-width: 767px) {
+  .f24-arena-shell .f24-page {
+    padding: 12px 8px 40px;
+  }
+
+  .f24-clipboard {
+    padding: 16px 10px 14px;
+    border-radius: 14px;
+    gap: 8px;
+  }
+
+  .f24-clip-assembly {
+    top: -10px;
+  }
+
+  .f24-clip-base {
+    width: 112px;
+    height: 18px;
+    border-radius: 6px 6px 4px 4px;
+  }
+
+  .f24-clip-bar {
+    width: 64px;
+    height: 4px;
+  }
+
+  .f24-clip-rivet {
+    width: 5px;
+    height: 5px;
+  }
+
+  .f24-clipboard .f24-hud {
+    padding-bottom: 6px;
+    gap: 5px 8px;
+  }
+
+  .f24-hud-kicker {
+    font-size: 9px;
+  }
+
+  .f24-title-row {
+    gap: 6px;
+  }
+
+  .f24-clipboard .f24-title {
+    font-size: 1.45rem;
+  }
+
+  .f24-led-header {
+    padding: 2px 7px;
+    font-size: 0.9rem;
+  }
+
+  .f24-situation-badge {
+    padding: 2px 6px;
+    font-size: 9px;
+  }
+
+  .f24-clipboard .f24-slots-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .f24-clipboard .f24-slot-card {
+    padding: 6px 7px;
+    gap: 3px;
+    border-radius: 8px;
+  }
+
+  .f24-clipboard .f24-slot-clear {
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: 0 7px 0 6px;
+  }
+
+  .f24-clipboard .f24-swap-pill {
+    padding: 2px 6px;
+    font-size: 9px;
+  }
+
+  .f24-clipboard .f24-rule-banner {
+    padding: 8px 10px;
+    gap: 3px 8px;
+    border-radius: 8px;
+  }
+
+  .f24-rule-text {
+    font-size: 13px;
+  }
+
+  .f24-clipboard .f24-rule-meta {
+    font-size: 9.5px;
+  }
+
+  .f24-clipboard .f24-submit-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .f24-submit-meta {
+    justify-content: space-between;
+  }
+
+  .f24-clipboard .f24-run-btn {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Desktop responsive grids */
+@media (max-width: 900px) and (min-width: 768px) {
+  .f24-clipboard .f24-slots-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

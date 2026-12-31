@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react';
 import { dynastyIdentity } from '../../../shared/dynastyLineup.js';
+import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import type { DynastyPlayer, PlayerChip } from './types';
 
@@ -56,7 +57,7 @@ export function DynastyRoleStrip({
               <div className="dv-role-id">
                 <strong title={player.name}>{player.name}</strong>
                 <small>
-                  {player.seasonLabel || player.team || ''} · ${player.capCost}
+                  {normalizeSeasonLabel(player.seasonLabel) || normalizeTeamCode(player.team) || ''} · ${player.capCost}
                   {cont > 0 ? ` · Continuity +${cont}` : ''}
                 </small>
               </div>

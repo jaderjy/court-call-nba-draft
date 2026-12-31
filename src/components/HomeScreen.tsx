@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Trophy, X } from 'lucide-react';
+import { Lock, Trophy, X } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
 import { parseRoomCodeInput } from '../../shared/roomCode.js';
 import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
@@ -8,7 +8,9 @@ import { hasLocalStorage, local } from '../utils/browserStorage';
 import { useEasternDate } from '../utils/useEasternDate';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
-import { DigitalReadout } from './DigitalReadout';
+import { CONTAINER } from '../utils/layout';
+import { getDynastyRuns } from './dynasty/dynastyProgress';
+import { DraftStageShell } from './DraftStageShell';
 import { FormatDuotoneIcon } from './EditorialGraphics';
 import { PlayerAvatar } from './PlayerCard';
 import {
@@ -58,6 +60,19 @@ type DailyBrief = {
   finals: string;
 };
 
+type Final24Teaser = {
+  ruleSummary?: string;
+  defenseHeadline?: string;
+};
+
+type TapeRow = {
+  id: string;
+  actor: string;
+  value: string;
+  isUser: boolean;
+  isFresh: boolean;
+};
+
 const SAMPLE_LEBRON: PublicPlayer = {
   id: 'lebron-james',
   name: 'LeBron James',
@@ -79,12 +94,46 @@ const FORMATS: { id: DraftMode; title: string; desc: string; example: string; se
   { id: 'random-team-snake', title: 'Snake Draft', desc: 'Classic turn order', example: 'Spin a franchise, pick a player, then wait for the order to reverse.', setup: 'Roster size, team pool and turn clock.' },
 ];
 
+const SAMPLE_ROOM_CHAT = [
+  { actor: 'Bot Shaq', text: 'Not letting him go cheap', isYou: false },
+  { actor: 'You', text: 'Saving cash for a center', isYou: true },
+  { actor: 'Bot Kobe', text: 'Bidding wars start now', isYou: false },
+];
+
+function getTapeRows(lotState: 'open' | 'bid' | 'pass'): TapeRow[] {
+  if (lotState === 'bid') {
+    return [
+      { id: 'bid-you', actor: 'You', value: 'Bid $11', isUser: true, isFresh: true },
+      { id: 'bid-kobe', actor: 'Bot Kobe', value: 'Bid $10', isUser: false, isFresh: false },
+      { id: 'bid-shaq', actor: 'Bot Shaq', value: 'Bid $8', isUser: false, isFresh: false },
+    ];
+  }
+  if (lotState === 'pass') {
+    return [
+      { id: 'pass-you', actor: 'You', value: 'Passed', isUser: true, isFresh: true },
+      { id: 'pass-kobe', actor: 'Bot Kobe', value: 'Bid $10', isUser: false, isFresh: false },
+      { id: 'pass-shaq', actor: 'Bot Shaq', value: 'Bid $8', isUser: false, isFresh: false },
+    ];
+  }
+  return [
+    { id: 'open-kobe', actor: 'Bot Kobe', value: 'Bid $10', isUser: false, isFresh: false },
+    { id: 'open-shaq', actor: 'Bot Shaq', value: 'Bid $8', isUser: false, isFresh: false },
+    { id: 'open-you', actor: 'You', value: 'Opened $5', isUser: true, isFresh: false },
+  ];
+}
+
 function readLocal<T>(key: string, fallback: T): T {
   try { return JSON.parse(local.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
 }
-type ShotRun = { totalPoints: number; hits: number; totalMultiplier: number; results?: { valid: boolean; points: number }[] };
 type DynastyRoundEntry = { round?: number; wins?: number; losses?: number; userWins?: number; bossWins?: number; won?: boolean };
-type DynastyRun = { rings: number; totalWins?: number; totalLosses?: number; roundResults: DynastyRoundEntry[]; snapshot?: { roundResults?: DynastyRoundEntry[] } };
+type DynastyRunLocal = {
+  rings: number;
+  stageLabel?: string;
+  totalWins?: number;
+  totalLosses?: number;
+  roundResults?: DynastyRoundEntry[];
+  snapshot?: { roundResults?: DynastyRoundEntry[] };
+};
 type DailyStats = { streak?: number; lastPlayedDate?: string; todayPoints?: number; todayHits?: number };
 
 function resetAt(now: number) {
@@ -106,6 +155,17 @@ function ResetClock() {
   useEffect(() => { const id = window.setInterval(() => setClock(resetLabel(at)), 1000); return () => window.clearInterval(id); }, [at]);
   return <span className="eb-reset">Next game in <strong className="font-mono-num">{clock}</strong> · midnight ET</span>;
 }
+
+function BannerBasketballGlyph() {
+  return (
+    <svg className="hd-rafter-banner-glyph" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M12 2.5v19M2.5 12h19" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M5.6 5.6c2.6 2.6 2.6 10.2 0 12.8M18.4 5.6c-2.6 2.6-2.6 10.2 0 12.8" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function EditorialDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); return () => ref.current?.close(); }, []);
@@ -150,21 +210,31 @@ export function HomeScreen({
   const [queueMode, setQueueMode] = useState<'open-auction' | 'blind-clue'>('open-auction');
   const [queueRuleset, setQueueRuleset] = useState<'standard' | 'ball-knower'>('standard');
   const [brief, setBrief] = useState<DailyBrief | null>(null);
+  const [f24Teaser, setF24Teaser] = useState<Final24Teaser | null>(null);
   const [storageAvailable] = useState(hasLocalStorage);
   const [copied, setCopied] = useState('');
   const [lotState, setLotState] = useState<'open' | 'bid' | 'pass'>('open');
+  const [tapeVersion, setTapeVersion] = useState(0);
   const [formatsOpen, setFormatsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth > 430));
 
   const today = useEasternDate();
   const number = getDailyChallengeNumber(today);
-  const shotStats = readLocal<DailyStats>('hd_deepcut_v2', {});
   const dynastyStats = readLocal<DailyStats>('hd_dynasty_v1', readLocal('hd_gauntlet_v1', {}));
   const f24Stats = readLocal<{ streak?: number; todayScore?: number; todayStatus?: string; lastPlayedDate?: string }>('hd_final24_v1', {});
   const f24Run = readLocal<Record<string, { score: number; status: string; winProb: number; multiplierDisplay: string; triesUsed: number; playName?: string }>>('hd_final24_runs_v1', {})[today];
   const f24Done = f24Stats.lastPlayedDate === today || Boolean(f24Run);
-  const dynastyRun = readLocal<Record<string, DynastyRun>>('hd_dynasty_runs_v1', {})[today];
-  const dynastyDone = dynastyStats.lastPlayedDate === today || !!dynastyRun;
-  void shotStats;
+
+  const savedDynastyRuns = getDynastyRuns();
+  const dynastyRun = savedDynastyRuns[today] as DynastyRunLocal | undefined;
+  const dynastyDone = dynastyStats.lastPlayedDate === today || Boolean(dynastyRun);
+
+  // Up to 3 real saved ring banners — strictly rectangular, flat-bottomed, scoreless.
+  const rafterBanners = Object.entries(savedDynastyRuns)
+    .filter(([, run]) => (run?.rings || 0) > 0)
+    .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
+    .slice(0, 3)
+    .map(([dateKey]) => ({ dateKey, challengeNum: getDailyChallengeNumber(dateKey) }));
+
   const displayName = name.trim() || 'Guest';
   const queueKeyFor = (mode: 'open-auction' | 'blind-clue', ruleset: 'standard' | 'ball-knower'): QuickMatchQueueKey =>
     ruleset === 'ball-knower' ? `${mode}-pro` : mode;
@@ -176,13 +246,24 @@ export function HomeScreen({
 
   useEffect(() => {
     setBrief(null);
+    setF24Teaser(null);
     const abort = new AbortController();
     fetch('/api/daily-feature', { signal: abort.signal })
       .then(response => response.ok ? response.json() : null)
-      .then(data => { if (data?.dateKey === today && data?.brief) setBrief(data.brief); })
+      .then(data => {
+        if (data?.dateKey === today) {
+          if (data.brief) setBrief(data.brief);
+          if (data.final24) setF24Teaser(data.final24);
+        }
+      })
       .catch(() => {});
     return () => abort.abort();
   }, [today]);
+
+  const handleLotAction = (next: 'open' | 'bid' | 'pass') => {
+    setLotState(next);
+    setTapeVersion(v => v + 1);
+  };
 
   const handleCodeChange = (raw: string) => {
     const cleaned = raw.replace(/\s+/g, '').toUpperCase();
@@ -298,85 +379,70 @@ export function HomeScreen({
     }
   };
   void onOpenDraftRoute;
-  void choose;
+
+  const tapeRows = getTapeRows(lotState);
+  const currentBid = lotState === 'bid' ? '$11' : '$10';
+  const budgetLeft = lotState === 'bid' ? '$9' : '$20';
+  const spotsLeft = lotState === 'bid' ? '4' : '5';
+  const maxBid = lotState === 'bid' ? '$6' : '$16';
+  const baseCap = brief?.budget ?? 15;
+  const f24DefenseText = f24Teaser?.defenseHeadline
+    ? `VS. ${f24Teaser.defenseHeadline.toUpperCase()}`
+    : 'VS. CLASSIC PLAYOFF DEFENSE · REVEALED AT TIP-OFF';
+  const f24RuleText = f24Teaser?.ruleSummary
+    || '2 locked teammates · recall 3 players · 1 possession to win.';
 
   return (
-    <main className="eb-home">
-      {/* 1. Draft-First Hero + Interactive Grounded Sample Lot + Compact Join Strip */}
+    <main className={`eb-home ${CONTAINER}`}>
+      {/* 1. Draft-First Hero + Interactive Broadcast Draft Stage Preview */}
       <section className="eb-hero" aria-labelledby="draft-heading">
         <div className="eb-hero-copy">
-          <div className="eb-eyebrow">Live Draft &amp; Daily Trivia</div>
-          <h1 className="eb-display" id="draft-heading">{isDraftRoute ? '1v1 NBA Auction Draft' : '1v1 NBA Draft Game'}</h1>
+          <div className="eb-eyebrow">LIVE DRAFT &amp; DAILY TRIVIA</div>
+          <h1 className="eb-display" id="draft-heading">
+            {isDraftRoute ? '1V1 NBA AUCTION DRAFT' : 'THE $20 NBA DRAFT'}
+          </h1>
           <p>
             $20 each. Five roster spots. Outbid friends or the CPU across 8 live draft formats, then sim a Best-of-7 scored on team fit, spacing, and synergy.<br />
             <strong>How much are you spending on prime LeBron?</strong>
           </p>
+
           <div className="eb-hero-ctas">
-            <button type="button" className="eb-btn eb-btn-primary" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => open('host')}>Host a Draft</button>
-            <button type="button" className="eb-btn eb-btn-secondary" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => setDialog('quick')}>Quick 1v1</button>
-            <button type="button" className="eb-hero-cpu-link" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => open('cpu')}>Play vs CPU →</button>
+            <button
+              type="button"
+              className="eb-btn eb-btn-primary hd-tactile-btn"
+              onPointerEnter={warmLobby}
+              onFocus={warmLobby}
+              onTouchStart={warmLobby}
+              onClick={() => open('host')}
+            >
+              Host a Draft
+            </button>
+            <button
+              type="button"
+              className="eb-btn hd-home-btn-ink hd-tactile-btn"
+              onPointerEnter={warmLobby}
+              onFocus={warmLobby}
+              onTouchStart={warmLobby}
+              onClick={() => setDialog('quick')}
+            >
+              Quick 1v1
+            </button>
+            <button
+              type="button"
+              className="eb-hero-cpu-link"
+              onPointerEnter={warmLobby}
+              onFocus={warmLobby}
+              onTouchStart={warmLobby}
+              onClick={() => open('cpu')}
+            >
+              Play vs CPU →
+            </button>
           </div>
-          <div className="eb-hero-specs font-mono-num">
-            <span>Team Fit &amp; Synergy Engine</span>
-            <span>·</span>
-            <span>362 Legends</span>
-            <span>·</span>
-            <span>2–6 Players</span>
-          </div>
-        </div>
 
-        <div className="eb-hero-right">
-          <div className="eb-sample-lot" aria-label="Sample auction lot">
-            <div className="eb-sample-lot-player">
-              <div className="eb-sample-lot-avatar">
-                <PlayerAvatar player={SAMPLE_LEBRON} size="md" />
-              </div>
-              <div className="eb-sample-lot-info">
-                <div className="eb-sample-lot-name eb-display">LeBron James</div>
-                <div className="eb-sample-lot-meta font-mono-num">2012–13 · SF · MIA</div>
-                <div className="eb-sample-lot-statsline font-mono-num">26.8 PPG · 8.0 RPG · 7.3 APG</div>
-              </div>
-              <div className="eb-sample-lot-bid">
-                <div className="eb-sample-lot-bid-lbl font-mono-num">Current bid</div>
-                <div className="eb-sample-lot-bid-val eb-display">{lotState === 'bid' ? '$11' : '$10'}</div>
-              </div>
-            </div>
-
-            <div className="eb-sample-lot-stats">
-              <div className="eb-sample-stat">
-                <div className="eb-sample-stat-lbl font-mono-num">Your budget</div>
-                <div className="eb-sample-stat-val font-mono-num">{lotState === 'bid' ? '$9' : '$20'}</div>
-              </div>
-              <div className="eb-sample-stat">
-                <div className="eb-sample-stat-lbl font-mono-num">Spots left</div>
-                <div className="eb-sample-stat-val font-mono-num">{lotState === 'bid' ? '4' : '5'}</div>
-              </div>
-              <div className="eb-sample-stat">
-                <div className="eb-sample-stat-lbl font-mono-num">Max bid</div>
-                <div className="eb-sample-stat-val is-gold font-mono-num">{lotState === 'bid' ? '$6' : '$16'}</div>
-                <div className="eb-sample-stat-note font-mono-num">$1 reserve</div>
-              </div>
-            </div>
-
-            {lotState === 'open' ? (
-              <div className="eb-sample-lot-actions">
-                <button type="button" className="eb-btn eb-btn-primary" onClick={() => setLotState('bid')}>
-                  Bid $11
-                </button>
-                <button type="button" className="eb-btn eb-btn-secondary" onClick={() => setLotState('pass')}>
-                  Pass
-                </button>
-              </div>
-            ) : (
-              <div className="eb-sample-lot-result" role="status">
-                <span>
-                  {lotState === 'bid'
-                    ? 'You lead at $11 — $9 budget left for 4 spots ($6 max next bid).'
-                    : 'Passed. You keep all $20 ($16 max bid) for the next lot.'}
-                </span>
-                <button type="button" onClick={() => setLotState('open')}>Reset</button>
-              </div>
-            )}
+          <div className="hd-home-specs font-mono-num">
+            <span className="hd-home-spec">Team Fit &amp; Synergy Sim</span>
+            <span className="hd-home-spec">362 Legends</span>
+            <span className="hd-home-spec">2–6 Players</span>
           </div>
 
           <aside className="eb-join-strip" aria-label="Join a draft">
@@ -406,7 +472,14 @@ export function HomeScreen({
                   Join
                 </button>
               </form>
-              <button type="button" className="eb-join-strip-link" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => open('local')}>
+              <button
+                type="button"
+                className="hd-home-same-screen-btn"
+                onPointerEnter={warmLobby}
+                onFocus={warmLobby}
+                onTouchStart={warmLobby}
+                onClick={() => open('local')}
+              >
                 Same Screen
               </button>
             </div>
@@ -420,9 +493,127 @@ export function HomeScreen({
             )}
           </aside>
         </div>
+
+        <div className="eb-hero-right">
+          <DraftStageShell
+            compact
+            className="hd-home-stage"
+            marqueeTitle="HOOPDUEL DRAFT STAGE · LOT #01"
+            teamAccentColor="#98002E"
+            progressPct={lotState === 'bid' ? 80 : 64}
+            leftWingTitle="LIVE BID TAPE"
+            leftWingContent={
+              <ul
+                key={tapeVersion}
+                className={`hd-home-tape ${tapeVersion > 0 ? 'is-animating' : ''} ${lotState !== 'open' && tapeVersion > 0 ? 'is-flashing' : ''}`}
+                aria-label="Live bid tape"
+              >
+                {tapeRows.map(row => (
+                  <li
+                    key={row.id}
+                    className={`hd-home-tape-row ${row.isUser ? 'is-user' : ''} ${row.isFresh ? 'is-fresh' : ''}`}
+                  >
+                    <span className="hd-home-tape-actor">{row.actor}</span>
+                    <span className="hd-home-tape-val font-mono-num">{row.value}</span>
+                  </li>
+                ))}
+              </ul>
+            }
+            centerContent={
+              <div className="hd-home-center-card">
+                <div className="hd-home-center-avatar">
+                  <PlayerAvatar player={SAMPLE_LEBRON} size="md" />
+                </div>
+                <div className="hd-home-center-name eb-display">LEBRON JAMES</div>
+                <div className="hd-home-center-meta font-mono-num">2012–13 · SF · MIA</div>
+                <div className="hd-home-center-stats font-mono-num">
+                  <span className="hd-home-stat-chip whitespace-nowrap">26.8 PPG</span>
+                  <span className="hd-home-stat-chip whitespace-nowrap">8.0 RPG</span>
+                  <span className="hd-home-stat-chip whitespace-nowrap">7.3 APG</span>
+                </div>
+              </div>
+            }
+            rightWingTitle="ROOM CHAT"
+            rightWingContent={
+              <ul className="hd-home-chat" aria-label="Sample room chat">
+                {SAMPLE_ROOM_CHAT.map(msg => (
+                  <li key={msg.actor} className={`hd-home-chat-line ${msg.isYou ? 'is-you' : ''}`}>
+                    <strong>{msg.actor}:</strong>
+                    {msg.text}
+                  </li>
+                ))}
+              </ul>
+            }
+            leftDesk={
+              <div className="hd-home-desk">
+                <span className="hd-home-desk-lbl">LOT #01 · ON THE CLOCK</span>
+                <span className="hd-home-desk-val is-clock font-mono-num tabular-nums">16s</span>
+              </div>
+            }
+            rightDesk={
+              <div className="hd-home-desk hd-home-desk--right">
+                <span className="hd-home-desk-lbl">CURRENT BID:</span>
+                <span
+                  key={currentBid}
+                  className={`hd-home-desk-val font-mono-num tabular-nums ${lotState === 'bid' ? 'is-bump' : ''}`}
+                >
+                  {currentBid}
+                </span>
+              </div>
+            }
+            footerBar={
+              <div className="hd-home-stage-foot">
+                <div className="hd-home-foot-metrics">
+                  <div className="hd-home-foot-metric">
+                    <span className="hd-home-foot-metric-lbl">YOUR BUDGET</span>
+                    <span className="hd-home-foot-metric-val font-mono-num tabular-nums">{budgetLeft}</span>
+                  </div>
+                  <div className="hd-home-foot-metric">
+                    <span className="hd-home-foot-metric-lbl">SPOTS LEFT</span>
+                    <span className="hd-home-foot-metric-val font-mono-num tabular-nums">{spotsLeft}</span>
+                  </div>
+                  <div className="hd-home-foot-metric">
+                    <span className="hd-home-foot-metric-lbl">MAX BID</span>
+                    <span className="hd-home-foot-metric-val is-gold font-mono-num tabular-nums">
+                      {maxBid}
+                      <small>($1 reserve)</small>
+                    </span>
+                  </div>
+                </div>
+                <div className="hd-home-foot-actions">
+                  <button
+                    type="button"
+                    className="hd-home-stage-btn hd-home-stage-btn--bid hd-tactile-btn"
+                    disabled={lotState !== 'open'}
+                    onClick={() => handleLotAction('bid')}
+                  >
+                    <span className="font-mono-num tabular-nums">Bid $11</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="hd-home-stage-btn hd-home-stage-btn--pass hd-tactile-btn"
+                    disabled={lotState !== 'open'}
+                    onClick={() => handleLotAction('pass')}
+                  >
+                    Pass
+                  </button>
+                  {lotState !== 'open' && (
+                    <button
+                      type="button"
+                      className="hd-home-stage-btn hd-home-stage-btn--reset"
+                      onClick={() => handleLotAction('open')}
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+            }
+          />
+        </div>
       </section>
 
-      {/* 2. 8 Draft Formats — Directly below Hero (always in DOM inside native <details>) */}
+      {/* 2. 8 Draft Formats — Warm-paper 2×4 grid (collapsed behind Show formats on 390px) */}
       <section aria-labelledby="formats-heading">
         <details className="eb-formats-disclosure" open={formatsOpen}>
           <summary
@@ -461,7 +652,7 @@ export function HomeScreen({
         </details>
       </section>
 
-      {/* 3. Daily Games / #N — 2-Column Row ($15 Dynasty + Shotclock) */}
+      {/* 3. Daily Games / #N — Equal-Height Pair ($15 Dynasty + Final 24) */}
       <section id="daily-games" className="eb-daily-section" aria-labelledby="daily-games-heading">
         <div className="eb-sec-head">
           <div className="eb-sec-head-left">
@@ -470,102 +661,135 @@ export function HomeScreen({
           </div>
         </div>
 
-        <div className="eb-daily-row">
-          <article className="eb-mode-card eb-dynasty">
-            <div className="eb-mode-head">
-              <h3 className="eb-display">
-                <a href="/15-dollar-dynasty" onPointerEnter={warmDailyCap} onFocus={warmDailyCap} onTouchStart={warmDailyCap} onClick={spaClick(() => onOpenDailyCap(false))}>$15 Dynasty</a>
-              </h3>
-              <span className={'eb-ticket-cap font-mono-num' + (dynastyDone && (dynastyRun?.rings || 0) > 0 ? ' is-ring' : '')}>
-                {dynastyDone && (dynastyRun?.rings || 0) > 0
-                  ? `${dynastyRun!.rings} ${dynastyRun!.rings === 1 ? 'RING' : 'RINGS'}`
-                  : `$${brief?.budget ?? 15} CAP`}
-              </span>
+        <div className="eb-daily-row items-stretch">
+          {/* $15 Dynasty — Arena rafters with steel truss & real earned banners */}
+          <article className="hd-daily-card hd-dynasty-card h-full flex flex-col justify-between">
+            <div className="hd-rafters-truss" aria-hidden="true" />
+            <div className="hd-rafters-spots" aria-hidden="true">
+              <span className="hd-rafters-spot" />
+              <span className="hd-rafters-spot" />
+              <span className="hd-rafters-spot" />
             </div>
 
-            {dynastyDone ? (
-              <>
-                <p className="eb-result">
-                  {dynastyRun
-                    ? dynastyRun.rings > 0
-                      ? `${dynastyRun.rings} ${dynastyRun.rings === 1 ? 'ring' : 'rings'} · `
-                      : `${(dynastyRun as any).stageLabel || `R${dynastyRun.roundResults?.length || 1}`} · `
-                    : ''}
-                  {dynastyStats.streak ?? 0} day streak
+            <div className="hd-daily-card-top">
+              <div className="hd-rafters-header">
+                <div className="hd-rafters-head-text">
+                  <span className="hd-rafters-eyebrow">DAILY #{number} · PLAYOFF RUN</span>
+                  <h3 className="eb-display">
+                    <a
+                      href="/15-dollar-dynasty"
+                      onPointerEnter={warmDailyCap}
+                      onFocus={warmDailyCap}
+                      onTouchStart={warmDailyCap}
+                      onClick={spaClick(() => onOpenDailyCap(false))}
+                    >
+                      $15 DYNASTY
+                    </a>
+                  </h3>
+                </div>
+
+                {rafterBanners.length > 0 && (
+                  <div className="hd-rafters-banners" aria-label="Championship banners">
+                    {rafterBanners.map(banner => (
+                      <div key={banner.dateKey} className="hd-rafter-banner">
+                        <span className="hd-rafter-banner-num">DAILY #{banner.challengeNum}</span>
+                        <BannerBasketballGlyph />
+                        <span className="hd-rafter-banner-lbl">CHAMPS</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {dynastyDone ? (
+                <>
+                  <p className="eb-result">
+                    {dynastyRun
+                      ? dynastyRun.rings > 0
+                        ? `${dynastyRun.rings} ${dynastyRun.rings === 1 ? 'ring' : 'rings'} · `
+                        : `${dynastyRun.stageLabel || `R${dynastyRun.roundResults?.length || 1}`} · `
+                      : ''}
+                    {dynastyStats.streak ?? 0} day streak
+                  </p>
+                  <ResetClock key={today} />
+                </>
+              ) : (
+                <p className="hd-dynasty-desc">
+                  Build a real five under ${baseCap}. Team fit, spacing, and roles matter across a Best-of-7 run.
                 </p>
-                <ResetClock key={today} />
-              </>
-            ) : (
-              <p className="eb-mode-desc">Build a real five under $15. Team fit, spacing, and roles matter across a Best-of-7 run.</p>
-            )}
+              )}
 
-            <a
-              href="/15-dollar-dynasty"
-              className="eb-dynasty-ticket eb-dynasty-ticket-compact"
-              onPointerEnter={warmDailyCap}
-              onFocus={warmDailyCap}
-              onTouchStart={warmDailyCap}
-              onClick={spaClick(() => onOpenDailyCap(false))}
-              aria-label={dynastyDone ? 'Open today’s $15 Dynasty result' : 'Open today’s $15 Dynasty board'}
-            >
-              <div className="eb-ticket-brief">
-                <strong>
-                  {dynastyDone
-                    ? (brief?.board || 'Daily $15 Board')
-                    : (brief?.rule && brief.rule !== 'Standard' ? brief.rule : 'Daily $15 Board')}
+              <a
+                href="/15-dollar-dynasty"
+                className="hd-dynasty-rule-box"
+                onPointerEnter={warmDailyCap}
+                onFocus={warmDailyCap}
+                onTouchStart={warmDailyCap}
+                onClick={spaClick(() => onOpenDailyCap(false))}
+                aria-label={dynastyDone ? 'Open today’s $15 Dynasty result' : 'Open today’s $15 Dynasty board'}
+              >
+                <div className="hd-dynasty-rule-head">
+                  <span className="hd-dynasty-rule-kicker">TODAY&apos;S HOUSE RULE</span>
+                  <span className="hd-dynasty-rule-cap">
+                    {dynastyDone && (dynastyRun?.rings || 0) > 0
+                      ? `${dynastyRun!.rings} ${dynastyRun!.rings === 1 ? 'RING' : 'RINGS'}`
+                      : `$${baseCap} CAP`}
+                  </span>
+                </div>
+                <strong className="hd-dynasty-rule-name eb-display">
+                  {brief?.rule ? brief.rule : (brief?.board || 'Daily $15 Board')}
                 </strong>
-                <span className="font-mono-num">
+                <span className="hd-dynasty-rule-sub font-mono-num">
                   {brief
-                    ? (dynastyDone ? `${brief.rule} · Finals: ${brief.finals}` : `Finals: ${brief.finals}`)
-                    : 'G/G/F/F/FLEX · 4-round bracket'}
+                    ? `${brief.board} · Finals: ${brief.finals}`
+                    : 'G/G/F/F/FLEX · 4-round playoff bracket'}
                 </span>
-              </div>
 
-              <div className="eb-ticket-ladder" aria-label="Playoff bracket progress">
-                {(() => {
-                  const baseCap = brief?.budget ?? 15;
-                  const played = dynastyRun?.snapshot?.roundResults || dynastyRun?.roundResults || [];
-                  const stages = [
-                    { r: 1, label: 'ROUND 1' },
-                    { r: 2, label: 'SEMIS' },
-                    { r: 3, label: 'CONFERENCE' },
-                    { r: 4, label: 'FINALS' },
-                  ];
-                  return stages.map(s => {
-                    const rr = played.find((item, idx) => (item.round ?? idx + 1) === s.r);
-                    const state = !dynastyDone
-                      ? (s.r === 1 ? 'next' : 'idle')
-                      : rr?.won
-                        ? 'won'
-                        : rr
-                          ? 'lost'
-                          : (dynastyRun?.rings || 0) > 0
-                            ? 'won'
-                            : 'idle';
-                    const sub = dynastyDone && rr
-                      ? `${rr.wins ?? rr.userWins ?? 0}–${rr.losses ?? rr.bossWins ?? 0}`
-                      : !dynastyDone
-                        ? (s.r === 4 ? 'Ring' : `$${baseCap + (s.r - 1)}`)
-                        : '—';
-                    return (
-                      <span key={s.r} className={`eb-ladder-step is-${state}`}>
-                        <span className="eb-ladder-lbl font-mono-num">
-                          {s.label}
-                          {s.r === 4 && <Trophy size={10} aria-hidden="true" />}
+                <div className="hd-dynasty-ladder" aria-label="Playoff cap progression">
+                  {(() => {
+                    const played = dynastyRun?.snapshot?.roundResults || dynastyRun?.roundResults || [];
+                    const stages = [
+                      { r: 1, label: 'R1' },
+                      { r: 2, label: 'SEMIS' },
+                      { r: 3, label: 'CONF' },
+                      { r: 4, label: 'FINALS' },
+                    ];
+                    return stages.map(s => {
+                      const rr = played.find((item, idx) => (item.round ?? idx + 1) === s.r);
+                      const state = !dynastyDone
+                        ? (s.r === 1 ? 'next' : 'idle')
+                        : rr?.won
+                          ? 'won'
+                          : rr
+                            ? 'lost'
+                            : (dynastyRun?.rings || 0) > 0
+                              ? 'won'
+                              : 'idle';
+                      const sub = dynastyDone && rr
+                        ? `${rr.wins ?? rr.userWins ?? 0}–${rr.losses ?? rr.bossWins ?? 0}`
+                        : !dynastyDone
+                          ? (s.r === 4 ? 'Ring' : `$${baseCap + (s.r - 1)}`)
+                          : '—';
+                      return (
+                        <span key={s.r} className={`hd-dynasty-step is-${state}`}>
+                          <span className="hd-dynasty-step-lbl font-mono-num">
+                            {s.label}
+                            {s.r === 4 && <Trophy size={10} aria-hidden="true" />}
+                          </span>
+                          <small className="font-mono-num">{sub}</small>
                         </span>
-                        <small className="font-mono-num">{sub}</small>
-                      </span>
-                    );
-                  });
-                })()}
-              </div>
-            </a>
+                      );
+                    });
+                  })()}
+                </div>
+              </a>
+            </div>
 
-            <div className="eb-mode-foot">
+            <div className="hd-daily-card-foot">
               <div className="eb-daily-actions">
                 <a
                   href="/15-dollar-dynasty"
-                  className="eb-btn eb-btn-secondary"
+                  className="eb-btn hd-dynasty-cta hd-tactile-btn"
                   onPointerEnter={warmDailyCap}
                   onFocus={warmDailyCap}
                   onTouchStart={warmDailyCap}
@@ -573,97 +797,157 @@ export function HomeScreen({
                 >
                   {dynastyDone ? 'Today’s result' : 'Build My Five'}
                 </a>
-                <button type="button" className="eb-link-quiet" onPointerEnter={warmDailyCap} onFocus={warmDailyCap} onTouchStart={warmDailyCap} onClick={() => onOpenDailyCap(true)}>
+                <button
+                  type="button"
+                  className="eb-link-quiet"
+                  onPointerEnter={warmDailyCap}
+                  onFocus={warmDailyCap}
+                  onTouchStart={warmDailyCap}
+                  onClick={() => onOpenDailyCap(true)}
+                >
                   Free Play
                 </button>
               </div>
-              {dynastyDone ? resultLinks('dynasty', !!dynastyRun) : (
-                <button type="button" className="eb-lb-link" onPointerEnter={warmRankings} onFocus={warmRankings} onTouchStart={warmRankings} onClick={() => onOpenRankings('dynasty')}>
+              {dynastyDone ? resultLinks('dynasty', Boolean(dynastyRun)) : (
+                <button
+                  type="button"
+                  className="eb-lb-link"
+                  onPointerEnter={warmRankings}
+                  onFocus={warmRankings}
+                  onTouchStart={warmRankings}
+                  onClick={() => onOpenRankings('dynasty')}
+                >
                   Leaderboard →
                 </button>
               )}
             </div>
           </article>
 
-          <article className="eb-mode-card eb-shotclock">
-            <div className="eb-mode-head">
-              <h3 className="eb-display">
-                <a href="/final-24" onPointerEnter={warmFinal24} onFocus={warmFinal24} onTouchStart={warmFinal24} onClick={spaClick(() => onOpenDeepCut(false))}>Final 24</a>
-              </h3>
-              <div className="eb-led-housing eb-led-compact" aria-hidden="true">
-                <DigitalReadout seconds={24} />
+          {/* Final 24 — Anodized-slate coach's clipboard */}
+          <article className="hd-daily-card hd-f24-card h-full flex flex-col justify-between">
+            <div className="hd-f24-clip" aria-hidden="true" />
+
+            <div className="hd-daily-card-top">
+              <div className="hd-f24-eyebrow-row">
+                <span className="hd-f24-eyebrow">DAILY #{number} · CLUTCH SITUATION</span>
+                <span className="hd-f24-badge">DOWN 1 · 24.0S · CLUTCH</span>
+              </div>
+
+              <div className="hd-f24-title-row">
+                <h3 className="eb-display">
+                  <a
+                    href="/final-24"
+                    onPointerEnter={warmFinal24}
+                    onFocus={warmFinal24}
+                    onTouchStart={warmFinal24}
+                    onClick={spaClick(() => onOpenDeepCut(false))}
+                  >
+                    FINAL 24
+                  </a>
+                </h3>
+                <div className="hd-f24-led-box tabular-nums" aria-label="24.0 seconds remaining">
+                  24.0s
+                </div>
+              </div>
+
+              <p className="hd-f24-desc">
+                Down 1 · 24.0s left · Recall 3 players and run the last possession.
+              </p>
+
+              <div className="hd-f24-rule-strip">
+                <span className="hd-f24-rule-tag">TODAY&apos;S RULE</span>
+                <span>{f24RuleText}</span>
+              </div>
+
+              {f24Done ? (
+                <div className="hd-f24-result-box" aria-label="Today’s Final 24 result">
+                  <p className="eb-result">
+                    {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} · {f24Run?.status ?? f24Stats.todayStatus ?? 'DONE'} · {f24Stats.streak ?? 0} day streak
+                  </p>
+                  {f24Run && (
+                    <div className="hd-f24-result-grid">
+                      <div className="hd-f24-result-cell">
+                        <span>Win Chance</span>
+                        <strong className="font-mono-num">{f24Run.winProb}%</strong>
+                      </div>
+                      <div className="hd-f24-result-cell">
+                        <span>Underdog</span>
+                        <strong className="font-mono-num">{f24Run.multiplierDisplay}×</strong>
+                      </div>
+                    </div>
+                  )}
+                  <ResetClock key={today} />
+                </div>
+              ) : (
+                <a
+                  href="/final-24"
+                  className="hd-f24-lineup-wrap"
+                  onPointerEnter={warmFinal24}
+                  onFocus={warmFinal24}
+                  onTouchStart={warmFinal24}
+                  onClick={spaClick(() => onOpenDeepCut(false))}
+                  aria-label="Preview Final 24 mystery lineup: 2 locked teammates and 3 recall slots"
+                >
+                  <div className="hd-f24-lineup-head">
+                    <span>2 LOCKED · 3 RECALL SLOTS</span>
+                  </div>
+                  <div className="hd-f24-slots">
+                    <div className="hd-f24-slots-locked">
+                      {[1, 2].map(slot => (
+                        <div key={`locked-${slot}`} className="hd-f24-slot hd-f24-slot--locked">
+                          <Lock size={14} aria-hidden="true" />
+                          <strong>LOCKED</strong>
+                          <span>REVEAL AT TIP-OFF</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="hd-f24-slots-recall">
+                      {[1, 2, 3].map(slot => (
+                        <div key={`recall-${slot}`} className="hd-f24-slot hd-f24-slot--recall">
+                          <strong>+ RECALL</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </a>
+              )}
+
+              <div className="hd-f24-defense-strip">
+                TODAY&apos;S DEFENSE: {f24DefenseText}
               </div>
             </div>
 
-            {f24Done ? (
-              <>
-                <p className="eb-result">
-                  {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} · {f24Run?.status ?? f24Stats.todayStatus ?? 'DONE'} · {f24Stats.streak ?? 0} day streak
-                </p>
-                {f24Run && (
-                  <div className="eb-sc-sample" aria-label="Today’s Final 24 result">
-                    <div className="eb-sc-sample-head font-mono-num">
-                      <strong>{f24Run.playName || 'Final 24'}</strong>
-                      <span>{f24Run.triesUsed}/3 tries</span>
-                    </div>
-                    <div className="eb-sc-sample-rows">
-                      <div className="eb-sc-sample-row">
-                        <span className="eb-sc-sample-name">Win Chance</span>
-                        <strong className="eb-sc-pts font-mono-num">{f24Run.winProb}%</strong>
-                      </div>
-                      <div className="eb-sc-sample-row">
-                        <span className="eb-sc-sample-name">Underdog</span>
-                        <strong className="eb-sc-pts font-mono-num">{f24Run.multiplierDisplay}×</strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <ResetClock key={today} />
-              </>
-            ) : (
-              <>
-                <p className="eb-mode-desc">Down 1 with 24.0s left. Recall 3 players, call the play, and run 5v5 live.</p>
-                <div className="eb-sc-sample" aria-label="Final 24 format preview">
-                  <div className="eb-sc-sample-head font-mono-num">
-                    <strong>2 Locked + Recall 3</strong>
-                    <span>Goal ≥ 50%</span>
-                  </div>
-                  <div className="eb-sc-sample-clue eb-display">Down 1 · 24.0s</div>
-                  <div className="eb-sc-sample-rows">
-                    <div className="eb-sc-sample-row">
-                      <span className="eb-sc-sample-name">Flare Screen 3</span>
-                      <span className="eb-sc-sample-score">
-                        <strong className="eb-sc-pts font-mono-num">Open catch-and-shoot</strong>
-                      </span>
-                    </div>
-                    <div className="eb-sc-sample-row is-deepcut">
-                      <span className="eb-sc-sample-name">Pick-and-Roll Attack</span>
-                      <span className="eb-sc-sample-score">
-                        <strong className="eb-sc-pts is-deepcut font-mono-num">Drive and kick</strong>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="eb-mode-foot">
+            <div className="hd-daily-card-foot">
               <div className="eb-daily-actions">
                 <a
                   href="/final-24"
-                  className="eb-btn eb-btn-secondary"
+                  className="eb-btn eb-btn-primary hd-tactile-btn"
                   onPointerEnter={warmFinal24}
                   onFocus={warmFinal24}
                   onTouchStart={warmFinal24}
                   onClick={spaClick(() => onOpenDeepCut(false))}
                 >
-                  {f24Done ? 'Today’s result' : 'Play Today'}
+                  {f24Done ? 'Today’s result' : 'Play Today →'}
                 </a>
-                <button type="button" className="eb-link-quiet" onPointerEnter={warmFinal24} onFocus={warmFinal24} onTouchStart={warmFinal24} onClick={() => onOpenDeepCut(true)}>
+                <button
+                  type="button"
+                  className="eb-link-quiet"
+                  onPointerEnter={warmFinal24}
+                  onFocus={warmFinal24}
+                  onTouchStart={warmFinal24}
+                  onClick={() => onOpenDeepCut(true)}
+                >
                   Free Play
                 </button>
               </div>
-              <button type="button" className="eb-lb-link" onPointerEnter={warmRankings} onFocus={warmRankings} onTouchStart={warmRankings} onClick={() => onOpenRankings('final24')}>
+              <button
+                type="button"
+                className="eb-lb-link"
+                onPointerEnter={warmRankings}
+                onFocus={warmRankings}
+                onTouchStart={warmRankings}
+                onClick={() => onOpenRankings('final24')}
+              >
                 Leaderboard →
               </button>
             </div>
@@ -708,7 +992,7 @@ export function HomeScreen({
           title={
             dialog === 'quick' ? 'Quick 1v1'
               : dialog === 'join' ? 'Join a room'
-              : dialog === 'format' ? selected?.title || 'Shotclock Duel'
+              : dialog === 'format' ? selected?.title || 'Draft Format'
               : dialog === 'host' ? 'Host a draft'
               : dialog === 'cpu' ? 'Play vs CPU'
               : 'Same screen'
@@ -734,7 +1018,7 @@ export function HomeScreen({
                 <p id="join-room-code-error" role="alert" className="nc-error">{codeError}</p>
               )}
               {nameField}
-              <button type="submit" disabled={!code.trim() || busy} className="eb-btn eb-btn-primary w-full">
+              <button type="submit" disabled={!code.trim() || busy} className="eb-btn eb-btn-primary hd-tactile-btn w-full">
                 Join room
               </button>
             </form>
@@ -747,7 +1031,7 @@ export function HomeScreen({
                     type="button"
                     className="nc-match-option"
                     aria-pressed={queueRuleset === 'standard'}
-                    disabled={!!quickMatchMode}
+                    disabled={Boolean(quickMatchMode)}
                     onClick={() => setQueueRuleset('standard')}
                   >
                     <strong>Standard</strong>
@@ -757,7 +1041,7 @@ export function HomeScreen({
                     type="button"
                     className="nc-match-option"
                     aria-pressed={queueRuleset === 'ball-knower'}
-                    disabled={!!quickMatchMode}
+                    disabled={Boolean(quickMatchMode)}
                     onClick={() => setQueueRuleset('ball-knower')}
                   >
                     <strong>Pro</strong>
@@ -776,7 +1060,7 @@ export function HomeScreen({
                         key={mode}
                         className="nc-match-option"
                         aria-pressed={queueMode === mode}
-                        disabled={!!quickMatchMode}
+                        disabled={Boolean(quickMatchMode)}
                         onClick={() => setQueueMode(mode)}
                       >
                         <strong>{mode === 'open-auction' ? 'Open Auction' : 'Blind Auction'}</strong>
@@ -794,7 +1078,7 @@ export function HomeScreen({
                   <button type="button" className="eb-btn eb-btn-secondary w-full" onClick={onCancelMatch}>Cancel search</button>
                 </>
               ) : (
-                <button type="button" className="eb-btn eb-btn-primary w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, activeQueueKey)}>
+                <button type="button" className="eb-btn eb-btn-primary hd-tactile-btn w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, activeQueueKey)}>
                   Find opponent
                 </button>
               )}
@@ -813,22 +1097,24 @@ export function HomeScreen({
                   </div>
                 </div>
               )}
-              {dialog === 'format' && !selected && (
-                <p>Race 2–6 players through seven clues. Rarer answers score more; the server controls the timer.</p>
+              {dialog === 'cpu' && (
+                <p className="hd-home-dialog-note">
+                  Rules, draft clock, cap, and CPU bot count can all be adjusted inside the lobby.
+                </p>
               )}
               {dialog !== 'format' && formatsSelect}
               {nameField}
               <div className="nc-dialog-actions">
                 {dialog === 'format' ? (
                   <>
-                    <button type="button" className="eb-btn eb-btn-primary" disabled={busy} onClick={() => launch(format, 'host')}>
-                      {format === 'deep-cut-duel' ? 'Host Shotclock Duel' : 'Host a Draft'}
+                    <button type="button" className="eb-btn eb-btn-primary hd-tactile-btn" disabled={busy} onClick={() => launch(format, 'host')}>
+                      Host a Draft
                     </button>
                     <button type="button" className="eb-btn eb-btn-secondary" disabled={busy} onClick={() => launch(format, 'cpu')}>Play vs CPU</button>
                     <button type="button" className="eb-btn eb-btn-secondary" disabled={busy} onClick={() => launch(format, 'local')}>Same Screen</button>
                   </>
                 ) : (
-                  <button type="button" className="eb-btn eb-btn-primary w-full" disabled={busy} onClick={() => launch(format, dialog)}>
+                  <button type="button" className="eb-btn eb-btn-primary hd-tactile-btn w-full" disabled={busy} onClick={() => launch(format, dialog)}>
                     {busy ? 'Connecting…' : 'Continue to lobby'}
                   </button>
                 )}

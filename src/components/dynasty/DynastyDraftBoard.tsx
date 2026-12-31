@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Info, X } from 'lucide-react';
+import { Check, ChevronRight, Info, X } from 'lucide-react';
 import { canCompleteDynastyRoster, dynastyIdentity, DYNASTY_POSITIONS, dynastyV3RosterAllowed, slotDynastyPlayers } from '../../../shared/dynastyLineup.js';
+import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import type { Attempt, Board, Boss, BracketPreviewItem, DynastyPlayer } from './types';
 
 function shortSeason(label?: string) {
   if (!label) return '';
-  return label;
+  return normalizeSeasonLabel(label);
 }
 
 export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Boss; preview?: BracketPreviewItem[]; expanded?: boolean }) {
@@ -24,7 +25,7 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
             <PlayerAvatar player={player} size="xs" />
             <span className="dv-meta">{player.slot || player.primaryPos}</span>
             <strong>{player.name}</strong>
-            <small>{shortSeason(player.seasonLabel || player.team)}</small>
+            <small>{shortSeason(player.seasonLabel || normalizeTeamCode(player.team))}</small>
           </li>
         ))}
       </ul>
@@ -90,10 +91,16 @@ export function DynastyDraftBoard({
   const [notice, setNotice] = useState('');
   const [selectionStatus, setSelectionStatus] = useState('');
   const [addingSixth, setAddingSixth] = useState(false);
-  const [dockHeight, setDockHeight] = useState(148);
+  const [dockHeight, setDockHeight] = useState(112);
+  const [popId, setPopId] = useState<string | null>(null);
+  const [shakeId, setShakeId] = useState<string | null>(null);
+  const [budgetPulse, setBudgetPulse] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const popTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
 
   const cap = attempt?.cap ?? board.rule.budget;
   const activeSystems = (attempt?.systems || []).map((s) => s.id);
@@ -140,6 +147,40 @@ export function DynastyDraftBoard({
     }
   }, [moveError]);
 
+  useEffect(() => () => {
+    if (popTimerRef.current) window.clearTimeout(popTimerRef.current);
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+  }, []);
+
+  function triggerPop(playerId: string) {
+    setPopId(null);
+    if (popTimerRef.current) window.clearTimeout(popTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setPopId(playerId);
+      popTimerRef.current = window.setTimeout(() => setPopId(null), 190);
+    });
+  }
+
+  function triggerPriceShake(playerId: string) {
+    setShakeId(null);
+    if (shakeTimerRef.current) window.clearTimeout(shakeTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setShakeId(playerId);
+      shakeTimerRef.current = window.setTimeout(() => setShakeId(null), 260);
+    });
+  }
+
+  function triggerBudgetPulse(nextRem: number, nextCount: number) {
+    if (nextRem > 2 && nextCount < 5) return;
+    setBudgetPulse(false);
+    if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setBudgetPulse(true);
+      pulseTimerRef.current = window.setTimeout(() => setBudgetPulse(false), 460);
+    });
+  }
+
   function isPlayerUnavailable(player: DynastyPlayer): boolean {
     const chosen = selected.some((p) => p.id === player.id);
     const isSixth = effectiveSixth?.id === player.id;
@@ -182,14 +223,18 @@ export function DynastyDraftBoard({
         return;
       }
       if (selected.length === 5 && !dynastyV3RosterAllowed(selected, player, board.rule, cap, activeSystems)) {
+        triggerPriceShake(player.id);
         rejectWithFocus('Not enough cap room for that 6th Man.');
         return;
       }
       if (player.capCost > cap - startersSpend) {
+        triggerPriceShake(player.id);
         rejectWithFocus('Not enough cap room left.');
         return;
       }
       onSelectSixth(player);
+      triggerPop(player.id);
+      triggerBudgetPulse(cap - startersSpend - player.capCost, selected.length);
       setAddingSixth(false);
       setNotice('');
       setSelectionStatus(`${player.name} added as 6th Man. $${cap - startersSpend - player.capCost} left.`);
@@ -198,6 +243,7 @@ export function DynastyDraftBoard({
 
     if (effectiveSixth && dynastyIdentity(effectiveSixth) === id) {
       onSelectSixth(null);
+      triggerPop(player.id);
       setNotice('');
       setSelectionStatus(`Removed ${player.name} from 6th Man. $${cap - startersSpend} left.`);
       return;
@@ -206,9 +252,11 @@ export function DynastyDraftBoard({
     const next = present ? selected.filter((p) => p.id !== present.id) : [...selected, player];
     if (present || canCompleteDynastyRoster(next, alternatives, board.rule, cap - (effectiveSixth ? effectiveSixth.capCost : 0))) {
       onSelect(next);
+      triggerPop(player.id);
       setNotice('');
       const nextSpend = next.reduce((sum, p) => sum + p.capCost, 0) + (effectiveSixth ? effectiveSixth.capCost : 0);
       const nextRem = cap - nextSpend;
+      triggerBudgetPulse(nextRem, next.length);
       const openCount = Math.max(0, 5 - next.length);
       if (present) {
         setSelectionStatus(`Removed ${player.name}. $${nextRem} left · ${openCount} open.`);
@@ -219,6 +267,7 @@ export function DynastyDraftBoard({
         setSelectionStatus(`${player.name} placed at ${slotName}. $${nextRem} left · ${openCount} open.`);
       }
     } else {
+      triggerPriceShake(player.id);
       rejectWithFocus(next.length > 5 ? 'Swap a starter out first.' : 'No legal five fits under the cap with that pick.');
     }
   }
@@ -226,41 +275,56 @@ export function DynastyDraftBoard({
   function card(player: DynastyPlayer) {
     const chosen = selected.some((p) => p.id === player.id);
     const isSixth = effectiveSixth?.id === player.id;
+    const isPicked = chosen || isSixth;
     const unavailable = isPlayerUnavailable(player);
     const cont = continuity[dynastyIdentity(player)] || 0;
     const dual = player.eligiblePos && player.eligiblePos.length > 1 ? `${player.eligiblePos[0]}/${player.eligiblePos[1]}` : null;
+    const seasonDisplay = shortSeason(player.seasonLabel || normalizeTeamCode(player.team));
+    const isPopping = popId === player.id;
+    const isShaking = shakeId === player.id;
 
     return (
       <div
         key={player.id}
-        className="dv-player"
+        className={`dv-player min-w-0${isPopping ? ' dv-card-pop' : ''}`}
         data-position={player.boardPos || player.primaryPos}
-        data-selected={chosen || isSixth}
+        data-selected={isPicked}
         data-sixth={isSixth}
-        data-premium={player.capCost === 6}
+        data-cost={player.capCost}
+        data-premium={player.capCost >= 5}
       >
         <button
           type="button"
-          className="dv-player-pick"
-          aria-pressed={chosen || isSixth}
-          aria-label={`${player.name}, ${player.seasonLabel || player.team}, $${player.capCost}${unavailable ? ', unavailable' : ''}`}
+          className="dv-player-pick min-w-0"
+          aria-pressed={isPicked}
+          aria-label={`${player.name}, ${seasonDisplay}, $${player.capCost}${unavailable ? ', unavailable' : ''}`}
           aria-disabled={unavailable}
           onClick={() => toggle(player)}
         >
-          <PlayerAvatar player={player} size="sm" />
-          <span className="dv-player-copy">
-            <strong>{player.name}</strong>
+          <span className="dv-player-avatar-wrap">
+            <PlayerAvatar player={player} size="sm" />
+          </span>
+          <span className="dv-player-copy min-w-0">
+            <strong className="truncate" title={player.name}>{player.name}</strong>
             <small className="dv-card-season">
-              {player.seasonLabel || player.team}
+              <span>{seasonDisplay}</span>
               {dual && <span className="dv-dual-tag">{dual}</span>}
-              {cont > 0 && <span className="dv-cont-tag" title={`${cont} round continuity`}>Cont +{cont}</span>}
+              {cont > 0 && <span className="dv-cont-tag" title={`${cont} round continuity`}>+{cont}</span>}
               {isSixth && <span className="dv-sixth-tag">6TH</span>}
+              {chosen && !isSixth && <span className="dv-selected-tag">SELECTED</span>}
             </small>
           </span>
-          <span className="dv-price">${player.capCost}</span>
+          <span className="dv-price-stack">
+            <span className={`dv-price${isShaking ? ' hd-micro-shake' : ''}`}>${player.capCost}</span>
+            {isPicked && (
+              <span className="dv-check-badge" aria-hidden="true">
+                <Check size={10} strokeWidth={3} />
+              </span>
+            )}
+          </span>
         </button>
         <button className="dv-card-info" type="button" aria-label={`Stats for ${player.name}`} onClick={() => setInspect(player)}>
-          <Info size={14} aria-hidden="true" />
+          <Info size={13} aria-hidden="true" />
         </button>
       </div>
     );
@@ -290,14 +354,16 @@ export function DynastyDraftBoard({
       <div className="dv-section-head">
         <h2 data-phase-heading tabIndex={-1}>{headingText}</h2>
         <p>{subtitleText}</p>
+        <span className="dv-fit-pill" role="note">Ratings stay hidden · fit beats raw stars</span>
       </div>
+      {(systemNotice || selectionStatus) && (
+        <p className="dv-notice" role="status" aria-live="polite">{systemNotice || selectionStatus}</p>
+      )}
+      {!(systemNotice || selectionStatus) && (
+        <p className="dv-notice dv-visually-hidden" role="status" aria-live="polite">{'\u00A0'}</p>
+      )}
 
-      <div className="dv-fit-banner" role="note">
-        <strong>Ratings stay hidden.</strong> Team fit, spacing, and usage clash beat five random stars.
-      </div>
-      <p className="dv-notice" role="status" aria-live="polite">{systemNotice || selectionStatus || '\u00A0'}</p>
-
-      <p className="dv-filter-helper">
+      <p className="dv-filter-helper dv-visually-hidden">
         Browse by position. We&rsquo;ll fit each pick into an open {board.rule.slots.join(' / ')} spot.
       </p>
       <div className="dv-position-tabs" aria-label="Board positions">
@@ -325,7 +391,7 @@ export function DynastyDraftBoard({
               const assigned = slotted[index];
               const lastName = assigned ? assigned.player.name.split(' ').at(-1) : '';
               return (
-                <li key={index}>
+                <li key={index} data-filled={Boolean(assigned)}>
                   <span>{slot}</span>
                   {assigned ? (
                     <button
@@ -335,7 +401,7 @@ export function DynastyDraftBoard({
                       title={assigned.player.name}
                       data-fit-warning={assigned.penalty >= 5}
                     >
-                      {lastName}
+                      <span className="truncate">{lastName}</span>
                       <X size={11} aria-hidden="true" />
                     </button>
                   ) : <small>Open</small>}
@@ -343,11 +409,12 @@ export function DynastyDraftBoard({
               );
             })}
             {sixthUnlocked && (
-              <li className="dv-dock-sixth" data-picking={addingSixth}>
+              <li className="dv-dock-sixth" data-picking={addingSixth} data-filled={Boolean(effectiveSixth)}>
                 <span>6TH</span>
                 {effectiveSixth ? (
                   <button type="button" onClick={() => onSelectSixth(null)} title={effectiveSixth.name}>
-                    {effectiveSixth.name.split(' ').at(-1)} <X size={11} aria-hidden="true" />
+                    <span className="truncate">{effectiveSixth.name.split(' ').at(-1)}</span>
+                    <X size={11} aria-hidden="true" />
                   </button>
                 ) : (
                   <button type="button" className="dv-sixth-add" onClick={() => setAddingSixth((v) => !v)}>
@@ -358,12 +425,16 @@ export function DynastyDraftBoard({
             )}
           </ul>
           <div className="dv-dock-action">
-            <strong aria-live="polite" className="dv-money">
-              ${remaining} <small>{selected.length}/5{effectiveSixth ? '+1' : ''}</small>
+            <strong
+              aria-live="polite"
+              className={`dv-money hd-tabular${budgetPulse ? ' dv-money-pulse' : ''}`}
+              data-tight={remaining <= 2 || selected.length === 5}
+            >
+              ${remaining} LEFT <small>{selected.length}/5{effectiveSixth ? '+1' : ''}</small>
             </strong>
             <button
               type="button"
-              className="dv-primary"
+              className={`dv-primary hd-tactile-btn${selected.length === 5 && !busy && !syncPending ? ' hd-cta-sheen' : ''}`}
               disabled={busy || syncPending || selected.length !== 5}
               aria-busy={busy || syncPending || undefined}
               onClick={() => {
@@ -380,6 +451,7 @@ export function DynastyDraftBoard({
           ref={alertRef}
           tabIndex={-1}
           className="dv-notice dv-dock-alert"
+          data-active={inlineAlert ? 'true' : undefined}
           role={inlineAlert ? 'alert' : undefined}
           aria-live="polite"
         >
@@ -392,7 +464,7 @@ export function DynastyDraftBoard({
           <>
             <button type="button" className="dv-dialog-close" aria-label="Close card" onClick={() => dialog.current?.close()}><X size={20} /></button>
             <PlayerAvatar player={inspect} size="lg" />
-            <p className="dv-meta">{inspect.seasonLabel || inspect.team} · {inspect.eligiblePos?.join('/') || inspect.primaryPos}</p>
+            <p className="dv-meta">{shortSeason(inspect.seasonLabel || normalizeTeamCode(inspect.team))} · {inspect.eligiblePos?.join('/') || inspect.primaryPos}</p>
             <h2 id="dv-player-dialog-title">{inspect.name}</h2>
             <p><span className="dv-price">${inspect.capCost}</span></p>
             {!!inspect.traits?.length && <p className="dv-dialog-traits">{inspect.traits.join(' · ')}</p>}

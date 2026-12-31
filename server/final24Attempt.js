@@ -1,6 +1,6 @@
 // Server-authoritative Final 24 daily attempt state machine
-// Enforces: 3 tries/day, Bank vs Forfeit & Replay (permanent discard + blocked trio IDs),
-// Try 3 auto-lock, and strict status-first leaderboard verification.
+// Enforces: 3 tries/day, Bank vs Forfeit & Replay on every Try 1 & Try 2 (permanent discard + blocked trio IDs),
+// Try 3 auto-lock (best un-forfeited try by score DESC, winProb DESC), and pure score-first leaderboard verification.
 
 import {
   evaluateFinal24,
@@ -22,7 +22,7 @@ export function newFinal24Attempt(dateKey, now = Date.now()) {
     pendingTry: null,
     blockedPlayerIds: [],
     forfeitedScores: [],
-    lastForfeitTryIndex: 0, // official SHORT fallback considers only tries[lastForfeitTryIndex..]
+    lastForfeitTryIndex: 0, // Try 3 auto-lock considers only tries[lastForfeitTryIndex..]
     lastTry: null,
     officialResult: null,
   };
@@ -37,8 +37,8 @@ function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
     ? state.forfeitedScores[state.forfeitedScores.length - 1]
     : null;
   state.officialResult = {
-    status: resultEntry.status,
-    cleared: resultEntry.status === 'CLEARED',
+    status: 'CLEARED',
+    cleared: true,
     score: resultEntry.score,
     winProb: resultEntry.winProb,
     avgUnderdog: resultEntry.avgUnderdog,
@@ -85,7 +85,7 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
 
   if (type === 'bank') {
     if (state.status !== 'pending_decision' || !state.pendingTry) {
-      return { ok: false, error: 'No cleared try waiting to bank.', attempt: state };
+      return { ok: false, error: 'No try waiting to bank.', attempt: state };
     }
     finalizeAttempt(state, state.pendingTry);
     state.updatedAt = now;
@@ -94,7 +94,7 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
 
   if (type === 'forfeit') {
     if (state.status !== 'pending_decision' || !state.pendingTry) {
-      return { ok: false, error: 'No cleared try to forfeit.', attempt: state };
+      return { ok: false, error: 'No try waiting to forfeit.', attempt: state };
     }
     if (state.triesUsed >= MAX_FINAL24_TRIES) {
       return { ok: false, error: 'No tries left — Try 3 locks automatically.', attempt: state };
@@ -115,7 +115,7 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
 
   if (type === 'submit') {
     if (state.status === 'pending_decision') {
-      return { ok: false, error: 'Bank or forfeit your cleared try before running again.', attempt: state };
+      return { ok: false, error: 'Bank or forfeit your current try before running again.', attempt: state };
     }
     if (state.triesUsed >= MAX_FINAL24_TRIES) {
       return { ok: false, error: 'All 3 tries are already used for today.', attempt: state };
@@ -158,21 +158,20 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
     state.updatedAt = now;
 
     if (tryNumber === MAX_FINAL24_TRIES) {
-      // Try 3 locks automatically: official = Try 3 if CLEARED, else highest-scoring attempt since last forfeit!
-      if (entry.status === 'CLEARED') {
-        finalizeAttempt(state, entry, entry);
-      } else {
-        const eligible = state.tries.slice(state.lastForfeitTryIndex || 0);
-        const best = eligible.reduce((acc, cur) => (!acc || cur.score > acc.score || (cur.score === acc.score && cur.winProb > acc.winProb) ? cur : acc), entry);
-        finalizeAttempt(state, { ...best, status: 'SHORT' }, entry);
-      }
-    } else if (entry.status === 'CLEARED') {
-      // Try 1 or 2 CLEARED -> explicit Bank vs Forfeit & Replay decision
+      // Try 3 auto-locks the highest-scoring un-forfeited try since lastForfeitTryIndex (score DESC, winProb DESC).
+      const eligible = state.tries.slice(state.lastForfeitTryIndex || 0);
+      const best = eligible.reduce(
+        (acc, cur) =>
+          !acc || cur.score > acc.score || (cur.score === acc.score && cur.winProb > acc.winProb)
+            ? cur
+            : acc,
+        entry
+      );
+      finalizeAttempt(state, best, entry);
+    } else {
+      // Try 1 & Try 2: EVERY submitted try enters pending_decision (Bank vs Forfeit & Replay).
       state.pendingTry = entry;
       state.status = 'pending_decision';
-    } else {
-      // SHORT on Try 1 or 2 -> advance to next try (can freely reuse/swap players!)
-      state.status = 'active';
     }
 
     return { ok: true, attempt: state, latestTry: entry };
@@ -186,16 +185,14 @@ export function verifyFinal24Leaderboard(dateKey, attemptState) {
     return null;
   }
   const r = attemptState.officialResult;
-  const cleared = r.status === 'CLEARED' && r.winProb >= (r.targetWinProb ?? 50);
   const score = Math.max(0, Math.round(Number(r.score || 0) * 10) / 10);
   const winProb = Math.max(0, Math.min(100, Math.round(Number(r.winProb || 0))));
   return {
     score,
     tiebreaker: winProb,
-    cleared,
+    cleared: true, // neutral boolean kept solely for DB column compatibility
     meta: {
-      cleared,
-      status: cleared ? 'CLEARED' : 'SHORT',
+      cleared: true,
       winProb,
       multiplierDisplay: r.multiplierDisplay || Number(r.multiplier || 1).toFixed(2),
       playName: String(r.playName || '').slice(0, 32),

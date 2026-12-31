@@ -9,7 +9,7 @@ export interface Final24CardInput {
   winProb: number;
   multiplierDisplay: string;
   score: number;
-  status: 'CLEARED' | 'SHORT';
+  status?: 'CLEARED' | 'SHORT';
   triesUsed: number;
   made: boolean;
   clockLeft: number;
@@ -54,13 +54,12 @@ export async function downloadFinal24Card(data: Final24CardInput) {
   // Big score (1 decimal, NO / 100)
   text(data.score.toFixed(1), 76, 244, '800 132px Barlow Condensed, sans-serif', '#F0F2F5');
 
-  // Right status badges
-  const statusColor = data.status === 'CLEARED' ? '#34D399' : '#F4733B';
-  const badgeText = data.status === 'CLEARED' ? `Try ${data.triesUsed}/3 · CLEARED` : `${data.triesUsed}/3 · SHORT`;
-  text(badgeText, 884, 174, '600 24px IBM Plex Mono, monospace', statusColor, 'right');
-  text(data.playName, 884, 214, '600 28px Inter, sans-serif', '#F0F2F5', 'right');
+  // Right status badges (neutral score-first wording — no CLEARED/SHORT cliff)
+  const badgeText = `Try ${data.triesUsed}/3`;
+  text(badgeText, 884, 174, '600 24px IBM Plex Mono, monospace', '#E5B54F', 'right');
+  text(data.playName, 884, 214, '600 28px Inter, sans-serif', '#F5F1EA', 'right');
   if (data.forfeitedScore != null) {
-    text(`forfeited ${data.forfeitedScore.toFixed(1)}`, 884, 246, '500 20px IBM Plex Mono, monospace', '#8993A4', 'right');
+    text(`forfeited ${data.forfeitedScore.toFixed(1)}`, 884, 246, '500 20px IBM Plex Mono, monospace', '#958D81', 'right');
   }
 
   // Divider
@@ -77,8 +76,8 @@ export async function downloadFinal24Card(data: Final24CardInput) {
   const gap = 20;
   const boxW = (808 - gap * 2) / 3;
   const boxes = [
-    { label: 'WIN CHANCE', value: `${data.winProb}%`, color: data.status === 'CLEARED' ? '#34D399' : '#F0F2F5' },
-    { label: 'UNDERDOG', value: `${data.multiplierDisplay}×`, color: '#E5A93C' },
+    { label: 'WIN CHANCE', value: `${data.winProb}%`, color: data.winProb >= 75 ? '#34D399' : '#F5F1EA' },
+    { label: 'UNDERDOG', value: `${data.multiplierDisplay}×`, color: '#E5B54F' },
     {
       label: 'RESULT',
       value: data.made ? `✓ MADE · ${data.clockLeft.toFixed(1)}s` : '✕ MISS',
@@ -97,7 +96,7 @@ export async function downloadFinal24Card(data: Final24CardInput) {
   });
 
   // Footer
-  text('No names spoiled · Can you clear the defense?', 76, 518, '500 20px Inter, sans-serif', '#8993A4');
+  text('No names spoiled · Can you beat this score?', 76, 518, '500 20px Inter, sans-serif', '#958D81');
   text('hoopduel.app/final-24', 884, 518, '600 20px IBM Plex Mono, monospace', '#9BA3B0', 'right');
 
   const link = document.createElement('a');

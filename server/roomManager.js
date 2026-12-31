@@ -647,6 +647,7 @@ export class RoomManager {
       pendingTrades: [],
       lastDraftWinnerKey: null,
       feed: [], // recent broadcast log messages
+      chat: [], // live room chat (latest 30 messages in RAM)
       lastSoldBanner: null, // { id, player, managerId, managerName, pricePaid, source, isHidden }
       revealQueue: [], // [{ managerId, slotIndex, pickId }]
       revealedHistory: [], // revealed cards during Grand Reveal
@@ -718,6 +719,41 @@ export class RoomManager {
   addFeed(room, text, tone = 'neutral') {
     room.feed.unshift({ id: makeId('f'), text, tone, ts: Date.now() });
     if (room.feed.length > 24) room.feed.length = 24;
+  }
+
+  addChat(room, senderName, rawText, opts = {}) {
+    if (!room) return null;
+    if (!Array.isArray(room.chat)) room.chat = [];
+    const cleaned = String(rawText ?? '')
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120);
+    if (!cleaned) return null;
+    const cleanSender = String(senderName ?? 'Guest')
+      .replace(/[\u0000-\u001F\u007F]/g, '')
+      .trim()
+      .slice(0, 20) || 'Guest';
+    const msg = {
+      id: makeId('c'),
+      senderName: cleanSender,
+      text: cleaned,
+      isBot: Boolean(opts.isBot),
+      senderSocketId: opts.senderSocketId || null,
+      senderManagerId: opts.senderManagerId || null,
+      ts: Date.now(),
+    };
+    room.chat.push(msg);
+    if (room.chat.length > 30) {
+      room.chat = room.chat.slice(-30);
+    }
+    return {
+      id: msg.id,
+      senderName: msg.senderName,
+      text: msg.text,
+      isBot: msg.isBot,
+      ts: msg.ts,
+    };
   }
 
   uniqueManagerName(room, rawName) {
@@ -3505,6 +3541,19 @@ export class RoomManager {
         if (targetCanFit) {
           room.auction.phaseLabel = `FORCED ONTO ${target.name.toUpperCase()} ($${highBid} PAID BY ${winner.name.toUpperCase()})!`;
           awardLot(target, highBid, winner);
+          if (winner.isBot && Math.random() < 0.34) {
+            const forceLines = [
+              'Enjoy that contract.',
+              'All yours, chef.',
+              'Needed a locker room guy.',
+              'Good luck fitting him in.',
+              'That one is on me.',
+            ];
+            this.addChat(room, winner.name, forceLines[Math.floor(Math.random() * forceLines.length)], {
+              isBot: true,
+              senderManagerId: winner.id,
+            });
+          }
         } else {
           room.auction.phaseLabel = `SOLD TO ${winner.name.toUpperCase()} — $${highBid}!`;
           awardLot(winner, highBid, null);
@@ -3512,6 +3561,19 @@ export class RoomManager {
       } else if (winner) {
         room.auction.phaseLabel = `${isPackageDeal ? 'PACKAGE ' : ''}SOLD TO ${winner.name.toUpperCase()} — $${highBid}!`;
         awardLot(winner, highBid, null);
+        if (winner.isBot && Math.random() < 0.34) {
+          const winLines = [
+            'Steal at that price.',
+            'My kind of hooper.',
+            'Easy check, next lot.',
+            'Locks up the rotation.',
+            'Worth every dollar.',
+          ];
+          this.addChat(room, winner.name, winLines[Math.floor(Math.random() * winLines.length)], {
+            isBot: true,
+            senderManagerId: winner.id,
+          });
+        }
       }
     } else {
       // Nobody bid (everyone passed) — skip cleanly! Only assign at $0 if deck is completely exhausted.
@@ -5312,6 +5374,23 @@ export class RoomManager {
       leagueStandings: room.leagueStandings || [],
       pendingTrades: room.pendingTrades || [],
       feed: room.feed,
+      chat: (() => {
+        const me = room.playStyle === 'online'
+          ? room.managers.find((m) => m.socketId === viewerSocketId)
+          : null;
+        return (room.chat || []).slice(-30).map((c) => ({
+          id: c.id,
+          senderName: c.senderName,
+          text: c.text,
+          isBot: Boolean(c.isBot),
+          isYou: c.isBot
+            ? false
+            : c.senderSocketId
+            ? c.senderSocketId === viewerSocketId
+            : Boolean(me && c.senderManagerId && c.senderManagerId === me.id),
+          ts: c.ts,
+        }));
+      })(),
       lastSoldBanner: room.lastSoldBanner
         ? { ...room.lastSoldBanner, player: stripPlayerRatings(room.lastSoldBanner.player, showRatings, showStats) }
         : null,

@@ -204,6 +204,7 @@ app.use((req, res, next) => {
 // Lightweight in-memory rate limiters
 const lbRateMap = new Map();
 const reactionRateMap = new Map();
+const chatRateMap = new Map();
 const shotclockRateMap = new Map();
 const final24RateMap = new Map();
 const dynastyRateMap = new Map();
@@ -432,6 +433,7 @@ app.get('/api/daily-feature', (_req, res) => {
   })).sort((a, b) => b.cost - a.cost);
   const players = [];
   for (const player of candidates) if (!players.some(p => p.position === player.position || p.id === player.id) && players.length < 3) players.push(player);
+  const f24Daily = getFinal24DailyPuzzle(dateKey);
   res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   res.json({
     dateKey,
@@ -441,6 +443,10 @@ app.get('/api/daily-feature', (_req, res) => {
       rule: fullBoard.schedule.rule.name,
       budget: fullBoard.schedule.rule.budget,
       finals: fullBoard.schedule.finals.signature.name,
+    },
+    final24: {
+      ruleSummary: f24Daily.ruleSummary,
+      defenseHeadline: f24Daily.defense.headline,
     },
   });
 });
@@ -1541,6 +1547,26 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('room:chat', ({ text } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const now = Date.now();
+    const last = chatRateMap.get(socket.id) || 0;
+    if (now - last < 800) return replyErr(cb, 'Slow down a beat before sending another message.');
+    const mgr = room.managers.find((m) => m.socketId === socket.id && !m.isBot);
+    const spec = !mgr ? (room.spectators || []).find((s) => s.socketId === socket.id) : null;
+    const senderName = mgr?.name || spec?.name || 'Guest';
+    const msg = roomManager.addChat(room, senderName, text, {
+      senderSocketId: socket.id,
+      senderManagerId: mgr?.id || null,
+      isBot: false,
+    });
+    if (!msg) return replyErr(cb, 'Enter a message first.');
+    chatRateMap.set(socket.id, now);
+    roomManager.emit(room);
+    replyOk(cb, { message: msg });
+  });
+
   socket.on('auction:sealedBid', ({ managerId, amount, slotIndex } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
@@ -1656,6 +1682,7 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     socketRoomMap.delete(socket.id);
     reactionRateMap.delete(socket.id);
+    chatRateMap.delete(socket.id);
     removeFromQuickQueue(socket.id);
     roomManager.handleDisconnect(socket.id);
     broadcastPresence();

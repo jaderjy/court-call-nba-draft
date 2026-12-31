@@ -143,20 +143,20 @@ export function resolveFinal24Player(idOrSlug) {
     teamColor: dir.teamColor,
     secondaryColor: dir.secondaryColor,
     jersey: dir.jersey,
-    fromYear: dir.fromYear,
-    toYear: dir.toYear,
+    fromYear: dir.fromYear ?? prof.fromYear ?? null,
+    toYear: dir.toYear ?? prof.toYear ?? null,
     active: dir.active,
-    country: dir.country,
+    country: dir.country || prof.country || '',
     college: dir.college,
-    draftYear: dir.draftYear,
-    draftPick: dir.draftPick,
-    draftRound: dir.draftRound,
+    draftYear: dir.draftYear ?? prof.draftYear ?? null,
+    draftPick: dir.draftPick ?? prof.draftPick ?? null,
+    draftRound: dir.draftRound ?? prof.draftRound ?? null,
     teams: prof.teams && prof.teams.length ? prof.teams : (dir.team ? [dir.team] : []),
     allNba: prof.allNba || 0,
     allStars: prof.allStars || dir.allStars || 0,
     mvps: prof.mvps || dir.mvps || 0,
     dpoys: prof.dpoys || dir.dpoys || 0,
-    rings: prof.rings || dir.rings || 0,
+    rings: prof.rings ?? dir.rings ?? 0,
     underdogTier: prof.underdogTier || 95,
     primaryStrength: prof.primaryStrength || 'Spot-up spacing',
     primaryFlaw: prof.primaryFlaw || null,
@@ -261,15 +261,17 @@ export const HISTORICAL_DEFENSES = [
   },
 ];
 
+const DEF_POS = ['PG', 'SG', 'SF', 'PF', 'C'];
+
 function resolveDefense(defId) {
   const meta = HISTORICAL_DEFENSES.find((d) => d.id === defId) || HISTORICAL_DEFENSES[0];
   const players = meta.players.map((slug, idx) => {
     const found = resolveFinal24Player(slug);
-    if (found) return { ...found, note: meta.notes[idx] || '' };
+    if (found) return { ...found, pos: DEF_POS[idx] || found.pos, note: meta.notes[idx] || '' };
     // Guaranteed safe fallback if a role-player slug isn't in PLAYERS
     const dirHit = ALL_NBA_DIRECTORY.find((p) => p.name.toLowerCase().replace(/[^a-z0-9]/g, '') === slug.replace(/[^a-z0-9]/g, ''));
     const f = dirHit ? resolveFinal24Player(dirHit.id) : resolveFinal24Player('derrick-white');
-    return { ...f, note: meta.notes[idx] || '' };
+    return { ...f, pos: DEF_POS[idx] || f.pos, note: meta.notes[idx] || '' };
   });
   return {
     id: meta.id,
@@ -283,18 +285,24 @@ function resolveDefense(defId) {
   };
 }
 
-// --- Broad, Unambiguous Themes + Anti-OP Star Caps (>= 6 of 7 days capped!) ---
+// --- Crunchy, Unambiguous Themes (>= 40 rated players each) + Anti-OP Star Caps ---
+const hasAnyTeam = (p, codes) => Array.isArray(p.teams) && p.teams.some((t) => codes.includes(t));
+
 const THEME_RULES = [
-  { id: '2000s', label: 'Played in the 2000s', test: (p) => (p.fromYear ?? 9999) <= 2009 && (p.toYear ?? 0) >= 2000 },
-  { id: '2010s', label: 'Played in the 2010s', test: (p) => (p.fromYear ?? 9999) <= 2019 && (p.toYear ?? 0) >= 2010 },
-  { id: '2020s', label: 'Active in the 2020s', test: (p) => (p.toYear ?? 0) >= 2020 },
+  { id: '2nd-or-undrafted', label: 'Drafted 2nd round or Undrafted', test: (p) => (p.draftRound ?? 0) >= 2 || p.draftPick == null },
+  { id: 'top-5-pick', label: 'Drafted Top 5 overall', test: (p) => p.draftPick != null && p.draftPick <= 5 },
+  { id: 'late-first', label: 'Drafted late 1st round (#15–#30)', test: (p) => p.draftPick != null && p.draftPick >= 15 && p.draftPick <= 30 },
+  { id: 'non-us', label: 'Born outside the USA', test: (p) => Boolean(p.country && p.country !== 'USA') },
+  { id: 'one-franchise', label: 'One-franchise lifer', test: (p) => (p.teams?.length || 0) === 1 },
+  { id: 'journeyman-4', label: 'Journeyman (4+ franchises)', test: (p) => (p.teams?.length || 0) >= 4 },
+  { id: 'no-ring', label: 'Never won an NBA ring', test: (p) => (p.rings || 0) === 0 },
+  { id: 'short-63', label: '6\'3" or shorter', test: (p) => (p.sim?.heightIn ?? 0) > 0 && p.sim.heightIn <= 75 },
+  { id: 'tall-68', label: '6\'8" or taller', test: (p) => (p.sim?.heightIn ?? 0) >= 80 },
+  { id: 'bos-lal', label: 'Played for BOS or LAL', test: (p) => hasAnyTeam(p, ['BOS', 'LAL']) },
+  { id: 'chi-det-mia', label: 'Played for CHI, DET, or MIA', test: (p) => hasAnyTeam(p, ['CHI', 'DET', 'MIA']) },
+  { id: 'sas-dal-hou', label: 'Played for SAS, DAL, or HOU', test: (p) => hasAnyTeam(p, ['SAS', 'DAL', 'HOU']) },
   { id: '1990s', label: 'Played in the 1990s', test: (p) => (p.fromYear ?? 9999) <= 1999 && (p.toYear ?? 0) >= 1990 },
-  { id: 'late-pick', label: 'Pick #15+ or Undrafted', test: (p) => p.draftPick == null || p.draftPick >= 15 },
-  { id: 'east-west-vet', label: 'Played 10+ NBA seasons', test: (p) => p.fromYear != null && p.toYear != null && (p.toYear - p.fromYear + 1) >= 10 },
-  { id: 'tall-wings', label: 'At least 6\'6" tall', test: (p) => (p.sim?.heightIn ?? 0) >= 78 },
-  { id: 'no-mvp', label: 'Zero career MVP awards', test: (p) => (p.mvps || 0) === 0 },
-  { id: 'non-us', label: 'Born outside the USA', test: (p) => p.country && p.country !== 'USA' },
-  { id: 'multi-team', label: 'Played for 2+ franchises', test: (p) => (p.teams?.length || 0) >= 2 },
+  { id: 'pre-2005', label: 'Debuted before 2005', test: (p) => p.fromYear != null && p.fromYear < 2005 },
 ];
 
 const STAR_CAPS = [
@@ -357,25 +365,59 @@ export function playerFitsSlot(player, slot) {
   return true;
 }
 
-// Exact backtracking matcher: assigns players[] to openSlots[] (size <= 5, instant!)
+// Preference score for placing a player into a slot (exact position > FLEX > spillover)
+// Pure Centers prefer FLEX (3) BEFORE F (1); Guards prefer G (3) before FLEX (2); Forwards prefer F (3) before FLEX (2).
+function getSlotPreferenceScore(player, slot) {
+  if (!player || !playerFitsSlot(player, slot)) return -1;
+  const groups = Array.isArray(player.eligibleGroups) && player.eligibleGroups.length
+    ? player.eligibleGroups
+    : [player.posGroup || 'F'];
+  const isPureCenter = player.posGroup === 'C' || (groups.includes('C') && !groups.includes('F') && !groups.includes('G'));
+  if (isPureCenter) {
+    if (slot === 'FLEX') return 3;
+    if (slot === 'F') return 1;
+    return -1;
+  }
+  if (groups.includes('G') && !groups.includes('F')) {
+    return slot === 'G' ? 3 : slot === 'FLEX' ? 2 : -1;
+  }
+  if (groups.includes('F') && !groups.includes('G')) {
+    return slot === 'F' ? 3 : slot === 'FLEX' ? 2 : -1;
+  }
+  if (slot === player.posGroup) return 3;
+  if (slot === 'G' || slot === 'F') return 2;
+  return 1;
+}
+
+// Exact backtracking matcher: assigns players[] to openSlots[] (size <= 5, instant!),
+// maximizing position-preference score so exact fits & C->FLEX win over spillover.
 export function matchPlayersToSlots(players, openSlots) {
   const n = players.length;
   if (n > openSlots.length) return null;
+  let bestScore = -1;
+  let bestAssignment = null;
   const assignment = new Array(openSlots.length).fill(null);
 
-  function bt(pi) {
-    if (pi === n) return true;
+  function bt(pi, scoreSum) {
+    if (pi === n) {
+      if (scoreSum > bestScore) {
+        bestScore = scoreSum;
+        bestAssignment = assignment.slice();
+      }
+      return;
+    }
     const pl = players[pi];
     for (let si = 0; si < openSlots.length; si++) {
       if (assignment[si] !== null) continue;
-      if (!playerFitsSlot(pl, openSlots[si])) continue;
+      const pref = getSlotPreferenceScore(pl, openSlots[si]);
+      if (pref < 0) continue;
       assignment[si] = pl;
-      if (bt(pi + 1)) return true;
+      bt(pi + 1, scoreSum + pref);
       assignment[si] = null;
     }
-    return false;
   }
-  return bt(0) ? assignment : null;
+  bt(0, 0);
+  return bestAssignment;
 }
 
 // Compute which 3 slots remain open after placing the 2 locked teammates
@@ -430,21 +472,36 @@ export function placePlayerInLineup(lockedPair, recalledIds, focusedOpenIdx, can
   const layout = getLineupSlotLayout(lockedPair);
   const openTypes = layout.openSlotTypes;
 
-  // Fast path: focused open slot fits directly
-  if (focusedOpenIdx >= 0 && focusedOpenIdx < 3 && playerFitsSlot(cand, openTypes[focusedOpenIdx])) {
+  // If the focused slot is already filled and directly fits, replace it cleanly
+  if (
+    focusedOpenIdx >= 0 &&
+    focusedOpenIdx < 3 &&
+    current[focusedOpenIdx] !== null &&
+    playerFitsSlot(cand, openTypes[focusedOpenIdx])
+  ) {
     const next = [...current];
     next[focusedOpenIdx] = cand.id;
     const validPack = matchPlayersToSlots(next.filter(Boolean).map(resolveFinal24Player), openTypes);
     if (validPack) return { ok: true, recalledIds: next, placedIndex: focusedOpenIdx, player: cand };
   }
 
-  // Auto-route into another empty compatible slot first
+  // Auto-route into the best-matching empty slot (exact position > FLEX > spillover; C prefers FLEX over F!)
+  let bestEmptyIdx = -1;
+  let bestEmptyPref = -1;
   for (let oi = 0; oi < 3; oi++) {
-    if (current[oi] === null && playerFitsSlot(cand, openTypes[oi])) {
-      const next = [...current];
-      next[oi] = cand.id;
-      return { ok: true, recalledIds: next, placedIndex: oi, player: cand };
+    if (current[oi] !== null) continue;
+    const pref = getSlotPreferenceScore(cand, openTypes[oi]);
+    if (pref < 0) continue;
+    const tieBetter = pref === bestEmptyPref && oi === focusedOpenIdx;
+    if (pref > bestEmptyPref || tieBetter) {
+      bestEmptyPref = pref;
+      bestEmptyIdx = oi;
     }
+  }
+  if (bestEmptyIdx >= 0) {
+    const next = [...current];
+    next[bestEmptyIdx] = cand.id;
+    return { ok: true, recalledIds: next, placedIndex: bestEmptyIdx, player: cand };
   }
 
   // Bipartite re-packing with existing filled picks + candidate (replacing focused slot if full)
@@ -806,10 +863,11 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
       continue;
     }
 
-    // Time spent before shot release (tactical play consumes 14..23.5s)
-    const baseRun = play.id === 'flare' ? 18.2 : play.id === 'pnr' ? 17.4 : 18.8;
-    let timeLeft = clamp(clockStart - (baseRun + (u.time - 0.5) * 9.5), 0.2, 7.5);
-    if (timeLeft < 0.7) {
+    // Hold-for-the-last-shot release window: concentrated around 0.2–2.2s so a made bucket
+    // isn't arbitrarily drained by an unrealistic full opponent possession.
+    const playClockBias = play.id === 'iso' ? -0.18 : play.id === 'pnr' ? 0.14 : 0.0;
+    let timeLeft = clamp(1.15 + playClockBias + (u.time - 0.5) * 1.9, 0.2, 2.2);
+    if (timeLeft < 0.45) {
       diag.clock.count++;
       diag.clock.loss += 0.04;
     }
@@ -1031,7 +1089,30 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
     totalValue += trialV;
   }
 
-  const rawWinProb = clamp(totalValue, 0, 100);
+  // Calibrated tactical execution & synergy curve (keeps possessionKernel untouched):
+  // - Raw single-possession EV is compressed (~0.35–0.58 against historic defenses).
+  // - Combine raw EV with continuous spacing, gravity, role execution, and play-call fit
+  //   so weak/clunky fits land < 45%, solid balanced fits hit 55%–75%, and elite synergy
+  //   with the optimal play-call genuinely breaks 90%+.
+  const rawAvgEv = clamp(totalValue / 100, 0, 1);
+  const spacingScore = clamp(1 - spacingPenalty * 2.5, 0, 1);
+  const avgGravity = roles.ordered.reduce((s, p) => s + p.gravity, 0) / 5;
+  const avgShooting = roles.ordered.reduce((s, p) => s + p.catchShoot, 0) / 5;
+  const playExecScore = play.id === 'flare'
+    ? (0.40 * fin.catchShoot + 0.25 * sc.screenQuality + 0.20 * h.passing + 0.15 * sp.gravity)
+    : play.id === 'pnr'
+      ? (0.34 * h.creation + 0.24 * h.passing + 0.22 * sc.screenQuality + 0.20 * Math.max(sc.rimPressure, fin.gravity))
+      : (0.48 * h.creation + 0.20 * h.pullup + 0.18 * sp.gravity + 0.14 * (1 - h.tunnelVision));
+  const clogPenalty = Math.max(0, nonShooters.length - 1) * 0.035;
+  const rawQuality =
+    0.34 * rawAvgEv +
+    0.26 * playExecScore +
+    0.16 * spacingScore +
+    0.12 * avgGravity +
+    0.10 * avgShooting +
+    0.10 * h.creation -
+    clogPenalty;
+  const rawWinProb = clamp(sigmoid((rawQuality - 0.508) * 10.6) * 100, 12, 96);
   const scoring = computeFinal24Score({
     winProb: rawWinProb,
     recalledTiers: [0, 1, 2].map((i) => recalledPlayers[i]?.underdogTier ?? 0),
@@ -1054,9 +1135,11 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
   const takeaway = diagCandidates[0]?.text
     || (eliteSpacers.length >= 2
       ? `Off-ball gravity from ${eliteSpacers.slice(0, 2).map((p) => p.name.split(' ').slice(-1)[0]).join(' & ')} stretched ${defense.name} and opened clean looks.`
-      : scoring.status === 'CLEARED'
-        ? `Clean execution against ${defense.name} — your spacing and roles created a quality look.`
-        : `Solid look, just short of ${scenario.targetWinProb}% against ${defense.name}'s coverage.`);
+      : scoring.winProb >= 75
+        ? `Sharp execution against ${defense.name} — spacing, ball movement, and role fit opened a great look.`
+        : scoring.winProb >= 50
+          ? `Solid look against ${defense.name}'s coverage — room to climb with sharper spacing or a better play call.`
+          : `Tough look against ${defense.name}'s coverage — tighten the spacing or find a stronger closer.`);
 
   // Representative 24.0s replay trace for court animation + ShotclockBackboard climax
   const repRng = createSfc32(`f24-replay:${puzzle.seed || puzzle.dateKey}:${recalledIds.join(',')}:${play.id}`);
@@ -1331,14 +1414,13 @@ export function buildFinal24ShareText({
   const clockStr = Number(clockSeconds).toFixed(1);
   const leftStr = Number(clockLeft ?? 0.4).toFixed(1);
   const shotToken = made ? `✓ MADE · ${leftStr}s left` : '✕ MISS';
-  const shortTag = status === 'SHORT' ? ' · SHORT' : '';
   const forfeitTag = forfeitedScore != null ? ` (forfeited ${Number(forfeitedScore).toFixed(1)})` : '';
   return [
     `HOOPDUEL · FINAL 24 #${challengeNumber}`,
     `vs. ${defenseName} (${scenarioLabel} · ${clockStr}s)`,
     `Play: ${playName}`,
     `Win Chance: ${winProb}% · Underdog: ${multStr}×`,
-    `Score: ${scoreStr} · ${shotToken} · ${triesUsed}/3 tries${shortTag}${forfeitTag}`,
+    `Score: ${scoreStr} · ${shotToken} · ${triesUsed}/3 tries${forfeitTag}`,
     `hoopduel.app/final-24`,
   ].join('\n');
 }

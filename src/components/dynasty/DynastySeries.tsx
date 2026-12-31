@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyScout } from './DynastyDraftBoard';
 import type { Attempt, BoxRow, Game, Round } from './types';
@@ -243,7 +244,7 @@ export function DynastyOffseason({ attempt, busy, onChoice }: {
                 <PlayerAvatar player={p} size="sm" />
                 <div className="dv-market-copy">
                   <strong>{p.name}</strong>
-                  <small>{p.seasonLabel || p.team} · {p.role || p.primaryPos}</small>
+                  <small>{normalizeSeasonLabel(p.seasonLabel || normalizeTeamCode(p.team))} · {p.role || p.primaryPos}</small>
                 </div>
                 <span className="dv-price dv-market-fee">${p.capCost}</span>
               </button>

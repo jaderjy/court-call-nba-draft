@@ -147,6 +147,8 @@ const CURATED_SPECS: Record<string, CaricatureSpec> = {
   'chris paul': { skin: 'medium', face: 'round', hair: 'short-fade', beard: 'goatee', brow: 'focused', mouth: 'smirk' },
   'steve nash': { skin: 'fair', face: 'oval', hair: 'shaggy-blonde', hairColor: '#8B6239', beard: 'stubble', brow: 'focused', mouth: 'grin' },
   'jason kidd': { skin: 'light', face: 'round', hair: 'bald', beard: 'stubble', brow: 'focused', mouth: 'stoic' },
+  'jason williams': { skin: 'fair', face: 'oval', hair: 'short-fade', hairColor: '#5B4030', beard: 'none', brow: 'focused', mouth: 'smirk' },
+  'jason-williams': { skin: 'fair', face: 'oval', hair: 'short-fade', hairColor: '#5B4030', beard: 'none', brow: 'focused', mouth: 'smirk' },
   'yao ming': { skin: 'light', face: 'wide', hair: 'parted-classic', hairColor: '#1E1A18', beard: 'none', brow: 'focused', mouth: 'grin' },
   'pau gasol': { skin: 'fair', face: 'long', hair: 'euro-flop', hairColor: '#3B2C22', beard: 'full-beard', brow: 'focused', mouth: 'stoic' },
   'tony parker': { skin: 'light', face: 'oval', hair: 'buzz', beard: 'stubble', brow: 'focused', mouth: 'smirk' },
@@ -398,8 +400,7 @@ export function PlayerCaricature({
   if (artId && !imgFailed) {
     return (
       <div
-        className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] shadow-2xs ${sizeClass}`}
-        style={{ backgroundColor: '#F4F2EC' }}
+        className={`hd-portrait-mat relative shrink-0 overflow-hidden rounded-md shadow-2xs ${sizeClass}`}
         title={player.name || 'Player'}
       >
         <img
@@ -431,8 +432,8 @@ export function PlayerCaricature({
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-md border border-[#D6D3CB] shadow-2xs ${sizeClass}`}
-      style={{ backgroundColor: '#F4F2EC' }}
+      className={`hd-portrait-svg relative shrink-0 overflow-hidden rounded-md shadow-2xs ${sizeClass}`}
+      style={{ '--portrait-team': teamBg } as React.CSSProperties}
       title={player.name || 'Player'}
     >
       <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
@@ -443,8 +444,8 @@ export function PlayerCaricature({
         </defs>
 
         <g clipPath={`url(#${safeId})`}>
-          {/* Pure warm editorial paper backdrop matching Set 2 Gouache portraits */}
-          <rect width="100" height="100" fill="#F4F2EC" />
+          {/* Warm editorial paper in Light, soft team-tinted dark surface in Dark */}
+          <rect width="100" height="100" className="hd-portrait-svg-bg" />
 
           {/* Back hair layer (afro / dreads / shaggy) */}
           {spec.hair === 'afro' && (
@@ -853,7 +854,7 @@ export function PlayerCaricature({
           )}
 
           {/* Curved gouache bust fade at bottom matching Set 2 portraits */}
-          <path d="M0 95 Q50 103 100 95 L100 102 L0 102 Z" fill="#F4F2EC" />
+          <path d="M0 95 Q50 103 100 95 L100 102 L0 102 Z" className="hd-portrait-svg-bg" />
         </g>
       </svg>
     </div>

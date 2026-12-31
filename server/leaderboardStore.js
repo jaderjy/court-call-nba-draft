@@ -48,8 +48,7 @@ function sanitizeMeta(mode, rawMeta) {
   if (!rawMeta || typeof rawMeta !== 'object' || Array.isArray(rawMeta)) return {};
   if (mode === 'final24') {
     const out = {};
-    out.cleared = Boolean(rawMeta.cleared || rawMeta.status === 'CLEARED');
-    out.status = out.cleared ? 'CLEARED' : 'SHORT';
+    out.cleared = true;
     if (Number.isFinite(Number(rawMeta.winProb))) out.winProb = Math.max(0, Math.min(100, Math.round(Number(rawMeta.winProb))));
     if (typeof rawMeta.multiplierDisplay === 'string') out.multiplierDisplay = rawMeta.multiplierDisplay.trim().slice(0, 12);
     if (typeof rawMeta.playName === 'string') out.playName = rawMeta.playName.trim().slice(0, 32);
@@ -230,7 +229,7 @@ export class LeaderboardStore {
               PRIMARY KEY (date_key, scope_key, client_id)
             );
             CREATE INDEX IF NOT EXISTS idx_final24_lb_rank
-            ON final24_leaderboard_entries (date_key, scope_key, cleared DESC, score DESC, win_prob DESC, updated_at ASC);
+            ON final24_leaderboard_entries (date_key, scope_key, score DESC, win_prob DESC, updated_at ASC);
           `);
         }
         this.pool = pool;
@@ -612,11 +611,8 @@ export class LeaderboardStore {
   }
 
   _sortFinal24Entries(entries) {
-    // STRICT status-first sort: all CLEARED above all SHORT, then score DESC, then winProb DESC!
+    // Pure score-first sort: score DESC, winProb DESC, updatedAt ASC, clientId ASC.
     return [...entries].sort((a, b) => {
-      const ca = a.cleared ? 1 : 0;
-      const cb = b.cleared ? 1 : 0;
-      if (cb !== ca) return cb - ca;
       if (b.score !== a.score) return b.score - a.score;
       if ((b.tiebreaker || 0) !== (a.tiebreaker || 0)) return (b.tiebreaker || 0) - (a.tiebreaker || 0);
       if ((a.updatedAt || 0) !== (b.updatedAt || 0)) return (a.updatedAt || 0) - (b.updatedAt || 0);
@@ -638,17 +634,17 @@ export class LeaderboardStore {
          leaders AS (
            SELECT * FROM final24_leaderboard_entries
            WHERE date_key = $1 AND scope_key = $2
-           ORDER BY cleared DESC, score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C"
+           ORDER BY score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C"
            LIMIT 20
          )
          SELECT
            (SELECT count(*) FROM final24_leaderboard_entries WHERE date_key = $1 AND scope_key = $2) AS total,
            (SELECT 1 + count(*) FROM final24_leaderboard_entries e, own o
             WHERE e.date_key = $1 AND e.scope_key = $2
-            AND (NOT e.cleared, -e.score, -e.win_prob, e.updated_at, e.client_id COLLATE "C") <
-                (NOT o.cleared, -o.score, -o.win_prob, o.updated_at, o.client_id COLLATE "C")) AS rank,
+            AND (-e.score, -e.win_prob, e.updated_at, e.client_id COLLATE "C") <
+                (-o.score, -o.win_prob, o.updated_at, o.client_id COLLATE "C")) AS rank,
            (SELECT to_jsonb(own) FROM own) AS own,
-           (SELECT jsonb_agg(leaders ORDER BY cleared DESC, score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C") FROM leaders) AS leaders`,
+           (SELECT jsonb_agg(leaders ORDER BY score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C") FROM leaders) AS leaders`,
         [cleanDate, cleanGroup, cleanId]
       );
       const row = res.rows[0];

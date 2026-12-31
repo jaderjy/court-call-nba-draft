@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { applyInitialTheme } from './utils/themePrefs';
 import './index.css';
 import './night-court.css';
+import './home-overhaul.css';
+import './stage-overhaul.css';
+import './final24-overhaul.css';
+import './lobby-overhaul.css';
 import App from './App';
 
 applyInitialTheme();

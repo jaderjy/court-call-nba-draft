@@ -10,7 +10,7 @@ export const FORMAT_PREVIEW_META: Record<DraftMode, { short: string; spec: strin
   'draft-class-auction': { short: 'Draft Class', spec: 'Random class · Bid to pick' },
   'salary-cap': { short: 'Salary Cap', spec: '$15 cap · Tiered board' },
   'random-team-snake': { short: 'Snake Draft', spec: 'Spin team · Reversing picks' },
-  'deep-cut-duel': { short: 'Shotclock Duel', spec: '7 clues · 25s server clock' },
+  'deep-cut-duel': { short: 'Trivia Duel', spec: '7 clues · 25s server clock' },
 };
 
 /** Single unified vector brand mark used in TopBar and LegalFooter. */

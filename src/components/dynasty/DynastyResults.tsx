@@ -3,6 +3,7 @@ import { Copy, Download, Trophy } from 'lucide-react';
 import { copyText } from '../../utils/copyText';
 import { downloadDynastyV22Card } from '../../utils/dynastyCard';
 import { DYNASTY_BAND_LABELS, buildDynastyShareRounds, buildDynastyShareText, ordinal } from '../../utils/dynastyShare';
+import { normalizeSeasonLabel } from '../../utils/teamCode';
 import { DynastyRoundStrip } from './DynastySeries';
 import type { Attempt, Board, DynastyPlayer, Mode } from './types';
 
@@ -152,7 +153,7 @@ export function DynastyResults({
             <ul className="dv-lab-roster">
               {report.fit.roster.map((player) => (
                 <li key={player.id}>
-                  <strong>{player.name} <small>{player.seasonLabel}</small></strong>
+                  <strong>{player.name} <small>{normalizeSeasonLabel(player.seasonLabel)}</small></strong>
                   <span>{player.overall} OVR · {player.strengths.join(' / ')}</span>
                 </li>
               ))}

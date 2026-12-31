@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { dynastyIdentity } from '../../../shared/dynastyLineup.js';
 import { capForRound } from '../../../shared/dynastyV3Catalog.js';
+import { normalizeSeasonLabel } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyScout } from './DynastyDraftBoard';
 import { SeriesTeamBox } from './DynastySeries';
@@ -327,7 +328,7 @@ export function DynastyLockerRoom({
                   <div>
                     <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
                     <strong>{p.name}</strong>
-                    <small>{p.seasonLabel} · ${p.capCost}{cont > 0 ? ` · Cont +${cont}` : ''}</small>
+                    <small>{normalizeSeasonLabel(p.seasonLabel)} · ${p.capCost}{cont > 0 ? ` · Cont +${cont}` : ''}</small>
                   </div>
                 </li>
               );
@@ -338,7 +339,7 @@ export function DynastyLockerRoom({
                 <div>
                   <span className="dv-locker-pos">6TH</span>
                   <strong>{sixth.name}</strong>
-                  <small>{sixth.seasonLabel} · ${sixth.capCost}</small>
+                  <small>{normalizeSeasonLabel(sixth.seasonLabel)} · ${sixth.capCost}</small>
                 </div>
               </li>
             )}
@@ -404,7 +405,7 @@ export function DynastyLockerRoom({
                         <option value="">Choose a player…</option>
                         {locker.eligibleKeysIds.map((id) => {
                           const p = attempt.activeStarters?.find((s) => s.id === id);
-                          return <option key={id} value={id}>{p ? `${p.name} (${p.seasonLabel})` : id}</option>;
+                          return <option key={id} value={id}>{p ? `${p.name} (${normalizeSeasonLabel(p.seasonLabel)})` : id}</option>;
                         })}
                       </select>
                     </label>
@@ -485,7 +486,7 @@ export function DynastyLockerRoom({
                 <PlayerAvatar player={p} size="sm" />
                 <div className="dv-market-copy">
                   <strong>{p.name}</strong>
-                  <small>{p.seasonLabel}</small>
+                  <small>{normalizeSeasonLabel(p.seasonLabel)}</small>
                 </div>
                 <span className="dv-price dv-market-fee">${p.capCost}</span>
               </button>

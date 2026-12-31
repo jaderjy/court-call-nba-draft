@@ -1,0 +1,292 @@
+/* Wave 2E: Lobby, Rankings, and Guides overhaul styles (owned exclusively by Wave 2E). */
+
+/* Unified Warm Paper Light + Warm Espresso Dark surface overrides for Lobby, Rankings & Guides */
+.lobby-format,
+.lobby-seats,
+.lobby-rules,
+.hd-lobby-card {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.lobby-format {
+  padding: 1.25rem;
+}
+
+.lobby-seats {
+  padding: 1.25rem;
+}
+
+.lobby-rules {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.hd-lobby-subcard {
+  background: var(--surface-pill);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.hd-option-btn {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+
+.hd-option-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+/* Single consolidated burnt-orange/gold active accent */
+.hd-option-btn[data-active="true"] {
+  background: color-mix(in srgb, var(--accent-court) 11%, var(--surface-card));
+  border-color: var(--accent-court);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-court) 24%, transparent);
+  color: var(--text-primary);
+}
+
+/* Red reserved strictly for Pay to Force */
+.hd-option-btn[data-active="true"][data-tone="force"] {
+  background: color-mix(in srgb, var(--accent-led-red) 11%, var(--surface-card));
+  border-color: var(--accent-led-red);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-led-red) 24%, transparent);
+  color: var(--text-primary);
+}
+
+.hd-option-btn:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  border-color: var(--border-subtle);
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.hd-option-btn:focus-visible,
+.hd-preset-btn:focus-visible,
+.hd-btn-secondary:focus-visible,
+.hd-btn-primary:focus-visible,
+.hd-back-btn:focus-visible,
+.hd-icon-btn:focus-visible {
+  outline: 2px solid var(--accent-court);
+  outline-offset: 2px;
+}
+
+.hd-preset-btn {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.hd-preset-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent-court);
+}
+
+.hd-toggle-pill {
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  border-radius: 999px;
+}
+
+.hd-toggle-pill[data-on="true"] {
+  background: var(--accent-court);
+  color: var(--primary-ink);
+}
+
+.hd-toggle-pill[data-on="true"][data-tone="force"] {
+  background: var(--accent-led-red);
+  color: #FFFFFF;
+}
+
+.hd-btn-primary {
+  background: var(--accent-court);
+  color: var(--primary-ink);
+  border: 1px solid var(--accent-court-hi);
+  border-radius: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.hd-btn-primary:hover:not(:disabled) {
+  background: var(--accent-court-hi);
+}
+
+.hd-btn-primary:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  border-color: var(--border-subtle);
+  cursor: not-allowed;
+}
+
+.hd-btn-secondary,
+.hd-back-btn {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.hd-btn-secondary:hover:not(:disabled),
+.hd-back-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.hd-icon-btn {
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.hd-icon-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.hd-input {
+  background: var(--surface-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.hd-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.hd-input:focus {
+  outline: none;
+  border-color: var(--accent-court);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-court) 20%, transparent);
+}
+
+.hd-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.hd-range {
+  accent-color: var(--accent-court);
+}
+
+.hd-seat-avatar {
+  background: var(--surface-pill);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+.hd-seat-avatar[data-role="host"] {
+  background: color-mix(in srgb, var(--accent-gold) 22%, var(--surface-card));
+  border-color: color-mix(in srgb, var(--accent-gold-deep) 45%, transparent);
+  color: var(--text-primary);
+}
+
+.hd-seat-avatar[data-role="human"] {
+  background: color-mix(in srgb, var(--accent-court) 16%, var(--surface-card));
+  border-color: color-mix(in srgb, var(--accent-court) 42%, transparent);
+  color: var(--text-primary);
+}
+
+.hd-summary-chip {
+  background: var(--surface-pill);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.hd-mobile-lobby-bar {
+  background: color-mix(in srgb, var(--surface-card) 96%, transparent);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: 0 -4px 16px rgba(18, 16, 14, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+/* Override legacy lobby summary chevron color cleanly */
+.eb-settings-summary {
+  color: var(--text-primary);
+}
+.eb-settings-summary::before {
+  color: var(--accent-court);
+}
+
+/* Rankings shell & empty leaderboard card */
+.nc-rankings {
+  max-width: var(--hd-container-max);
+  width: 100%;
+  margin: 0 auto;
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+}
+
+.hd-empty-lb {
+  background: var(--surface-pill);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-primary);
+}
+
+.hd-empty-lb-icon {
+  background: color-mix(in srgb, var(--accent-gold) 18%, var(--surface-card));
+  border: 1px solid color-mix(in srgb, var(--accent-gold-deep) 40%, transparent);
+  color: var(--accent-court);
+}
+
+/* Guides shell & reading surface */
+.hd-guide-article {
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.hd-guide-box {
+  background: var(--surface-pill);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.game-guide-example {
+  border-block: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.game-guide-example p {
+  color: var(--text-secondary);
+}
+
+.hd-guide-divider {
+  border-color: var(--border-subtle);
+}
+
+.hd-alert-error {
+  background: color-mix(in srgb, var(--accent-led-red) 10%, var(--surface-card));
+  border: 1px solid color-mix(in srgb, var(--accent-led-red) 40%, transparent);
+  color: color-mix(in srgb, var(--accent-led-red) 78%, var(--text-primary));
+}
+
+.hd-accent-text {
+  color: var(--accent-court);
+}
+
+.hd-gold-text {
+  color: var(--accent-gold-deep);
+}
+:root[data-theme="dark"] .hd-gold-text {
+  color: var(--accent-gold);
+}

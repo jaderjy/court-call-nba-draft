@@ -11,8 +11,8 @@ import {
   Pause,
   Play,
   Shirt,
-  Smile,
   Sun,
+  User,
   Users,
   Volume2,
   VolumeX,
@@ -24,6 +24,7 @@ import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
 import { useThemeMode } from '../utils/themePrefs';
 import { HoopBrandMark } from './EditorialGraphics';
+import { CONTAINER } from '../utils/layout';
 import { loadDailyCap, loadFinal24, loadGuidePages, loadRankings } from '../utils/preloadRoutes';
 
 interface TopBarProps {
@@ -159,8 +160,8 @@ export function TopBar({
   };
 
   return (
-    <header ref={headerRef} className="app-masthead nc-masthead sticky top-0 z-40">
-      <div className="nc-nav-inner mx-auto flex items-center justify-between gap-2">
+    <header ref={headerRef} className="app-masthead nc-masthead sticky top-0 z-40 w-full">
+      <div className={`${CONTAINER} flex h-16 items-center justify-between gap-2`}>
         {/* Brand + Mode Tabs */}
         <div className="eb-nav-left flex min-w-0 items-center">
           {!room ? (
@@ -255,17 +256,34 @@ export function TopBar({
         {/* Active Room Info */}
         {room && (
           <div className="hidden items-center gap-2 md:flex">
-            <span className="rounded bg-[#141413] px-2 py-0.5 text-[11px] font-medium text-white">
+            <span
+              className="rounded px-2 py-0.5 text-[11px] font-medium"
+              style={{ background: 'var(--text-primary)', color: 'var(--bg-canvas)' }}
+            >
               {MODE_META[room.settings.mode].short}
             </span>
             {room.settings.mode !== 'deep-cut-duel' && (
-              <span className="rounded border border-[#D6D3CB] bg-[#F4F3EE] px-2 py-0.5 font-mono-num text-[11px] font-medium text-[#141413]">
+              <span
+                className="rounded border px-2 py-0.5 font-mono-num text-[11px] font-medium"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  background: 'var(--surface-pill)',
+                  color: 'var(--text-primary)',
+                }}
+              >
                 {room.settings.rosterSize}P •{' '}
                 {room.settings.positionMode === 'flex' ? 'G/G/F/F/C' : 'PG–C'}
               </span>
             )}
             {room.spectatorsCount > 0 && (
-              <span className="flex items-center gap-1 rounded border border-[#D97706]/40 bg-[#FEF3C7] px-2 py-0.5 font-mono-num text-[11px] font-medium text-[#141413]">
+              <span
+                className="flex items-center gap-1 rounded border px-2 py-0.5 font-mono-num text-[11px] font-medium"
+                style={{
+                  borderColor: 'rgba(229, 181, 79, 0.4)',
+                  background: 'color-mix(in srgb, var(--accent-gold) 18%, var(--surface-card))',
+                  color: 'var(--text-primary)',
+                }}
+              >
                 <Users className="h-3 w-3" /> {room.spectatorsCount}
               </span>
             )}
@@ -305,19 +323,27 @@ export function TopBar({
           {room && (
             <button
               onClick={handleCopyInvite}
-              className="flex h-9 items-center gap-1.5 rounded-md border border-[#D97706]/40 bg-[#FEF3C7] px-2.5 font-mono-num text-[11px] font-semibold text-[#141413] transition hover:bg-[#FDE68A] sm:text-xs"
+              className="flex h-9 items-center gap-1.5 rounded-md border px-2.5 font-mono-num text-[11px] font-semibold transition sm:text-xs"
+              style={{
+                borderColor: 'rgba(229, 181, 79, 0.42)',
+                background: 'color-mix(in srgb, var(--accent-gold) 16%, var(--surface-card))',
+                color: 'var(--text-primary)',
+              }}
               title={room.playStyle === 'local' || room.phase !== 'lobby' || room.managers.length >= 6 ? 'Copy spectator link' : 'Copy invite link'}
             >
-              <span className="hidden text-[10px] font-medium uppercase text-[#57534E] sm:inline">
+              <span
+                className="hidden text-[10px] font-medium uppercase sm:inline"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 Code
               </span>
               <span className="tracking-wider sm:tracking-widest">
                 {copied === 'blocked' ? 'Copy blocked' : streamerMode ? '••••' : room.code}
               </span>
               {copied === 'ok' ? (
-                <Check className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+                <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-success)' }} />
               ) : (
-                <Copy className="h-3.5 w-3.5 shrink-0 text-[#57534E]" />
+                <Copy className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-secondary)' }} />
               )}
             </button>
           )}
@@ -325,11 +351,20 @@ export function TopBar({
           {room && onTogglePause && (
             <button
               onClick={onTogglePause}
-              className={`flex h-9 min-w-[36px] items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-[11px] font-medium transition sm:min-w-[88px] sm:px-2.5 ${
+              className="flex h-9 min-w-[36px] items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-[11px] font-medium transition sm:min-w-[88px] sm:px-2.5"
+              style={
                 room.clockPaused
-                  ? 'border-[#D97706]/50 bg-[#FEF3C7] text-[#141413]'
-                  : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] hover:bg-[#F4F3EE]'
-              }`}
+                  ? {
+                      borderColor: 'rgba(229, 181, 79, 0.5)',
+                      background: 'color-mix(in srgb, var(--accent-gold) 18%, var(--surface-card))',
+                      color: 'var(--text-primary)',
+                    }
+                  : {
+                      borderColor: 'var(--border-subtle)',
+                      background: 'var(--surface-card)',
+                      color: 'var(--text-primary)',
+                    }
+              }
               title={room.clockPaused ? 'Resume draft clock' : 'Pause draft clock'}
               aria-label={room.clockPaused ? 'Resume draft clock' : 'Pause draft clock'}
             >
@@ -341,7 +376,12 @@ export function TopBar({
           {room && onReturnToLobby && (
             <button
               onClick={onReturnToLobby}
-              className="flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2 text-[11px] font-medium text-[#141413] transition hover:border-[#141413] hover:bg-[#F4F3EE] sm:px-2.5"
+              className="flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-medium transition sm:px-2.5"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                background: 'var(--surface-card)',
+                color: 'var(--text-primary)',
+              }}
               title="Return everyone to Lobby"
               aria-label="Return to Lobby"
             >
@@ -353,11 +393,20 @@ export function TopBar({
           {room && (
             <button
               onClick={() => setStreamerMode(!streamerMode)}
-              className={`hidden h-9 w-9 items-center justify-center rounded-md border transition sm:flex ${
+              className="hidden h-9 w-9 items-center justify-center rounded-md border transition sm:flex"
+              style={
                 streamerMode
-                  ? 'border-[#D9480F] bg-[#D9480F] text-white'
-                  : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#57534E] hover:border-[#141413] hover:text-[#141413]'
-              }`}
+                  ? {
+                      borderColor: 'var(--accent-court)',
+                      background: 'var(--accent-court)',
+                      color: 'var(--primary-ink)',
+                    }
+                  : {
+                      borderColor: 'var(--border-subtle)',
+                      background: 'var(--surface-card)',
+                      color: 'var(--text-secondary)',
+                    }
+              }
               title={streamerMode ? 'Room code hidden' : 'Hide room code'}
               aria-label="Toggle Streamer Mode"
             >
@@ -389,7 +438,7 @@ export function TopBar({
             aria-label="Toggle player avatar style"
           >
             {avatarMode === 'caricatures' ? (
-              <Smile className="h-4 w-4" />
+              <User className="h-4 w-4" />
             ) : (
               <Shirt className="h-4 w-4" />
             )}
@@ -407,7 +456,8 @@ export function TopBar({
           {room && (
             <button
               onClick={onLeave}
-              className="flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-md border border-[#141413] bg-[#141413] px-2 text-[11px] font-medium text-white transition hover:bg-[#B91C1C] hover:border-[#B91C1C] sm:px-2.5"
+              className="flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-md border border-transparent bg-transparent px-2 text-[11px] font-medium transition hover:bg-[#EF4444]/12 hover:text-[#EF4444] sm:px-2.5"
+              style={{ color: 'var(--text-secondary)' }}
               title="Leave room"
               aria-label="Leave room"
             >

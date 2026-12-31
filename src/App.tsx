@@ -12,6 +12,7 @@ import { LegalFooter, LegalPage } from './components/LegalFooter';
 import { trackPlay } from './utils/playMetrics';
 import { getOrCreateClientId } from './utils/challengeLink';
 import { getStreamerMode } from './utils/avatarPrefs';
+import { CONTAINER } from './utils/layout';
 import {
   loadAuctionStage,
   loadDailyCap,
@@ -74,8 +75,8 @@ const CANONICAL_ORIGIN = 'https://hoopduel.app';
 
 const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; canonicalPath: string; robots?: string }> = {
   home: {
-    title: 'HoopDuel — 1v1 NBA Draft Game & Multiplayer Basketball Battle',
-    description: 'Play HoopDuel, a fast 1v1 NBA auction draft and daily basketball trivia game. Outbid friends or the CPU across 8 formats, play Shotclock, or build a $15 Dynasty.',
+    title: 'HoopDuel — The $20 NBA Draft Game & Daily Basketball Challenges',
+    description: 'Play HoopDuel, a fast 1v1 NBA auction draft and daily basketball game. Outbid friends or the CPU across 8 formats, play Final 24, or build a $15 Dynasty.',
     canonicalPath: '/',
   },
   '1v1-nba-draft': {
@@ -100,13 +101,13 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
     canonicalPath: '/15-dollar-dynasty',
   },
   'how-to-play': {
-    title: 'How to Play HoopDuel — 1v1 NBA Draft Rules, Scoring & 8 Formats',
-    description: 'Complete rules and scoring guide for HoopDuel 1v1 NBA auction drafts, all 8 draft formats, 240-minute rotation simulation, Shotclock daily trivia, and $15 Dynasty.',
+    title: 'How to Play HoopDuel — NBA Draft Rules, Scoring & 8 Formats',
+    description: 'Complete rules and scoring guide for HoopDuel NBA auction drafts, all 8 draft formats, 240-minute rotation simulation, Final 24, and $15 Dynasty.',
     canonicalPath: '/how-to-play',
   },
   rankings: {
     title: 'Daily Rankings | HoopDuel',
-    description: 'Today’s Shotclock daily NBA trivia and $15 Dynasty standings on HoopDuel.',
+    description: 'Today’s Final 24 and $15 Dynasty standings on HoopDuel.',
     canonicalPath: '/rankings',
   },
   about: {
@@ -784,7 +785,12 @@ export default function App() {
         </>
       )}
 
-      {!room && soloView === 'rankings' && <Suspense fallback={<LazyFallback />}><RankingsScreen /><LegalFooter {...footerProps} /></Suspense>}
+      {!room && soloView === 'rankings' && (
+        <Suspense fallback={<LazyFallback />}>
+          <RankingsScreen onNavigateSolo={(view) => navigateSolo(view)} />
+          <LegalFooter {...footerProps} />
+        </Suspense>
+      )}
 
       {!room && soloView === 'missing' && (
         <main className="home-ledger">
@@ -918,14 +924,22 @@ export default function App() {
         </Suspense>
       )}
 
-      {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (
+      {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (() => {
+        const useFullStage = room.settings.mode !== 'salary-cap' && room.managers.length <= 2;
+        return (
         <Suspense fallback={<LazyFallback />}>
-        <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-3 py-4 pb-24 sm:px-4 sm:py-5">
+        <main className={`${CONTAINER} overflow-x-hidden py-4 pb-24 sm:py-5`}>
           <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
-            <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' ? 'lg:col-span-12' : 'lg:col-span-5'}`}>
+            <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' || useFullStage ? 'lg:col-span-12' : 'lg:col-span-5'}`}>
               <AuctionStage
                 room={room}
+                fullStageLayout={useFullStage}
+                onSendChat={(text) => void callAction('room:chat', { text })}
+                onSendReaction={(emoji) => {
+                  const me = room.managers.find((m) => m.isYou && !m.isBot);
+                  getSocket().emit('room:reaction', { emoji, senderName: me?.name || '' });
+                }}
                 onBid={(managerId, amount, slotIndex) =>
                   callAction('auction:bid', { managerId, amount, slotIndex })
                 }
@@ -967,18 +981,19 @@ export default function App() {
                 }
               />
 
-              {/* Compact Collapsible Draft Log */}
-              <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3.5 py-2.5">
-                <div className="flex items-center justify-between border-b border-[#E6E4DC] pb-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#141413]">
-                    <ScrollText className="h-3.5 w-3.5 text-[#D9480F]" />
+              {/* Compact Collapsible Draft Log (non-fullStageLayout only; AuctionStage includes utility bar) */}
+              {!useFullStage && (
+              <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5">
+                <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                    <ScrollText className="h-3.5 w-3.5 text-[var(--accent-court)]" />
                     Draft Log
                   </div>
                   {room.feed.length > 3 && (
                     <button
                       type="button"
                       onClick={() => setLogExpanded((v) => !v)}
-                      className="min-h-[28px] px-2 py-0.5 text-[11px] font-medium text-[#57534E] underline underline-offset-2 hover:text-[#141413]"
+                      className="min-h-[28px] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
                     >
                       {logExpanded ? 'Collapse' : `Show ${Math.min(10, room.feed.length)}`}
                     </button>
@@ -990,14 +1005,14 @@ export default function App() {
                       key={item.id}
                       className={
                         item.tone === 'gold'
-                          ? 'font-bold text-[#B45309]'
+                          ? 'font-bold text-[var(--accent-gold)]'
                           : item.tone === 'red'
-                          ? 'font-bold text-[#B91C1C]'
+                          ? 'font-bold text-[var(--accent-led-red)]'
                           : item.tone === 'emerald'
-                          ? 'font-bold text-[#15803D]'
+                          ? 'font-bold text-[var(--accent-success)]'
                           : item.tone === 'blue'
-                          ? 'font-medium text-[#0E0E0E]'
-                          : 'text-[#3F3F46]'
+                          ? 'font-medium text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)]'
                       }
                     >
                       {item.text}
@@ -1005,10 +1020,11 @@ export default function App() {
                   ))}
                 </div>
               </div>
+              )}
             </div>
 
-            {/* Live Side-by-Side Rosters */}
-            {room.settings.mode !== 'salary-cap' && (
+            {/* Live Side-by-Side Rosters (3–6 manager rooms) */}
+            {room.settings.mode !== 'salary-cap' && !useFullStage && (
               <div className="min-w-0 lg:col-span-7">
                 <RosterBoard
                   room={room}
@@ -1026,7 +1042,8 @@ export default function App() {
           </div>
         </main>
         </Suspense>
-      )}
+        );
+      })()}
 
       {room?.phase === 'revealing' && room.settings.mode !== 'deep-cut-duel' && (
         <Suspense fallback={<LazyFallback />}>

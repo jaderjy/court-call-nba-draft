@@ -92,7 +92,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
 
   const progressPct = beat === 0 ? 12 : beat === 1 ? 42 : beat === 2 ? 74 : beat === 3 ? 92 : 100;
 
-  const isUrgent = beat >= 3;
+  const isUrgent = Number(currentClock) < 10.0;
   const playRoute1 =
     result.playId === 'pnr'
       ? 'M 250 304 Q 204 252 214 196'
@@ -134,7 +134,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
         </div>
         <div className="f24-scorebug-right">
           <span className="f24-play-pill font-mono-num">{result.playName}</span>
-          <span className={`f24-led-clock font-mono-num ${isUrgent ? 'is-urgent' : ''}`}>{currentClock}</span>
+          <span className={`f24-led-clock font-mono-num ${isUrgent ? 'is-urgent hd-urgent-pulse' : ''}`}>{currentClock}</span>
           {beat < 4 && (
             <button type="button" onClick={finishOnce} className="f24-skip-btn font-mono-num" title="Skip to result">
               <FastForward className="h-3 w-3" /> Skip
@@ -244,7 +244,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
               />
             </svg>
             <div className="f24-court-foot font-mono-num">
-              <span>Goal: ≥ {puzzle.targetWinProb}%</span>
+              <span>{puzzle.scenario.label.toUpperCase()} · {puzzle.scenario.clockSeconds.toFixed(1)}s</span>
               <span>Your Five vs. {puzzle.defense.name}</span>
             </div>
           </div>
@@ -254,17 +254,16 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
             <div className="f24-wp-card">
               <div className="f24-wp-head font-mono-num">
                 <span>{beat === 4 ? 'WIN PROBABILITY' : 'LIVE PLAY'}</span>
-                <span>{beat === 4 ? (result.status === 'CLEARED' ? 'CLEARED' : 'SHORT') : `Goal ≥ ${puzzle.targetWinProb}%`}</span>
+                <span>{beat === 4 ? '100-SIM MODEL' : `${puzzle.scenario.label.toUpperCase()} · ${puzzle.scenario.clockSeconds.toFixed(1)}s`}</span>
               </div>
               {beat === 4 ? (
                 <>
                   <div className="f24-wp-big">
                     <strong className="eb-display">{result.winProb}%</strong>
-                    <span className="font-mono-num">{result.winProb}% vs {puzzle.targetWinProb}% target</span>
+                    <span className="font-mono-num">{result.score.toFixed(1)} score · {result.multiplierDisplay}×</span>
                   </div>
                   <div className="f24-wp-track">
                     <div className="f24-wp-fill" style={{ width: `${result.winProb}%` }} />
-                    <div className="f24-wp-goal" style={{ left: `${puzzle.targetWinProb}%` }} title={`Goal: ≥ ${puzzle.targetWinProb}%`} />
                   </div>
                 </>
               ) : (

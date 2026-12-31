@@ -8,10 +8,11 @@ import { getRecentArchiveDates } from '../utils/dailyArchive';
 import { trackPlay } from '../utils/playMetrics';
 import { useEasternDate } from '../utils/useEasternDate';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
-import { DynastyDraftBoard, DynastyScout } from './dynasty/DynastyDraftBoard';
+import { DynastyDraftBoard } from './dynasty/DynastyDraftBoard';
 import { DynastyLockerRoom } from './dynasty/DynastyLockerRoom';
 import { DynastyPostG2 } from './dynasty/DynastyPostG2';
 import { DynastyPreTip } from './dynasty/DynastyPreTip';
+import { DynastyRafterHeader } from './dynasty/DynastyRafterHeader';
 import { DynastyResults, type Result } from './dynasty/DynastyResults';
 import { DynastyOffseason, DynastySeries } from './dynasty/DynastySeries';
 import { getDynastyRuns, loadDynastyStats, qualifyingWeek, saveOfficialDynasty } from './dynasty/dynastyProgress';
@@ -205,6 +206,7 @@ async function requestAttempt(context: Context, clientId: string, fields: Record
 }
 
 export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
+  void onBackHome;
   const today = useEasternDate();
   const clientId = useMemo(getOrCreateClientId, []);
   const displayName = useMemo(() => (local.getItem('cc_name') || 'Hooper').trim().slice(0, 20) || 'Hooper', []);
@@ -566,47 +568,61 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
 
   const canEndFreePlay = context.mode === 'random' && Boolean(attempt && attempt.status !== 'complete');
   const endRunWillBank = Boolean(attempt && attempt.rings > 0 && ['locker', 'champion'].includes(attempt.status));
+  const activeRings = finished ? finished.rings : (attempt?.rings || 0);
+  const activeRound = finished ? finished.round : (attempt?.round || 1);
+  const activeRoundResults = finished ? (finished.roundResults || []) : (attempt?.roundResults || []);
+  const activeCap = attempt?.cap ?? activeBoard?.rule.budget ?? 15;
+  const headerCopyVisible = context.mode === 'random' && !finished;
 
   return (
     <main className="dv-page">
-      <header className="dv-header">
-        <div>
-          <p className="dv-meta dv-accent">{context.mode === 'daily' ? 'Daily' : context.mode === 'random' ? 'Free Play' : context.mode} · {stamp}</p>
-          <h1>$15 Dynasty <span className="eb-h1-sub">$15 NBA Team Builder</span></h1>
-        </div>
-        <div className="dv-header-actions">
-          <button type="button" onClick={onBackHome}>Home</button>
-          <label className="dv-select">
-            <span className="dv-visually-hidden">Dynasty archive</span>
-            <select
-              aria-label="Dynasty archive"
-              value={context.mode === 'random' || context.mode === 'practice' ? '' : context.dateKey}
-              disabled={busy}
-              onChange={(e) => switchContext(makeContext(e.target.value === today ? 'daily' : 'archive', e.target.value))}
-            >
-              <option value="" disabled>Archive</option>
-              {archiveDates.map((d) => <option key={d.dateKey} value={d.dateKey}>{d.label}</option>)}
-            </select>
-          </label>
-          {canEndFreePlay ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setConfirmEndRun((v) => !v)}
-            >
-              End run
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => switchContext(makeContext('random', '', randomSeed(), true))}
-            >
-              {context.mode === 'random' ? 'New board' : 'Free Play'}
-            </button>
-          )}
-        </div>
-      </header>
+      <DynastyRafterHeader
+        mode={context.mode}
+        stamp={stamp}
+        today={today}
+        dateKey={context.dateKey}
+        archiveDates={archiveDates}
+        busy={busy}
+        finished={Boolean(finished)}
+        rings={activeRings}
+        round={activeRound}
+        roundResults={activeRoundResults}
+        cap={activeCap}
+        board={activeBoard}
+        boss={scout}
+        preview={preview}
+        showOpponentPill={Boolean(renderDraft && scout && !finished)}
+        stats={stats}
+        qualifyingDays={qualifyingWeek(today, stats.days || [])}
+        canEndFreePlay={canEndFreePlay}
+        copied={headerCopyVisible ? copied : ''}
+        onSwitchMode={(nextMode) => {
+          if (nextMode === 'random') {
+            if (context.mode !== 'random') {
+              const activeFp = readActiveFreePlay();
+              if (activeFp) {
+                local.setItem(`hd_dynasty_session_v3:random::${activeFp.seed}`, activeFp.sessionId);
+                switchContext({ mode: 'random', dateKey: '', seed: activeFp.seed, sessionId: activeFp.sessionId });
+              } else {
+                switchContext(makeContext('random', '', randomSeed(), true));
+              }
+            }
+          } else if (context.mode !== 'daily') {
+            switchContext(makeContext('daily', today));
+          }
+        }}
+        onSelectArchive={(targetDate) => switchContext(makeContext(targetDate === today ? 'daily' : 'archive', targetDate))}
+        onPlayToday={() => switchContext(makeContext('daily', today))}
+        onCopyBoardLink={async () => {
+          const ok = await copyText(shareLink);
+          if (ok) {
+            setCopied('Copied');
+            window.setTimeout(() => setCopied(''), 2000);
+          }
+        }}
+        onToggleEndRun={() => setConfirmEndRun((v) => !v)}
+        onNewBoard={() => switchContext(makeContext('random', '', randomSeed(), true))}
+      />
 
       {confirmEndRun && canEndFreePlay && (
         <div className="dv-end-confirm" role="alertdialog" aria-label="Confirm ending Free Play run">
@@ -637,37 +653,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
               Cancel
             </button>
           </div>
-        </div>
-      )}
-
-      {context.mode === 'daily' && (
-        <p className="dv-progress-line">
-          <span>{stats.streak} day streak</span>
-          <span>{qualifyingWeek(today, stats.days || []) >= 4 ? 'Best of 7 earned' : `${qualifyingWeek(today, stats.days || [])}/4 this week`}</span>
-          <span>{stats.freezes || 0} freezes</span>
-          <span>Best · {stats.bestRings} {stats.bestRings === 1 ? 'ring' : 'rings'}</span>
-          {context.dateKey !== today && (
-            <button type="button" disabled={busy} onClick={() => switchContext(makeContext('daily', today))}>Play today</button>
-          )}
-        </p>
-      )}
-
-      {context.mode === 'random' && !finished && (
-        <div className="dv-progress-line">
-          <span>Free play · shareable board</span>
-          <button
-            type="button"
-            className="min-w-[142px] justify-center"
-            onClick={async () => {
-              const ok = await copyText(shareLink);
-              if (ok) {
-                setCopied('Copied');
-                window.setTimeout(() => setCopied(''), 2000);
-              }
-            }}
-          >
-            {copied || 'Copy board link'}
-          </button>
         </div>
       )}
 
@@ -710,7 +695,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
           </>
         ) : (
           <>
-            {attempt?.status !== 'coach' && (() => {
+            {attempt?.status !== 'coach' && !renderDraft && (() => {
               const showRule = activeBoard.rule.id !== 'R00';
               const showSignature = Boolean(activeBoard.signature);
               if (!showRule && !showSignature) return null;
@@ -778,7 +763,6 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                     Bank {attempt.rings === 1 ? '1 ring' : `${attempt.rings} rings`}
                   </button>
                 )}
-                {scout && <DynastyScout boss={scout} preview={preview} expanded />}
                 <DynastyDraftBoard
                   key={`${context.mode}:${stamp}:${attempt?.round || 1}`}
                   board={activeBoard}

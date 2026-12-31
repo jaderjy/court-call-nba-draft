@@ -3,6 +3,7 @@ import { local } from '../utils/browserStorage';
 import { METRICS_PREFERENCE_KEY } from '../utils/playMetrics';
 import { ArrowLeft } from 'lucide-react';
 import { HoopBrandMark } from './EditorialGraphics';
+import { CONTAINER } from '../utils/layout';
 
 export interface LegalFooterProps {
   onOpenHowToPlay: () => void;
@@ -28,8 +29,8 @@ export function LegalFooter({
   ];
 
   return (
-    <footer className="eb-footer">
-      <div className="eb-foot-inner">
+    <footer className="eb-footer w-full">
+      <div className={`${CONTAINER} flex flex-col gap-2 py-4 text-[12.5px]`} style={{ color: 'var(--text-tertiary)' }}>
         <div className="eb-foot-top">
           <div className="eb-foot-left">
             <span className="eb-foot-brand eb-display">
@@ -127,7 +128,7 @@ export function LegalPage({
                 2. Leaderboard, League &amp; Room Data
               </h2>
               <p className="mt-2">
-                Ranked daily Shotclock and $15 Dynasty attempts (choices, timers, and results) are stored on our server under an anonymous browser ID to verify runs and enforce shot clocks. Local preferences and streaks stay on your device unless you post a score. Public leaderboard posts show your display name and score to everyone, and group posts can be seen by anyone with the group code. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms and unranked practice sessions live in server memory only while in use and are cleared once idle.
+                Ranked daily Final 24 and $15 Dynasty attempts (choices, timers, and results) are stored on our server under an anonymous browser ID to verify runs and enforce shot clocks. Local preferences and streaks stay on your device unless you post a score. Public leaderboard posts show your display name and score to everyone, and group posts can be seen by anyone with the group code. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms and unranked practice sessions live in server memory only while in use and are cleared once idle.
               </p>
             </section>
             <section>

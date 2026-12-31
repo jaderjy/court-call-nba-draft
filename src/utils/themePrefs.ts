@@ -3,9 +3,12 @@ import { local } from './browserStorage';
 
 export type ThemeMode = 'dark' | 'light';
 
+export const LIGHT_THEME_ENABLED: boolean = false;
+
 const THEME_KEY = 'hd_theme_v1';
 
 export function getSystemTheme(): ThemeMode {
+  if (!LIGHT_THEME_ENABLED) return 'dark';
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
     return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
@@ -13,6 +16,7 @@ export function getSystemTheme(): ThemeMode {
 }
 
 export function getSavedTheme(): ThemeMode {
+  if (!LIGHT_THEME_ENABLED) return 'dark';
   const saved = local.getItem(THEME_KEY);
   if (saved === 'dark' || saved === 'light') return saved;
   return getSystemTheme();
@@ -20,7 +24,7 @@ export function getSavedTheme(): ThemeMode {
 
 export function applyTheme(theme: ThemeMode): void {
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = LIGHT_THEME_ENABLED ? theme : 'dark';
   }
 }
 
@@ -34,6 +38,10 @@ export function useThemeMode(): [ThemeMode, () => void] {
   const [theme, setTheme] = useState<ThemeMode>(() => getSavedTheme());
 
   useEffect(() => {
+    if (!LIGHT_THEME_ENABLED) {
+      applyTheme('dark');
+      return;
+    }
     applyTheme(theme);
     const onStorage = (e: StorageEvent) => {
       if (e.key === THEME_KEY) {
@@ -71,6 +79,7 @@ export function useThemeMode(): [ThemeMode, () => void] {
   }, [theme]);
 
   const toggle = () => {
+    if (!LIGHT_THEME_ENABLED) return;
     const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     applyTheme(next);

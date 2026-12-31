@@ -25,7 +25,7 @@ import { computeDailyTriggerY, getActiveHomeSection } from '../../shared/navScro
 import type { PresenceInfo } from './HomeScreen';
 import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
-import { useThemeMode } from '../utils/themePrefs';
+import { LIGHT_THEME_ENABLED, useThemeMode } from '../utils/themePrefs';
 import { useAuth } from '../utils/authContext';
 import { HoopBrandMark } from './EditorialGraphics';
 import { CONTAINER } from '../utils/layout';
@@ -443,15 +443,17 @@ export function TopBar({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="eb-icon-btn"
-            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          {LIGHT_THEME_ENABLED && (
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="eb-icon-btn"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          )}
 
           <button
             type="button"

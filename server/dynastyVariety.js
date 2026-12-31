@@ -12,7 +12,7 @@ export const BOARDS = [
   board('B01', 'Balanced Pool', ['glue']),
   board('B02', 'Guard Market', ['guard', 'creator'], .35),
   board('B03', '2004 Spacing', ['nonshooter'], .5, 7, .27),
-  board('B04', 'Vet-Min Steals', ['glue', 'specialist'], -.3, 7.5),
+  board('B04', 'Veteran Minimum Steals', ['glue', 'specialist'], -.3, 7.5),
   board('B05', 'Lockdown', ['stopper', 'anchor'], .15, 8),
   board('B06', 'All-Star Game', ['scorer', 'shooter', 'weakdefense'], .4),
   board('B07', 'Big Man Draft', ['big', 'anchor', 'glass'], .15),

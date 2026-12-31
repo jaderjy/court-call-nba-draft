@@ -77,7 +77,7 @@ export async function downloadFinal24Card(data: Final24CardInput) {
   const gap = 20;
   const boxW = (808 - gap * 2) / 3;
   const boxes = [
-    { label: 'WIN PROB', value: `${data.winProb}%`, color: data.status === 'CLEARED' ? '#34D399' : '#F0F2F5' },
+    { label: 'WIN CHANCE', value: `${data.winProb}%`, color: data.status === 'CLEARED' ? '#34D399' : '#F0F2F5' },
     { label: 'UNDERDOG', value: `${data.multiplierDisplay}×`, color: '#E5A93C' },
     {
       label: 'RESULT',

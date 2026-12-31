@@ -292,7 +292,7 @@ export function LiveShowdown({
                   {qScores.labels.map((lbl) => (
                     <th key={lbl}>{lbl}</th>
                   ))}
-                  <th className="is-tot">TOT</th>
+                  <th className="is-tot">Total</th>
                 </tr>
               </thead>
               <tbody>

@@ -80,17 +80,17 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
   },
   '1v1-nba-draft': {
     title: '1v1 NBA Auction Draft Game — 8 Live Formats | HoopDuel',
-    description: 'Play a live 1v1 NBA auction draft against friends or the CPU. Outbid opponents under a $20 cap across 8 draft formats, build a 5-man squad from 362 NBA legends, and sim a Best-of-7.',
+    description: 'Play a live 1v1 NBA auction draft against friends or the CPU. Outbid opponents under a $20 cap across 8 draft formats, build a 5-man squad from 362 NBA legends, and simulate a Best-of-7.',
     canonicalPath: '/',
   },
   'final-24': {
-    title: 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel',
-    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic sims.',
+    title: 'Final 24 — Daily NBA Clutch Play & 5v5 Simulation | HoopDuel',
+    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
     canonicalPath: '/final-24',
   },
   'deep-cut': {
-    title: 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel',
-    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic sims.',
+    title: 'Final 24 — Daily NBA Clutch Play & 5v5 Simulation | HoopDuel',
+    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
     canonicalPath: '/final-24',
     robots: 'noindex, follow',
   },

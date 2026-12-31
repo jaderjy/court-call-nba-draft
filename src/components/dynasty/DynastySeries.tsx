@@ -69,7 +69,7 @@ const fmtPct = (m: number, a: number) => (a > 0 ? `${Math.round((m / a) * 100)}%
 export function SeriesTeamBox({ games, oppName }: { games: Game[]; oppName?: string }) {
   const [side, setSide] = useState<'yourBox' | 'theirBox'>('yourBox');
   if (!games.some((g) => (g.yourBox?.length || 0) > 0 || (g.theirBox?.length || 0) > 0)) return null;
-  const oppLabel = oppName && !/^(?:First Round|Conf\. Semis|Conf\. Finals|NBA Finals|Title Defense)/i.test(oppName)
+  const oppLabel = oppName && !/^(?:First Round|Conference Semis|Conf\. Semis|Conference Finals|Conf\. Finals|NBA Finals|Title Defense)/i.test(oppName)
     ? `Opponent (${oppName})`
     : 'Opponent';
   const rows = aggregateSeriesRows(games, side);

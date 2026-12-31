@@ -174,7 +174,7 @@ assert.equal(
     'HOOPDUEL · FINAL 24 #10',
     "vs. '04 Pistons (Down 1 · 24.0s)",
     'Play: Flare Screen 3',
-    'Win Prob: 58% · Underdog: 1.27×',
+    'Win Chance: 58% · Underdog: 1.27×',
     'Score: 73.8 · ✓ MADE · 0.4s left · 2/3 tries (forfeited 61.5)',
     'hoopduel.app/final-24',
   ].join('\n')

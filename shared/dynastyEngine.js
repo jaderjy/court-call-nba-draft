@@ -556,7 +556,7 @@ export const DYNASTY_SCHEMES = [
     icon: '👑',
     name: 'Switch-Everything Iso',
     short: 'Star Closer',
-    t1Desc: 'Elevates your top closer and trims opponent 3PT bursts with switch D; slight off-ball dip.',
+    t1Desc: 'Elevates your top closer and trims opponent 3PT bursts with switch defense; slight off-ball dip.',
     t2Desc: 'Stronger closer boost and perimeter switching with almost no off-ball hit.',
   },
 ];
@@ -697,8 +697,8 @@ export function getBossTargetOvr(round) {
 export function getRoundMeta(round) {
   const r = Math.max(1, Math.floor(Number(round) || 1));
   if (r === 1) return { round: 1, act: 1, stage: 'First Round', short: 'R1', awardsRing: false, ringLabel: null };
-  if (r === 2) return { round: 2, act: 1, stage: 'Conf. Semis', short: 'R2', awardsRing: false, ringLabel: null };
-  if (r === 3) return { round: 3, act: 1, stage: 'Conf. Finals', short: 'R3', awardsRing: false, ringLabel: null };
+  if (r === 2) return { round: 2, act: 1, stage: 'Conference Semis', short: 'R2', awardsRing: false, ringLabel: null };
+  if (r === 3) return { round: 3, act: 1, stage: 'Conference Finals', short: 'R3', awardsRing: false, ringLabel: null };
   if (r === 4) return { round: 4, act: 1, stage: 'NBA Finals', short: 'Finals', awardsRing: true, ringLabel: 'Ring #1 · NBA Champions' };
   const ringNum = r - 3;
   const ringLabel =

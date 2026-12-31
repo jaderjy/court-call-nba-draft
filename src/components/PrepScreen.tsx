@@ -598,7 +598,7 @@ export function PrepScreen({
                 return (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E4DC] bg-[#FEF3C7] px-4 py-1.5 text-[10px] font-bold uppercase text-[#141413]">
                     <span>
-                      Closing 5 ({curClosing.length}/5): tap <span className="border border-[#141413] bg-[#141413] px-1 text-[#FDE68A]">CL5</span> to sub crunch-time closers
+                      Closing 5 ({curClosing.length}/5): tap <span className="border border-[#141413] bg-[#141413] px-1 text-[#FDE68A]">Closer</span> to sub crunch-time closers
                       {curClosing.length < 5 && (
                         <span className="ml-2 text-[#B91C1C]">• Pick {5 - curClosing.length} more to save</span>
                       )}
@@ -725,13 +725,13 @@ export function PrepScreen({
                                   ? 'Remove a starter from Closing 5 first'
                                   : 'Sub into Closing 5 crunch-time lineup'
                               }
-                              className={`flex h-9 w-11 shrink-0 items-center justify-center border border-[#D6D3CB] font-mono-num text-[10px] font-bold uppercase transition ${
+                              className={`flex h-9 min-w-[56px] shrink-0 items-center justify-center border border-[#D6D3CB] px-2 font-mono-num text-[10px] font-bold uppercase transition ${
                                 isClosing
                                   ? 'bg-[#141413] text-[#FDE68A]'
                                   : 'bg-[#FFFFFF] text-[#52525B] hover:bg-[#FEF3C7] hover:text-[#141413]'
                               } disabled:cursor-default disabled:opacity-45`}
                             >
-                              CL5
+                              Closer
                             </button>
                           )}
 
@@ -776,7 +776,7 @@ export function PrepScreen({
                                 {isMildFatigue && (
                                   <span
                                     className="block text-[9px] font-semibold text-[#141413]"
-                                    title="Mild fatigue above 38 min (-0.35 OVR/m)"
+                                    title="Mild fatigue above 38 minutes (-0.35 OVR per minute)"
                                   >
                                     Fatigue
                                   </span>

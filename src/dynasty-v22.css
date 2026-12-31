@@ -1029,7 +1029,7 @@
   letter-spacing: .04em;
   color: var(--accent-gold);
 }
-.dv-bar-row { grid-template-columns: 4.9rem minmax(0, 1fr) 2.4rem; }
+.dv-bar-row { grid-template-columns: 5.8rem minmax(0, 1fr) 2.4rem; }
 .dv-bar-num[data-pos="even"] { color: var(--text-secondary); }
 
 /* Native Box Score <dialog> (#23) */
@@ -1194,5 +1194,5 @@
   .dv-g2-opp-copy strong,
   .dv-locker-player strong { white-space: normal; overflow: visible; text-overflow: clip; }
   .dv-series-box-tabs { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
-  .dv-bar-row { grid-template-columns: 4.5rem minmax(0, 1fr) 2.2rem; gap: .25rem; }
+  .dv-bar-row { grid-template-columns: 5.3rem minmax(0, 1fr) 2.2rem; gap: .25rem; }
 }

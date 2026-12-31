@@ -57,7 +57,7 @@ export function DynastyRoleStrip({
                 <strong title={player.name}>{player.name}</strong>
                 <small>
                   {player.seasonLabel || player.team || ''} · ${player.capCost}
-                  {cont > 0 ? ` · Cont +${cont}` : ''}
+                  {cont > 0 ? ` · Continuity +${cont}` : ''}
                 </small>
               </div>
             </div>
@@ -96,7 +96,7 @@ export function DynastyRoleStrip({
                 aria-label={`Set ${player.name} as defensive stopper`}
                 onClick={() => onSelectStopper(player.id)}
               >
-                Stop {last}
+                Stopper {last}
               </button>
               {onSelectSecondary && (
                 <button
@@ -106,7 +106,7 @@ export function DynastyRoleStrip({
                   disabled={isPrimary}
                   onClick={() => onSelectSecondary(player.id)}
                 >
-                  2nd {last}
+                  2nd Option {last}
                 </button>
               )}
             </div>

@@ -538,11 +538,11 @@ export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
     }
 
     if (weakLinks >= 3) {
-      badges.push({ label: 'Hunted in PnR', tone: 'rose', delta: -2.3 });
+      badges.push({ label: 'Hunted in Pick-and-Roll', tone: 'rose', delta: -2.3 });
     } else if (weakLinks === 2) {
-      badges.push({ label: 'Hunted in PnR', tone: 'rose', delta: -1.4 });
+      badges.push({ label: 'Hunted in Pick-and-Roll', tone: 'rose', delta: -1.4 });
     } else if (weakCenterNoHelp) {
-      badges.push({ label: 'Hunted in PnR', tone: 'rose', delta: -1.2 });
+      badges.push({ label: 'Hunted in Pick-and-Roll', tone: 'rose', delta: -1.2 });
     }
 
     if (n === 5 && playmakers === 0) {
@@ -684,7 +684,7 @@ export function evaluateSlotFit(player, slotType, oopPenaltyEnabled = true) {
     }
     const minDist = Math.min(...eligible.map((pos) => Math.min(Math.abs(POS_INDEX[pos] - 0), Math.abs(POS_INDEX[pos] - 1))));
     const pen = oopPenaltyEnabled ? (minDist === 1 ? -1 : -3) : 0;
-    return { fit: minDist === 1 ? 'stretch' : 'oop', penalty: pen, label: minDist === 1 ? 'Stretch G' : 'OOP' };
+    return { fit: minDist === 1 ? 'stretch' : 'oop', penalty: pen, label: minDist === 1 ? 'Stretch G' : 'Out of Position' };
   }
   if (slotType === 'F') {
     if (eligible.includes('SF') || eligible.includes('PF')) {
@@ -692,7 +692,7 @@ export function evaluateSlotFit(player, slotType, oopPenaltyEnabled = true) {
     }
     const minDist = Math.min(...eligible.map((pos) => Math.min(Math.abs(POS_INDEX[pos] - 2), Math.abs(POS_INDEX[pos] - 3))));
     const pen = oopPenaltyEnabled ? (minDist === 1 ? -1 : -3) : 0;
-    return { fit: minDist === 1 ? 'stretch' : 'oop', penalty: pen, label: minDist === 1 ? 'Stretch F' : 'OOP' };
+    return { fit: minDist === 1 ? 'stretch' : 'oop', penalty: pen, label: minDist === 1 ? 'Stretch F' : 'Out of Position' };
   }
 
   // Strict slot checks (PG, SG, SF, PF, C)
@@ -707,7 +707,7 @@ export function evaluateSlotFit(player, slotType, oopPenaltyEnabled = true) {
   return {
     fit: minDist === 1 ? 'stretch' : 'oop',
     penalty,
-    label: minDist === 1 ? 'Off-Pos' : 'Heavy OOP',
+    label: minDist === 1 ? 'Out of Position' : 'Wrong Position',
   };
 }
 
@@ -3723,7 +3723,7 @@ export function buildSeriesTakeaways(teamA, teamB, seriesResult, oopPenaltyEnabl
   }
 
   // 2. Weak-link PnR defense vs switchability
-  const lHunted = lMet.synergy?.badges?.find((b) => b.label === 'Hunted in PnR');
+  const lHunted = lMet.synergy?.badges?.find((b) => b.label === 'Hunted in Pick-and-Roll');
   const wSwitch = wMet.synergy?.badges?.find((b) => b.label === 'Switchable 1–5');
   if (lHunted) {
     const weakNames = (loser.roster || [])

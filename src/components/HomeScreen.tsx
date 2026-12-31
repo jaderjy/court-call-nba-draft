@@ -317,7 +317,7 @@ export function HomeScreen({
             <button type="button" className="eb-hero-cpu-link" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => open('cpu')}>Play vs CPU →</button>
           </div>
           <div className="eb-hero-specs font-mono-num">
-            <span>Team Fit &amp; Synergy Sim</span>
+            <span>Team Fit &amp; Synergy Engine</span>
             <span>·</span>
             <span>362 Legends</span>
             <span>·</span>
@@ -388,7 +388,7 @@ export function HomeScreen({
                   id="room-code"
                   className="font-mono-num"
                   value={code}
-                  placeholder="4-CHAR CODE"
+                  placeholder="Room code"
                   autoCapitalize="characters"
                   aria-invalid={Boolean(codeError) || undefined}
                   aria-describedby={codeError && !dialog ? 'room-code-error' : undefined}
@@ -526,9 +526,9 @@ export function HomeScreen({
                   const baseCap = brief?.budget ?? 15;
                   const played = dynastyRun?.snapshot?.roundResults || dynastyRun?.roundResults || [];
                   const stages = [
-                    { r: 1, label: 'R1' },
+                    { r: 1, label: 'ROUND 1' },
                     { r: 2, label: 'SEMIS' },
-                    { r: 3, label: 'CONF' },
+                    { r: 3, label: 'CONFERENCE' },
                     { r: 4, label: 'FINALS' },
                   ];
                   return stages.map(s => {
@@ -608,7 +608,7 @@ export function HomeScreen({
                     </div>
                     <div className="eb-sc-sample-rows">
                       <div className="eb-sc-sample-row">
-                        <span className="eb-sc-sample-name">Win Prob</span>
+                        <span className="eb-sc-sample-name">Win Chance</span>
                         <strong className="eb-sc-pts font-mono-num">{f24Run.winProb}%</strong>
                       </div>
                       <div className="eb-sc-sample-row">
@@ -637,7 +637,7 @@ export function HomeScreen({
                       </span>
                     </div>
                     <div className="eb-sc-sample-row is-deepcut">
-                      <span className="eb-sc-sample-name">PnR Attack</span>
+                      <span className="eb-sc-sample-name">Pick-and-Roll Attack</span>
                       <span className="eb-sc-sample-score">
                         <strong className="eb-sc-pts is-deepcut font-mono-num">Drive and kick</strong>
                       </span>
@@ -685,7 +685,7 @@ export function HomeScreen({
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic sims.</p>
+              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>
@@ -722,7 +722,7 @@ export function HomeScreen({
                 <input
                   className="ledger-input font-mono-num"
                   value={code}
-                  placeholder="4-CHAR CODE"
+                  placeholder="Room code"
                   autoCapitalize="characters"
                   aria-invalid={Boolean(codeError) || undefined}
                   aria-describedby={codeError ? 'join-room-code-error' : undefined}
@@ -761,7 +761,7 @@ export function HomeScreen({
                     onClick={() => setQueueRuleset('ball-knower')}
                   >
                     <strong>Pro</strong>
-                    <span>7-man rotation · $24 · hidden OVR · Peak/Washed · 240-min</span>
+                    <span>7-man rotation · $24 · hidden OVR · Peak/Washed · 240 minutes</span>
                   </button>
                 </div>
               </div>

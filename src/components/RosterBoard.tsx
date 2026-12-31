@@ -521,7 +521,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
 
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span className="text-[10px] text-[#52525B]">
-                        {hasBench ? 'Auto-balances to 240m. ' : ''}&gt;38m adds fatigue (-1.4 at 42m, -8.0 at 48m).
+                        {hasBench ? 'Auto-balances to 240 minutes. ' : ''}38+ min adds fatigue (-1.4 at 42 min, -8.0 at 48 min).
                       </span>
                       <button
                         type="button"
@@ -531,7 +531,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                         }}
                         className="shrink-0 rounded-md bg-[#D9480F] px-3 py-1 text-[10px] font-bold uppercase text-white hover:bg-[#B83B0B]"
                       >
-                        {room.phase === 'showdown' ? 'Apply & Re-Sim' : 'Save Minutes'}
+                        {room.phase === 'showdown' ? 'Apply & Re-run' : 'Save Minutes'}
                       </button>
                     </div>
                   </div>

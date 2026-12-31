@@ -237,8 +237,8 @@ export function LobbyScreen({
                       title={
                         blocked
                           ? s.mode === 'salary-cap'
-                            ? `Max ${maxRosterSize}P in this Salary Cap setup`
-                            : `Max ${maxRosterSize}P with ${effDrafters} managers`
+                            ? `Max ${maxRosterSize} players in this Salary Cap setup`
+                            : `Max ${maxRosterSize} players with ${effDrafters} managers`
                           : undefined
                       }
                       onClick={() => onUpdateSettings({ rosterSize: val })}
@@ -557,7 +557,7 @@ export function LobbyScreen({
                       s.pureBallKnowledge && 'Pro Mode',
                       s.showRatings !== false ? 'Ratings' : null,
                       s.showStats !== false ? 'Stats' : null,
-                      s.oopPenaltyEnabled && 'OOP -3',
+                      s.oopPenaltyEnabled && 'Out-of-position -3',
                       s.minutesAllocationEnabled !== false && 'Minutes',
                       s.injuriesEnabled && 'Injuries',
                       s.powerUpsEnabled && 'Power-Ups',

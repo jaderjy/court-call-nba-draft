@@ -275,7 +275,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
                   <div className="f24-wp-track">
                     <div className="f24-wp-fill" style={{ width: `${progressPct}%`, transition: 'width 600ms ease' }} />
                   </div>
-                  <p className="f24-wp-pending font-mono-num">100-sim win chance reveals at the buzzer</p>
+                  <p className="f24-wp-pending font-mono-num">Win chance from 100 simulations reveals at the buzzer</p>
                 </>
               )}
             </div>

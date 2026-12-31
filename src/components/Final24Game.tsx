@@ -922,7 +922,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                 </div>
                 <div className="f24-share-stats font-mono-num">
                   <div>
-                    <span>WIN PROB</span>
+                    <span>WIN CHANCE</span>
                     <strong>{official.winProb}%</strong>
                   </div>
                   <div>

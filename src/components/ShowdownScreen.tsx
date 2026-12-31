@@ -618,16 +618,16 @@ export function ShowdownScreen({
                         onChange={(e) => onSimulate(Number(e.target.value) as SeriesLength)}
                         className="min-h-[36px] rounded-md border border-[#D6D3CB] bg-[#FAF9F6] px-2 py-1 text-xs font-medium text-[#141413] focus:border-[#141413] focus:outline-none"
                       >
-                        <option value={1}>1G</option>
-                        <option value={3}>Bo3</option>
-                        <option value={5}>Bo5</option>
-                        <option value={7}>Bo7</option>
+                        <option value={1}>1 Game</option>
+                        <option value={3}>Best of 3</option>
+                        <option value={5}>Best of 5</option>
+                        <option value={7}>Best of 7</option>
                       </select>
                       <button
                         onClick={() => onSimulate(sim.seriesLength)}
                         className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" /> Re-Sim
+                        <RefreshCw className="h-3.5 w-3.5" /> Re-run
                       </button>
                       <button
                         onClick={onReturnToLobby}
@@ -829,7 +829,7 @@ export function ShowdownScreen({
                         {liveBroadcast.qLabels.map((q) => (
                           <th key={q} className="px-1.5 py-1">{q}</th>
                         ))}
-                        <th className="px-2 py-1 text-[#F7F6F2]">TOT</th>
+                        <th className="px-2 py-1 text-[#F7F6F2]">Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#141413]/20 font-bold text-[#141413]">
@@ -1069,7 +1069,7 @@ export function ShowdownScreen({
                           <tr key={r.playerId} className="border-b border-[#E6E4DC] last:border-0">
                             <td className="py-1 pr-2 font-semibold text-[#141413]">
                               <span className="truncate">{r.name}</span>
-                              {r.isBench && <span className="ml-1 text-[9px] text-[#52525B]">(BN)</span>}
+                              {r.isBench && <span className="ml-1 text-[9px] text-[#52525B]">(Bench)</span>}
                               {r.injured && (seriesFinished || gameEndedPause) && (
                                 <span
                                   className="ml-1.5 inline-flex items-center rounded bg-[#FEE2E2] px-1 py-0.5 text-[8px] font-extrabold uppercase text-[#B91C1C]"
@@ -1216,7 +1216,7 @@ export function ShowdownScreen({
                   <th className="px-3 py-2">Seed</th>
                   <th className="px-3 py-2">Team</th>
                   <th className="px-3 py-2 text-right">W-L</th>
-                  <th className="px-3 py-2 text-right">Diff</th>
+                  <th className="px-3 py-2 text-right">+/-</th>
                   {showRatings && <th className="px-3 py-2 text-right">OVR</th>}
                 </tr>
               </thead>
@@ -1347,7 +1347,7 @@ export function ShowdownScreen({
                       ) : (
                         <span>{met.hasBench ? 'Starting 5 + Bench' : 'Starting 5'}</span>
                       )}
-                      {met.oopCount > 0 ? ` • ${met.oopCount} OOP (${met.totalPenalty})` : ''}
+                      {met.oopCount > 0 ? ` • ${met.oopCount} Out of Position (${met.totalPenalty})` : ''}
                     </div>
                   </div>
                   {showRatings && (

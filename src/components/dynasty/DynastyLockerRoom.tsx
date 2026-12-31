@@ -165,10 +165,10 @@ export function DynastyLockerRoom({
           <span className="dv-meta">Series Margin (Actual vs Estimated)</span>
           <div className="dv-factor-pills">
             {[
-              ['Paint pts', factors.paint],
-              ['3PT pts', factors.three],
-              ['TOV (est.)', factors.tov],
-              ['Glass (est.)', factors.glass],
+              ['Paint points', factors.paint],
+              ['3PT points', factors.three],
+              ['Turnovers (estimated)', factors.tov],
+              ['Rebounding (estimated)', factors.glass],
             ].map(([k, v]) => {
               const n = Number(v);
               return (

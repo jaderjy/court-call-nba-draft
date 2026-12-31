@@ -174,7 +174,7 @@ export function publicDynastyPlayer(player, slot) {
   };
 }
 
-export const stageForRound = round => ['First Round', 'Conf. Semis', 'Conf. Finals', 'NBA Finals'][round - 1] || `Title Defense #${round - 4}`;
+export const stageForRound = round => ['First Round', 'Conference Semis', 'Conference Finals', 'NBA Finals'][round - 1] || `Title Defense #${round - 4}`;
 
 function archetypeWeights(p, id) {
   const f = dynastyPlayerProfile(p);

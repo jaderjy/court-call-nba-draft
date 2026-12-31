@@ -1691,7 +1691,7 @@ const clunkySyn = evaluateTeamSynergy(s19M2.roster, true);
 assert(smartSyn.bonus > clunkySyn.bonus, `Smart roster (${smartSyn.bonus}) must out-synergize clunky iso roster (${clunkySyn.bonus})`);
 assert(smartSyn.badges.some((b) => b.label === 'Switchable 1–5'), `Expected Switchable 1–5, got ${JSON.stringify(smartSyn.badges)}`);
 assert(clunkySyn.badges.some((b) => b.label === 'Only One Basketball'), `Expected Only One Basketball, got ${JSON.stringify(clunkySyn.badges)}`);
-assert(clunkySyn.badges.some((b) => b.label === 'Hunted in PnR'), `Expected Hunted in PnR, got ${JSON.stringify(clunkySyn.badges)}`);
+assert(clunkySyn.badges.some((b) => b.label === 'Hunted in Pick-and-Roll'), `Expected Hunted in Pick-and-Roll, got ${JSON.stringify(clunkySyn.badges)}`);
 
 const smartBench = evaluateBenchUnit(s19M1.roster, true);
 const guardBench = evaluateBenchUnit(s19M2.roster, true);

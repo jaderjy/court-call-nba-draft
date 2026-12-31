@@ -35,7 +35,7 @@ export const FINAL24_SCENARIOS = {
 
 export const FINAL24_PLAYS = [
   { id: 'flare', name: 'Flare Screen 3', subtitle: 'Open catch-and-shoot' },
-  { id: 'pnr',   name: 'PnR Attack',     subtitle: 'Drive and kick' },
+  { id: 'pnr',   name: 'Pick-and-Roll Attack', subtitle: 'Drive and kick' },
   { id: 'iso',   name: 'ISO Clear-Out',  subtitle: '1-on-1 bucket' },
 ];
 const PLAY_BY_ID = new Map(FINAL24_PLAYS.map((p) => [p.id, p]));
@@ -176,7 +176,7 @@ export const HISTORICAL_DEFENSES = [
     summary: 'Elite rim protection, switchy wings',
     coverage: 'switch',
     players: ['chauncey-billups', 'richard-hamilton', 'tayshaun-prince', 'rasheed-wallace', 'ben-wallace'],
-    notes: ['Strong POA', 'Chases screens', 'Long wingspan', 'Switch & help', 'Rim anchor'],
+    notes: ['On-ball defense', 'Chases screens', 'Long wingspan', 'Switch & help', 'Rim anchor'],
   },
   {
     id: '2008-bos',
@@ -203,7 +203,7 @@ export const HISTORICAL_DEFENSES = [
     summary: 'Long switching wings, tight paint gaps',
     coverage: 'switch',
     players: ['kyle-lowry', 'danny-green', 'kawhi-leonard', 'pascal-siakam', 'marc-gasol'],
-    notes: ['Takes charges', 'Transition D', 'Lockdown ace', 'Length & roam', 'Smart anchor'],
+    notes: ['Takes charges', 'Transition defense', 'Lockdown ace', 'Length & roam', 'Smart anchor'],
   },
   {
     id: '2014-sas',
@@ -212,7 +212,7 @@ export const HISTORICAL_DEFENSES = [
     summary: 'Disciplined drop, crisp screen navigation',
     coverage: 'drop',
     players: ['tony-parker', 'danny-green', 'kawhi-leonard', 'boris-diaw', 'tim-duncan'],
-    notes: ['Stays attached', 'Closeout wing', 'POA stopper', 'Post smarts', 'Rim protector'],
+    notes: ['Stays attached', 'Closeout wing', 'On-ball stopper', 'Post smarts', 'Rim protector'],
   },
   {
     id: '2020-lal',
@@ -239,13 +239,13 @@ export const HISTORICAL_DEFENSES = [
     summary: 'Seamless switching, elite weak-side help',
     coverage: 'switch',
     players: ['stephen-curry', 'klay-thompson', 'kevin-durant', 'draymond-green', 'andre-iguodala'],
-    notes: ['Active hands', 'POA chase', 'Weakside length', 'Quarterback D', 'Strips drives'],
+    notes: ['Active hands', 'Perimeter chase', 'Weakside length', 'Defensive anchor', 'Strips drives'],
   },
   {
     id: '2024-min',
     name: "'24 Wolves",
     fullName: '2023–24 Minnesota Timberwolves',
-    summary: 'Lockdown POA pressure, towering drop anchor',
+    summary: 'Lockdown on-ball pressure, towering drop anchor',
     coverage: 'drop',
     players: ['mike-conley', 'anthony-edwards', 'jaden-mcdaniels', 'karl-anthony-towns', 'rudy-gobert'],
     notes: ['Steady vet', 'On-ball juice', 'Long stopper', 'Physical big', '4x DPOY rim'],
@@ -257,7 +257,7 @@ export const HISTORICAL_DEFENSES = [
     summary: 'Gamble steals, towering shot-blocker behind',
     coverage: 'drop',
     players: ['allen-iverson', 'eric-snow', 'george-lynch', 'tyrone-hill', 'dikembe-mutombo'],
-    notes: ['Steal hawk', 'Physical POA', 'Wing glue', 'Box-out big', 'Shot blocker'],
+    notes: ['Steal hawk', 'Physical on-ball', 'Wing glue', 'Box-out big', 'Shot blocker'],
   },
 ];
 
@@ -1337,7 +1337,7 @@ export function buildFinal24ShareText({
     `HOOPDUEL · FINAL 24 #${challengeNumber}`,
     `vs. ${defenseName} (${scenarioLabel} · ${clockStr}s)`,
     `Play: ${playName}`,
-    `Win Prob: ${winProb}% · Underdog: ${multStr}×`,
+    `Win Chance: ${winProb}% · Underdog: ${multStr}×`,
     `Score: ${scoreStr} · ${shotToken} · ${triesUsed}/3 tries${shortTag}${forfeitTag}`,
     `hoopduel.app/final-24`,
   ].join('\n');

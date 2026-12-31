@@ -30,7 +30,7 @@ function formatZoneGap(your: { m: number; a: number }, their: { m: number; a: nu
   const tp = pctOrNull(their.m, their.a);
   if (yp === null || tp === null) return 'No attempts';
   const diff = yp - tp;
-  return `${diff > 0 ? '+' : ''}${diff} pp`;
+  return `${diff > 0 ? '+' : ''}${diff}%`;
 }
 
 function HalfCourtZones({ your, their }: { your: Zones; their: Zones }) {
@@ -52,7 +52,7 @@ function HalfCourtZones({ your, their }: { your: Zones; their: Zones }) {
         <rect x="62" y="4" width="56" height="72" fill={zoneFill(your.paint, their.paint)} stroke="var(--text-primary)" strokeWidth="1.4" />
         <circle cx="90" cy="76" r="18" fill="none" stroke="var(--border-strong)" strokeWidth="1" strokeDasharray="3 3" />
         <text x="90" y="34" textAnchor="middle" className="dv-zone-lbl">PAINT</text>
-        <text x="90" y="50" textAnchor="middle" className="dv-zone-val">{paintYour === null ? 'No att' : `${paintYour}%`}</text>
+        <text x="90" y="50" textAnchor="middle" className="dv-zone-val">{paintYour === null ? '—' : `${paintYour}%`}</text>
         <text x="90" y="108" textAnchor="middle" className="dv-zone-lbl">{midYour === null ? 'MID —' : `MID ${midYour}%`}</text>
         <text x="90" y="138" textAnchor="middle" className="dv-zone-val">{threeYour === null ? '3PT —' : `3PT ${threeYour}%`}</text>
       </svg>
@@ -66,7 +66,7 @@ function HalfCourtZones({ your, their }: { your: Zones; their: Zones }) {
             <li key={key} className="dv-zone-row">
               <span className="dv-zone-row-name">{key}</span>
               <span className="dv-zone-row-rates">
-                You {formatZoneRate(y)} · Opp {formatZoneRate(t)}
+                You {formatZoneRate(y)} · Opponent {formatZoneRate(t)}
               </span>
               <strong
                 className="dv-zone-row-gap"
@@ -111,12 +111,12 @@ function FactorGroup({ title, rows, max }: { title: string; rows: { key: string;
 
 function FourBarCauses({ channels }: { channels: { paint: number; three: number; tov: number; glass: number } }) {
   const actualRows = [
-    { key: 'Paint pts', val: channels.paint },
-    { key: '3PT pts', val: channels.three },
+    { key: 'Paint', val: channels.paint },
+    { key: '3PT', val: channels.three },
   ];
   const estRows = [
-    { key: 'TOV (est.)', val: channels.tov },
-    { key: 'Glass (est.)', val: channels.glass },
+    { key: 'Turnovers', val: channels.tov },
+    { key: 'Rebounding', val: channels.glass },
   ];
   const max = Math.max(8, ...actualRows.map((r) => Math.abs(r.val)), ...estRows.map((r) => Math.abs(r.val)));
   return (
@@ -203,10 +203,10 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
 
   const pausePill = series.pauseReason?.pill || `GAME ${series.games.length + 1} PIVOT`;
   const ctaLabel = series.wins === 3 && series.losses === 3
-    ? 'SIM GAME 7'
+    ? 'SIMULATE GAME 7'
     : ((series.pausesUsed || 1) >= 2 || series.target < 4)
-      ? 'SIM REST OF SERIES'
-      : `SIM FROM GAME ${series.games.length + 1}`;
+      ? 'SIMULATE REST OF SERIES'
+      : `SIMULATE FROM GAME ${series.games.length + 1}`;
   const gameReadTradeoff = buildGameReadCoverageNote(analysis);
   const oppLabel = attempt.boss.styleLabel || attempt.boss.name || 'Opponent';
 
@@ -230,7 +230,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
         <div className="dv-g2-score">
           <span>YOU</span>
           <strong>{series.wins} – {series.losses}</strong>
-          <span>{attempt.boss.stage || 'OPP'}</span>
+          <span>{attempt.boss.stage || 'OPPONENT'}</span>
         </div>
         <button
           ref={boxOpenerRef}
@@ -250,7 +250,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
         </div>
         <div className="dv-cause-grid" data-tab={causeTab}>
           <div className="dv-cause-chart">
-            <span className="dv-cause-cap">Zone FG% vs opponent (gap in pp)</span>
+            <span className="dv-cause-cap">Zone FG% vs opponent (margin)</span>
             <HalfCourtZones your={analysis.zones.your} their={analysis.zones.their} />
           </div>
           <div className="dv-cause-bars">
@@ -359,7 +359,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
           <ChevronRight size={18} aria-hidden="true" />
         </button>
         <span className="dv-g2-adjusted" aria-live="polite">
-          {busy ? 'Simulating pivot…' : changed ? 'Pivot ready — sim to confirm' : '\u00A0'}
+          {busy ? 'Simulating pivot…' : changed ? 'Pivot ready — simulate to confirm' : '\u00A0'}
         </span>
       </div>
 

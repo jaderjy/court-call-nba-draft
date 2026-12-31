@@ -188,14 +188,14 @@ const read = (p) => readFileSync(p, 'utf8');
   assert.match(css, /@media \(max-width: 420px\)[\s\S]*\.dv-g2-opp-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/, 'Opponent grid must stack to 1 column at <= 420px');
 
   const post = read('src/components/dynasty/DynastyPostG2.tsx');
-  assert.match(post, /Pivot ready — sim to confirm/, '#18 Pending wording must replace Pivot locked in');
+  assert.match(post, /Pivot ready — simulate to confirm/, '#18 Pending wording must replace Pivot locked in');
   assert.ok(!post.includes('Pivot locked in'), '#18 Pivot locked in must be removed');
   assert.match(post, /Actual shot points/, '#47 Must separate actual shot points');
   assert.match(post, /Estimated possession value/, '#47 Must separate estimated possession value');
   assert.match(post, /No attempts/, '#47 Must render No attempts when attempts === 0');
 
   const roleStrip = read('src/components/dynasty/DynastyRoleStrip.tsx');
-  assert.match(roleStrip, /Stop \{last\}/, '#37 Role buttons must include player name');
+  assert.match(roleStrip, /Stopper \{last\}/, '#37 Role buttons must include player name');
   assert.ok(!/[👑🛡️②]/.test(roleStrip), '#30 Shared role strip must not use emoji role markers');
 
   const locker = read('src/components/dynasty/DynastyLockerRoom.tsx');

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Flame, ScrollText } from 'lucide-react';
-import { DraftMode, GameplanId, QuickMatchQueueKey, ReactionEvent, RoomSettings, RoomState } from './types';
+import { DraftMode, GameplanId, QuickMatchQueueKey, ReactionEvent, RoomSettings, RoomState, ShowdownCursor } from './types';
+import { classifySpoilerVisibility } from '../shared/spoilerCursor.js';
 import { emitAck, getSocket, waitForConnection } from './utils/socket';
 import { LeagueSaveNotice } from './components/LeagueSaveNotice';
 import { local, session as sessionStore } from './utils/browserStorage';
@@ -8,6 +9,7 @@ import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
 import { TopBar } from './components/TopBar';
 import { HomeScreen, PresenceInfo } from './components/HomeScreen';
 import { ReactionOverlay } from './components/ReactionOverlay';
+import { RoomChatDock, ChatSendResult } from './components/RoomChatDock';
 import { LegalFooter, LegalPage } from './components/LegalFooter';
 import { trackPlay } from './utils/playMetrics';
 import { getOrCreateClientId } from './utils/challengeLink';
@@ -278,6 +280,10 @@ export default function App() {
   const hasConnectedOnceRef = useRef(false);
   const queueWantedRef = useRef<string | null>(null);
   const creationIntentRef = useRef<{ key: string; id: string } | null>(null);
+  const roomPhaseRef = useRef<RoomState['phase'] | null>(null);
+  const roomMatchIdRef = useRef<string | null>(null);
+  const showdownCursorRef = useRef<ShowdownCursor | null>(null);
+  const lastSentCursorKeyRef = useRef<string>('');
   const [connected, setConnected] = useState(() => getSocket().connected);
 
   const saveActiveSession = (session: ActiveRoomSession) => {
@@ -403,11 +409,26 @@ export default function App() {
         spinNonce: Math.max(next.snake?.spinNonce ?? 0, next.auction?.spinNonce ?? 0),
       };
 
+      roomPhaseRef.current = next.phase;
+      roomMatchIdRef.current = next.showdownPlayback?.matchId ?? null;
+      if (next.phase !== 'showdown') {
+        showdownCursorRef.current = null;
+        lastSentCursorKeyRef.current = '';
+      }
       setRoom(next);
       if (next.phase === 'lobby') setMyVote(null);
     };
 
     const handleReaction = (rx: ReactionEvent) => {
+      // Client-side safety guard against WebSocket packet race between room:reaction and room:state
+      if (roomPhaseRef.current === 'showdown' && rx.cursor) {
+        const vis = classifySpoilerVisibility(
+          rx.cursor,
+          showdownCursorRef.current,
+          roomMatchIdRef.current
+        );
+        if (vis !== 'visible') return;
+      }
       setReactions((prev) => [...prev.slice(-14), rx]);
       setTimeout(() => {
         setReactions((prev) => prev.filter((item) => item.id !== rx.id));
@@ -763,6 +784,39 @@ export default function App() {
     }
   };
 
+  const handleShowdownCursor = (cursor: ShowdownCursor) => {
+    const key = `${cursor.matchId || ''}|${cursor.stage}|${cursor.gameIdx}|${cursor.playIdx}`;
+    showdownCursorRef.current = cursor;
+    if (lastSentCursorKeyRef.current === key) return;
+    lastSentCursorKeyRef.current = key;
+    getSocket().emit('showdown:cursor', cursor);
+  };
+
+  const handleSendChat = async (text: string): Promise<ChatSendResult> => {
+    const payload: Record<string, unknown> = { text };
+    if (room?.phase === 'showdown' && showdownCursorRef.current) {
+      payload.cursor = showdownCursorRef.current;
+    }
+    const res = await emitAck<{ hiddenFromLaterViewers?: boolean }>('room:chat', payload);
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Could not send message.' };
+    }
+    return {
+      ok: true,
+      hiddenFromLaterViewers: Boolean(res.hiddenFromLaterViewers),
+    };
+  };
+
+  const handleSendReaction = (emoji: string) => {
+    if (!room) return;
+    const me = room.managers.find((m) => m.isYou && !m.isBot);
+    const payload: Record<string, unknown> = { emoji, senderName: me?.name || '' };
+    if (room.phase === 'showdown' && showdownCursorRef.current) {
+      payload.cursor = showdownCursorRef.current;
+    }
+    getSocket().emit('room:reaction', payload);
+  };
+
   return (
     <div className="eb-app min-h-screen">
       <TopBar
@@ -1033,11 +1087,12 @@ export default function App() {
               <AuctionStage
                 room={room}
                 fullStageLayout={useFullStage}
-                onSendChat={(text) => void callAction('room:chat', { text })}
-                onSendReaction={(emoji) => {
-                  const me = room.managers.find((m) => m.isYou && !m.isBot);
-                  getSocket().emit('room:reaction', { emoji, senderName: me?.name || '' });
+                onSendChat={(text) => {
+                  void handleSendChat(text).then((res) => {
+                    if (!res.ok && res.error) showToast(res.error, 'red');
+                  });
                 }}
+                onSendReaction={handleSendReaction}
                 onBid={(managerId, amount, slotIndex) =>
                   callAction('auction:bid', { managerId, amount, slotIndex })
                 }
@@ -1194,7 +1249,8 @@ export default function App() {
         <Suspense fallback={<LazyFallback />}>
         <LiveShowdown room={room} progress={room.showdownPlayback}
           onPlan={(managerId, gameplan, completedGames) => callAction('team:setGameplan', { managerId, gameplan, completedGames })}
-          onSkip={(skipAll) => callAction('showdown:skip', { matchId: room.showdownPlayback?.matchId, completedGames: room.showdownPlayback?.completed, skipAll: Boolean(skipAll) })} />
+          onSkip={(skipAll) => callAction('showdown:skip', { matchId: room.showdownPlayback?.matchId, completedGames: room.showdownPlayback?.completed, skipAll: Boolean(skipAll) })}
+          onCursorChange={handleShowdownCursor} />
         </Suspense>
       )}
       {room?.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel' &&
@@ -1222,6 +1278,7 @@ export default function App() {
           }
           onRematch={accept => callAction('room:instantRematch', { accept, matchId: room.rematch?.matchId })}
           onReturnToLobby={() => callAction('room:rematch')}
+          onCursorChange={handleShowdownCursor}
         />
         </Suspense>
       )}
@@ -1230,11 +1287,19 @@ export default function App() {
         <ReactionOverlay
           raisedMobile={room.phase === 'drafting' && room.auction?.status === 'open'}
           hideTrigger={Boolean(room.phase === 'drafting' && room.auction)}
+          canReact={room.chatPolicy?.canReact !== false}
+          disabledReason={room.chatPolicy?.reason ?? null}
           reactions={reactions}
-          onSend={(emoji) => {
-            const me = room.managers.find((m) => m.isYou && !m.isBot);
-            getSocket().emit('room:reaction', { emoji, senderName: me?.name || '' });
-          }}
+          onSend={handleSendReaction}
+        />
+      )}
+
+      {room && room.phase !== 'lobby' && !(room.phase === 'drafting' && room.auction) && (
+        <RoomChatDock
+          room={room}
+          onSendChat={handleSendChat}
+          reactionButtonShown
+          raisedMobile={false}
         />
       )}
     </div>

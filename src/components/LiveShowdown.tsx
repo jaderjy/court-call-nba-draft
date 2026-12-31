@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FastForward, SkipForward, Trophy } from 'lucide-react';
-import { BoxScoreRow, GameplanId, ManagerState, RoomState, ShowdownPlayback } from '../types';
+import { BoxScoreRow, GameplanId, ManagerState, RoomState, ShowdownCursor, ShowdownPlayback } from '../types';
+import { FINAL_GAME_IDX, GAME_END_PLAY_IDX } from '../../shared/spoilerCursor.js';
 import { PlayerAvatar } from './PlayerCard';
 
 const PLANS: { id: GameplanId; label: string; detail: string }[] = [
@@ -131,14 +132,52 @@ export function LiveShowdown({
   progress,
   onPlan,
   onSkip,
+  onCursorChange,
 }: {
   room: RoomState;
   progress: ShowdownPlayback;
   onPlan: (id: string, plan: GameplanId, completed: number) => void;
   onSkip: (skipAll?: boolean) => void;
+  onCursorChange?: (cursor: ShowdownCursor) => void;
 }) {
   const [seconds, setSeconds] = useState(() => Math.ceil(progress.timeLeft / 1000));
   const [feedTab, setFeedTab] = useState<'pbp' | 'box'>('pbp');
+
+  useEffect(() => {
+    if (!onCursorChange) return;
+    const cursor: ShowdownCursor =
+      progress.stage === 'final'
+        ? {
+            matchId: progress.matchId ?? null,
+            stage: 'final',
+            gameIdx: FINAL_GAME_IDX,
+            playIdx: GAME_END_PLAY_IDX,
+          }
+        : progress.stage === 'coach'
+        ? {
+            matchId: progress.matchId ?? null,
+            stage: 'finals',
+            gameIdx: Math.max(0, progress.completed - 1),
+            playIdx: GAME_END_PLAY_IDX,
+          }
+        : {
+            matchId: progress.matchId ?? null,
+            stage: 'finals',
+            gameIdx: progress.completed,
+            playIdx:
+              typeof progress.currentPlayIdx === 'number'
+                ? progress.currentPlayIdx
+                : Math.max(0, (progress.livePlays?.length ?? 1) - 1),
+          };
+    onCursorChange(cursor);
+  }, [
+    onCursorChange,
+    progress.matchId,
+    progress.stage,
+    progress.completed,
+    progress.currentPlayIdx,
+    progress.livePlays?.length,
+  ]);
 
   useEffect(() => {
     const deadline = performance.now() + progress.timeLeft;

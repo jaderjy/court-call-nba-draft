@@ -9,9 +9,18 @@ interface ReactionOverlayProps {
   onSend: (emoji: string) => void;
   raisedMobile?: boolean;
   hideTrigger?: boolean;
+  canReact?: boolean;
+  disabledReason?: string | null;
 }
 
-export function ReactionOverlay({ reactions, onSend, raisedMobile = false, hideTrigger = false }: ReactionOverlayProps) {
+export function ReactionOverlay({
+  reactions,
+  onSend,
+  raisedMobile = false,
+  hideTrigger = false,
+  canReact = true,
+  disabledReason = null,
+}: ReactionOverlayProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -43,14 +52,15 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false, hideT
       >
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D6D3CB] bg-[#FFFFFF] text-[#57534E] shadow-xs transition hover:border-[#141413] hover:text-[#141413]"
-          title={open ? 'Close reactions' : 'Send reaction'}
-          aria-label={open ? 'Close reactions' : 'Send reaction'}
+          disabled={!canReact}
+          onClick={() => canReact && setOpen((v) => !v)}
+          className="flex h-9 w-9 items-center justify-center rounded-md border border-[#D6D3CB] bg-[#FFFFFF] text-[#57534E] shadow-xs transition hover:border-[#141413] hover:text-[#141413] disabled:cursor-not-allowed disabled:opacity-50"
+          title={!canReact ? disabledReason || 'Reactions muted' : open ? 'Close reactions' : 'Send reaction'}
+          aria-label={!canReact ? disabledReason || 'Reactions muted' : open ? 'Close reactions' : 'Send reaction'}
         >
-          {open ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}
+          {open && canReact ? <X className="h-4 w-4" /> : <Smile className="h-4 w-4" />}
         </button>
-        {open && (
+        {open && canReact && (
           <div className="flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-1 shadow-sm">
             {EMOJIS.map((emoji) => (
               <button

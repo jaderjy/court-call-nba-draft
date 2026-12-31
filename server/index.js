@@ -9,6 +9,11 @@ import { Server } from 'socket.io';
 import { PLAYERS, NBA_TEAMS } from '../shared/players.js';
 import { getDailyChallengeNumber, getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
 import { CANONICAL_ORIGIN, escapeHtml, getRouteSeoData, injectSeoIntoHtml, isStagingHost } from './seoPrerender.js';
+import {
+  classifySpoilerVisibility,
+  clampShowdownCursor,
+  normalizeShowdownCursor,
+} from '../shared/spoilerCursor.js';
 import { RoomManager } from './roomManager.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
@@ -27,6 +32,14 @@ import { legacyDynastyAction, publicLegacyDynastyView } from './dynastyLegacyVie
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
+if (process.env.NODE_ENV !== 'production' && process.env.AUTH_TEST_MODE !== '1') {
+  const localEnvPath = path.join(ROOT, '.env.local');
+  if (fs.existsSync(localEnvPath) && typeof process.loadEnvFile === 'function') {
+    try {
+      process.loadEnvFile(localEnvPath);
+    } catch {}
+  }
+}
 const DIST = path.join(ROOT, 'dist');
 const SHARE_MODE = process.argv.includes('--share') || process.env.SHARE_TUNNEL === '1';
 
@@ -337,6 +350,10 @@ const roomManager = new RoomManager(
       const sock = io.sockets.sockets.get(sid);
       if (sock) {
         sock.emit('room:state', withPublicMeta(roomManager.getPublicRoomState(room, sid)));
+        const unlockedRx = roomManager.drainUnlockedReactions(room, sid);
+        for (const rx of unlockedRx) {
+          sock.emit('room:reaction', rx);
+        }
       }
     }
   },
@@ -1541,24 +1558,72 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
-  socket.on('room:reaction', ({ emoji, senderName } = {}) => {
+  socket.on('room:reaction', ({ emoji, senderName, cursor } = {}) => {
     const room = getActiveRoom();
     if (!room || !emoji) return;
+    const policy = roomManager.getChatPolicy(room, socket.id);
+    if (!policy.canReact) return;
     const now = Date.now();
     const last = reactionRateMap.get(socket.id) || 0;
     if (now - last < 750) return;
-    reactionRateMap.set(socket.id, now);
     const allowed = ['🔥', '💀', '😂', '💸', '🧱', '👑'];
     if (!allowed.includes(emoji)) return;
-    io.to(room.code).emit('room:reaction', {
+    reactionRateMap.set(socket.id, now);
+
+    const mgr = room.managers.find((m) => m.socketId === socket.id && !m.isBot);
+    const spec = !mgr ? (room.spectators || []).find((s) => s.socketId === socket.id) : null;
+    const authName = (mgr?.name || spec?.name || String(senderName || '')).slice(0, 18);
+
+    let rxCursor = null;
+    if (room.phase === 'showdown') {
+      const serverCursor = roomManager.getServerShowdownCursor(room);
+      const rawNorm = normalizeShowdownCursor(cursor, room.matchId);
+      if (rawNorm) {
+        rxCursor =
+          serverCursor && serverCursor.stage !== 'final'
+            ? clampShowdownCursor(rawNorm, serverCursor)
+            : rawNorm;
+      } else {
+        rxCursor = roomManager.getEffectiveViewerCursor(room, socket.id);
+      }
+      if (rxCursor) {
+        room.viewerCursors ??= new Map();
+        room.viewerCursors.set(socket.id, rxCursor);
+      }
+    }
+
+    const rxPayload = {
       id: `rx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       emoji,
-      senderName: String(senderName || '').slice(0, 18),
+      senderName: authName,
+      isSpectator: Boolean(spec),
+      phase: room.phase,
+      matchId: room.matchId ?? null,
+      cursor: rxCursor,
       x: Math.round(10 + Math.random() * 78),
-    });
+    };
+
+    const socketsInRoom = io.sockets.adapter.rooms.get(room.code);
+    if (!socketsInRoom) return;
+    for (const sid of socketsInRoom) {
+      const targetSocket = io.sockets.sockets.get(sid);
+      if (!targetSocket) continue;
+      if (sid === socket.id || room.phase !== 'showdown' || !rxCursor) {
+        targetSocket.emit('room:reaction', rxPayload);
+        continue;
+      }
+      const vCursor = roomManager.getEffectiveViewerCursor(room, sid);
+      const vis = classifySpoilerVisibility(rxCursor, vCursor, room.matchId);
+      if (vis === 'visible') {
+        targetSocket.emit('room:reaction', rxPayload);
+      } else {
+        // Hold both same-game ahead-by-play and later-game reactions until viewer catches up
+        roomManager.queueHeldReaction(room, sid, rxPayload);
+      }
+    }
   });
 
-  socket.on('room:chat', ({ text } = {}, cb) => {
+  socket.on('room:chat', ({ text, cursor } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
     const now = Date.now();
@@ -1567,15 +1632,35 @@ io.on('connection', (socket) => {
     const mgr = room.managers.find((m) => m.socketId === socket.id && !m.isBot);
     const spec = !mgr ? (room.spectators || []).find((s) => s.socketId === socket.id) : null;
     const senderName = mgr?.name || spec?.name || 'Guest';
-    const msg = roomManager.addChat(room, senderName, text, {
+    const res = roomManager.addChat(room, senderName, text, {
       senderSocketId: socket.id,
       senderManagerId: mgr?.id || null,
+      isSpectator: Boolean(spec),
       isBot: false,
+      cursor,
     });
-    if (!msg) return replyErr(cb, 'Enter a message first.');
+    if (res?.error) return replyErr(cb, res.error);
+    if (!res?.message) return replyErr(cb, 'Enter a message first.');
     chatRateMap.set(socket.id, now);
     roomManager.emit(room);
-    replyOk(cb, { message: msg });
+    replyOk(cb, {
+      message: res.message,
+      hiddenFromLaterViewers: Boolean(res.hiddenFromLaterViewers),
+    });
+  });
+
+  socket.on('showdown:cursor', (cursor) => {
+    const room = getActiveRoom();
+    if (!room || room.phase !== 'showdown') return;
+    const res = roomManager.updateViewerCursor(room, socket.id, cursor);
+    if (res.unlockedChat) {
+      socket.emit('room:state', withPublicMeta(roomManager.getPublicRoomState(room, socket.id)));
+    }
+    if (res.unlockedReactions.length > 0) {
+      for (const rx of res.unlockedReactions) {
+        socket.emit('room:reaction', rx);
+      }
+    }
   });
 
   socket.on('auction:sealedBid', ({ managerId, amount, slotIndex } = {}, cb) => {

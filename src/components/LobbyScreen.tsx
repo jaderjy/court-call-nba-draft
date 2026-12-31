@@ -125,6 +125,8 @@ export function LobbyScreen({
     s.powerUpsEnabled && 'Power-Ups',
     s.packageDealsEnabled && 'Packages',
     s.salaryCapExclusive && 'Exclusive Cap',
+    s.mode === 'sealed-bid' && s.allowSealedTableTalk && 'Table Talk',
+    room.playStyle === 'online' && s.allowSpectatorChat && 'Spectator Chat',
   ].filter(Boolean) as string[];
 
   const summaryItems: string[] = [
@@ -1309,6 +1311,80 @@ export function LobbyScreen({
                           </button>
                         </div>
                       </div>
+                    )}
+
+                    {/* Sealed-Bid Table Talk Toggle */}
+                    {s.mode === 'sealed-bid' && (
+                      <button
+                        type="button"
+                        disabled={!isHost}
+                        data-active={Boolean(s.allowSealedTableTalk)}
+                        onClick={() =>
+                          onUpdateSettings({
+                            allowSealedTableTalk: !s.allowSealedTableTalk,
+                          })
+                        }
+                        className="hd-option-btn flex items-start justify-between gap-3 p-4 text-left"
+                      >
+                        <div>
+                          <div
+                            className="text-xs font-extrabold uppercase tracking-wider"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            Allow table talk before bid reveal
+                          </div>
+                          <p
+                            className="mt-1 text-[11px] leading-snug"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            Let managers chat and send reactions while sealed bids are still
+                            hidden.
+                          </p>
+                        </div>
+                        <span
+                          data-on={Boolean(s.allowSealedTableTalk)}
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        >
+                          {s.allowSealedTableTalk ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+                    )}
+
+                    {/* Spectator Chat Toggle (Online) */}
+                    {room.playStyle === 'online' && (
+                      <button
+                        type="button"
+                        disabled={!isHost}
+                        data-active={Boolean(s.allowSpectatorChat)}
+                        onClick={() =>
+                          onUpdateSettings({
+                            allowSpectatorChat: !s.allowSpectatorChat,
+                          })
+                        }
+                        className="hd-option-btn flex items-start justify-between gap-3 p-4 text-left"
+                      >
+                        <div>
+                          <div
+                            className="text-xs font-extrabold uppercase tracking-wider"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            Spectator Chat
+                          </div>
+                          <p
+                            className="mt-1 text-[11px] leading-snug"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            Let spectators send messages and reactions (stays muted during
+                            hidden and sealed rounds).
+                          </p>
+                        </div>
+                        <span
+                          data-on={Boolean(s.allowSpectatorChat)}
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        >
+                          {s.allowSpectatorChat ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
                     )}
                   </div>
                 )}

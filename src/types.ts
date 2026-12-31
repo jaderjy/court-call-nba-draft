@@ -254,6 +254,8 @@ export interface RoomSettings {
   seriesLength: SeriesLength;
   blindRevealTiming: BlindRevealTiming;
   hostMode: HostMode;
+  allowSealedTableTalk?: boolean;
+  allowSpectatorChat?: boolean;
   leagueCode?: string;
 }
 
@@ -451,11 +453,25 @@ export interface DeepCutDuelState {
   } | null)[];
 }
 
+import type { ShowdownCursor } from '../shared/spoilerCursor.js';
+
+export type { ShowdownCursor };
+
+export interface ChatPolicy {
+  canChat: boolean;
+  canReact: boolean;
+  reason: string | null;
+}
+
 export interface ReactionEvent {
   id: string;
   emoji: string;
   senderName: string;
   x: number;
+  phase?: RoomPhase;
+  matchId?: string | null;
+  cursor?: ShowdownCursor | null;
+  isSpectator?: boolean;
 }
 
 export interface SnakeTurn {
@@ -495,7 +511,9 @@ export interface RoomChatMessage {
   senderName: string;
   text: string;
   isBot?: boolean;
+  isSpectator?: boolean;
   isYou?: boolean;
+  cursor?: ShowdownCursor | null;
   ts: number;
 }
 
@@ -741,6 +759,7 @@ export interface ShowdownPlayback {
   lastGame: Pick<SimGame, 'game' | 'scoreA' | 'scoreB' | 'overtime' | 'gameMvp'> | null;
   qualifying: SimulationResult['standings'] | null;
   lockedTeams: string[];
+  currentPlayIdx?: number;
 }
 
 export interface RoomState {
@@ -782,6 +801,8 @@ export interface RoomState {
   pendingTrades?: PendingTrade[];
   feed: FeedItem[];
   chat?: RoomChatMessage[];
+  chatPolicy?: ChatPolicy;
+  hiddenLaterChatCount?: number;
   lastSoldBanner: LastSoldBanner | null;
   revealRemaining: number;
   currentReveal: RevealEntry | null;

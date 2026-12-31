@@ -124,6 +124,7 @@ export function AuctionStage({
   useEffect(() => scheduleIdlePreload(preloadPostDraft, 1200), []);
 
   // Track incoming chat messages when the user is actively typing in chat input
+  const chatPolicy = room.chatPolicy ?? { canChat: true, canReact: true, reason: null };
   const chatList = room.chat || [];
   useEffect(() => {
     const prev = lastChatCountRef.current;
@@ -188,7 +189,7 @@ export function AuctionStage({
   const handleChatSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     const cleaned = chatText.trim();
-    if (!cleaned || !onSendChat) return;
+    if (!cleaned || !onSendChat || !chatPolicy.canChat) return;
     onSendChat(cleaned.slice(0, 120));
     setChatText('');
     setHasUnreadChat(false);
@@ -196,7 +197,7 @@ export function AuctionStage({
 
   const handleReactionPick = (emoji: string) => {
     setReactionsOpen(false);
-    if (!onSendReaction) return;
+    if (!onSendReaction || !chatPolicy.canReact) return;
     onSendReaction(emoji);
     floatSeqRef.current += 1;
     const id = floatSeqRef.current;
@@ -469,14 +470,21 @@ export function AuctionStage({
               }}
               onBlur={() => setChatFocused(false)}
               onChange={(e) => setChatText(e.target.value)}
-              placeholder={onSendChat ? 'Message room...' : 'Chat unavailable'}
-              disabled={!onSendChat}
+              placeholder={
+                !onSendChat
+                  ? 'Chat unavailable'
+                  : !chatPolicy.canChat
+                  ? chatPolicy.reason || 'Chat muted'
+                  : 'Message room...'
+              }
+              title={!chatPolicy.canChat ? chatPolicy.reason || 'Chat muted' : undefined}
+              disabled={!onSendChat || !chatPolicy.canChat}
               aria-label="Message room"
-              className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none sm:w-52"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none disabled:opacity-60 sm:w-52"
             />
             <button
               type="submit"
-              disabled={!onSendChat || !chatText.trim()}
+              disabled={!onSendChat || !chatPolicy.canChat || !chatText.trim()}
               className="hd-tactile-btn inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-court)] px-3 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[var(--accent-court-hi)] disabled:opacity-40"
             >
               <Send className="h-3 w-3" />
@@ -487,7 +495,8 @@ export function AuctionStage({
           <div className="relative shrink-0">
             <button
               type="button"
-              disabled={!onSendReaction}
+              disabled={!onSendReaction || !chatPolicy.canReact}
+              title={!chatPolicy.canReact ? chatPolicy.reason || 'Reactions muted' : 'Send quick reaction'}
               aria-label="Send quick reaction"
               aria-expanded={reactionsOpen}
               onClick={() => setReactionsOpen((v) => !v)}
@@ -1085,6 +1094,11 @@ export function AuctionStage({
               <div className={`hd-chat-wing-sender ${msg.isYou ? 'hd-chat-wing-sender--you' : ''}`}>
                 <span>{msg.senderName}</span>
                 {msg.isBot && <span className="opacity-70">CPU</span>}
+                {msg.isSpectator && (
+                  <span className="rounded bg-white/10 px-1 py-px font-mono-num text-[8.5px] font-semibold uppercase tracking-wider text-[#B8C2D1]">
+                    SPEC
+                  </span>
+                )}
               </div>
               <div>{msg.text}</div>
             </div>

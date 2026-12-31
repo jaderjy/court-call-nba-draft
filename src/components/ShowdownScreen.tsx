@@ -13,7 +13,8 @@ import {
   Trophy,
   RefreshCw,
 } from 'lucide-react';
-import { AutoSetScope, BoxScoreRow, GameplanId, RoomState, SeriesLength } from '../types';
+import { AutoSetScope, BoxScoreRow, GameplanId, RoomState, SeriesLength, ShowdownCursor } from '../types';
+import { FINAL_GAME_IDX, GAME_END_PLAY_IDX } from '../../shared/spoilerCursor.js';
 import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
@@ -43,6 +44,7 @@ interface ShowdownScreenProps {
   onSetGameplan: (managerId: string, gameplan: GameplanId, completedGames?: number) => void;
   onRematch: (accept: boolean) => Promise<void>;
   onReturnToLobby: () => void;
+  onCursorChange?: (cursor: ShowdownCursor) => void;
 }
 
 const PLAY_DELAY_MS: Record<1 | 2 | 4 | 8, number> = {
@@ -72,6 +74,7 @@ export function ShowdownScreen({
   onSetGameplan,
   onRematch,
   onReturnToLobby,
+  onCursorChange,
 }: ShowdownScreenProps) {
   const sim = room.simulation;
   const drafters = room.managers.filter((m) => !m.isHostOnly);
@@ -143,6 +146,18 @@ export function ShowdownScreen({
     setGameEndedPause(false);
     setSeriesFinished(official);
   }, [sim?.simulatedAt, isTournament, official]);
+
+  // Report playback cursor to server so Option B spoiler-gating stays in sync
+  useEffect(() => {
+    if (!onCursorChange) return;
+    const matchId = room.showdownPlayback?.matchId ?? null;
+    const cursor: ShowdownCursor = seriesFinished
+      ? { matchId, stage: 'final', gameIdx: FINAL_GAME_IDX, playIdx: GAME_END_PLAY_IDX }
+      : gameEndedPause
+      ? { matchId, stage, gameIdx, playIdx: GAME_END_PLAY_IDX }
+      : { matchId, stage, gameIdx, playIdx };
+    onCursorChange(cursor);
+  }, [onCursorChange, room.showdownPlayback?.matchId, seriesFinished, gameEndedPause, stage, gameIdx, playIdx]);
 
   const regGames = sim?.matchups || [];
   const finalsGames = sim?.series.games || [];

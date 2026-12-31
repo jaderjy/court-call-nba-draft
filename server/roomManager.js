@@ -47,6 +47,14 @@ import {
   getMinBudgetForSettings,
   getMinPoolSizeForDraft,
 } from '../shared/roomConstraints.js';
+import {
+  FINAL_GAME_IDX,
+  GAME_END_PLAY_IDX,
+  classifySpoilerVisibility,
+  clampShowdownCursor,
+  containsMatchRecapLink,
+  normalizeShowdownCursor,
+} from '../shared/spoilerCursor.js';
 
 const ALL_POOL_PRESETS = [
   'all-time',
@@ -95,6 +103,8 @@ export const DEFAULT_SETTINGS = {
   seriesLength: 7, // 1 | 3 | 5 | 7
   blindRevealTiming: 'end', // 'end' | 'on-win'
   hostMode: 'auto', // 'auto' | 'custom-host'
+  allowSealedTableTalk: false, // When true, allow chat/reactions during sealed-open
+  allowSpectatorChat: false, // When true, allow spectator chat/reactions (still muted during hidden/sealed rounds)
   leagueCode: '', // optional persistent friend league code in Neon Postgres
 };
 
@@ -647,7 +657,9 @@ export class RoomManager {
       pendingTrades: [],
       lastDraftWinnerKey: null,
       feed: [], // recent broadcast log messages
-      chat: [], // live room chat (latest 30 messages in RAM)
+      chat: [], // live room chat (latest 40 messages in RAM, cursor-filtered per viewer)
+      viewerCursors: new Map(), // socketId -> normalized ShowdownCursor
+      heldReactions: new Map(), // socketId -> queued spoiler-gated ReactionEvent[]
       lastSoldBanner: null, // { id, player, managerId, managerName, pricePaid, source, isHidden }
       revealQueue: [], // [{ managerId, slotIndex, pickId }]
       revealedHistory: [], // revealed cards during Grand Reveal
@@ -722,14 +734,50 @@ export class RoomManager {
   }
 
   addChat(room, senderName, rawText, opts = {}) {
-    if (!room) return null;
+    if (!room) return { error: 'Not in a room.' };
     if (!Array.isArray(room.chat)) room.chat = [];
+    if (!opts.isBot && opts.senderSocketId) {
+      const policy = this.getChatPolicy(room, opts.senderSocketId);
+      if (!policy.canChat) {
+        return { error: policy.reason || 'Chat is currently muted.' };
+      }
+    }
     const cleaned = String(rawText ?? '')
       .replace(/[\u0000-\u001F\u007F]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 120);
-    if (!cleaned) return null;
+    if (!cleaned) return { error: 'Enter a message first.' };
+
+    // Case 8b: Prevent sharing /match/<id> recap links before everyone finishes showdown
+    if (
+      !opts.isBot &&
+      room.phase === 'showdown' &&
+      containsMatchRecapLink(cleaned) &&
+      !this.allConnectedViewersAtFinal(room)
+    ) {
+      return { error: 'Match recap links can be shared once everyone finishes the series.' };
+    }
+
+    // Stamp sender's showdown playback cursor (clamped to server ceiling in managed showdown)
+    let senderCursor = null;
+    if (room.phase === 'showdown') {
+      const serverCursor = this.getServerShowdownCursor(room);
+      const rawNorm = normalizeShowdownCursor(opts.cursor, room.matchId);
+      if (rawNorm) {
+        senderCursor =
+          serverCursor && serverCursor.stage !== 'final'
+            ? clampShowdownCursor(rawNorm, serverCursor)
+            : rawNorm;
+      } else {
+        senderCursor = this.getEffectiveViewerCursor(room, opts.senderSocketId);
+      }
+      if (opts.senderSocketId && senderCursor) {
+        room.viewerCursors ??= new Map();
+        room.viewerCursors.set(opts.senderSocketId, senderCursor);
+      }
+    }
+
     const cleanSender = String(senderName ?? 'Guest')
       .replace(/[\u0000-\u001F\u007F]/g, '')
       .trim()
@@ -739,21 +787,297 @@ export class RoomManager {
       senderName: cleanSender,
       text: cleaned,
       isBot: Boolean(opts.isBot),
+      isSpectator: Boolean(opts.isSpectator),
       senderSocketId: opts.senderSocketId || null,
       senderManagerId: opts.senderManagerId || null,
+      cursor: senderCursor,
       ts: Date.now(),
     };
     room.chat.push(msg);
-    if (room.chat.length > 30) {
-      room.chat = room.chat.slice(-30);
+    if (room.chat.length > 40) {
+      room.chat = room.chat.slice(-40);
+    }
+
+    // Tell the sender ONLY if their message is hidden from viewers on an earlier game/stage
+    // (NEVER flag same-game speed differences — 'silent-hold' must stay silent!)
+    let hiddenFromLaterViewers = false;
+    if (room.phase === 'showdown' && senderCursor) {
+      const otherSockets = this.getConnectedViewerSocketIds(room).filter(
+        (sid) => sid !== opts.senderSocketId
+      );
+      for (const sid of otherSockets) {
+        const vCursor = this.getEffectiveViewerCursor(room, sid);
+        if (classifySpoilerVisibility(senderCursor, vCursor, room.matchId) === 'hidden-later-game') {
+          hiddenFromLaterViewers = true;
+          break;
+        }
+      }
+    }
+
+    return {
+      message: {
+        id: msg.id,
+        senderName: msg.senderName,
+        text: msg.text,
+        isBot: msg.isBot,
+        isSpectator: msg.isSpectator,
+        ts: msg.ts,
+      },
+      hiddenFromLaterViewers,
+    };
+  }
+
+  hasHiddenDraftPicks(room) {
+    if (!room) return false;
+    if (room.phase === 'revealing' && (room.revealQueue?.length || 0) > 0) return true;
+    if (room.phase !== 'drafting') return false;
+    if (
+      isBlindLikeMode(room.settings.mode) &&
+      room.auction &&
+      !(room.auction.status === 'sold' && room.settings.blindRevealTiming === 'on-win')
+    ) {
+      return true;
+    }
+    return room.managers.some((m) => m.roster?.some((s) => s.pick && !s.pick.revealed));
+  }
+
+  getChatPolicy(room, socketId) {
+    if (!room) {
+      return { canChat: false, canReact: false, reason: 'Not in a room.', isSpectator: false, isCustomHost: false };
+    }
+    const mgr = socketId ? room.managers.find((m) => m.socketId === socketId && !m.isBot) : null;
+    const spec = !mgr && socketId ? (room.spectators || []).find((s) => s.socketId === socketId) : null;
+    const isCustomHost =
+      room.playStyle === 'online' &&
+      Boolean(socketId) &&
+      socketId === room.hostSocketId &&
+      room.settings.hostMode === 'custom-host' &&
+      supportsCustomHost(room.settings.mode);
+
+    // Case 2: Mute Custom Host during blind/mystery drafting & Grand Reveal while hidden picks exist
+    if (isCustomHost && this.hasHiddenDraftPicks(room)) {
+      return {
+        canChat: false,
+        canReact: false,
+        reason: 'Auctioneer chat is muted while hidden picks remain unrevealed.',
+        isSpectator: false,
+        isCustomHost: true,
+      };
+    }
+
+    // Case 4: Spectator chat toggle & hidden/sealed round protection
+    if (spec) {
+      if (!room.settings.allowSpectatorChat) {
+        return {
+          canChat: false,
+          canReact: false,
+          reason: 'Spectator chat is off in this room.',
+          isSpectator: true,
+          isCustomHost: false,
+        };
+      }
+      if (
+        room.phase === 'revealing' ||
+        (room.phase === 'drafting' &&
+          (isBlindLikeMode(room.settings.mode) || room.settings.mode === 'sealed-bid'))
+      ) {
+        return {
+          canChat: false,
+          canReact: false,
+          reason: 'Spectator chat is muted during hidden and sealed rounds.',
+          isSpectator: true,
+          isCustomHost: false,
+        };
+      }
+    }
+
+    // Case 5: Sealed-Bid table talk toggle
+    if (
+      room.phase === 'drafting' &&
+      room.settings.mode === 'sealed-bid' &&
+      room.auction?.status === 'sealed-open' &&
+      !room.settings.allowSealedTableTalk
+    ) {
+      return {
+        canChat: false,
+        canReact: false,
+        reason: 'Table talk is muted until sealed bids reveal.',
+        isSpectator: Boolean(spec),
+        isCustomHost,
+      };
+    }
+
+    return {
+      canChat: true,
+      canReact: true,
+      reason: null,
+      isSpectator: Boolean(spec),
+      isCustomHost,
+    };
+  }
+
+  getConnectedViewerSocketIds(room) {
+    const ids = new Set();
+    for (const m of room.managers || []) {
+      if (!m.isBot && m.connected && m.socketId) ids.add(m.socketId);
+    }
+    for (const s of room.spectators || []) {
+      if (s.socketId) ids.add(s.socketId);
+    }
+    return [...ids];
+  }
+
+  getServerShowdownCursor(room) {
+    if (!room || room.phase !== 'showdown' || !room.showdownPlayback) return null;
+    const progress = room.showdownPlayback;
+    if (progress.stage === 'final') {
+      return {
+        matchId: room.matchId ?? null,
+        stage: 'final',
+        gameIdx: FINAL_GAME_IDX,
+        playIdx: GAME_END_PLAY_IDX,
+      };
+    }
+    if (progress.stage === 'coach') {
+      return {
+        matchId: room.matchId ?? null,
+        stage: 'finals',
+        gameIdx: Math.max(0, progress.completed - 1),
+        playIdx: GAME_END_PLAY_IDX,
+      };
+    }
+    // stage === 'tip'
+    const game = room.simulation?.series?.games?.[progress.completed];
+    const highlights = Array.isArray(progress.reel)
+      ? progress.reel.slice(0, progress.visibleCuts || 0)
+      : [];
+    const lastHighlightId = highlights.at(-1)?.play?.id;
+    let cutIdx = 0;
+    if (game && Array.isArray(game.plays) && lastHighlightId) {
+      const idx = game.plays.findIndex((p) => p.id === lastHighlightId);
+      if (idx >= 0) cutIdx = idx;
     }
     return {
-      id: msg.id,
-      senderName: msg.senderName,
-      text: msg.text,
-      isBot: msg.isBot,
-      ts: msg.ts,
+      matchId: room.matchId ?? null,
+      stage: 'finals',
+      gameIdx: progress.completed,
+      playIdx: Math.max(0, cutIdx),
     };
+  }
+
+  getEffectiveViewerCursor(room, viewerSocketId) {
+    if (!room || room.phase !== 'showdown') return null;
+    const stored = viewerSocketId ? room.viewerCursors?.get(viewerSocketId) || null : null;
+    const reported =
+      stored && (!room.matchId || !stored.matchId || stored.matchId === room.matchId)
+        ? stored
+        : null;
+    const serverCursor = this.getServerShowdownCursor(room);
+    if (serverCursor) {
+      if (serverCursor.stage !== 'final') {
+        return reported ? clampShowdownCursor(reported, serverCursor) : serverCursor;
+      }
+      return reported || serverCursor;
+    }
+    if (reported) return reported;
+    const hasReg =
+      room.simulation?.format === 'tournament' &&
+      (room.simulation?.matchups?.length || 0) > 0;
+    return {
+      matchId: room.matchId ?? null,
+      stage: hasReg ? 'regular' : 'finals',
+      gameIdx: 0,
+      playIdx: 0,
+    };
+  }
+
+  allConnectedViewersAtFinal(room) {
+    if (!room || room.phase !== 'showdown') return true;
+    const serverCursor = this.getServerShowdownCursor(room);
+    if (serverCursor && serverCursor.stage !== 'final') return false;
+    const viewers = this.getConnectedViewerSocketIds(room);
+    if (viewers.length === 0) return !serverCursor || serverCursor.stage === 'final';
+    return viewers.every((sid) => this.getEffectiveViewerCursor(room, sid)?.stage === 'final');
+  }
+
+  queueHeldReaction(room, targetSocketId, rxPayload) {
+    if (!room || !targetSocketId) return;
+    room.heldReactions ??= new Map();
+    const list = room.heldReactions.get(targetSocketId) || [];
+    list.push({ ...rxPayload, _storedAt: Date.now() });
+    if (list.length > 12) list.splice(0, list.length - 12);
+    room.heldReactions.set(targetSocketId, list);
+  }
+
+  drainUnlockedReactions(room, socketId) {
+    if (!room || !socketId || !room.heldReactions?.has(socketId)) return [];
+    const viewerCursor =
+      room.phase === 'showdown' ? this.getEffectiveViewerCursor(room, socketId) : null;
+    const now = Date.now();
+    const list = room.heldReactions.get(socketId) || [];
+    const toDeliver = [];
+    const stillHeld = [];
+    for (const item of list) {
+      if (now - (item._storedAt || 0) > 60_000) continue;
+      if (room.phase !== 'showdown') {
+        const { _storedAt, ...clean } = item;
+        void _storedAt;
+        toDeliver.push(clean);
+        continue;
+      }
+      const vis = classifySpoilerVisibility(item.cursor, viewerCursor, room.matchId);
+      if (vis === 'visible') {
+        // Avoid stale burst from long-ago games; deliver recent ones or final-stage reactions
+        const ageMs = now - (item._storedAt || 0);
+        const sameStageGame =
+          item.cursor?.stage === 'final' ||
+          (item.cursor?.stage === viewerCursor?.stage &&
+            item.cursor?.gameIdx === viewerCursor?.gameIdx);
+        if (ageMs <= 45_000 && sameStageGame) {
+          const { _storedAt, ...clean } = item;
+          void _storedAt;
+          toDeliver.push(clean);
+        }
+      } else {
+        stillHeld.push(item);
+      }
+    }
+    if (stillHeld.length > 0) room.heldReactions.set(socketId, stillHeld);
+    else room.heldReactions.delete(socketId);
+    return toDeliver.slice(-3);
+  }
+
+  updateViewerCursor(room, socketId, rawCursor) {
+    if (!room || !socketId || room.phase !== 'showdown') {
+      return { changed: false, unlockedChat: false, unlockedReactions: [] };
+    }
+    const normalized = normalizeShowdownCursor(rawCursor, room.matchId);
+    if (!normalized) {
+      return { changed: false, unlockedChat: false, unlockedReactions: [] };
+    }
+    const serverCursor = this.getServerShowdownCursor(room);
+    const nextCursor =
+      serverCursor && serverCursor.stage !== 'final'
+        ? clampShowdownCursor(normalized, serverCursor)
+        : normalized;
+
+    const prevCursor = this.getEffectiveViewerCursor(room, socketId);
+    room.viewerCursors ??= new Map();
+    room.viewerCursors.set(socketId, nextCursor);
+
+    // Check if any chat message visibility or quarantine count changed for this viewer
+    let unlockedChat = false;
+    for (const c of room.chat || []) {
+      if (!c.cursor) continue;
+      const before = classifySpoilerVisibility(c.cursor, prevCursor, room.matchId);
+      const after = classifySpoilerVisibility(c.cursor, nextCursor, room.matchId);
+      if (before !== after) {
+        unlockedChat = true;
+        break;
+      }
+    }
+    const unlockedReactions = this.drainUnlockedReactions(room, socketId);
+    return { changed: true, unlockedChat, unlockedReactions };
   }
 
   uniqueManagerName(room, rawName) {
@@ -842,6 +1166,8 @@ export class RoomManager {
     const prevSpec = room.spectators.length;
     room.spectators = room.spectators.filter((s) => s.socketId !== socketId);
     if (room.spectators.length !== prevSpec) changed = true;
+    room.viewerCursors?.delete(socketId);
+    room.heldReactions?.delete(socketId);
 
     if (room.phase === 'lobby' && room.playStyle === 'online') {
       const idx = room.managers.findIndex((m) => m.socketId === socketId && !m.isBot);
@@ -939,6 +1265,8 @@ export class RoomManager {
       const prevSpec = room.spectators.length;
       room.spectators = room.spectators.filter((s) => s.socketId !== socketId);
       if (room.spectators.length !== prevSpec) changed = true;
+      room.viewerCursors?.delete(socketId);
+      room.heldReactions?.delete(socketId);
 
       if (changed) {
         // Grace period (15s) before transferring host on disconnect so page reloads keep host!
@@ -1131,6 +1459,12 @@ export class RoomManager {
           ? 'custom-host'
           : 'auto';
     }
+    if (patch.allowSealedTableTalk !== undefined) {
+      room.settings.allowSealedTableTalk = Boolean(patch.allowSealedTableTalk);
+    }
+    if (patch.allowSpectatorChat !== undefined) {
+      room.settings.allowSpectatorChat = Boolean(patch.allowSpectatorChat);
+    }
 
     this.enforceRoomConstraints(room);
     this.emit(room);
@@ -1268,6 +1602,9 @@ export class RoomManager {
     room.currentReveal = null;
     room.simulation = null;
     room.showdownPlayback = null;
+    room.chat = [];
+    room.viewerCursors = new Map();
+    room.heldReactions = new Map();
     room.votes = {};
     room.pendingTrades = [];
     room.leagueRecordedForDraft = false;
@@ -2792,6 +3129,12 @@ export class RoomManager {
       lastGame: last ? { game: last.game, scoreA: last.scoreA, scoreB: last.scoreB, overtime: last.overtime, gameMvp: last.gameMvp } : null,
       qualifying: matchups?.length ? standings : null,
       lockedTeams: [...progress.plans.keys()],
+      currentPlayIdx:
+        progress.stage === 'final'
+          ? GAME_END_PLAY_IDX
+          : progress.stage === 'coach'
+          ? GAME_END_PLAY_IDX
+          : Math.max(0, revealedPlays.length - 1),
     };
   }
 
@@ -4645,7 +4988,7 @@ export class RoomManager {
     this.recordSessionResult(room);
     this.addFeed(
       room,
-      `${room.simulation.formatLabel} simulated! Champion: ${room.simulation.championName}!`,
+      `${room.simulation.formatLabel} simulated — tip off!`,
       'gold'
     );
     this.emit(room);
@@ -4947,13 +5290,13 @@ export class RoomManager {
           }
         );
         this.recordSessionResult(room);
-        this.addFeed(room, `${mgr.name} adjusted gameplan to ${plan.label} for remaining games.`, 'gold');
+        this.addFeed(room, `${mgr.name} adjusted their gameplan for remaining games.`, 'gold');
         this.emit(room);
         return { ok: true, adjustedSeries: true, gameplan: plan.id };
       }
     }
 
-    this.addFeed(room, `${mgr.name} set gameplan: ${plan.label}.`, 'blue');
+    this.addFeed(room, `${mgr.name} updated their gameplan.`, 'blue');
     this.emit(room);
     return { ok: true, gameplan: plan.id };
   }
@@ -4977,6 +5320,9 @@ export class RoomManager {
     room.revealedHistory = [];
     room.currentReveal = null;
     room.simulation = null;
+    room.chat = [];
+    room.viewerCursors = new Map();
+    room.heldReactions = new Map();
     room.votes = {};
     room.pendingTrades = [];
     room.leagueRecordedForDraft = false;
@@ -5374,22 +5720,51 @@ export class RoomManager {
       leagueStandings: room.leagueStandings || [],
       pendingTrades: room.pendingTrades || [],
       feed: room.feed,
-      chat: (() => {
+      ...(() => {
         const me = room.playStyle === 'online'
           ? room.managers.find((m) => m.socketId === viewerSocketId)
           : null;
-        return (room.chat || []).slice(-30).map((c) => ({
-          id: c.id,
-          senderName: c.senderName,
-          text: c.text,
-          isBot: Boolean(c.isBot),
-          isYou: c.isBot
-            ? false
-            : c.senderSocketId
-            ? c.senderSocketId === viewerSocketId
-            : Boolean(me && c.senderManagerId && c.senderManagerId === me.id),
-          ts: c.ts,
-        }));
+        const policy = this.getChatPolicy(room, viewerSocketId);
+        const viewerCursor =
+          room.phase === 'showdown' ? this.getEffectiveViewerCursor(room, viewerSocketId) : null;
+        const visibleChat = [];
+        let hiddenLaterChatCount = 0;
+        for (const c of room.chat || []) {
+          const isMine = !c.isBot && c.senderSocketId && c.senderSocketId === viewerSocketId;
+          if (!isMine && room.phase === 'showdown' && c.cursor) {
+            const vis = classifySpoilerVisibility(c.cursor, viewerCursor, room.matchId);
+            if (vis === 'hidden-later-game') {
+              hiddenLaterChatCount += 1;
+              continue;
+            }
+            if (vis === 'silent-hold') {
+              // Same game, ahead by play/speed: hold silently with NO notice
+              continue;
+            }
+          }
+          visibleChat.push({
+            id: c.id,
+            senderName: c.senderName,
+            text: c.text,
+            isBot: Boolean(c.isBot),
+            isSpectator: Boolean(c.isSpectator),
+            isYou: c.isBot
+              ? false
+              : c.senderSocketId
+              ? c.senderSocketId === viewerSocketId
+              : Boolean(me && c.senderManagerId && c.senderManagerId === me.id),
+            ts: c.ts,
+          });
+        }
+        return {
+          chat: visibleChat.slice(-30),
+          chatPolicy: {
+            canChat: policy.canChat,
+            canReact: policy.canReact,
+            reason: policy.reason,
+          },
+          hiddenLaterChatCount,
+        };
       })(),
       lastSoldBanner: room.lastSoldBanner
         ? { ...room.lastSoldBanner, player: stripPlayerRatings(room.lastSoldBanner.player, showRatings, showStats) }

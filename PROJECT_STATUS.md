@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Latest verified code commit:** Draft Night Broadcast Stage redesign (container-query layout + scorebug + shot-clock ring medallion + timeline/bubble rails) following `c29c04a4` on `jaderjy/court-call-nba-draft` `main`
+- **Latest verified code commit:** TopBar section nav typography & hover-pill prominence following `2691d232` on `jaderjy/court-call-nba-draft` `main`
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
 - **Account System:** Option A — Supabase Auth (Auth-only behind Express `HttpOnly` cookie adapter) + `profiles` table in Neon Postgres. Code ships ready to activate once `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are set on Cloud Run.
@@ -114,7 +114,8 @@
 
 | Commit | Summary |
 | --- | --- |
-| *(pending push)* | **Draft Night Broadcast Stage Redesign:** Replaced stretched SVG trapezoid desks, `rotateY` chevron wings, marquee, and podium in `DraftStageShell.tsx` / `stage-overhaul.css` / `home-overhaul.css` with a container-query (`hd-stage / inline-size`) Broadcast layout (`LIVE` bug + `lotLabel` chip, glass Bid Tape timeline & Room Chat bubble rails, single jumbotron with stat chips, ESPN-style scorebug with centered shot-clock ring medallion); updated `AuctionStage.tsx`, `HomeScreen.tsx`, and `DESIGN.md`. |
+| *(pending push)* | **TopBar Section Nav Prominence:** Bumped `Draft`, `Daily`, `Rankings`, and `How to Play` links in `src/night-court.css` to `clamp(15.5px, 1.2vw, 16.5px)` semibold (`700` active), higher-contrast ink, `3px` active underline, and subtle rounded hover pill (`::before`, `isolation: isolate`), with a clean `<= 959px` 2-row nav wrap (`44px` tablet / `42px` mobile) and `<= 350px` spacing. |
+| `2691d232` | **Draft Night Broadcast Stage Redesign:** Replaced stretched SVG trapezoid desks, `rotateY` chevron wings, marquee, and podium in `DraftStageShell.tsx` / `stage-overhaul.css` / `home-overhaul.css` with a container-query (`hd-stage / inline-size`) Broadcast layout (`LIVE` bug + `lotLabel` chip, glass Bid Tape timeline & Room Chat bubble rails, single jumbotron with stat chips, ESPN-style scorebug with centered shot-clock ring medallion); updated `AuctionStage.tsx`, `HomeScreen.tsx`, and `DESIGN.md`. |
 | *(pending push)* | **TopBar Control Spacing (1.5×) & Wider Log in Button (1.2×):** Removed Tailwind `gap-2` override on `.eb-nav-controls` in `TopBar.tsx`, bumped spacing to `12px` desktop / `8px` mobile, and widened `.eb-login-btn` (`padding: 0 26px; min-width: 124px; gap: 8px` desktop, `0 16px; min-width: 88px` mobile). |
 | `0ad7033b` | **TopBar Art Toggle Icon & Highlighted Log in CTA:** Replaced the ambiguous `User` silhouette on the player avatar style toggle with `Palette` (`TopBar.tsx`), and upgraded the logged-out `Log in` link into a larger, higher-contrast cobalt `.eb-login-btn` with a `LogIn` icon (responsive sizing below `768px` and icon hidden below `480px`). |
 | `5499abbf` | **Homepage Daily Games Card Copy & Plus Slots:** Exposed `final24.defenseName` in `/api/daily-feature` (keeping `defenseHeadline` for compatibility); updated `HomeScreen` Final 24 card to show opponent name only (no description), replaced `+ RECALL` slots with circular `Plus` buttons (`2 LOCKED · 3 OPEN SLOTS`), changed `"recall"`/`"Recall"` copy to `"name"`/`"Name"` (including collapsed `How to Play` accordion); updated `$15 Dynasty` eyebrow to `BUILD A DYNASTY` and description to `"Starting with $15, build a starting 5 under the cap. Team fit, spacing, and roles matter across a Best-of-7 run."`. |

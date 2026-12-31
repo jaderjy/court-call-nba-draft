@@ -996,9 +996,15 @@ app.get(['/shotclock', '/deep-cut'], (req, res) => {
 app.get('/sitemap.xml', (_req, res) => {
   const urls = [
     { path: '/', changefreq: 'daily', priority: '1.0' },
+    { path: '/1v1-nba-draft', changefreq: 'weekly', priority: '0.9' },
     { path: '/final-24', changefreq: 'daily', priority: '0.9' },
     { path: '/15-dollar-dynasty', changefreq: 'daily', priority: '0.9' },
+    { path: '/rankings', changefreq: 'daily', priority: '0.7' },
     { path: '/how-to-play', changefreq: 'weekly', priority: '0.8' },
+    { path: '/about', changefreq: 'monthly', priority: '0.6' },
+    { path: '/contact', changefreq: 'monthly', priority: '0.4' },
+    { path: '/privacy', changefreq: 'monthly', priority: '0.3' },
+    { path: '/terms', changefreq: 'monthly', priority: '0.3' },
   ];
   const body = urls
     .map(

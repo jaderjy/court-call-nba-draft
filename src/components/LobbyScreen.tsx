@@ -111,7 +111,7 @@ export function LobbyScreen({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-5 pb-28 lg:py-6 lg:pb-20">
+    <div className="mx-auto w-full max-w-7xl px-4 py-5 pb-28 lg:py-6 lg:pb-20">
       {/* Compact single-row Lobby Header */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DFD7] pb-4">
         <div>
@@ -134,7 +134,7 @@ export function LobbyScreen({
           <button
             type="button"
             onClick={copyLink}
-            className="flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413]"
+            className={`flex min-h-[36px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413] ${room.playStyle === 'local' || room.managers.length >= 6 ? 'min-w-[168px]' : 'min-w-[152px]'}`}
           >
             {copied === 'ok' ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Copy className="h-3.5 w-3.5 text-[#57534E]" />}
             {copied === 'blocked' ? 'Copy blocked' : copied === 'ok' ? 'Copied link' : room.playStyle === 'local' || room.managers.length >= 6 ? 'Copy spectator link' : 'Copy invite link'}
@@ -1082,24 +1082,26 @@ export function LobbyScreen({
               </button>
             )}
 
-            {error && (
-              <div className="mt-3 rounded-md border border-[#D6D3CB] bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-[#B91C1C]">
-                {error}
-              </div>
-            )}
+            <div className="mt-2 min-h-[34px]">
+              {error && (
+                <div className="rounded-md border border-[#D6D3CB] bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-[#B91C1C]">
+                  {error}
+                </div>
+              )}
+            </div>
 
             {/* Tip Off CTA */}
             {isHost ? (
               <button
                 disabled={!canStart}
                 onClick={onStart}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-md border border-[#B83B0B] bg-[#D9480F] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:cursor-not-allowed disabled:bg-[#D6D3CB] disabled:text-[#52525B]"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-[#B83B0B] bg-[#D9480F] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:cursor-not-allowed disabled:bg-[#D6D3CB] disabled:text-[#52525B]"
               >
                 <Play className="h-6 w-6 fill-current" />
                 {s.mode === 'deep-cut-duel' ? 'Tip Off Duel' : 'Start draft'}
               </button>
             ) : (
-              <div className="mt-5 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4 text-center text-sm font-semibold text-[#27272A]">
+              <div className="mt-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-4 text-center text-sm font-semibold text-[#27272A]">
                 Waiting for host to start the draft...
               </div>
             )}

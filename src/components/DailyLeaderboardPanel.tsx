@@ -42,6 +42,7 @@ interface DailyLeaderboardPanelProps {
 
 const NAME_STORAGE_KEY = 'cc_name';
 const GROUP_STORAGE_KEY = 'hd_group_code';
+const autoPostedKeys = new Map<string, 'pending' | 'done'>();
 
 export function DailyLeaderboardPanel({
   mode,
@@ -70,13 +71,23 @@ export function DailyLeaderboardPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [hasPostedGlobal, setHasPostedGlobal] = useState(false);
   const requestRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const clientIdRef = useRef<string>(getOrCreateClientId());
   const activeGroup = scope === 'group' ? groupCode : '';
   const viewKey = [mode, dateKey, scope, activeGroup].join('|');
   const currentView = useRef(viewKey);
   currentView.current = viewKey;
+  const autoKey = `${mode}:${dateKey}:${clientIdRef.current}`;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchBoard = useCallback(async () => {
     const request = ++requestRef.current;
@@ -94,20 +105,78 @@ export function DailyLeaderboardPanel({
       const res = await fetch(`/api/leaderboard/${mode}?${params}`);
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Could not load standings.');
-      if (requestRef.current === request && currentView.current === viewKey) setData(json);
+      if (mountedRef.current && requestRef.current === request && currentView.current === viewKey) {
+        setData(json);
+        if (scope === 'global' && json.myEntry) setHasPostedGlobal(true);
+      }
     } catch (error) {
-      if (requestRef.current === request && currentView.current === viewKey) {
+      if (mountedRef.current && requestRef.current === request && currentView.current === viewKey) {
         setError(error instanceof Error ? error.message : 'Standings unavailable.');
       }
     } finally {
-      if (requestRef.current === request) setLoading(false);
+      if (mountedRef.current && requestRef.current === request) setLoading(false);
     }
   }, [activeGroup, dateKey, mode, scope, viewKey]);
 
   useEffect(() => {
+    // Auto-post completed daily score once per (mode, dateKey, clientId) on global scope using saved name or 'Anonymous'
+    if (scope === 'global' && mySubmission) {
+      const state = autoPostedKeys.get(autoKey);
+      if (state === 'done') {
+        setHasPostedGlobal(true);
+        void fetchBoard();
+        return () => { requestRef.current++; };
+      }
+      if (state === 'pending') {
+        return () => { requestRef.current++; };
+      }
+      autoPostedKeys.set(autoKey, 'pending');
+      const savedName = (() => {
+        try {
+          return (local.getItem(NAME_STORAGE_KEY) || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+        } catch {
+          return '';
+        }
+      })();
+      setLoading(true);
+      setError(null);
+      setStatusMsg(null);
+      fetch(`/api/leaderboard/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dateKey,
+          name: savedName || 'Anonymous',
+          audience: 'global',
+          groupCode: '',
+          score: mySubmission.score,
+          meta: mySubmission.meta,
+          clientId: clientIdRef.current,
+        }),
+      })
+        .then(async (res) => {
+          const json = await res.json();
+          if (!res.ok || !json.ok) throw new Error(json.error || 'Could not post score.');
+          autoPostedKeys.set(autoKey, 'done');
+          if (mountedRef.current && currentView.current === viewKey) {
+            setData(json);
+            setHasPostedGlobal(true);
+          }
+        })
+        .catch(() => {
+          autoPostedKeys.delete(autoKey);
+          if (mountedRef.current && currentView.current === viewKey) {
+            void fetchBoard();
+          }
+        })
+        .finally(() => {
+          if (mountedRef.current && currentView.current === viewKey) setLoading(false);
+        });
+      return () => { requestRef.current++; };
+    }
     void fetchBoard();
     return () => { requestRef.current++; };
-  }, [fetchBoard]);
+  }, [fetchBoard, scope, mode, dateKey, autoKey, mySubmission]);
 
   const handleSaveProfile = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -136,25 +205,31 @@ export function DailyLeaderboardPanel({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          dateKey, name: cleanName || 'Guest', audience: scope,
+          dateKey, name: cleanName || 'Anonymous', audience: scope,
           groupCode: scope === 'group' ? cleanGroup : '',
           score: mySubmission.score, meta: mySubmission.meta, clientId: clientIdRef.current,
         }),
       });
       const result = await res.json();
       if (!res.ok || !result.ok) throw new Error(result.error || 'Could not post score.');
-      if (currentView.current === viewKey && request === requestRef.current) {
+      if (scope === 'global') {
+        autoPostedKeys.set(autoKey, 'done');
+        setHasPostedGlobal(true);
+      }
+      if (mountedRef.current && currentView.current === viewKey && request === requestRef.current) {
         if (scope === 'group' && cleanGroup !== groupCode) setGroupCode(cleanGroup);
         else {
           setData(result);
-          setStatusMsg('Score posted.');
+          setStatusMsg(scope === 'global' ? 'Name saved.' : 'Score posted.');
         }
       }
     } catch (error) {
-      if (currentView.current === viewKey) setError(error instanceof Error ? error.message : 'Score could not be posted.');
+      if (mountedRef.current && currentView.current === viewKey) {
+        setError(error instanceof Error ? error.message : 'Score could not be posted.');
+      }
     } finally {
-      setSaving(false);
-      if (request === requestRef.current) setLoading(false);
+      if (mountedRef.current) setSaving(false);
+      if (mountedRef.current && request === requestRef.current) setLoading(false);
     }
   };
 
@@ -229,14 +304,14 @@ export function DailyLeaderboardPanel({
       </div>
 
       {/* Name & Group Code */}
-      <form onSubmit={handleSaveProfile} className="mb-3 flex flex-wrap items-center gap-2">
+      <form onSubmit={handleSaveProfile} className="mb-2 flex flex-wrap items-center gap-2">
         {mySubmission && <input
           type="text"
           maxLength={20}
           value={gmName}
           onChange={(e) => setGmName(e.target.value)}
           aria-label="Name shown beside score"
-          placeholder="Display name"
+          placeholder="Display name (optional)"
           className="min-w-[120px] flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-input)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none"
         />}
         {scope === 'group' && <input
@@ -251,21 +326,22 @@ export function DailyLeaderboardPanel({
         {(mySubmission || scope === 'group') && <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-[var(--accent-court)] px-3.5 py-1.5 text-xs font-bold uppercase text-[var(--primary-ink)] transition hover:bg-[var(--accent-court-hi)] disabled:opacity-50"
+          className="min-w-[116px] justify-center rounded-lg bg-[var(--accent-court)] px-3.5 py-1.5 text-xs font-bold uppercase text-[var(--primary-ink)] transition hover:bg-[var(--accent-court-hi)] disabled:opacity-50"
         >
-          {saving ? 'Posting…' : mySubmission ? scope === 'global' ? 'Post publicly' : 'Post to group' : 'Open group'}
+          {saving ? 'Saving…' : mySubmission ? scope === 'global' ? (hasPostedGlobal ? 'Save name' : 'Post score') : 'Post to group' : 'Open group'}
         </button>}
-        {mySubmission && <p className="w-full text-xs text-[var(--text-tertiary)]">{scope === 'global' ? 'Your name and score will be public.' : 'Anyone with the group code can see your name and score.'}</p>}
+        {mySubmission && <p className="w-full text-xs text-[var(--text-tertiary)]">Put a name to your result on the leaderboard.</p>}
       </form>
 
-      {statusMsg && (
-        <div className="mb-2 text-[11px] font-medium text-[var(--accent-success)]">{statusMsg}</div>
-      )}
-      {error && (
-        <div className="mb-2 rounded-lg border border-[var(--accent-led-red)]/40 bg-[var(--accent-led-red)]/10 px-3 py-1.5 text-[11px] font-medium text-[var(--accent-led-red)]">
-          {error}
-        </div>
-      )}
+      <div className="mb-2 flex min-h-[22px] items-center">
+        {error ? (
+          <div role="alert" className="w-full rounded-lg border border-[var(--accent-led-red)]/40 bg-[var(--accent-led-red)]/10 px-3 py-1 text-[11px] font-medium text-[var(--accent-led-red)]">
+            {error}
+          </div>
+        ) : statusMsg ? (
+          <div role="status" className="text-[11px] font-medium text-[var(--accent-success)]">{statusMsg}</div>
+        ) : null}
+      </div>
 
       {scope === 'group' && !groupCode ? (
         <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--surface-input)] p-4 text-center text-xs text-[var(--text-secondary)]">

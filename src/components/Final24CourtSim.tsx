@@ -47,8 +47,8 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
       return () => window.clearTimeout(id);
     }
 
-    const t1 = window.setTimeout(() => setBeat(1), 350);
-    const t2 = window.setTimeout(() => setBeat(2), 1350);
+    const t1 = window.setTimeout(() => setBeat(1), 470);
+    const t2 = window.setTimeout(() => setBeat(2), 1800);
     const t3 = window.setTimeout(() => {
       setBeat(3);
       setShotEvent({
@@ -56,9 +56,9 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
         kind: replay.made ? 'deep-cut' : 'wrong',
         buzzerBeater: replay.buzzerBeater,
       });
-    }, 2350);
+    }, 3130);
     // Safety fallback if backboard callback hasn't fired
-    const t4 = window.setTimeout(finishOnce, 5200);
+    const t4 = window.setTimeout(finishOnce, 6900);
     timersRef.current = [t1, t2, t3, t4];
 
     return () => {
@@ -75,14 +75,22 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
     beat === 0 ? `${puzzle.scenario.clockSeconds.toFixed(1)}`
       : beat === 1 ? '18.2'
       : beat === 2 ? '09.4'
-      : beat === 3 ? '02.5'
       : `${replay.clockLeft.toFixed(1)}`;
 
-  const currentWp =
-    beat === 0 ? Math.max(15, result.winProb - 18)
-      : beat === 1 ? (replay.playByPlay[0]?.wp ?? Math.max(18, result.winProb - 12))
-      : beat === 2 ? (replay.playByPlay[1]?.wp ?? Math.max(20, result.winProb - 5))
-      : result.winProb;
+  const liveActionLabel =
+    beat === 0 ? 'Inbounding the ball'
+      : beat === 1
+        ? result.playId === 'flare' ? 'Setting the flare screen'
+          : result.playId === 'pnr' ? 'Initiating the ball screen'
+          : 'Clearing the strong side'
+      : beat === 2
+        ? result.playId === 'flare' ? 'Coming off the screen for 3'
+          : result.playId === 'pnr' ? 'Driving downhill'
+          : 'Attacking 1-on-1'
+      : beat === 3 ? 'Shot in the air'
+      : replay.made ? 'Bucket — play resolved' : 'Miss — play resolved';
+
+  const progressPct = beat === 0 ? 12 : beat === 1 ? 42 : beat === 2 ? 74 : beat === 3 ? 92 : 100;
 
   const isUrgent = beat >= 3;
   const playRoute1 =
@@ -135,21 +143,22 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
         </div>
       </div>
 
-      {/* Full-width ShotclockBackboard climax for the final 2.5s */}
+      {/* Full-width ShotclockBackboard climax for the final possession */}
       {beat === 3 ? (
         <div className="f24-backboard-wrap">
           <div className="f24-backboard-head font-mono-num">
-            <span>FINAL 2.5s · {replay.shooterName.toUpperCase()}</span>
+            <span>FINAL POSSESSION · {replay.shooterName.toUpperCase()}</span>
             <span>{replay.zone === 'three' ? 'FOR THE WIN (3PT)' : 'FOR THE LEAD (2PT)'}</span>
           </div>
           <ShotclockBackboard
             secondsLeft={replay.clockLeft}
             maxSeconds={24}
             phase="live"
+            speedScale={0.75}
             shotEvent={shotEvent}
             shooterName={replay.shooterName}
             onShotResolve={() => {
-              window.setTimeout(finishOnce, 520);
+              window.setTimeout(finishOnce, 700);
             }}
           />
         </div>
@@ -181,11 +190,11 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
               <path d={playRoute2} fill="none" stroke="#34D399" strokeWidth="2.5" strokeDasharray="7 6" opacity="0.68" />
 
               {/* Defenders */}
-              <g style={{ transform: defPoaPos, transition: 'transform 650ms ease' }}>
+              <g style={{ transform: defPoaPos, transition: 'transform 870ms ease' }}>
                 <circle cx="250" cy="260" r="16" fill="#1D4ED8" stroke="#F0F2F5" strokeWidth="2" />
                 <text x="250" y="264" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontFamily="IBM Plex Mono, monospace" fontWeight="600">{defLabels[0]}</text>
               </g>
-              <g style={{ transform: defWingPos, transition: 'transform 650ms ease' }}>
+              <g style={{ transform: defWingPos, transition: 'transform 870ms ease' }}>
                 <circle cx="342" cy="184" r="16" fill="#1D4ED8" stroke="#F0F2F5" strokeWidth="2" />
                 <text x="342" y="188" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontFamily="IBM Plex Mono, monospace" fontWeight="600">{defLabels[1]}</text>
               </g>
@@ -197,21 +206,21 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
                 <circle cx="416" cy="96" r="16" fill="#1D4ED8" stroke="#F0F2F5" strokeWidth="2" />
                 <text x="416" y="100" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontFamily="IBM Plex Mono, monospace" fontWeight="600">{defLabels[3]}</text>
               </g>
-              <g style={{ transform: defAnchorPos, transition: 'transform 650ms ease' }}>
+              <g style={{ transform: defAnchorPos, transition: 'transform 870ms ease' }}>
                 <circle cx="250" cy="118" r="16.5" fill="#1E3A8A" stroke="#EF4444" strokeWidth="2.4" />
                 <text x="250" y="122" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontFamily="IBM Plex Mono, monospace" fontWeight="600">{defLabels[4]}</text>
               </g>
 
               {/* Offensive Five (handler, screener, finisher, inbounder, spacer) */}
-              <g style={{ transform: off1Pos, transition: 'transform 650ms ease' }}>
+              <g style={{ transform: off1Pos, transition: 'transform 870ms ease' }}>
                 <circle cx="250" cy="196" r="16" fill="#E85D22" stroke="#0E1015" strokeWidth="2.4" />
                 <text x="250" y="200" textAnchor="middle" fill="#0E1015" fontSize="10.5" fontFamily="IBM Plex Mono, monospace" fontWeight="700">{offLabels[1]}</text>
               </g>
-              <g style={{ transform: off2Pos, transition: 'transform 650ms ease' }}>
+              <g style={{ transform: off2Pos, transition: 'transform 870ms ease' }}>
                 <circle cx="250" cy="304" r="16" fill="#E5A93C" stroke="#0E1015" strokeWidth="2.4" />
                 <text x="250" y="308" textAnchor="middle" fill="#0E1015" fontSize="10.5" fontFamily="IBM Plex Mono, monospace" fontWeight="700">{offLabels[0]}</text>
               </g>
-              <g style={{ transform: off3Pos, transition: 'transform 650ms ease' }}>
+              <g style={{ transform: off3Pos, transition: 'transform 870ms ease' }}>
                 <circle cx="384" cy="212" r="16" fill="#34D399" stroke="#0E1015" strokeWidth="2.4" />
                 <text x="384" y="216" textAnchor="middle" fill="#0E1015" fontSize="10.5" fontFamily="IBM Plex Mono, monospace" fontWeight="700">{offLabels[2]}</text>
               </g>
@@ -231,7 +240,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
                 fill="#F97316"
                 stroke="#0E1015"
                 strokeWidth="1.8"
-                style={{ transition: 'cx 600ms ease, cy 600ms ease' }}
+                style={{ transition: 'cx 800ms ease, cy 800ms ease' }}
               />
             </svg>
             <div className="f24-court-foot font-mono-num">
@@ -240,21 +249,35 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
             </div>
           </div>
 
-          {/* Right: Live Win Prob + Play-by-Play */}
+          {/* Right: Live Play Action (Win Prob revealed once resolved) + Play-by-Play */}
           <div className="f24-sim-side">
             <div className="f24-wp-card">
               <div className="f24-wp-head font-mono-num">
-                <span>WIN PROBABILITY</span>
+                <span>{beat === 4 ? 'WIN PROBABILITY' : 'LIVE PLAY'}</span>
                 <span>{beat === 4 ? (result.status === 'CLEARED' ? 'CLEARED' : 'SHORT') : `Goal ≥ ${puzzle.targetWinProb}%`}</span>
               </div>
-              <div className="f24-wp-big">
-                <strong className="eb-display">{currentWp}%</strong>
-                <span className="font-mono-num">{currentWp}% Win Prob (100-sim model)</span>
-              </div>
-              <div className="f24-wp-track">
-                <div className="f24-wp-fill" style={{ width: `${currentWp}%` }} />
-                <div className="f24-wp-goal" style={{ left: `${puzzle.targetWinProb}%` }} title={`Goal: ≥ ${puzzle.targetWinProb}%`} />
-              </div>
+              {beat === 4 ? (
+                <>
+                  <div className="f24-wp-big">
+                    <strong className="eb-display">{result.winProb}%</strong>
+                    <span className="font-mono-num">{result.winProb}% vs {puzzle.targetWinProb}% target</span>
+                  </div>
+                  <div className="f24-wp-track">
+                    <div className="f24-wp-fill" style={{ width: `${result.winProb}%` }} />
+                    <div className="f24-wp-goal" style={{ left: `${puzzle.targetWinProb}%` }} title={`Goal: ≥ ${puzzle.targetWinProb}%`} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="f24-wp-big">
+                    <strong className="eb-display f24-live-action">{liveActionLabel}</strong>
+                  </div>
+                  <div className="f24-wp-track">
+                    <div className="f24-wp-fill" style={{ width: `${progressPct}%`, transition: 'width 600ms ease' }} />
+                  </div>
+                  <p className="f24-wp-pending font-mono-num">100-sim win chance reveals at the buzzer</p>
+                </>
+              )}
             </div>
 
             <div className="f24-pbp-card">

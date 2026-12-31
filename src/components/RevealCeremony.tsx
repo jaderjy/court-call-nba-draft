@@ -101,7 +101,7 @@ export function RevealCeremony({
   }, [canReveal, onRevealNext]);
 
   return (
-    <div className="animate-page-in mx-auto max-w-7xl px-4 py-6 pb-20">
+    <div className="animate-page-in mx-auto w-full max-w-7xl px-4 py-6 pb-20">
       <div className="mb-6 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 text-center shadow-xs sm:p-6">
         <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-3 py-1 font-mono-num text-[11px] font-medium uppercase tracking-wider text-[#57534E]">
           <Eye className="h-3.5 w-3.5 text-[#D9480F]" />

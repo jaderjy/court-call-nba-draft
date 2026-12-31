@@ -726,11 +726,11 @@ export default function App() {
       />
 
       {room && !connected && (
-        <div role="alert" className="mx-auto max-w-5xl border-b border-[#96713b] bg-[#2b2214] px-4 py-2.5 text-sm font-medium text-[#ffb65f]">
+        <div role="alert" className="mx-auto w-full max-w-5xl border-b border-[#96713b] bg-[#2b2214] px-4 py-2.5 text-sm font-medium text-[#ffb65f]">
           Connection lost. Reconnecting… controls are paused until you reconnect.
         </div>
       )}
-      {room && error && <div role="status" className="mx-auto max-w-5xl border-b border-[#a34744] bg-[#2e1817] px-4 py-2.5 text-sm text-[#ff9590]">{error}</div>}
+      {room && error && <div role="status" className="mx-auto w-full max-w-5xl border-b border-[#a34744] bg-[#2e1817] px-4 py-2.5 text-sm text-[#ff9590]">{error}</div>}
       {room && <LeagueSaveNotice room={room} onRetry={matchId => callAction('league:retry', { matchId })} />}
       {/* Live Toast (bottom on mobile so it never hides the Pool strip / shot clock) */}
       {toast && (
@@ -797,6 +797,7 @@ export default function App() {
           <Suspense fallback={<LazyFallback />}>
             <Final24Game
               initialPractice={new URLSearchParams(routeSearch).get('mode') === 'practice'}
+              onSyncSearch={(search: string) => setRouteSearch(search)}
               onBackHome={() => navigateSolo('home')}
             />
           </Suspense>
@@ -917,7 +918,7 @@ export default function App() {
       )}
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (
-        <main className="mx-auto max-w-7xl overflow-x-hidden px-3 py-4 pb-24 sm:px-4 sm:py-5">
+        <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-3 py-4 pb-24 sm:px-4 sm:py-5">
           <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
             <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' ? 'lg:col-span-12' : 'lg:col-span-5'}`}>

@@ -203,7 +203,7 @@ export function LiveShowdown({
               {progress.canSkip && (
                 <button
                   type="button"
-                  className="eb-btn eb-btn-secondary bc-ctrl-btn"
+                  className="eb-btn eb-btn-secondary bc-ctrl-btn min-w-[128px] justify-center"
                   onClick={() => onSkip(false)}
                   disabled={progress.skipRequested}
                 >
@@ -214,7 +214,7 @@ export function LiveShowdown({
               {progress.canSkipAll && (
                 <button
                   type="button"
-                  className="eb-btn eb-btn-primary bc-ctrl-btn"
+                  className="eb-btn eb-btn-primary bc-ctrl-btn min-w-[148px] justify-center"
                   onClick={() => onSkip(true)}
                   disabled={progress.skipAllRequested}
                 >

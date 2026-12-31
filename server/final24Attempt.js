@@ -23,13 +23,16 @@ export function newFinal24Attempt(dateKey, now = Date.now()) {
     blockedPlayerIds: [],
     forfeitedScores: [],
     lastForfeitTryIndex: 0, // official SHORT fallback considers only tries[lastForfeitTryIndex..]
+    lastTry: null,
     officialResult: null,
   };
 }
 
-function finalizeAttempt(state, resultEntry) {
+function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
   state.status = 'complete';
   state.pendingTry = null;
+  const effectiveLastTry = lastTryEntry || resultEntry;
+  state.lastTry = effectiveLastTry;
   const lastForfeit = state.forfeitedScores.length > 0
     ? state.forfeitedScores[state.forfeitedScores.length - 1]
     : null;
@@ -45,11 +48,25 @@ function finalizeAttempt(state, resultEntry) {
     playId: resultEntry.playId,
     playName: resultEntry.playName,
     triesUsed: state.triesUsed,
+    bestTryNumber: resultEntry.tryNumber ?? state.triesUsed,
     forfeitedScore: lastForfeit,
     made: Boolean(resultEntry.made),
     clockLeft: resultEntry.clockLeft ?? 0.4,
     takeaway: resultEntry.takeaway,
     targetWinProb: resultEntry.targetWinProb,
+    ...(effectiveLastTry && effectiveLastTry.tryNumber !== resultEntry.tryNumber
+      ? {
+          lastTry: {
+            tryNumber: effectiveLastTry.tryNumber,
+            playId: effectiveLastTry.playId,
+            playName: effectiveLastTry.playName,
+            winProb: effectiveLastTry.winProb,
+            score: effectiveLastTry.score,
+            takeaway: effectiveLastTry.takeaway,
+            replay: effectiveLastTry.replay,
+          },
+        }
+      : {}),
   };
 }
 
@@ -143,11 +160,11 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
     if (tryNumber === MAX_FINAL24_TRIES) {
       // Try 3 locks automatically: official = Try 3 if CLEARED, else highest-scoring attempt since last forfeit!
       if (entry.status === 'CLEARED') {
-        finalizeAttempt(state, entry);
+        finalizeAttempt(state, entry, entry);
       } else {
         const eligible = state.tries.slice(state.lastForfeitTryIndex || 0);
         const best = eligible.reduce((acc, cur) => (!acc || cur.score > acc.score || (cur.score === acc.score && cur.winProb > acc.winProb) ? cur : acc), entry);
-        finalizeAttempt(state, { ...best, status: 'SHORT' });
+        finalizeAttempt(state, { ...best, status: 'SHORT' }, entry);
       }
     } else if (entry.status === 'CLEARED') {
       // Try 1 or 2 CLEARED -> explicit Bank vs Forfeit & Replay decision

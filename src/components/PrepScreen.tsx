@@ -239,7 +239,7 @@ export function PrepScreen({
       : 'md:grid-cols-2 xl:grid-cols-3';
 
   return (
-    <main className="prep-ledger mx-auto max-w-7xl space-y-4 px-4 py-6 pb-24">
+    <main className="prep-ledger mx-auto w-full max-w-7xl space-y-4 px-4 py-6 pb-24">
       {/* Coaching Header Bar */}
       <div className="prep-header border-b pb-3">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -445,26 +445,23 @@ export function PrepScreen({
               data-own-team={canControl}
             >
               <div className="prep-team-heading">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="ledger-eyebrow">{m.isBot ? 'CPU opponent' : canControl ? 'Your rotation' : 'Opponent'}</p>
                   <h2>{m.name}</h2>
-                  {m.metrics && m.metrics.totalPenalty < 0 && (
-                    <p className="prep-lineup-warning">Check players listed out of position.</p>
-                  )}
-                  {injuriesEnabled && mins.some(value => value > 42) && (
-                    <p className="prep-lineup-warning">Heavy minutes increase fatigue and injury risk.</p>
-                  )}
+                  <p className="prep-lineup-warning min-h-[20px]">
+                    {m.metrics && m.metrics.totalPenalty < 0
+                      ? 'Check players listed out of position.'
+                      : injuriesEnabled && mins.some(value => value > 42)
+                      ? 'Heavy minutes increase fatigue and injury risk.'
+                      : '\u00A0'}
+                  </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {autoSetNotice[m.id] && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2 py-1 font-mono-num text-[10px] font-semibold uppercase text-[var(--accent-success)]">
-                      <Check className="h-3 w-3" /> {autoSetNotice[m.id]}
-                    </span>
-                  )}
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {canEdit && (
                     <AutoSetMenu
                       canSetMinutes={minutesEnabled}
+                      confirmedLabel={autoSetNotice[m.id] || null}
                       onSelect={(scope) => {
                         if (scope === 'minutes' || scope === 'both') {
                           setDraftMinutes((prev) => {
@@ -493,7 +490,7 @@ export function PrepScreen({
                     <button
                       type="button"
                       onClick={() => handleReadyClick(m)}
-                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                      className={`inline-flex min-h-[38px] min-w-[108px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
                         m.prepReady
                           ? 'border border-[#D6D3CB] bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0]'
                           : 'bg-[#D9480F] text-white hover:bg-[#B83B0B]'

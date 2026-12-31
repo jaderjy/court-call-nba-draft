@@ -5,7 +5,7 @@ export function LeagueSaveNotice({ room, onRetry }: { room: RoomState; onRetry: 
   const canRetry = room.isHost || room.managers.some(manager => manager.isYou && !manager.isBot && !manager.isHostOnly);
   if (!receipts.length) return null;
   return (
-    <div className="mx-auto max-w-7xl divide-y divide-[#D6D3CB] px-4 text-sm">
+    <div className="mx-auto w-full max-w-7xl divide-y divide-[#D6D3CB] px-4 text-sm">
       {receipts.map(receipt => (
         <div key={receipt.matchId} role="status" className="flex flex-wrap items-center justify-between gap-x-4 border-b border-[#D6D3CB] py-2">
           <span>

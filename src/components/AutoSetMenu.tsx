@@ -6,9 +6,10 @@ interface AutoSetMenuProps {
   canSetMinutes: boolean;
   onSelect: (scope: AutoSetScope) => void;
   size?: 'sm' | 'md';
+  confirmedLabel?: string | null;
 }
 
-export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMenuProps) {
+export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md', confirmedLabel = null }: AutoSetMenuProps) {
   const [open, setOpen] = useState(false);
   const [alignLeft, setAlignLeft] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -47,8 +48,8 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
 
   const btnCls =
     size === 'sm'
-      ? 'min-h-[34px] px-2.5 py-1 text-[10px]'
-      : 'min-h-[38px] px-3 py-1.5 text-[11px]';
+      ? 'min-h-[34px] min-w-[108px] justify-center px-2.5 py-1 text-[10px]'
+      : 'min-h-[38px] min-w-[126px] justify-center px-3 py-1.5 text-[11px]';
 
   return (
     <div ref={rootRef} className="relative inline-block">
@@ -58,11 +59,20 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md' }: AutoSetMen
         aria-expanded={open}
         onClick={handleToggle}
         title="Auto-set lineup, minutes, or both"
-        className={`inline-flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0] ${btnCls}`}
+        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#D6D3CB] bg-[#DCFCE7] font-extrabold uppercase tracking-wider text-[#15803D] transition hover:bg-[#BBF7D0] ${btnCls}`}
       >
-        <Wand2 className="h-3 w-3" />
-        <span>Auto-Set</span>
-        <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        {confirmedLabel ? (
+          <>
+            <Check className="h-3 w-3 shrink-0" />
+            <span>{confirmedLabel}</span>
+          </>
+        ) : (
+          <>
+            <Wand2 className="h-3 w-3 shrink-0" />
+            <span>Auto-Set</span>
+            <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </>
+        )}
       </button>
 
       {open && (

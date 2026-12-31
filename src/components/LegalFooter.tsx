@@ -75,7 +75,7 @@ export function LegalPage({
   const [metrics, setMetrics] = useState(() => local.getItem(METRICS_PREFERENCE_KEY) === 'yes');
   const isPrivacy = kind === 'privacy';
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}

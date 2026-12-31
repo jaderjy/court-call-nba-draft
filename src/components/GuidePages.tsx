@@ -17,7 +17,7 @@ export function HowToPlayPage({
   onOpenDailyCap,
 }: HowToPlayPageProps) {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}
@@ -207,7 +207,7 @@ interface AboutPageProps {
 
 export function AboutPage({ onBack, onOpenContact, onOpenPrivacy }: AboutPageProps) {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}
@@ -276,7 +276,7 @@ export function ContactPage({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
+    <main className="mx-auto w-full max-w-3xl px-4 py-8 pb-20 text-[#141413] sm:py-10">
       <button
         type="button"
         onClick={onBack}

@@ -528,7 +528,7 @@ export function AuctionStage({
           )}
         </div>
 
-        <div className="draw-surface">
+        <div className="draw-surface flex min-h-[148px] flex-col items-center justify-center">
           {snake.spinning ? <p role="status">Drawing a team…</p> : snake.currentTeam ? (
             <>
               <h2 className="font-display text-4xl font-bold">{snake.currentTeam.name}</h2>
@@ -879,7 +879,7 @@ export function AuctionStage({
       {/* Team Spin / Draft Class Auction: Spinning Wheel */}
       {(room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') &&
         auction.status === 'team-spinning' && (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-5 py-10 text-center">
+        <div className="flex min-h-[250px] flex-col items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-5 py-10 text-center">
           <div className="draw-surface flex w-full max-w-md flex-col items-center justify-center gap-2.5 rounded-lg border border-[var(--border-strong)] px-6 py-7">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-2.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-gold)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-court)] animate-pulse" />
@@ -909,7 +909,7 @@ export function AuctionStage({
             Boolean(pickerMgr && (room.playStyle === 'local' || pickerMgr.isYou) && !pickerMgr.isBot);
 
           return (
-            <div className="overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F3EE]">
+            <div className="min-h-[250px] overflow-hidden rounded-md border border-[#D6D3CB] bg-[#F4F3EE]">
               <div
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
                 style={{ background: `linear-gradient(120deg, ${team.color}, #0B1120 88%)` }}

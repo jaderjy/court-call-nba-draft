@@ -300,23 +300,23 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#F4F3EE] px-3 py-2.5 sm:px-4 sm:py-3">
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex min-h-[28px] flex-wrap items-center gap-1.5">
                   <span className="truncate font-display text-xl font-bold uppercase text-[#141413]">
                     {m.name}
                   </span>
                   {m.isBot && <Bot className="h-4 w-4 shrink-0 text-[#141413]" />}
                   {m.isYou && room.playStyle === 'online' && (
-                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#141413]">
+                    <span className="shrink-0 whitespace-nowrap rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#141413]">
                       You
                     </span>
                   )}
                   {room.auction?.status === 'open' && room.auction.activeTurnManagerId === m.id && (
-                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#D9480F]">
+                    <span className="shrink-0 whitespace-nowrap rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#D9480F]">
                       On Clock
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                <div className="flex min-h-[16px] flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
                   <span>{m.roster.length - m.openSlots}/{m.roster.length} Filled</span>
                   {showRatings && m.metrics && m.metrics.teamOvr > 0 && (
                     <span className="text-[#141413]">• {m.metrics.teamOvr} Team OVR</span>
@@ -360,10 +360,10 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     </span>
                   )}
                   {m.passedCurrent && room.auction?.status === 'open' && (
-                    <span className="text-[#B91C1C]">• Passed</span>
+                    <span className="whitespace-nowrap text-[#B91C1C]">• Passed</span>
                   )}
                   {m.frozenUntil > Date.now() && (
-                    <span className="inline-flex items-center gap-0.5 text-[#141413]">
+                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[#141413]">
                       • <Snowflake className="h-3 w-3" /> Frozen
                     </span>
                   )}

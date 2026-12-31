@@ -338,7 +338,7 @@ input[type="range"]:disabled::-moz-range-thumb {
 .ledger-link:hover { text-decoration: underline; }
 .ledger-input { min-height: 44px; background: #fff; padding: .5rem .7rem; border: 1px solid #bbb5a9; border-radius: 4px; font-size: 1rem; color: #141413; }
 .ledger-eyebrow { color: #6a5044; font: 600 .73rem/1.4 "IBM Plex Mono", monospace; text-transform: uppercase; letter-spacing: .045em; }
-.home-ledger { max-width: 76rem; margin-inline: auto; padding: clamp(1rem, 4vw, 3.25rem) clamp(1rem, 3vw, 2.5rem) 3rem; }
+.home-ledger { width: 100%; max-width: 76rem; margin-inline: auto; padding: clamp(1rem, 4vw, 3.25rem) clamp(1rem, 3vw, 2.5rem) 3rem; }
 .home-layout { display: grid; gap: 1.25rem; }
 .home-feature { min-width: 0; align-self: start; }
 .home-feature h1 { font-size: clamp(2.25rem, 5.5vw, 5.2rem); line-height: 1.06; letter-spacing: 0.01em; margin: .3rem 0 .6rem; }
@@ -483,7 +483,7 @@ button:focus-visible, a:focus-visible, .ledger-input:focus-visible {
 .prep-offer { border-left: 3px solid #d9480f; }
 .prep-team { min-width: 0; background: white; border-block: 1px solid #d6d3cb; }
 .prep-team[data-own-team="true"] { border-top: 3px solid #d9480f; }
-.prep-team-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .7rem .85rem; background: #f1eee7; }
+.prep-team-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .7rem .85rem; background: #f1eee7; }
 .prep-team[data-own-team="true"] .prep-team-heading { background: #fff; }
 .prep-team-heading h2 { font: 700 clamp(1.9rem, 4vw, 2.7rem)/1.08 "Barlow Condensed", sans-serif; overflow-wrap: anywhere; }
 .prep-lineup-warning { margin-top: .35rem; color: #90370e; font-size: .76rem; line-height: 1.3; }

@@ -286,7 +286,7 @@ export function DynastyPostG2({ attempt, busy, onSimRest }: {
           {busy ? 'Simulating…' : ctaLabel}
           <ChevronRight size={18} aria-hidden="true" />
         </button>
-        {changed && <span className="dv-g2-adjusted">Pivot locked in</span>}
+        <span className="dv-g2-adjusted" aria-live="polite">{changed ? 'Pivot locked in' : '\u00A0'}</span>
       </div>
 
       {showBox && (

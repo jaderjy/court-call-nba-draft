@@ -174,7 +174,7 @@ export function MatchRecapPage({
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-12">
+      <main className="mx-auto w-full max-w-4xl px-4 py-12">
         <div className="border border-[#D6D3CB] bg-[#FFFFFF] p-8 text-center font-mono-num text-xs font-bold uppercase text-[#141413] shadow-xs">
           Loading Match Recap #{matchId}...
         </div>
@@ -184,7 +184,7 @@ export function MatchRecapPage({
 
   if (error || !recap) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-12">
+      <main className="mx-auto w-full max-w-3xl px-4 py-12">
         <div className="space-y-4 border border-[#D6D3CB] bg-[#FFFFFF] p-8 text-center shadow-xs">
           <div className="font-display text-3xl uppercase text-[#141413]">Recap Not Found</div>
           <p className="text-sm text-[#52525B]">{error || 'This share link may have expired.'}</p>
@@ -204,7 +204,7 @@ export function MatchRecapPage({
   const edges = (p.series.matchupEdges?.length ? p.series.matchupEdges : activeGame?.matchupEdges) || [];
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-16">
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 pb-16">
       {/* Hero Banner */}
       <section className="border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">

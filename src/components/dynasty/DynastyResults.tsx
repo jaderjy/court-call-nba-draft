@@ -85,11 +85,11 @@ export function DynastyResults({ result, board, mode, stamp, shareLink, countdow
       <h2>{result.rings > 0 ? `${result.rings} ${result.rings === 1 ? 'ring' : 'rings'}` : round?.stage || 'Playoff result'}</h2>
       <p>{record} overall{round?.stage && result.rings > 0 ? ` · ${round.stage}` : ''}</p>
       <div className="dv-actions">
-        <button type="button" className="dv-primary" onClick={() => void copy(text, 'Score copied.')}><Copy size={16}/> Copy score</button>
+        <button type="button" className="dv-primary min-w-[130px] justify-center" onClick={() => void copy(text, 'Score copied.')}><Copy size={16}/> Copy score</button>
         <button type="button" className="dv-secondary" onClick={() => downloadDynastyV22Card(share)}><Download size={16}/> Download card</button>
-        <button type="button" className="dv-secondary" onClick={() => void copy(shareLink, 'Challenge link copied.')}>Copy challenge link</button>
+        <button type="button" className="dv-secondary min-w-[168px] justify-center" onClick={() => void copy(shareLink, 'Challenge link copied.')}>Copy challenge link</button>
       </div>
-      {!!notice && <p role="status">{notice}</p>}
+      <p className="dv-results-notice" role="status" aria-live="polite">{notice || '\u00A0'}</p>
     </header>
     {report && <Distribution report={report} />}
     <section className="dv-rounds-open" aria-label="Series breakdown">

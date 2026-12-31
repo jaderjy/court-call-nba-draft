@@ -289,9 +289,9 @@ export function TopBar({
                 {copied === 'blocked' ? 'Copy blocked' : streamerMode ? '••••' : room.code}
               </span>
               {copied === 'ok' ? (
-                <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
               ) : (
-                <Copy className="hidden h-3.5 w-3.5 text-[#57534E] sm:inline" />
+                <Copy className="h-3.5 w-3.5 shrink-0 text-[#57534E]" />
               )}
             </button>
           )}
@@ -299,7 +299,7 @@ export function TopBar({
           {room && onTogglePause && (
             <button
               onClick={onTogglePause}
-              className={`flex h-9 min-w-[36px] items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-medium transition sm:px-2.5 ${
+              className={`flex h-9 min-w-[36px] items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 text-[11px] font-medium transition sm:min-w-[88px] sm:px-2.5 ${
                 room.clockPaused
                   ? 'border-[#D97706]/50 bg-[#FEF3C7] text-[#141413]'
                   : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413] hover:bg-[#F4F3EE]'

@@ -441,8 +441,19 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       {context.mode === 'random' && (
         <div className="dv-progress-line">
           <span>Free play · shareable board</span>
-          <button type="button" onClick={async () => setCopied(await copyText(shareLink) ? 'Board link copied.' : shareLink)}>Copy board link</button>
-          {!!copied && <output>{copied}</output>}
+          <button
+            type="button"
+            className="min-w-[142px] justify-center"
+            onClick={async () => {
+              const ok = await copyText(shareLink);
+              if (ok) {
+                setCopied('Copied');
+                window.setTimeout(() => setCopied(''), 2000);
+              }
+            }}
+          >
+            {copied || 'Copy board link'}
+          </button>
         </div>
       )}
 

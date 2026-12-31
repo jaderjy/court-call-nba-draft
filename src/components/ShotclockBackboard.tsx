@@ -36,6 +36,7 @@ export interface ShotclockBackboardProps {
   onRimImpact?: (strength: 'soft' | 'hard') => void;
   onSkipFlight?: () => void;
   compact?: boolean;
+  speedScale?: number;
 }
 
 // Tight close-up broadcast rim camera coordinate space
@@ -528,10 +529,11 @@ export function ShotclockBackboard({
   onRimImpact,
   onSkipFlight,
   compact = false,
+  speedScale = 1,
 }: ShotclockBackboardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const propsRef = useRef({ secondsLeft, maxSeconds, deadlineMs, paused, phase, shooterName, onShotResolve, onRimImpact });
-  propsRef.current = { secondsLeft, maxSeconds, deadlineMs, paused, phase, shooterName, onShotResolve, onRimImpact };
+  const propsRef = useRef({ secondsLeft, maxSeconds, deadlineMs, paused, phase, shooterName, onShotResolve, onRimImpact, speedScale });
+  propsRef.current = { secondsLeft, maxSeconds, deadlineMs, paused, phase, shooterName, onShotResolve, onRimImpact, speedScale };
 
   const shotRef = useRef<ActiveShot | null>(null);
   const netRef = useRef(createNet());
@@ -672,9 +674,9 @@ export function ShotclockBackboard({
     };
 
     const frame = (now: number) => {
-      const dt = clamp((now - lastTime) / 1000, 0.001, 0.04);
-      lastTime = now;
       const p = propsRef.current;
+      const dt = clamp((now - lastTime) / 1000, 0.001, 0.04) * clamp(p.speedScale ?? 1, 0.25, 2);
+      lastTime = now;
       const c = themeRef.current;
       const shot = shotRef.current;
 

@@ -268,7 +268,7 @@ function listFiles(dir, out = []) {
   assert.match(f24, /aria-controls="f24-player-listbox"/, '#05 aria-controls missing');
   assert.ok(!f24.includes('Locked into slot'), '#07 stale "Locked into slot" copy remains');
   assert.ok(!f24.includes('role="button"'), '#07 nested div role="button" remains');
-  assert.match(f24, /Selected · Change/, '#07 "Selected · Change" copy missing');
+  assert.match(f24, /f24-swap-pill/, '#07 Swap affordance pill missing');
 
   const dailyCap = read('src/components/DailyCapGame.tsx');
   assert.match(dailyCap, /reconcileRosterFromAttempt/, '#33 roster reconciliation missing');

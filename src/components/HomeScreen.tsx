@@ -176,7 +176,7 @@ export function HomeScreen({
   const handleCodeChange = (raw: string) => {
     const cleaned = raw.replace(/\s+/g, '').toUpperCase();
     setCode(cleaned);
-    if (!cleaned || /^[A-Z0-9]{4}$/.test(cleaned)) setCodeError(null);
+    setCodeError(null);
   };
 
   const handleCodePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
@@ -187,6 +187,7 @@ export function HomeScreen({
       setCode(parsed.code);
       setCodeError(null);
     } else {
+      setCode(pasted.replace(/\s+/g, '').toUpperCase().slice(0, 48));
       setCodeError(parsed.error);
     }
   };
@@ -264,8 +265,8 @@ export function HomeScreen({
     <div className="eb-result-links">
       {available && (
         <>
-          <button type="button" onClick={() => void copyResult(mode, false)}>{copied === mode + '-share' ? 'Copied' : 'Share result'}</button>
-          <button type="button" onClick={() => void copyResult(mode, true)}>{copied === mode + '-challenge' ? 'Copied' : 'Challenge a friend'}</button>
+          <button type="button" className="min-w-[78px] text-left" onClick={() => void copyResult(mode, false)}>{copied === mode + '-share' ? 'Copied' : 'Share result'}</button>
+          <button type="button" className="min-w-[116px] text-left" onClick={() => void copyResult(mode, true)}>{copied === mode + '-challenge' ? 'Copied' : 'Challenge a friend'}</button>
         </>
       )}
       <button type="button" onClick={() => onOpenRankings(mode)}>Leaderboard →</button>

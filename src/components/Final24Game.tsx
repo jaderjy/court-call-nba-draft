@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Lock, RotateCcw, Search, Shield, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Copy, Download, Lock, RotateCcw, Search, Shield, X } from 'lucide-react';
 import {
   FINAL24_PLAYS,
   buildFinal24ShareText,
@@ -66,6 +66,7 @@ interface ServerAttempt {
   pendingTry: AttemptEntry | null;
   blockedPlayerIds: string[];
   forfeitedScores: number[];
+  lastTry?: AttemptEntry | null;
   officialResult: {
     status: 'CLEARED' | 'SHORT';
     cleared: boolean;
@@ -78,16 +79,27 @@ interface ServerAttempt {
     playId: Final24PlayId;
     playName: string;
     triesUsed: number;
+    bestTryNumber?: number;
     forfeitedScore: number | null;
     made: boolean;
     clockLeft: number;
     takeaway: string;
     targetWinProb: number;
+    lastTry?: {
+      tryNumber: number;
+      playId: Final24PlayId;
+      playName: string;
+      winProb: number;
+      score: number;
+      takeaway: string;
+      replay: Final24EvalResult['replay'];
+    };
   } | null;
 }
 
 interface Final24GameProps {
   initialPractice?: boolean;
+  onSyncSearch?: (search: string) => void;
   onBackHome?: () => void;
 }
 
@@ -150,7 +162,7 @@ function writeLocalRunCache(dateKey: string, attempt: ServerAttempt) {
   } catch {}
 }
 
-export function Final24Game({ initialPractice = false }: Final24GameProps) {
+export function Final24Game({ initialPractice = false, onSyncSearch }: Final24GameProps) {
   const dateKey = useEasternDate();
   const clientId = useMemo(() => getOrCreateClientId(), []);
 
@@ -168,6 +180,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
 
   const [recalledIds, setRecalledIds] = useState<(string | null)[]>([null, null, null]);
   const [focusedOpenIdx, setFocusedOpenIdx] = useState(0);
+  const [explicitSlotTarget, setExplicitSlotTarget] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [acOpen, setAcOpen] = useState(false);
   const [activeAcIdx, setActiveAcIdx] = useState(-1);
@@ -187,6 +200,9 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
   const shakeTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
   const isComposingRef = useRef(false);
+  const prevInitialPracticeRef = useRef(initialPractice);
+  const prevPhaseRef = useRef<string | null>(null);
+  const contentAnchorRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const slotTriggerRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -209,6 +225,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
     clearTimersAndRequests();
     setRecalledIds([null, null, null]);
     setFocusedOpenIdx(0);
+    setExplicitSlotTarget(null);
     setQuery('');
     setAcOpen(false);
     setActiveAcIdx(-1);
@@ -290,9 +307,11 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
       else url.searchParams.delete('mode');
       const nextHref = `${url.pathname}${url.search}`;
       const curHref = `${window.location.pathname}${window.location.search}`;
+      prevInitialPracticeRef.current = nextTab === 'practice';
       if (nextHref !== curHref) {
         window.history.pushState({}, '', nextHref);
       }
+      onSyncSearch?.(url.search);
     }
 
     if (nextTab === 'daily') {
@@ -308,10 +327,12 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
     }
 
     setTab(nextTab);
-  }, [dateKey, practiceSeed, resetTransientState]);
+  }, [dateKey, onSyncSearch, practiceSeed, resetTransientState]);
 
-  // Sync URL Back/Forward navigation from App.tsx prop updates
+  // Sync URL Back/Forward navigation from App.tsx prop updates (only when prop actually changes)
   useEffect(() => {
+    if (prevInitialPracticeRef.current === initialPractice) return;
+    prevInitialPracticeRef.current = initialPractice;
     const desired = initialPractice ? 'practice' : 'daily';
     if (desired !== tab) {
       switchMode(desired, { pushHistory: false });
@@ -379,6 +400,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
     setQuery('');
     setAcOpen(false);
     setActiveAcIdx(-1);
+    setExplicitSlotTarget(null);
     const nextEmpty = check.recalledIds.findIndex((x) => x === null);
     if (nextEmpty >= 0) setFocusedOpenIdx(nextEmpty);
   };
@@ -390,6 +412,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
       return next;
     });
     setFocusedOpenIdx(openIdx);
+    setExplicitSlotTarget(null);
     setErrorMsg(null);
     window.requestAnimationFrame(() => {
       inputRef.current?.focus();
@@ -579,6 +602,23 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
   const triesUsed = tab === 'daily' ? attempt?.triesUsed || 0 : 0;
   const activeTryNum = Math.min(3, triesUsed + 1);
   const lastForfeited = attempt?.forfeitedScores?.length ? attempt.forfeitedScores[attempt.forfeitedScores.length - 1] : null;
+  const activePhase = loading ? 'loading' : simPlaying ? 'sim' : official ? 'official' : pendingTry ? 'pending' : displayedTry ? 'try-result' : 'builder';
+
+  useEffect(() => {
+    if (activePhase === 'loading') return;
+    if (prevPhaseRef.current === null) {
+      prevPhaseRef.current = activePhase;
+      return;
+    }
+    if (prevPhaseRef.current === activePhase) return;
+    prevPhaseRef.current = activePhase;
+    const anchor = contentAnchorRef.current;
+    if (!anchor) return;
+    const mastheadH = document.querySelector('header.app-masthead')?.getBoundingClientRect().height || 64;
+    const targetY = Math.max(0, anchor.getBoundingClientRect().top + window.scrollY - mastheadH - 12);
+    const behavior: ScrollBehavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    window.scrollTo({ top: targetY, behavior });
+  }, [activePhase]);
 
   const shareText = useMemo(() => {
     if (!official) return '';
@@ -725,6 +765,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
         </div>
       </section>
 
+      <div ref={contentAnchorRef} className="f24-phase-anchor">
       {/* Active Sim Animation */}
       {simPlaying && simResult && (
         <Final24CourtSim
@@ -736,108 +777,137 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
       )}
 
       {/* Official Completed Run View */}
-      {!simPlaying && official && tab === 'daily' && (
+      {!simPlaying && official && tab === 'daily' && (() => {
+        const bestTryNum = official.bestTryNumber ?? null;
+        const lastTryMeta = official.lastTry || attempt?.lastTry || null;
+        const showBestTryNote = Boolean(
+          bestTryNum && lastTryMeta && lastTryMeta.tryNumber && lastTryMeta.tryNumber !== bestTryNum
+        );
+        return (
         <div className="f24-results-wrap">
-          <section className="f24-result-hero">
-            <div className="f24-result-top">
-              <div>
-                <div className="f24-kicker font-mono-num">
-                  FINAL 24 #{puzzle.challengeNumber} · OFFICIAL · VS. {puzzle.defense.name.toUpperCase()}
-                </div>
-                <div className="f24-score-line">
-                  <strong className="eb-display f24-big-score">{official.score.toFixed(1)}</strong>
-                  <span className={`f24-status-badge font-mono-num ${official.status === 'CLEARED' ? 'is-cleared' : 'is-short'}`}>
-                    {official.triesUsed}/3 · {official.status}
-                  </span>
-                </div>
-                <p className="f24-formula font-mono-num">{official.formulaText}</p>
-                <p className="f24-wp-caption font-mono-num">{official.winProb}% Win Prob (100-sim model)</p>
-                {official.forfeitedScore != null && (
-                  <p className="f24-forfeit-note font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</p>
-                )}
-              </div>
-              <span className={`f24-shot-badge font-mono-num ${official.made ? 'is-made' : 'is-miss'}`}>
-                {official.made ? `✓ MADE · ${official.clockLeft.toFixed(1)}s` : '✕ MISS'}
-              </span>
-            </div>
-            <p className="f24-takeaway">{official.takeaway}</p>
-          </section>
-
-          {/* Locked Share Card */}
-          <section className="f24-share-wrap" aria-label="Share card">
-            <div className="f24-share-head">
-              <span className="f24-kicker font-mono-num">Share Card</span>
-              <div className="f24-share-btns">
-                <button type="button" onClick={handleCopyShare} className="eb-btn eb-btn-primary">
-                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-                <button type="button" onClick={handleDownloadShare} className="eb-btn eb-btn-secondary">
-                  <Download className="h-3.5 w-3.5" /> Download
-                </button>
-              </div>
-            </div>
-            <div className="f24-share-card">
-              <div className="f24-share-card-top font-mono-num">
-                <span>HOOPDUEL · FINAL 24 #{puzzle.challengeNumber}</span>
-                <span className="f24-share-def">VS. {puzzle.defense.name.toUpperCase()}</span>
-              </div>
-              <div className="f24-share-card-mid">
+          <div className="f24-end-top-grid">
+            <section className="f24-result-hero f24-result-hero-compact">
+              <div className="f24-result-top">
                 <div>
-                  <strong className="eb-display">{official.score.toFixed(1)}</strong>
-                  <span className={`f24-share-status font-mono-num ${official.status === 'CLEARED' ? 'is-cleared' : 'is-short'}`}>
-                    Try {official.triesUsed}/3 · {official.status}
-                  </span>
+                  <div className="f24-kicker font-mono-num">
+                    FINAL 24 #{puzzle.challengeNumber} · OFFICIAL · VS. {puzzle.defense.name.toUpperCase()}
+                  </div>
+                  <div className="f24-score-line">
+                    <strong className="eb-display f24-big-score">{official.score.toFixed(1)}</strong>
+                    <span className={`f24-status-badge font-mono-num ${official.status === 'CLEARED' ? 'is-cleared' : 'is-short'}`}>
+                      {official.triesUsed}/3 · {official.status}
+                    </span>
+                  </div>
+                  <p className="f24-formula font-mono-num">{official.formulaText}</p>
+                  <p className="f24-wp-caption font-mono-num">{official.winProb}% Win Prob vs {official.targetWinProb}% target</p>
                   {official.forfeitedScore != null && (
-                    <span className="f24-share-forfeit font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</span>
+                    <p className="f24-forfeit-note font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</p>
                   )}
                 </div>
-                <span className="f24-share-play font-mono-num">{official.playName}</span>
+                <span className={`f24-shot-badge font-mono-num ${official.made ? 'is-made' : 'is-miss'}`}>
+                  {official.made ? `✓ MADE · ${official.clockLeft.toFixed(1)}s` : '✕ MISS'}
+                </span>
               </div>
-              <div className="f24-share-stats font-mono-num">
-                <div>
-                  <span>WIN PROB</span>
-                  <strong>{official.winProb}%</strong>
-                </div>
-                <div>
-                  <span>UNDERDOG</span>
-                  <strong>{official.multiplierDisplay}×</strong>
-                </div>
-                <div>
-                  <span>RESULT</span>
-                  <strong className={official.made ? 'is-made' : 'is-miss'}>
-                    {official.made ? `✓ MADE · ${official.clockLeft.toFixed(1)}s` : '✕ MISS'}
-                  </strong>
-                </div>
+              {showBestTryNote && lastTryMeta && (
+                <p className="f24-best-kept-note" role="status">
+                  Try {lastTryMeta.tryNumber} ({lastTryMeta.playName}) scored {lastTryMeta.score.toFixed(1)} ({lastTryMeta.winProb}%). Keeping your best try: Try {bestTryNum} ({official.playName}) · {official.score.toFixed(1)}.
+                </p>
+              )}
+              <div className="f24-result-foot-row">
+                <p className="f24-takeaway">{official.takeaway}</p>
+                <a
+                  href="#f24-leaderboard"
+                  className="f24-lb-jump font-mono-num"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById('f24-leaderboard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
+                  Leaderboard ↓
+                </a>
               </div>
-              <div className="f24-share-foot font-mono-num">
-                <span>No names spoiled · Can you clear it?</span>
-                <span>hoopduel.app/final-24</span>
-              </div>
-            </div>
-          </section>
+            </section>
 
-          <DailyLeaderboardPanel
-            mode="final24"
-            dateKey={dateKey}
-            mySubmission={{
-              score: official.score,
-              tiebreaker: official.winProb,
-              meta: {
-                cleared: official.status === 'CLEARED',
-                status: official.status,
-                winProb: official.winProb,
-                multiplierDisplay: official.multiplierDisplay,
-                playName: official.playName,
-                triesUsed: official.triesUsed,
-                forfeitedScore: official.forfeitedScore,
-                made: official.made,
-                clockLeft: official.clockLeft,
-              },
-            }}
-          />
+            {/* Locked Share Card */}
+            <section className="f24-share-wrap" aria-label="Share card">
+              <div className="f24-share-head">
+                <span className="f24-kicker font-mono-num">Share Card</span>
+                <div className="f24-share-btns">
+                  <button type="button" onClick={handleCopyShare} className="eb-btn eb-btn-primary min-w-[96px] justify-center">
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                  <button type="button" onClick={handleDownloadShare} className="eb-btn eb-btn-secondary">
+                    <Download className="h-3.5 w-3.5" /> Download
+                  </button>
+                </div>
+              </div>
+              <div className="f24-share-card">
+                <div className="f24-share-card-top font-mono-num">
+                  <span>HOOPDUEL · FINAL 24 #{puzzle.challengeNumber}</span>
+                  <span className="f24-share-def">VS. {puzzle.defense.name.toUpperCase()}</span>
+                </div>
+                <div className="f24-share-card-mid">
+                  <div>
+                    <strong className="eb-display">{official.score.toFixed(1)}</strong>
+                    <span className={`f24-share-status font-mono-num ${official.status === 'CLEARED' ? 'is-cleared' : 'is-short'}`}>
+                      Try {official.triesUsed}/3 · {official.status}
+                    </span>
+                    {official.forfeitedScore != null && (
+                      <span className="f24-share-forfeit font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</span>
+                    )}
+                  </div>
+                  <span className="f24-share-play font-mono-num">{official.playName}</span>
+                </div>
+                <div className="f24-share-stats font-mono-num">
+                  <div>
+                    <span>WIN PROB</span>
+                    <strong>{official.winProb}%</strong>
+                  </div>
+                  <div>
+                    <span>UNDERDOG</span>
+                    <strong>{official.multiplierDisplay}×</strong>
+                  </div>
+                  <div>
+                    <span>RESULT</span>
+                    <strong className={official.made ? 'is-made' : 'is-miss'}>
+                      {official.made ? `✓ MADE · ${official.clockLeft.toFixed(1)}s` : '✕ MISS'}
+                    </strong>
+                  </div>
+                </div>
+                <div className="f24-share-foot font-mono-num">
+                  <span>No names spoiled · Can you clear it?</span>
+                  <span>hoopduel.app/final-24</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div id="f24-leaderboard" className="scroll-mt-20">
+            <DailyLeaderboardPanel
+              mode="final24"
+              dateKey={dateKey}
+              compact
+              mySubmission={{
+                score: official.score,
+                tiebreaker: official.winProb,
+                meta: {
+                  cleared: official.status === 'CLEARED',
+                  status: official.status,
+                  winProb: official.winProb,
+                  multiplierDisplay: official.multiplierDisplay,
+                  playName: official.playName,
+                  triesUsed: official.triesUsed,
+                  forfeitedScore: official.forfeitedScore,
+                  made: official.made,
+                  clockLeft: official.clockLeft,
+                },
+              }}
+            />
+          </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Pending Try Result (Bank vs Forfeit & Replay, or SHORT Retry, or Practice result) */}
       {!simPlaying && !official && displayedTry && (
@@ -1003,6 +1073,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
                     aria-pressed={isFocused}
                     onClick={() => {
                       setFocusedOpenIdx(openIdx);
+                      setExplicitSlotTarget(openIdx);
                       inputRef.current?.focus();
                     }}
                     className="f24-slot-select-btn"
@@ -1027,7 +1098,9 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
                         />
                         <div className="min-w-0">
                           <div className="f24-slot-name">{picked.name}</div>
-                          <div className="f24-slot-picked-meta font-mono-num">Selected · Change</div>
+                          <span className="f24-swap-pill font-mono-num">
+                            <ArrowLeftRight className="h-2.5 w-2.5" aria-hidden="true" /> Swap
+                          </span>
                         </div>
                       </div>
                     ) : (
@@ -1054,12 +1127,17 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
 
           {/* Blind Name-Only Accessible Combobox */}
           {(() => {
-            const focusedSlotIdx = layout.openSlotIndices[focusedOpenIdx] ?? -1;
-            const slotCode = layout.openSlotTypes[focusedOpenIdx] || 'FLEX';
+            const targetIdx = explicitSlotTarget ?? focusedOpenIdx;
+            const focusedSlotIdx = layout.openSlotIndices[targetIdx] ?? -1;
+            const slotCode = layout.openSlotTypes[targetIdx] || 'FLEX';
             const slotLabel =
               (focusedSlotIdx >= 0 && slotLabels[focusedSlotIdx]) ||
               (slotCode === 'G' ? 'Guard' : slotCode === 'F' ? 'Forward' : 'Flex (any position)');
             const fullSlotLabel = slotCode === 'FLEX' ? 'Flex (any position)' : slotLabel;
+            const searchPlaceholder =
+              explicitSlotTarget === null
+                ? 'Enter player name to fill positions...'
+                : `Enter player name for ${fullSlotLabel}...`;
             return (
               <div
                 className="f24-search-box"
@@ -1070,9 +1148,13 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
                   }
                 }}
               >
+                <label htmlFor="f24-player-search" className="f24-search-label font-mono-num">
+                  Add a player{explicitSlotTarget !== null ? ` · ${fullSlotLabel}` : ''}
+                </label>
                 <div className={`f24-search-wrap ${isShaking ? 'is-invalid' : ''}`}>
-                  <Search className="f24-search-icon h-4 w-4" />
+                  <Search className="f24-search-icon h-4 w-4" aria-hidden="true" />
                   <input
+                    id="f24-player-search"
                     ref={inputRef}
                     type="text"
                     role="combobox"
@@ -1149,8 +1231,8 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
                         }
                       }
                     }}
-                    placeholder={`Type any NBA player name for ${fullSlotLabel}...`}
-                    aria-label={`Search NBA player by name for ${fullSlotLabel}`}
+                    placeholder={searchPlaceholder}
+                    aria-label={explicitSlotTarget === null ? 'Search NBA player by name to fill positions' : `Search NBA player by name for ${fullSlotLabel}`}
                     className="f24-search-input"
                   />
                 </div>
@@ -1177,7 +1259,14 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
                     ))}
                   </ul>
                 )}
-                {errorMsg && <p id="f24-builder-error" className="f24-error" role="alert">{errorMsg}</p>}
+                <p
+                  id="f24-builder-error"
+                  className="f24-error-slot"
+                  role={errorMsg ? 'alert' : undefined}
+                  aria-live="polite"
+                >
+                  {errorMsg || '\u00A0'}
+                </p>
               </div>
             );
           })()}
@@ -1251,6 +1340,7 @@ export function Final24Game({ initialPractice = false }: Final24GameProps) {
           </div>
         </section>
       )}
+      </div>
     </main>
   );
 }

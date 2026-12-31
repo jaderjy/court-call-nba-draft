@@ -409,20 +409,24 @@ export function DeepCutDuelStage({
                   </button>
                 </div>
 
-                {feedback && (
-                  <div
-                    className={`flex items-start gap-2 rounded-md border px-3.5 py-2.5 text-xs font-medium animate-slide-up ${
-                      feedback.tone === 'red'
-                        ? 'border-[#B91C1C]/40 bg-[#FEE2E2] text-[#B91C1C]'
-                        : 'border-[#D97706]/40 bg-[#FEF3C7] text-[#141413]'
-                    }`}
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div>
-                      <span className="font-semibold">{feedback.title}:</span> {feedback.message}
+                <div className="flex min-h-[40px] items-center">
+                  {feedback && (
+                    <div
+                      role="alert"
+                      className={`flex w-full items-start gap-2 rounded-md border px-3.5 py-2 text-xs font-medium animate-slide-up ${
+                        feedback.tone === 'red'
+                          ? 'border-[#B91C1C]/40 bg-[#FEE2E2] text-[#B91C1C]'
+                          : 'border-[#D97706]/40 bg-[#FEF3C7] text-[#141413]'
+                      }`}
+                    >
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <div>
+                        {feedback.title ? <span className="font-semibold">{feedback.title}: </span> : null}
+                        {feedback.message}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#52525B]">
                   <span className="inline-flex items-center gap-1">

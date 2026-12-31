@@ -20,7 +20,7 @@ export function RematchControls({ room, onRematch }: {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {(!offer.accepted || !waiting.length) && (
-        <button type="button" className="ledger-button ledger-primary" onClick={() => void request(true)} disabled={sending}>
+        <button type="button" className="ledger-button ledger-primary min-w-[116px] justify-center" onClick={() => void request(true)} disabled={sending}>
           {offer.expiresSeats && !waiting.length ? 'Rematch with CPU' : room.rematchVotes?.length ? 'Accept rematch' : 'Rematch'}
         </button>
       )}
@@ -29,10 +29,10 @@ export function RematchControls({ room, onRematch }: {
           Cancel rematch request
         </button>
       )}
-      <p role="status" className="basis-full text-sm text-[#57534E] empty:hidden">
+      <p role="status" className="basis-full min-h-[20px] text-sm text-[#57534E]">
         {offer.accepted && waiting.length > 0
           ? `Waiting for ${waiting.map(manager => manager.connected ? manager.name : `${manager.name} to reconnect`).join(', ')}.`
-          : waiting.some(manager => !manager.connected) ? 'A manager is reconnecting.' : ''}
+          : waiting.some(manager => !manager.connected) ? 'A manager is reconnecting.' : '\u00A0'}
       </p>
     </div>
   );

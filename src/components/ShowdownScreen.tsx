@@ -453,7 +453,7 @@ export function ShowdownScreen({
     : currentPlay?.scoreB ?? 0;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 pb-24">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 pb-24">
       {shareError && <p role="alert" className="text-sm text-[#991B1B]">{shareError}</p>}
       {official && seriesFinished && sim && (
         <header className="result-ledger">
@@ -479,7 +479,7 @@ export function ShowdownScreen({
               <summary className="ledger-link cursor-pointer">Share result</summary>
               <div className="flex flex-wrap gap-x-4">
                 {room.managers.some(manager => manager.isYou && !manager.isBot) &&
-                  <button type="button" className="ledger-link" disabled={sharing} onClick={handleShareRecap}>
+                  <button type="button" className="ledger-link min-w-[124px] justify-center" disabled={sharing} onClick={handleShareRecap}>
                     {shareCopied ? 'Link copied' : sharing ? 'Saving recap…' : 'Copy recap link'}
                   </button>
                 }
@@ -597,7 +597,7 @@ export function ShowdownScreen({
                     type="button"
                     disabled={sharing}
                     onClick={handleShareRecap}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413] disabled:opacity-50"
+                    className="inline-flex min-h-[36px] min-w-[92px] items-center justify-center gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#141413] transition hover:border-[#141413] disabled:opacity-50"
                     title="Save and copy shareable match recap URL"
                   >
                     {shareCopied ? <Check className="h-3.5 w-3.5 text-[#15803D]" /> : <Share2 className="h-3.5 w-3.5" />}

@@ -187,7 +187,7 @@ export function DynastyDraftBoard({
       <div className="dv-fit-banner" role="note">
         <strong>Ratings stay hidden.</strong> Team fit, spacing, and usage clash beat five random stars.
       </div>
-      {!!systemNotice && <p className="dv-notice" role="status">{systemNotice}</p>}
+      <p className="dv-notice" role="status" aria-live="polite">{systemNotice || '\u00A0'}</p>
 
       <div className="dv-position-tabs" aria-label="Board positions">
         {DYNASTY_POSITIONS.map(pos => (
@@ -261,7 +261,7 @@ export function DynastyDraftBoard({
             </button>
           </div>
         </div>
-        {!!notice && <p className="dv-notice" role="status">{notice}</p>}
+        <p className="dv-notice" role="status" aria-live="polite">{notice || '\u00A0'}</p>
       </div>
 
       <dialog className="dv-player-dialog" ref={dialog} onClose={() => setInspect(null)} aria-labelledby="dv-player-dialog-title">

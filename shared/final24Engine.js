@@ -327,7 +327,7 @@ const STAR_CAPS = [
   },
   {
     id: 'max-1-tier15',
-    label: 'Max 1 superstar',
+    label: 'Max 1 superstar (All-NBA / 3× All-Star)',
     isStar: (p) => p.underdogTier === 15,
     maxStars: 1,
     maxTier15: 1,
@@ -582,18 +582,18 @@ function roleScoreForPlay(p, role, playId) {
     const base = 0.35 * p.creation + 0.25 * p.ballSecurity + 0.25 * p.passing + 0.15 * p.rimPressure;
     if (playId === 'iso') return base * 1.25 + 0.15 * p.pullup;
     if (playId === 'pnr') return base * 1.15 + 0.12 * p.passing;
-    return base * 0.90 + 0.18 * p.passing;
+    return (0.55 * p.passing + 0.30 * p.ballSecurity + 0.15 * p.creation) * 0.78;
   }
   if (role === 'screener') {
     const base = 0.35 * p.screenQuality + 0.25 * p.rimPressure + 0.20 * (p.heightIn - 72) / 14 + 0.20 * p.shortRoll;
-    if (playId === 'pnr') return base * 1.20;
+    if (playId === 'pnr') return (0.30 * p.screenQuality + 0.36 * p.rimPressure + 0.18 * p.rimPct + 0.16 * p.cutting) * 1.25;
     if (playId === 'flare') return base * 1.05 + 0.10 * p.screenQuality;
     return base * 0.70;
   }
   if (role === 'finisher') {
-    if (playId === 'flare') return 0.42 * p.catchShoot + 0.28 * p.gravity + 0.18 * p.threePct * 2 + 0.12 * p.offBall;
-    if (playId === 'pnr') return 0.35 * p.rimPct + 0.30 * p.rimPressure + 0.20 * p.cutting + 0.15 * p.foulDrawRate * 2;
-    return 0.35 * p.creation + 0.25 * p.pullup + 0.25 * p.rimPct + 0.15 * p.foulDrawRate * 2;
+    if (playId === 'flare') return 0.40 * p.catchShoot + 0.26 * p.gravity + 0.22 * (p.threePct * 2) + 0.12 * p.offBall;
+    if (playId === 'pnr') return 0.34 * p.catchShoot + 0.26 * p.gravity + 0.20 * p.cutting + 0.20 * p.rimPct;
+    return 0.35 * p.catchShoot + 0.25 * p.gravity + 0.25 * p.creation + 0.15 * p.rimPct;
   }
   if (role === 'inbounder') {
     return 0.45 * p.passing + 0.30 * p.ballSecurity + 0.15 * clamp((p.heightIn - 72) / 14, 0, 1) + 0.10 * (1 - p.tunnelVision);
@@ -622,6 +622,12 @@ export function assignFinal24Roles(fiveInput, playId = 'flare') {
   let bestPerm = PERMS_5[0];
   let bestKey = '';
 
+  const rw = playId === 'flare'
+    ? [0.75, 1.00, 1.65, 0.68, 0.88]
+    : playId === 'pnr'
+      ? [1.30, 1.45, 1.02, 0.45, 0.90]
+      : [1.45, 0.80, 1.05, 0.72, 1.00];
+
   for (let k = 0; k < 120; k++) {
     const perm = PERMS_5[k];
     // perm[roleIdx] = playerIdx
@@ -629,16 +635,16 @@ export function assignFinal24Roles(fiveInput, playId = 'flare') {
     const sc = five[perm[1]];
     const f = five[perm[2]];
     let s =
-      mat[perm[0]][0] * 1.15 +
-      mat[perm[1]][1] * 1.00 +
-      mat[perm[2]][2] * 1.25 +
-      mat[perm[3]][3] * 0.72 +
-      mat[perm[4]][4] * 0.90;
+      mat[perm[0]][0] * rw[0] +
+      mat[perm[1]][1] * rw[1] +
+      mat[perm[2]][2] * rw[2] +
+      mat[perm[3]][3] * rw[3] +
+      mat[perm[4]][4] * rw[4];
 
     // Pairwise interaction synergy terms
-    if (playId === 'flare') s += 0.18 * h.passing * f.catchShoot + 0.16 * sc.screenQuality * f.gravity;
-    else if (playId === 'pnr') s += 0.20 * h.passing * sc.rimPressure + 0.15 * sc.shortRoll * five[perm[4]].gravity;
-    else s += 0.15 * h.creation * five[perm[4]].gravity;
+    if (playId === 'flare') s += 0.14 * h.passing * f.catchShoot + 0.16 * sc.screenQuality * f.gravity;
+    else if (playId === 'pnr') s += 0.22 * h.passing * sc.rimPressure + 0.15 * sc.shortRoll * five[perm[4]].gravity;
+    else s += 0.18 * h.creation * five[perm[4]].gravity + 0.10 * h.passing * f.catchShoot;
 
     const tieKey = `${h.id}|${sc.id}|${f.id}|${five[perm[3]].id}|${five[perm[4]].id}`;
     if (s > bestScore + 1e-12 || (Math.abs(s - bestScore) <= 1e-12 && tieKey < bestKey)) {
@@ -1055,7 +1061,8 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
   // Representative 24.0s replay trace for court animation + ShotclockBackboard climax
   const repRng = createSfc32(`f24-replay:${puzzle.seed || puzzle.dateKey}:${recalledIds.join(',')}:${play.id}`);
   const made = repRng() * 100 < scoring.winProb;
-  const repShooter = play.id === 'flare' ? fin : play.id === 'pnr' ? (repRng() < 0.55 ? h : sc) : h;
+  const pnrRoller = (sc.rimPressure + sc.rimPct) >= (fin.rimPressure + fin.rimPct) ? sc : fin;
+  const repShooter = play.id === 'flare' ? fin : play.id === 'pnr' ? (repRng() < 0.55 ? h : pnrRoller) : h;
   const repZone = play.id === 'flare' ? 'three' : play.id === 'pnr' ? 'rim' : (deficit >= 3 ? 'three' : 'mid');
   const repPts = repZone === 'three' ? 3 : 2;
   const clockLeft = Number((0.2 + repRng() * 1.4).toFixed(1));
@@ -1252,7 +1259,11 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
     themeLabel: theme.label,
     starCapId: capChoice.id,
     starCapLabel: capChoice.label,
-    ruleSummary: isFreestyleDay ? `${theme.label} · Freestyle` : `${theme.label} · ${capChoice.label}`,
+    ruleSummary: isFreestyleDay
+      ? `${theme.label} · Freestyle`
+      : capChoice.id === 'max-1-tier15' || capChoice.id === 'max-1-allstar'
+        ? `${theme.label} · ${capChoice.label}`
+        : `${theme.label} · ${capChoice.label} · Max 1 superstar (All-NBA / 3× All-Star)`,
     eligiblePoolCount: eligibleCount,
     lockedPair: lockedRaw.map(sanitizeLockedCard),
     plays: FINAL24_PLAYS,

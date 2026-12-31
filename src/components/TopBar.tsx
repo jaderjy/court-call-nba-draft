@@ -7,14 +7,15 @@ import {
   EyeOff,
   Home,
   LayoutGrid,
+  LogIn,
   LogOut,
   Moon,
+  Palette,
   Pause,
   Play,
   Settings,
   Shirt,
   Sun,
-  User,
   Users,
   Volume2,
   VolumeX,
@@ -466,7 +467,7 @@ export function TopBar({
             aria-label="Toggle player avatar style"
           >
             {avatarMode === 'caricatures' ? (
-              <User className="h-4 w-4" />
+              <Palette className="h-4 w-4" />
             ) : (
               <Shirt className="h-4 w-4" />
             )}
@@ -558,9 +559,10 @@ export function TopBar({
                     onNavigateSolo('login');
                   }
                 }}
-                className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-[var(--border-strong)] bg-[var(--surface-card)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)] sm:px-3"
+                className="eb-login-btn hd-tactile-btn"
               >
-                Log in
+                <LogIn className="eb-login-btn-icon h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Log in</span>
               </a>
             )
           )}

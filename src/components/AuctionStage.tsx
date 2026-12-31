@@ -1277,14 +1277,11 @@ export function AuctionStage({
     </div>
   );
 
-  // Dual Desks (physical angled NBA Draft Night desks on the stage)
+  // Broadcast Scorebug Segments
   const leftDesk = (
     <div className="hd-desk-inner">
       <div className="hd-desk-line">
-        <span className="hd-desk-lbl">
-          <span className="hd-desk-lot-prefix">{lotLabel} · </span>ON THE CLOCK
-        </span>
-        <span className="hd-desk-sep">·</span>
+        <span className="hd-desk-lbl">ON THE CLOCK</span>
         <span
           className={`hd-desk-clock font-mono-num tabular-nums ${
             urgent ? 'hd-urgent-pulse text-[var(--accent-led-red)]' : ''
@@ -1309,7 +1306,7 @@ export function AuctionStage({
   const rightDesk = (
     <div className="hd-desk-inner">
       <div className="hd-desk-line">
-        <span className="hd-desk-lbl font-mono-num">CURRENT BID:</span>
+        <span className="hd-desk-lbl font-mono-num">CURRENT BID</span>
         <span
           key={`bid_${auction.roundNumber}_${auction.highBid}`}
           className={`hd-desk-bid font-mono-num tabular-nums ${
@@ -2058,7 +2055,8 @@ export function AuctionStage({
       )}
 
       <DraftStageShell
-        marqueeTitle={`HOOPDUEL DRAFT STAGE · ${lotLabel}`}
+        marqueeTitle="HOOPDUEL DRAFT NIGHT"
+        lotLabel={lotLabel}
         teamAccentColor={teamAccent}
         leftWingTitle="LIVE BID TAPE"
         leftWingContent={leftWingContent}

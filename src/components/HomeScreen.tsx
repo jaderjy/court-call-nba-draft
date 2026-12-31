@@ -502,7 +502,8 @@ export function HomeScreen({
           <DraftStageShell
             compact
             className="hd-home-stage"
-            marqueeTitle="HOOPDUEL DRAFT STAGE · LOT #01"
+            marqueeTitle="HOOPDUEL DRAFT NIGHT"
+            lotLabel="LOT #01"
             teamAccentColor="#98002E"
             progressPct={lotState === 'bid' ? 80 : 64}
             leftWingTitle="LIVE BID TAPE"
@@ -552,15 +553,13 @@ export function HomeScreen({
             }
             leftDesk={
               <div className="hd-home-desk">
-                <span className="hd-home-desk-lbl">
-                  <span className="hd-desk-lot-prefix">LOT #01 · </span>ON THE CLOCK
-                </span>
+                <span className="hd-home-desk-lbl">ON THE CLOCK</span>
                 <span className="hd-home-desk-val is-clock font-mono-num tabular-nums">16s</span>
               </div>
             }
             rightDesk={
               <div className="hd-home-desk hd-home-desk--right">
-                <span className="hd-home-desk-lbl">CURRENT BID:</span>
+                <span className="hd-home-desk-lbl">CURRENT BID</span>
                 <span
                   key={currentBid}
                   className={`hd-home-desk-val font-mono-num tabular-nums ${lotState === 'bid' ? 'is-bump' : ''}`}

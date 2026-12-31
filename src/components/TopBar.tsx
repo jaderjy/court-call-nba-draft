@@ -161,7 +161,7 @@ export function TopBar({
 
   return (
     <header ref={headerRef} className="app-masthead nc-masthead sticky top-0 z-40 w-full">
-      <div className={`${CONTAINER} flex h-16 items-center justify-between gap-2`}>
+      <div className={`${CONTAINER} nc-nav-inner flex h-16 items-center justify-between gap-2`}>
         {/* Brand + Mode Tabs */}
         <div className="eb-nav-left flex min-w-0 items-center">
           {!room ? (

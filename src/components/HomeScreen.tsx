@@ -521,15 +521,17 @@ export function HomeScreen({
             }
             centerContent={
               <div className="hd-home-center-card">
+                <div className="hd-home-center-info">
+                  <div className="hd-home-center-name eb-display">LEBRON JAMES</div>
+                  <div className="hd-home-center-meta font-mono-num">2012–13 · SF · MIA</div>
+                  <div className="hd-home-center-stats font-mono-num">
+                    <span className="hd-home-stat-chip whitespace-nowrap">26.8 PPG</span>
+                    <span className="hd-home-stat-chip whitespace-nowrap">8.0 RPG</span>
+                    <span className="hd-home-stat-chip whitespace-nowrap">7.3 APG</span>
+                  </div>
+                </div>
                 <div className="hd-home-center-avatar">
                   <PlayerAvatar player={SAMPLE_LEBRON} size="md" />
-                </div>
-                <div className="hd-home-center-name eb-display">LEBRON JAMES</div>
-                <div className="hd-home-center-meta font-mono-num">2012–13 · SF · MIA</div>
-                <div className="hd-home-center-stats font-mono-num">
-                  <span className="hd-home-stat-chip whitespace-nowrap">26.8 PPG</span>
-                  <span className="hd-home-stat-chip whitespace-nowrap">8.0 RPG</span>
-                  <span className="hd-home-stat-chip whitespace-nowrap">7.3 APG</span>
                 </div>
               </div>
             }

@@ -318,7 +318,7 @@ main.eb-home {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.55cqw;
+  gap: 5px;
 }
 
 .hd-home-tape-row {
@@ -326,13 +326,13 @@ main.eb-home {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4cqw;
-  padding: 0.45cqw 0.65cqw;
+  gap: 6px;
+  padding: 5px 7px;
   border-radius: 5px;
-  background: rgba(16, 13, 11, 0.78);
+  background: rgba(14, 11, 9, 0.84);
   border: 1px solid rgba(255, 244, 228, 0.14);
   border-left: 2px solid transparent;
-  font-size: clamp(7px, 1.05cqw, 11px);
+  font-size: 10px;
   line-height: 1.2;
   color: #E8E1D6;
   min-width: 0;
@@ -404,16 +404,21 @@ main.eb-home {
     hdGoldRailFlash 1200ms ease-out both;
 }
 
-/* Center screen: LeBron player showcase (horizontal broadcast fit inside physical plate) */
+/* Center screen: LeBron horizontal broadcast lockup */
 .hd-home-center-card {
   width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.hd-home-center-info {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 0.45cqw;
+  gap: 4px;
 }
 
 .hd-home-center-avatar {
@@ -421,22 +426,22 @@ main.eb-home {
 }
 
 .hd-home-center-avatar > div {
-  width: clamp(36px, 7.6cqw, 62px);
-  height: clamp(36px, 7.6cqw, 62px);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), 0 0 0 1.5px rgba(229, 181, 79, 0.38);
+  width: 82px;
+  height: 82px;
+  border-radius: 10px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), 0 0 0 1.8px rgba(229, 181, 79, 0.58);
 }
 
 .hd-home-center-name {
-  font-size: clamp(12px, 2.3cqw, 22px);
-  line-height: 0.98;
+  font-size: clamp(16px, 2vw, 23px);
+  line-height: 0.96;
   color: #FFFFFF;
   letter-spacing: 0.02em;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
 }
 
 .hd-home-center-meta {
-  font-size: clamp(6.5px, 1.0cqw, 10px);
+  font-size: 9.5px;
   letter-spacing: 0.06em;
   color: rgba(245, 241, 234, 0.84);
   white-space: nowrap;
@@ -445,19 +450,19 @@ main.eb-home {
 .hd-home-center-stats {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.35cqw;
-  margin-top: 0.1cqw;
+  justify-content: flex-start;
+  gap: 4px;
+  margin-top: 2px;
 }
 
 .hd-home-stat-chip {
-  font-size: clamp(6px, 0.92cqw, 9.5px);
+  font-size: 9px;
   font-weight: 600;
   color: #F5F1EA;
-  background: rgba(16, 13, 11, 0.65);
+  background: rgba(14, 11, 9, 0.72);
   border: 1px solid rgba(255, 244, 228, 0.16);
   border-radius: 4px;
-  padding: 0.18cqw 0.48cqw;
+  padding: 2px 6px;
   white-space: nowrap;
 }
 
@@ -468,16 +473,16 @@ main.eb-home {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.48cqw;
+  gap: 5px;
 }
 
 .hd-home-chat-line {
-  font-size: clamp(6.5px, 0.96cqw, 10.5px);
-  line-height: 1.22;
+  font-size: 9.5px;
+  line-height: 1.24;
   color: #EDE6DA;
-  padding: 0.42cqw 0.6cqw;
+  padding: 4px 7px;
   border-radius: 5px;
-  background: rgba(16, 13, 11, 0.78);
+  background: rgba(14, 11, 9, 0.84);
   border: 1px solid rgba(255, 244, 228, 0.14);
 }
 
@@ -491,25 +496,25 @@ main.eb-home {
   color: #F5F1EA;
 }
 
-/* Stage dual desks (scaled cleanly inside the physical plate trapezoids) */
+/* Stage dual desks (scaled cleanly inside parametric SVG cabinets) */
 .hd-home-desk {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.15cqw;
+  gap: 2px;
   min-width: 0;
   text-align: center;
 }
 
 .hd-home-desk--right {
   justify-content: center;
-  gap: 0.15cqw;
+  gap: 2px;
 }
 
 .hd-home-desk-lbl {
   font-family: var(--font-mono);
-  font-size: clamp(6px, 0.85cqw, 9.5px);
+  font-size: 7.8px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -519,9 +524,9 @@ main.eb-home {
 }
 
 .hd-home-desk-val {
-  font-size: clamp(10px, 1.85cqw, 18px);
+  font-size: 13.5px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.05;
   color: #FFFFFF;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
@@ -659,12 +664,9 @@ main.eb-home {
 }
 
 @media (max-width: 767px) {
-  .hd-home-stage .hd-stage-backdrop {
-    grid-template-columns: 1fr;
-  }
   .hd-home-desk,
   .hd-home-desk--right {
-    justify-content: space-between;
+    justify-content: center;
   }
   .hd-home-stage-foot {
     flex-direction: column;

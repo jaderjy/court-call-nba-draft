@@ -1131,6 +1131,7 @@ export default function App() {
       {room && room.phase !== 'lobby' && (
         <ReactionOverlay
           raisedMobile={room.phase === 'drafting' && room.auction?.status === 'open'}
+          hideTrigger={Boolean(room.phase === 'drafting' && room.auction)}
           reactions={reactions}
           onSend={(emoji) => {
             const me = room.managers.find((m) => m.isYou && !m.isBot);

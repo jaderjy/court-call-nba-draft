@@ -1,120 +1,231 @@
-/* Wave 2B + Fidelity Pass: Physical Draft Night Stage Plate, Jumbotron, Compact 5-Slot Dock & Live Chat */
+/* Wave 2B + 3-Layer Hybrid Draft Stage: Pure Theater Backdrop + Parametric SVG Hardware */
 
-/* ==================== PHYSICAL STAGE PLATE SHELL ==================== */
+/* ==================== 3-LAYER HYBRID STAGE SHELL ==================== */
 .hd-stage-shell {
   --stage-team-accent: #D24B0C;
   position: relative;
   width: 100%;
-  max-width: min(100%, 1060px);
+  max-width: min(100%, 1120px);
   margin: 0 auto;
   overflow: hidden;
   border-radius: 16px;
-  border: 1px solid rgba(229, 181, 79, 0.28);
-  background: #12100E;
+  border: 1px solid rgba(229, 181, 79, 0.34);
+  background: #0E0B09;
   color: #F5F1EA;
   box-shadow:
-    0 22px 54px rgba(0, 0, 0, 0.56),
-    inset 0 1px 0 rgba(255, 244, 228, 0.08);
+    0 24px 56px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 244, 228, 0.1);
 }
 
 .hd-stage-shell--compact {
   max-width: 100%;
 }
 
-/* Aspect-locked stage canvas matching public/night-court/draft-stage-shell.jpg (1600x801) */
+/* Layer 1 container: fills naturally around Layer 2 rig (ZERO brittle % cutouts) */
 .hd-stage-canvas {
   position: relative;
   width: 100%;
-  aspect-ratio: 1600 / 801;
-  container-type: inline-size;
   overflow: hidden;
-  background: #12100E;
+  background: #0E0B09;
 }
 
-.hd-stage-plate-img {
+.hd-stage-bg-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 42%;
   display: block;
   pointer-events: none;
   user-select: none;
+  z-index: 0;
 }
 
-/* Dynamic team-color spotlight wash illuminating the physical center LED screen */
-.hd-stage-center-wash {
+.hd-stage-ambient-glow {
   position: absolute;
-  top: 31%;
-  left: 31%;
-  width: 38%;
-  height: 39%;
+  inset: 0;
   background: radial-gradient(
-    ellipse 86% 80% at 50% 44%,
-    color-mix(in srgb, var(--stage-team-accent) 60%, transparent) 0%,
-    color-mix(in srgb, var(--stage-team-accent) 26%, transparent) 52%,
-    transparent 78%
+    ellipse 48% 58% at 50% 44%,
+    color-mix(in srgb, var(--stage-team-accent) 26%, transparent) 0%,
+    transparent 74%
   );
-  mix-blend-mode: screen;
-  opacity: 0.72;
   pointer-events: none;
   z-index: 1;
   transition: background 280ms ease;
 }
 
-/* Curved upper marquee text mounted directly inside the plate's brass marquee housing */
-.hd-stage-marquee {
+.hd-stage-vignette {
   position: absolute;
-  top: 20.2%;
-  left: 31%;
-  width: 38%;
-  height: 8.8%;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(10, 8, 6, 0.18) 0%, rgba(10, 8, 6, 0.08) 45%, rgba(10, 8, 6, 0.42) 100%),
+    radial-gradient(ellipse 96% 88% at 50% 46%, transparent 56%, rgba(8, 6, 5, 0.56) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Layer 2: Parametric SVG & CSS Grid physical hardware rig */
+.hd-stage-rig {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 10px 6.5% 10px;
+}
+
+.hd-stage-shell--compact .hd-stage-rig {
+  padding: 10px 4.5% 11px;
+}
+
+/* ---------- Row 1: Curved SVG Overhead Marquee ---------- */
+.hd-stage-marquee {
+  position: relative;
+  width: min(64%, 560px);
+  height: 46px;
+  margin: 0 auto 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  z-index: 3;
+}
+
+.hd-stage-shell--compact .hd-stage-marquee {
+  width: min(84%, 440px);
+  height: 40px;
+  margin-bottom: 6px;
+}
+
+.hd-stage-marquee-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  padding: 0 2%;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.62));
 }
 
 .hd-stage-marquee-title {
-  font-size: clamp(9.5px, 1.55cqw, 20px);
+  position: relative;
+  z-index: 1;
+  transform: translateY(-2px);
+  font-size: clamp(12px, 1.4vw, 18px);
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: #F6E5BE;
+  color: #F7E8C3;
   text-transform: uppercase;
   white-space: nowrap;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.78), 0 0 18px rgba(229, 181, 79, 0.28);
+  padding: 0 28px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 18px rgba(229, 181, 79, 0.34);
 }
 
-/* Angled 3D LED side wings mounted onto the plate's left & right curved screens */
+.hd-stage-shell--compact .hd-stage-marquee-title {
+  transform: translateY(-1px);
+  font-size: clamp(10.5px, 1.15vw, 13.5px);
+  letter-spacing: 0.12em;
+  padding: 0 20px;
+}
+
+/* ---------- Row 2: 3-Panel Panoramic Curved LED Video Wall ---------- */
+.hd-stage-wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  perspective: 1200px;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.58));
+}
+
+.hd-stage-shell--compact .hd-stage-wall {
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.56fr) minmax(0, 1.02fr);
+}
+
+/* Angled LED side wings */
 .hd-stage-wing {
-  position: absolute;
-  top: 34.0%;
-  width: 18.2%;
-  height: 30.6%;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.6cqw;
-  padding: 0.75cqw 0.85cqw;
-  border-radius: 6px;
-  background: transparent;
-  z-index: 2;
+  min-width: 0;
+  min-height: 172px;
+  background: linear-gradient(180deg, rgba(20, 16, 13, 0.92) 0%, rgba(12, 10, 8, 0.94) 100%);
+  border-top: 2px solid rgba(229, 181, 79, 0.68);
+  border-bottom: 2px solid rgba(229, 181, 79, 0.68);
   overflow: hidden;
-  transform-style: preserve-3d;
+  box-shadow:
+    inset 0 1px 14px rgba(229, 181, 79, 0.12),
+    inset 0 -1px 14px rgba(229, 181, 79, 0.1);
+}
+
+.hd-stage-shell--compact .hd-stage-wing {
+  min-height: 148px;
 }
 
 .hd-stage-wing--left {
-  left: 14.2%;
-  transform: perspective(900px) rotateY(9deg);
+  border-left: 2px solid rgba(229, 181, 79, 0.52);
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+  transform: rotateY(8deg);
   transform-origin: right center;
 }
 
 .hd-stage-wing--right {
-  left: 67.6%;
-  transform: perspective(900px) rotateY(-9deg);
+  border-right: 2px solid rgba(229, 181, 79, 0.52);
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+  transform: rotateY(-8deg);
   transform-origin: left center;
+}
+
+.hd-stage-shell--compact .hd-stage-wing--left {
+  transform: rotateY(4deg);
+}
+
+.hd-stage-shell--compact .hd-stage-wing--right {
+  transform: rotateY(-4deg);
+}
+
+.hd-stage-wing-chevrons {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 34px;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.92;
+  z-index: 0;
+}
+
+.hd-stage-wing-chevrons--left { left: 0; }
+.hd-stage-wing-chevrons--right { right: 0; }
+
+.hd-stage-shell--compact .hd-stage-wing-chevrons {
+  width: 22px;
+  opacity: 0.78;
+}
+
+.hd-stage-wing-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+  padding: 12px 12px 12px 24px;
+}
+
+.hd-stage-wing--right .hd-stage-wing-inner {
+  padding: 12px 24px 12px 12px;
+}
+
+.hd-stage-shell--compact .hd-stage-wing-inner {
+  gap: 6px;
+  padding: 8px 8px 8px 15px;
+}
+
+.hd-stage-shell--compact .hd-stage-wing--right .hd-stage-wing-inner {
+  padding: 8px 15px 8px 8px;
 }
 
 .hd-stage-wing-title {
@@ -123,15 +234,21 @@
   justify-content: center;
   gap: 6px;
   font-family: var(--font-display);
-  font-size: clamp(8px, 1.08cqw, 14px);
+  font-size: 13.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: #F5E6C4;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
-  padding-bottom: 0.35cqw;
-  border-bottom: 1px solid rgba(229, 181, 79, 0.26);
+  color: #F6E5BE;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(229, 181, 79, 0.28);
   white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
+}
+
+.hd-stage-shell--compact .hd-stage-wing-title {
+  font-size: 10.5px;
+  letter-spacing: 0.11em;
+  padding-bottom: 4px;
 }
 
 .hd-stage-wing-body {
@@ -141,25 +258,67 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  overflow: hidden;
 }
 
-/* Full-bleed center LED jumbotron screen */
+/* Center main jumbotron screen */
 .hd-stage-center {
-  position: absolute;
-  top: 33.8%;
-  left: 33.4%;
-  width: 33.2%;
-  height: 31.8%;
+  position: relative;
+  min-width: 0;
+  min-height: 172px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.6cqw 1cqw;
-  z-index: 2;
+  padding: 14px 22px;
+  background: linear-gradient(180deg, #191512 0%, #110E0C 100%);
+  border-top: 2px solid rgba(229, 181, 79, 0.85);
+  border-bottom: 2px solid rgba(229, 181, 79, 0.85);
+  border-inline: 3px solid #2A221B;
   overflow: hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(229, 181, 79, 0.2),
+    inset 0 1px 18px rgba(229, 181, 79, 0.14);
+}
+
+.hd-stage-shell--compact .hd-stage-center {
+  min-height: 148px;
+  padding: 10px 14px;
+  border-inline-width: 2px;
+}
+
+/* Dynamic team-color dark-rich broadcast gradient (never washes out white text) */
+.hd-stage-center-wash {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 86% 96% at 72% 48%,
+      color-mix(in srgb, var(--stage-team-accent) 44%, #110E0C) 0%,
+      color-mix(in srgb, var(--stage-team-accent) 18%, #110E0C) 52%,
+      rgba(12, 10, 8, 0.96) 100%
+    );
+  pointer-events: none;
+  z-index: 0;
+  transition: background 280ms ease;
+}
+
+/* Subtle horizontal LED broadcast texture */
+.hd-stage-center-scan {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.018) 0px,
+    rgba(255, 255, 255, 0.018) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  pointer-events: none;
+  z-index: 0;
 }
 
 .hd-stage-center-body {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: flex;
@@ -167,10 +326,13 @@
   justify-content: center;
 }
 
-/* Full-bleed revealed player jumbotron inside center screen (NO nested card box!) */
+.hd-stage-center-body > .space-y-2\.5 {
+  width: 100%;
+}
+
+/* Full-bleed revealed player jumbotron inside center screen */
 .hd-jumbotron-wrap {
   width: 100%;
-  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -178,12 +340,10 @@
 
 .hd-jumbotron-player {
   width: 100%;
-  height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) auto;
+  grid-template-columns: minmax(0, 1.35fr) auto;
   align-items: center;
-  gap: 1.1cqw;
-  padding: 0 0.4cqw;
+  gap: 18px;
 }
 
 .hd-jumbotron-info {
@@ -191,16 +351,16 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.32cqw;
+  gap: 5px;
 }
 
 .hd-jumbotron-name {
-  font-size: clamp(13px, 2.35cqw, 31px);
+  font-size: clamp(22px, 2.8vw, 34px);
   font-weight: 800;
-  line-height: 0.96;
+  line-height: 0.98;
   letter-spacing: 0.02em;
   color: #FFFFFF;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.72);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -209,11 +369,11 @@
 }
 
 .hd-jumbotron-meta {
-  font-size: clamp(7.5px, 0.9cqw, 11.5px);
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: rgba(245, 241, 234, 0.8);
+  color: rgba(245, 241, 234, 0.84);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -222,46 +382,51 @@
 .hd-jumbotron-ovr {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.35cqw;
-  margin-top: 0.1cqw;
+  gap: 6px;
+  margin-top: 2px;
 }
 
 .hd-jumbotron-ovr-num {
-  font-size: clamp(14px, 2.35cqw, 30px);
+  font-size: clamp(24px, 2.7vw, 32px);
   font-weight: 700;
   line-height: 1;
-  color: #E5B54F;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+  color: #F0C766;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
 }
 
 .hd-jumbotron-ovr-lbl {
-  font-size: clamp(7px, 0.85cqw, 10.5px);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  color: #D4C8B4;
+  letter-spacing: 0.12em;
+  color: #DFD2BA;
 }
 
 .hd-jumbotron-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.2cqw 0.75cqw;
-  font-size: clamp(7px, 0.82cqw, 10.5px);
+  gap: 4px 12px;
+  font-size: 11px;
   font-weight: 600;
-  color: rgba(245, 241, 234, 0.9);
-  margin-top: 0.15cqw;
+  color: rgba(245, 241, 234, 0.92);
+  margin-top: 4px;
+}
+
+.hd-jumbotron-stats span {
   white-space: nowrap;
 }
 
 .hd-jumbotron-portrait {
-  height: 82%;
-  max-height: 126px;
-  aspect-ratio: 1;
+  width: 132px;
+  height: 132px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(229, 181, 79, 0.38);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.58),
+    0 0 0 2px rgba(229, 181, 79, 0.62);
   background: #F4F2EC;
 }
 
@@ -279,28 +444,61 @@
   color: #F5F1EA;
 }
 
-/* Physical Left & Right Angled Desks */
-.hd-stage-desk {
+/* ---------- Row 3: Dual Trapezoid Broadcast Desks & Tapered Podium ---------- */
+.hd-stage-floor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 20px;
+  margin: 8px auto 0;
+  width: min(100%, 840px);
+}
+
+.hd-stage-shell--compact .hd-stage-floor-row {
+  gap: 10px;
+  margin-top: 10px;
+  width: 100%;
+}
+
+.hd-stage-desk-unit {
+  position: relative;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 20px 8px;
+}
+
+.hd-stage-shell--compact .hd-stage-desk-unit {
+  height: 52px;
+  padding: 12px 14px 7px;
+}
+
+.hd-stage-desk-svg {
   position: absolute;
-  top: 72.0%;
-  width: 17.0%;
-  height: 12.0%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.62));
+}
+
+.hd-stage-desk-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  z-index: 3;
-  padding: 0 0.5cqw;
 }
 
-.hd-stage-desk--left {
-  left: 20.2%;
-  transform: perspective(800px) rotateY(7deg);
+.hd-stage-desk-unit--left .hd-stage-desk-content {
+  transform: rotate(0.75deg);
 }
 
-.hd-stage-desk--right {
-  left: 62.8%;
-  transform: perspective(800px) rotateY(-7deg);
+.hd-stage-desk-unit--right .hd-stage-desk-content {
+  transform: rotate(-0.75deg);
 }
 
 .hd-desk-inner {
@@ -317,77 +515,102 @@
   align-items: baseline;
   justify-content: center;
   flex-wrap: nowrap;
-  gap: 0.4cqw;
+  gap: 7px;
   white-space: nowrap;
 }
 
 .hd-desk-lbl {
-  font-size: clamp(7px, 0.88cqw, 11px);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: #F5E6C4;
+  color: #F6E5BE;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
 
 .hd-desk-sep {
-  color: rgba(229, 181, 79, 0.7);
-  font-size: clamp(7px, 0.88cqw, 11px);
+  color: rgba(229, 181, 79, 0.72);
+  font-size: 11px;
 }
 
 .hd-desk-clock {
-  font-size: clamp(9px, 1.18cqw, 15px);
+  font-size: 16px;
   font-weight: 700;
   color: #F59E0B;
-  text-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  text-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
 }
 
 .hd-desk-bid {
-  font-size: clamp(9px, 1.24cqw, 16px);
+  font-size: 16px;
   font-weight: 700;
   color: #FFFFFF;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
 }
 
 .hd-desk-sub {
-  font-size: clamp(6.5px, 0.72cqw, 9.5px);
+  font-size: 9.5px;
   color: #D4C8B4;
   max-width: 100%;
 }
 
-/* Physical Center Draft Podium HoopDuel Mark */
-.hd-stage-podium {
-  position: absolute;
-  top: 71.5%;
-  left: 47.4%;
-  width: 5.2%;
-  height: 11.5%;
+/* Center Tapered Draft Podium */
+.hd-stage-podium-unit {
+  position: relative;
+  width: 86px;
+  height: 74px;
+  margin-bottom: -4px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 3;
+}
+
+.hd-stage-shell--compact .hd-stage-podium-unit {
+  width: 58px;
+  height: 50px;
+  margin-bottom: -2px;
+}
+
+.hd-stage-podium-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.68));
 }
 
 .hd-stage-podium-mark {
-  width: 66%;
-  height: auto;
+  position: relative;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  transform: translateY(3px);
   display: block;
-  filter: drop-shadow(0 2px 10px rgba(210, 75, 12, 0.48));
+  filter: drop-shadow(0 2px 10px rgba(210, 75, 12, 0.55));
 }
 
-/* Single countdown progress bar embedded along the physical stage apron lip */
+.hd-stage-shell--compact .hd-stage-podium-mark {
+  width: 20px;
+  height: 20px;
+  transform: translateY(2px);
+}
+
+/* ---------- Row 4: Single Stage Apron Countdown Bar ---------- */
 .hd-stage-lip {
-  position: absolute;
-  top: 93.2%;
-  left: 21.5%;
-  width: 57.0%;
-  height: 6px;
+  width: min(68%, 680px);
+  height: 7px;
+  margin: 8px auto 0;
   border-radius: 999px;
   background: rgba(255, 244, 228, 0.14);
   overflow: hidden;
-  z-index: 3;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 12px rgba(229, 181, 79, 0.14);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 14px rgba(229, 181, 79, 0.16);
+}
+
+.hd-stage-shell--compact .hd-stage-lip {
+  width: 78%;
+  height: 5px;
+  margin-top: 10px;
 }
 
 .hd-stage-lip-fill {
@@ -416,16 +639,16 @@
 .hd-tape-list {
   display: flex;
   flex-direction: column;
-  gap: 0.48cqw;
+  gap: 6px;
 }
 
 .hd-tape-row {
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1px solid rgba(255, 244, 228, 0.14);
-  background: rgba(16, 13, 11, 0.76);
-  padding: 0.42cqw 0.65cqw;
-  font-size: clamp(7px, 0.78cqw, 10.5px);
-  line-height: 1.25;
+  background: rgba(14, 11, 9, 0.84);
+  padding: 6px 9px;
+  font-size: 11px;
+  line-height: 1.28;
   color: #F5F1EA;
   animation: hd-tape-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   overflow: hidden;
@@ -436,45 +659,45 @@
 
 .hd-tape-row--0 {
   opacity: 1;
-  border-color: rgba(229, 181, 79, 0.52);
-  background: rgba(34, 26, 18, 0.86);
+  border-color: rgba(229, 181, 79, 0.56);
+  background: rgba(36, 27, 17, 0.88);
 }
 
-.hd-tape-row--1 { opacity: 0.78; }
-.hd-tape-row--2 { opacity: 0.55; }
+.hd-tape-row--1 { opacity: 0.8; }
+.hd-tape-row--2 { opacity: 0.58; }
 
 .hd-chat-wing-list {
   display: flex;
   flex-direction: column;
-  gap: 0.42cqw;
+  gap: 6px;
   justify-content: center;
   flex: 1;
   min-height: 0;
 }
 
 .hd-chat-wing-msg {
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1px solid rgba(255, 244, 228, 0.12);
-  background: rgba(16, 13, 11, 0.76);
-  padding: 0.38cqw 0.6cqw;
-  font-size: clamp(7px, 0.76cqw, 10px);
-  line-height: 1.25;
+  background: rgba(14, 11, 9, 0.84);
+  padding: 5px 8px;
+  font-size: 11px;
+  line-height: 1.26;
   color: #F5F1EA;
   word-break: break-word;
   animation: hd-tape-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .hd-chat-wing-msg--you {
-  border-color: rgba(210, 75, 12, 0.48);
-  background: rgba(45, 22, 12, 0.82);
+  border-color: rgba(210, 75, 12, 0.52);
+  background: rgba(45, 22, 12, 0.84);
 }
 
 .hd-chat-wing-sender {
   font-family: var(--font-mono);
-  font-size: clamp(6px, 0.62cqw, 8.5px);
+  font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: #E5B54F;
   margin-bottom: 1px;
   display: flex;
@@ -502,10 +725,10 @@
 
 /* ==================== COMPACT 3-COLUMN BOTTOM STAGE GRID ==================== */
 .hd-stage-lower-grid {
-  max-width: min(100%, 1060px);
+  max-width: min(100%, 1120px);
   margin: 10px auto 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 1.15fr) minmax(0, 1fr);
   gap: 12px;
   align-items: stretch;
 }
@@ -533,7 +756,6 @@
   border-color: var(--accent-crimson);
 }
 
-/* Compact 5-column horizontal roster slot strip (fits entire stage + dock + bar on 16:9!) */
 .hd-mgr-slots-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -694,7 +916,7 @@
 
 .hd-bid-cta--force {
   background: var(--accent-crimson);
-  border-color: var(--accent-crimson);
+  border: 1px solid var(--accent-crimson);
   color: #FFFFFF;
   box-shadow: 0 6px 16px rgba(220, 38, 38, 0.28);
 }
@@ -733,7 +955,7 @@
 /* ==================== UTILITY BAR, DRAWER & REACTIONS ==================== */
 .hd-utility-bar {
   position: relative;
-  max-width: min(100%, 1060px);
+  max-width: min(100%, 1120px);
   margin: 10px auto 0;
   display: flex;
   flex-wrap: wrap;
@@ -807,81 +1029,120 @@
 }
 
 @media (max-width: 819px) {
-  /* Graceful vertical flow on phones while keeping warm Draft Night atmosphere */
-  .hd-stage-canvas {
-    aspect-ratio: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-    background:
-      radial-gradient(ellipse 80% 42% at 50% 0%, color-mix(in srgb, var(--stage-team-accent) 32%, transparent), transparent 72%),
-      linear-gradient(180deg, #191411 0%, #12100E 100%);
+  .hd-stage-rig {
+    padding: 12px 12px 12px;
+    gap: 8px;
   }
 
-  .hd-stage-plate-img,
-  .hd-stage-center-wash,
-  .hd-stage-podium {
-    display: none;
-  }
-
-  .hd-stage-marquee,
-  .hd-stage-wing,
-  .hd-stage-center,
-  .hd-stage-desk,
-  .hd-stage-lip {
-    position: relative;
-    top: auto;
-    left: auto;
+  .hd-stage-marquee {
     width: 100%;
-    height: auto;
-    transform: none;
+    height: 40px;
+    margin-bottom: 0;
   }
 
   .hd-stage-marquee-title {
-    font-size: 12px;
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+    padding: 0 14px;
   }
 
-  .hd-stage-wing {
+  .hd-stage-wall,
+  .hd-stage-shell--compact .hd-stage-wall {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    perspective: none;
+  }
+
+  .hd-stage-center,
+  .hd-stage-shell--compact .hd-stage-center {
+    order: -1;
+    min-height: 0;
+    padding: 12px 14px;
+    border-inline: 2px solid rgba(229, 181, 79, 0.56);
+    border-radius: 8px;
+  }
+
+  .hd-stage-wing,
+  .hd-stage-shell--compact .hd-stage-wing {
+    min-height: 0;
+    transform: none !important;
+    border-radius: 8px;
+    border-inline: 1.5px solid rgba(229, 181, 79, 0.44);
+  }
+
+  .hd-stage-wing-chevrons {
+    display: none;
+  }
+
+  .hd-stage-wing-inner,
+  .hd-stage-wing--right .hd-stage-wing-inner,
+  .hd-stage-shell--compact .hd-stage-wing-inner,
+  .hd-stage-shell--compact .hd-stage-wing--right .hd-stage-wing-inner {
     padding: 8px 10px;
-    background: rgba(24, 20, 17, 0.84);
-    border: 1px solid rgba(229, 181, 79, 0.22);
   }
 
-  .hd-stage-wing-title {
-    font-size: 10px;
-  }
-
-  .hd-tape-row,
-  .hd-chat-wing-msg {
+  .hd-stage-wing-title,
+  .hd-stage-shell--compact .hd-stage-wing-title {
     font-size: 11px;
-    padding: 5px 8px;
   }
 
   .hd-jumbotron-player {
-    gap: 10px;
-    padding: 4px 2px;
+    gap: 12px;
   }
 
-  .hd-jumbotron-name { font-size: 20px; }
-  .hd-jumbotron-meta { font-size: 10px; }
-  .hd-jumbotron-ovr-num { font-size: 22px; }
-  .hd-jumbotron-ovr-lbl { font-size: 9px; }
-  .hd-jumbotron-stats { font-size: 10px; gap: 2px 8px; }
-  .hd-jumbotron-portrait { height: 76px; width: 76px; }
+  .hd-jumbotron-name { font-size: 22px; }
+  .hd-jumbotron-meta { font-size: 10.5px; }
+  .hd-jumbotron-ovr-num { font-size: 24px; }
+  .hd-jumbotron-ovr-lbl { font-size: 9.5px; }
+  .hd-jumbotron-stats { font-size: 10.5px; gap: 3px 8px; }
+  .hd-jumbotron-portrait { width: 88px; height: 88px; }
 
-  .hd-stage-desk {
+  .hd-stage-floor-row,
+  .hd-stage-shell--compact .hd-stage-floor-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 2px;
+    width: 100%;
+  }
+
+  .hd-stage-podium-unit,
+  .hd-stage-desk-svg {
+    display: none;
+  }
+
+  .hd-stage-desk-unit,
+  .hd-stage-shell--compact .hd-stage-desk-unit {
+    height: auto;
+    min-height: 54px;
     padding: 8px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(229, 181, 79, 0.34);
-    background: rgba(22, 18, 15, 0.9);
+    border: 1.5px solid rgba(229, 181, 79, 0.54);
+    background: linear-gradient(180deg, #241D17 0%, #120F0C 100%);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 228, 0.08);
   }
 
-  .hd-desk-lbl,
-  .hd-desk-sep { font-size: 10px; }
+  .hd-stage-desk-unit--left .hd-stage-desk-content,
+  .hd-stage-desk-unit--right .hd-stage-desk-content {
+    transform: none;
+  }
+
+  .hd-desk-line {
+    gap: 4px;
+    flex-wrap: wrap;
+    line-height: 1.2;
+  }
+
+  .hd-desk-lbl { font-size: 8.5px; }
+  .hd-desk-sep { display: none; }
   .hd-desk-clock,
-  .hd-desk-bid { font-size: 14px; }
-  .hd-desk-sub { font-size: 10px; }
+  .hd-desk-bid { font-size: 13px; }
+  .hd-desk-sub { font-size: 9px; }
+
+  .hd-stage-lip,
+  .hd-stage-shell--compact .hd-stage-lip {
+    width: 100%;
+    margin-top: 4px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -890,8 +1151,9 @@
   .hd-float-reaction {
     animation: none;
   }
-  .hd-intent-thumb,
+  .hd-stage-ambient-glow,
   .hd-stage-center-wash,
+  .hd-intent-thumb,
   .hd-stage-lip-fill,
   .hd-slot-chip {
     transition: none;

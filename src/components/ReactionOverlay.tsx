@@ -8,9 +8,10 @@ interface ReactionOverlayProps {
   reactions: ReactionEvent[];
   onSend: (emoji: string) => void;
   raisedMobile?: boolean;
+  hideTrigger?: boolean;
 }
 
-export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: ReactionOverlayProps) {
+export function ReactionOverlay({ reactions, onSend, raisedMobile = false, hideTrigger = false }: ReactionOverlayProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -33,7 +34,8 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
         ))}
       </div>
 
-      {/* Quiet hairline reaction toggle */}
+      {/* Quiet hairline reaction toggle (hidden when stage utility bar provides its own trigger) */}
+      {!hideTrigger && (
       <div
         className={`fixed left-3 z-40 flex items-center gap-1.5 ${
           raisedMobile ? 'bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-3' : 'bottom-3'
@@ -67,6 +69,7 @@ export function ReactionOverlay({ reactions, onSend, raisedMobile = false }: Rea
           </div>
         )}
       </div>
+      )}
     </>
   );
 }

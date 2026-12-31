@@ -92,6 +92,7 @@ scripts/
   verify-release.mjs       # Release verification suite
   verify-night-court.mjs   # Editorial/asset/API leakage checks
   verify-phase-c.mjs       # Phase C unified kernel checks (Dynasty v3 + Live Drafts)
+  verify-wave4.mjs         # Wave 4 Dynasty UX/clarity/mobile + Final 24 #06/#10 checks
 .agents/
   rules/project-state.md   # Always-on rule: read & update PROJECT_STATUS.md
   rules/ui-design.md       # Glob-scoped UI/copy/responsive rules

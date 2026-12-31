@@ -1,3 +1,5 @@
+import { ordinal } from './dynastyShare';
+
 interface ShareResult {
   stamp: string;
   archetype: string;
@@ -43,11 +45,11 @@ export async function downloadDynastyV22Card(share: ShareResult) {
   ctx.lineTo(888, 282);
   ctx.stroke();
   line(`${share.archetype}  ·  ${share.rule}`, 70, 330, '600 28px Inter, sans-serif', '#F0F2F5');
-  if (share.rounds.length) line(share.rounds.join('    /    '), 70, 384, '400 24px IBM Plex Mono, monospace', '#F0F2F5');
+  if (share.rounds.length) line(share.rounds.join('   /   '), 70, 384, '400 22px IBM Plex Mono, monospace', '#F0F2F5', 820);
   if (share.cap) line(`${share.cap}   ·   ${share.style}`, 70, 435, '400 24px IBM Plex Mono, monospace', '#9BA3B0');
   if (share.signature) line(`Finals · ${share.signature}`, 70, 480, '500 24px Inter, sans-serif', '#9BA3B0');
   if (share.percentile != null) {
-    line(`${share.percentile}th percentile   ·   Draft IQ ${share.draftIq}/100`, 70, 536, '600 25px Inter, sans-serif', '#E5A93C');
+    line(`${ordinal(share.percentile)} percentile   ·   Draft IQ ${share.draftIq}/100`, 70, 536, '600 25px Inter, sans-serif', '#E5A93C');
     line(share.source, 70, 568, '400 17px IBM Plex Mono, monospace', '#9BA3B0');
   }
 

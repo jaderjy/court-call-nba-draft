@@ -251,6 +251,7 @@ export class LeaderboardStore {
         this.storageMode = 'degraded';
         return this.storageMode;
       } finally {
+        this._lastInitAttemptAt = Date.now();
         this._initPromise = null;
       }
     })();

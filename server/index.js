@@ -34,8 +34,24 @@ const MIN_COMPRESS_BYTES = 1024;
 
 function pickResponseEncoding(acceptEncodingHeader) {
   const header = String(acceptEncodingHeader || '').toLowerCase();
-  if (/\bbr\b/.test(header)) return 'br';
-  if (/\bgzip\b/.test(header)) return 'gzip';
+  if (!header) return null;
+  let brQ = null;
+  let gzQ = null;
+  for (const part of header.split(',')) {
+    const segs = part.trim().split(';').map((s) => s.trim());
+    const name = segs[0];
+    if (name !== 'br' && name !== 'gzip') continue;
+    let q = 1;
+    for (let i = 1; i < segs.length; i++) {
+      const m = segs[i].match(/^q=([0-9]*\.?[0-9]+)$/);
+      if (m) q = Number(m[1]);
+    }
+    if (!Number.isFinite(q)) continue;
+    if (name === 'br') brQ = q;
+    else if (name === 'gzip') gzQ = q;
+  }
+  if (brQ !== null && brQ > 0) return 'br';
+  if (gzQ !== null && gzQ > 0) return 'gzip';
   return null;
 }
 
@@ -68,7 +84,6 @@ function compressionMiddleware(req, res, next) {
     return next();
   }
   const encoding = pickResponseEncoding(req.headers['accept-encoding']);
-  if (!encoding) return next();
 
   const origWrite = res.write.bind(res);
   const origEnd = res.end.bind(res);
@@ -111,7 +126,11 @@ function compressionMiddleware(req, res, next) {
   res.write = (chunk, encOrCb, maybeCb) => {
     if (!decided) {
       decided = true;
-      if (!shouldCompressResponse(req, res)) {
+      const compressible = shouldCompressResponse(req, res);
+      if (compressible) appendVaryAcceptEncoding(res);
+      const contentLen = Number(res.getHeader('Content-Length'));
+      const tooSmall = Number.isFinite(contentLen) && contentLen > 0 && contentLen < MIN_COMPRESS_BYTES;
+      if (!encoding || !compressible || tooSmall) {
         passthrough = true;
       } else {
         compressor = initCompressor();
@@ -128,6 +147,8 @@ function compressionMiddleware(req, res, next) {
   res.end = (chunk, encOrCb, maybeCb) => {
     if (!decided) {
       decided = true;
+      const compressible = shouldCompressResponse(req, res);
+      if (compressible) appendVaryAcceptEncoding(res);
       const enc = typeof encOrCb === 'string' ? encOrCb : undefined;
       const hasChunk = chunk !== undefined && chunk !== null && chunk !== '';
       const byteLen = hasChunk
@@ -135,7 +156,7 @@ function compressionMiddleware(req, res, next) {
         : 0;
       const contentLen = Number(res.getHeader('Content-Length'));
       const tooSmall = (!Number.isFinite(contentLen) || contentLen <= 0) ? byteLen < MIN_COMPRESS_BYTES : contentLen < MIN_COMPRESS_BYTES;
-      if (!shouldCompressResponse(req, res) || tooSmall) {
+      if (!encoding || !compressible || tooSmall) {
         passthrough = true;
       } else {
         compressor = initCompressor();

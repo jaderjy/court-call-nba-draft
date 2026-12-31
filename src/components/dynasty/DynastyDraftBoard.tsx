@@ -13,13 +13,13 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
   return (
     <details className="dv-scout" open={expanded || undefined}>
       <summary>
-        <span className="dv-meta">Next opponent</span>
+        <span className="dv-meta">Current opponent</span>
         <strong>{boss.stage || 'First Round'}</strong>
         {boss.styleLabel && <span className="dv-style-pill">{boss.styleLabel}</span>}
         <ChevronRight size={16} aria-hidden="true" />
       </summary>
       <ul className="dv-scout-five">
-        {boss.squad.map(player => (
+        {boss.squad.map((player) => (
           <li key={player.id}>
             <PlayerAvatar player={player} size="xs" />
             <span className="dv-meta">{player.slot || player.primaryPos}</span>
@@ -34,15 +34,20 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
         </div>
       )}
       {preview.length > 0 && (
-        <div className="dv-bracket-peek" aria-label="Upcoming opponents">
-          <span className="dv-meta">Ahead</span>
-          {preview.map(item => (
-            <div key={item.round} className="dv-peek-chip">
-              <strong>{item.stage}</strong>
-              <span>{item.styleLabel}</span>
-              <small>{item.keyPlayers.map(k => k.name.split(' ').at(-1)).join(' · ')}</small>
-            </div>
-          ))}
+        <div className="dv-bracket-peek" aria-label="Upcoming provisional opponents">
+          <div className="dv-bracket-peek-head">
+            <span className="dv-meta">Upcoming (provisional)</span>
+            <small>May change as you recruit</small>
+          </div>
+          <div className="dv-bracket-peek-list">
+            {preview.map((item) => (
+              <div key={item.round} className="dv-peek-chip">
+                <strong>{item.stage}</strong>
+                <span>{item.styleLabel}</span>
+                <small>{item.keyPlayers.map((k) => k.name.split(' ').at(-1)).join(' · ')}</small>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </details>
@@ -50,14 +55,30 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
 }
 
 export function DynastyDraftBoard({
-  board, attempt, selected, sixthMan, systemNotice, onDismissSystemNotice, onSelect, onSelectSixth, busy, syncPending = false, onSubmit,
+  board,
+  attempt,
+  selected,
+  sixthMan,
+  stageLabel,
+  systemNotice,
+  moveError = '',
+  onDismissSystemNotice,
+  onClearMoveError,
+  onSelect,
+  onSelectSixth,
+  busy,
+  syncPending = false,
+  onSubmit,
 }: {
   board: Board;
   attempt: Attempt | null;
   selected: DynastyPlayer[];
   sixthMan: DynastyPlayer | null;
+  stageLabel?: string;
   systemNotice?: string;
+  moveError?: string;
   onDismissSystemNotice?: () => void;
+  onClearMoveError?: () => void;
   onSelect: (players: DynastyPlayer[]) => void;
   onSelectSixth: (player: DynastyPlayer | null) => void;
   busy: boolean;
@@ -67,18 +88,26 @@ export function DynastyDraftBoard({
   const [position, setPosition] = useState<string>('PG');
   const [inspect, setInspect] = useState<DynastyPlayer | null>(null);
   const [notice, setNotice] = useState('');
+  const [selectionStatus, setSelectionStatus] = useState('');
   const [addingSixth, setAddingSixth] = useState(false);
+  const [dockHeight, setDockHeight] = useState(148);
   const dialog = useRef<HTMLDialogElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
 
   const cap = attempt?.cap ?? board.rule.budget;
-  const activeSystems = (attempt?.systems || []).map(s => s.id);
+  const activeSystems = (attempt?.systems || []).map((s) => s.id);
   const sixthUnlocked = Boolean(attempt?.sixthUnlocked);
+  const hasIronman = activeSystems.includes('thibs-ironman');
+  const isRetool = Boolean(attempt && (attempt.status === 'locker' || attempt.round > 1));
   const effectiveSixth = sixthUnlocked ? sixthMan : null;
-  const spent = selected.reduce((sum, p) => sum + p.capCost, 0) + (effectiveSixth ? effectiveSixth.capCost : 0);
+  const startersSpend = selected.reduce((sum, p) => sum + p.capCost, 0);
+  const spent = startersSpend + (effectiveSixth ? effectiveSixth.capCost : 0);
   const remaining = cap - spent;
-  const alternatives = board.rows.flatMap(row => row.players).concat(attempt?.recruited || []);
+  const alternatives = board.rows.flatMap((row) => row.players).concat(attempt?.recruited || []);
   const slotted = slotDynastyPlayers(selected, board.rule, 0, activeSystems) || [];
   const continuity = attempt?.continuity || {};
+  const inlineAlert = moveError || notice;
 
   useEffect(() => {
     if (!sixthUnlocked) {
@@ -91,54 +120,113 @@ export function DynastyDraftBoard({
     if (inspect && !dialog.current?.open) dialog.current?.showModal();
   }, [inspect]);
 
+  // Measure sticky dock height so bottom player rows and keyboard focus are never covered (#17).
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const sync = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setDockHeight(h);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (moveError) {
+      alertRef.current?.focus();
+    }
+  }, [moveError]);
+
+  function isPlayerUnavailable(player: DynastyPlayer): boolean {
+    const chosen = selected.some((p) => p.id === player.id);
+    const isSixth = effectiveSixth?.id === player.id;
+    if (chosen || isSixth) return false;
+    if (addingSixth && sixthUnlocked) {
+      if (selected.length === 5) {
+        return !dynastyV3RosterAllowed(selected, player, board.rule, cap, activeSystems);
+      }
+      return player.capCost > cap - startersSpend;
+    }
+    if (selected.length >= 5) return true;
+    const id = dynastyIdentity(player);
+    if (selected.some((p) => dynastyIdentity(p) === id)) return true;
+    return !canCompleteDynastyRoster(
+      [...selected, player],
+      alternatives,
+      board.rule,
+      cap - (effectiveSixth ? effectiveSixth.capCost : 0)
+    );
+  }
+
+  function rejectWithFocus(msg: string) {
+    setNotice(msg);
+    window.requestAnimationFrame(() => alertRef.current?.focus());
+  }
+
   function toggle(player: DynastyPlayer) {
     const id = dynastyIdentity(player);
     onDismissSystemNotice?.();
+    onClearMoveError?.();
     if (addingSixth && sixthUnlocked) {
-      if (selected.some(p => dynastyIdentity(p) === id)) {
-        setNotice('That player is already starting.');
+      if (selected.some((p) => dynastyIdentity(p) === id)) {
+        rejectWithFocus('That player is already starting.');
         return;
       }
       if (effectiveSixth && dynastyIdentity(effectiveSixth) === id) {
         onSelectSixth(null);
         setNotice('');
+        setSelectionStatus(`Removed ${player.name} from 6th Man. $${cap - startersSpend} left.`);
         return;
       }
       if (selected.length === 5 && !dynastyV3RosterAllowed(selected, player, board.rule, cap, activeSystems)) {
-        setNotice('Not enough cap room for that 6th Man.');
+        rejectWithFocus('Not enough cap room for that 6th Man.');
         return;
       }
-      if (player.capCost > cap - selected.reduce((s, p) => s + p.capCost, 0)) {
-        setNotice('Not enough cap room left.');
+      if (player.capCost > cap - startersSpend) {
+        rejectWithFocus('Not enough cap room left.');
         return;
       }
       onSelectSixth(player);
       setAddingSixth(false);
       setNotice('');
+      setSelectionStatus(`${player.name} added as 6th Man. $${cap - startersSpend - player.capCost} left.`);
       return;
     }
 
     if (effectiveSixth && dynastyIdentity(effectiveSixth) === id) {
       onSelectSixth(null);
       setNotice('');
+      setSelectionStatus(`Removed ${player.name} from 6th Man. $${cap - startersSpend} left.`);
       return;
     }
-    const present = selected.find(p => dynastyIdentity(p) === id);
-    const next = present ? selected.filter(p => p.id !== present.id) : [...selected, player];
+    const present = selected.find((p) => dynastyIdentity(p) === id);
+    const next = present ? selected.filter((p) => p.id !== present.id) : [...selected, player];
     if (present || canCompleteDynastyRoster(next, alternatives, board.rule, cap - (effectiveSixth ? effectiveSixth.capCost : 0))) {
       onSelect(next);
       setNotice('');
+      const nextSpend = next.reduce((sum, p) => sum + p.capCost, 0) + (effectiveSixth ? effectiveSixth.capCost : 0);
+      const nextRem = cap - nextSpend;
+      const openCount = Math.max(0, 5 - next.length);
+      if (present) {
+        setSelectionStatus(`Removed ${player.name}. $${nextRem} left · ${openCount} open.`);
+      } else {
+        const nextSlots = slotDynastyPlayers(next, board.rule, 0, activeSystems) || [];
+        const assignedSlot = nextSlots.findIndex((s) => s?.player.id === player.id);
+        const slotName = assignedSlot >= 0 ? board.rule.slots[assignedSlot] : (player.boardPos || player.primaryPos);
+        setSelectionStatus(`${player.name} placed at ${slotName}. $${nextRem} left · ${openCount} open.`);
+      }
     } else {
-      setNotice(next.length > 5 ? 'Swap a starter out first.' : 'No legal five fits under the cap with that pick.');
+      rejectWithFocus(next.length > 5 ? 'Swap a starter out first.' : 'No legal five fits under the cap with that pick.');
     }
   }
 
   function card(player: DynastyPlayer) {
-    const chosen = selected.some(p => p.id === player.id);
+    const chosen = selected.some((p) => p.id === player.id);
     const isSixth = effectiveSixth?.id === player.id;
-    const unavailable = !chosen && !isSixth && (
-      ((!addingSixth || !sixthUnlocked) && selected.length >= 5) || player.capCost > remaining
-    );
+    const unavailable = isPlayerUnavailable(player);
     const cont = continuity[dynastyIdentity(player)] || 0;
     const dual = player.eligiblePos && player.eligiblePos.length > 1 ? `${player.eligiblePos[0]}/${player.eligiblePos[1]}` : null;
 
@@ -155,7 +243,7 @@ export function DynastyDraftBoard({
           type="button"
           className="dv-player-pick"
           aria-pressed={chosen || isSixth}
-          aria-label={`${player.name}, ${player.seasonLabel || player.team}, $${player.capCost}`}
+          aria-label={`${player.name}, ${player.seasonLabel || player.team}, $${player.capCost}${unavailable ? ', unavailable' : ''}`}
           aria-disabled={unavailable}
           onClick={() => toggle(player)}
         >
@@ -165,7 +253,7 @@ export function DynastyDraftBoard({
             <small className="dv-card-season">
               {player.seasonLabel || player.team}
               {dual && <span className="dv-dual-tag">{dual}</span>}
-              {cont > 0 && <span className="dv-cont-tag" title={`${cont} round continuity`}>🔥{cont}</span>}
+              {cont > 0 && <span className="dv-cont-tag" title={`${cont} round continuity`}>Cont +{cont}</span>}
               {isSixth && <span className="dv-sixth-tag">6TH</span>}
             </small>
           </span>
@@ -178,27 +266,49 @@ export function DynastyDraftBoard({
     );
   }
 
+  const headingText = isRetool
+    ? `${stageLabel || `Round ${attempt?.round || 1}`} Lineup`
+    : 'Build your five';
+
+  const subtitleText = !isRetool
+    ? 'Pick five players under the cap. Every card is a real season.'
+    : sixthUnlocked
+      ? 'Swap dollar-for-dollar, or add an optional 6th Man.'
+      : hasIronman
+        ? 'Swap dollar-for-dollar. Short Rotation locks the bench.'
+        : 'Swap dollar-for-dollar. 6th Man unlocks after First Round.';
+
   return (
-    <section className="dv-draft" aria-label="Draft board">
+    <section
+      className="dv-draft"
+      aria-label="Draft board"
+      style={{
+        paddingBottom: `calc(${dockHeight}px + env(safe-area-inset-bottom) + 16px)`,
+        scrollPaddingBottom: `calc(${dockHeight}px + env(safe-area-inset-bottom) + 16px)`,
+      }}
+    >
       <div className="dv-section-head">
-        <h2>{attempt?.round && attempt.round > 1 ? `Round ${attempt.round} Roster` : 'Build your five'}</h2>
-        <p>{attempt?.round && attempt.round > 1 ? 'Swap dollar-for-dollar, or fill your optional 6th Man.' : 'Pick five players under the cap. Every card is a real season.'}</p>
+        <h2 data-phase-heading tabIndex={-1}>{headingText}</h2>
+        <p>{subtitleText}</p>
       </div>
 
       <div className="dv-fit-banner" role="note">
         <strong>Ratings stay hidden.</strong> Team fit, spacing, and usage clash beat five random stars.
       </div>
-      <p className="dv-notice" role="status" aria-live="polite">{systemNotice || '\u00A0'}</p>
+      <p className="dv-notice" role="status" aria-live="polite">{systemNotice || selectionStatus || '\u00A0'}</p>
 
+      <p className="dv-filter-helper">
+        Browse by position. We&rsquo;ll fit each pick into an open {board.rule.slots.join(' / ')} spot.
+      </p>
       <div className="dv-position-tabs" aria-label="Board positions">
-        {DYNASTY_POSITIONS.map(pos => (
+        {DYNASTY_POSITIONS.map((pos) => (
           <button key={pos} type="button" aria-pressed={position === pos} onClick={() => setPosition(pos)}>{pos}</button>
         ))}
       </div>
 
       <div className="dv-card-grid" data-position={position}>
-        {DYNASTY_POSITIONS.map(pos => <span className="dv-column" key={pos}>{pos}</span>)}
-        {board.rows.flatMap(row => row.players.map(card))}
+        {DYNASTY_POSITIONS.map((pos) => <span className="dv-column" key={pos}>{pos}</span>)}
+        {board.rows.flatMap((row) => row.players.map(card))}
       </div>
 
       {!!attempt?.recruited.length && (
@@ -208,7 +318,7 @@ export function DynastyDraftBoard({
         </section>
       )}
 
-      <div className="dv-dock">
+      <div ref={dockRef} className="dv-dock">
         <div className="dv-dock-inner">
           <ul aria-label="Selected lineup" data-has-sixth={sixthUnlocked}>
             {board.rule.slots.map((slot, index) => {
@@ -240,7 +350,7 @@ export function DynastyDraftBoard({
                     {effectiveSixth.name.split(' ').at(-1)} <X size={11} aria-hidden="true" />
                   </button>
                 ) : (
-                  <button type="button" className="dv-sixth-add" onClick={() => setAddingSixth(v => !v)}>
+                  <button type="button" className="dv-sixth-add" onClick={() => setAddingSixth((v) => !v)}>
                     {addingSixth ? 'Cancel' : '+ Add'}
                   </button>
                 )}
@@ -256,14 +366,25 @@ export function DynastyDraftBoard({
               className="dv-primary"
               disabled={busy || syncPending || selected.length !== 5}
               aria-busy={busy || syncPending || undefined}
-              onClick={() => onSubmit(selected, effectiveSixth)}
+              onClick={() => {
+                onClearMoveError?.();
+                onSubmit(selected, effectiveSixth);
+              }}
             >
               {busy ? 'Locking…' : syncPending ? 'Syncing run…' : 'Lock five'}
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
-        <p className="dv-notice" role="status" aria-live="polite">{notice || '\u00A0'}</p>
+        <p
+          ref={alertRef}
+          tabIndex={-1}
+          className="dv-notice dv-dock-alert"
+          role={inlineAlert ? 'alert' : undefined}
+          aria-live="polite"
+        >
+          {inlineAlert || '\u00A0'}
+        </p>
       </div>
 
       <dialog className="dv-player-dialog" ref={dialog} onClose={() => setInspect(null)} aria-labelledby="dv-player-dialog-title">

@@ -44,6 +44,8 @@ export interface BracketPreviewItem {
 export interface CoverageOption {
   id: 'drop' | 'switch' | 'blitz';
   label: string;
+  stops?: string;
+  givesUp?: string;
   subtitle: string;
 }
 

@@ -507,15 +507,15 @@ export function validateFinal24Submission(puzzle, recalledIds, blockedIds = []) 
     }
   }
 
-  // Star cap check (max 1 Tier 15 on all capped days!)
+  // Star cap check (lead with the displayed named cap before the secondary superstar check)
   if (puzzle.starCapId && puzzle.starCapId !== 'freestyle') {
     const cap = STAR_CAPS.find((c) => c.id === puzzle.starCapId);
     if (cap) {
-      if (players.filter((p) => p.underdogTier === 15).length > 1) {
-        return { ok: false, error: 'Capped days allow at most 1 superstar (All-NBA / 3× All-Star).' };
-      }
       if (!cap.check(players)) {
         return { ok: false, error: cap.failMsg };
+      }
+      if (players.filter((p) => p.underdogTier === 15).length > 1) {
+        return { ok: false, error: 'Too many superstars — Max 1 superstar (All-NBA / 3× All-Star) also applies today.' };
       }
     }
   }
@@ -544,15 +544,15 @@ export function validateFinal24PartialPick(puzzle, currentRecalledIds, focusedOp
     return { ok: false, error: `${placed.player.name} doesn't qualify for "${theme.label}".` };
   }
 
-  // Monotonic star cap checks (reject as soon as adding candidate breaks the cap!)
+  // Monotonic star cap checks (lead with displayed named cap before secondary superstar check)
   if (puzzle.starCapId && puzzle.starCapId !== 'freestyle') {
     const cap = STAR_CAPS.find((c) => c.id === puzzle.starCapId);
     if (cap) {
-      if (pickedPlayers.filter((p) => p.underdogTier === 15).length > 1) {
-        return { ok: false, error: 'Capped days allow at most 1 superstar (All-NBA / 3× All-Star).' };
-      }
       if (!cap.check(pickedPlayers)) {
         return { ok: false, error: cap.failMsg };
+      }
+      if (pickedPlayers.filter((p) => p.underdogTier === 15).length > 1) {
+        return { ok: false, error: 'Too many superstars — Max 1 superstar (All-NBA / 3× All-Star) also applies today.' };
       }
     }
   }

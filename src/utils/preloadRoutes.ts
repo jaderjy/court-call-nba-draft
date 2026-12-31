@@ -60,24 +60,30 @@ export function canIdlePreload(): boolean {
   return conn?.saveData !== true;
 }
 
-export function scheduleIdlePreload(task: () => void, fallbackMs = 1200): () => void {
+export function scheduleIdlePreload(task: () => void, delayMs = 1500): () => void {
   if (!canIdlePreload()) return () => {};
   const win = window as Window & {
     requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
     cancelIdleCallback?: (id: number) => void;
   };
-  if (typeof win.requestIdleCallback === 'function') {
-    const id = win.requestIdleCallback(task, { timeout: fallbackMs + 800 });
-    return () => {
-      win.cancelIdleCallback?.(id);
-    };
-  }
-  const id = window.setTimeout(task, fallbackMs);
-  return () => window.clearTimeout(id);
+  let idleId: number | null = null;
+  let cancelled = false;
+  const timerId = window.setTimeout(() => {
+    if (cancelled) return;
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(task, { timeout: 2000 });
+    } else {
+      task();
+    }
+  }, delayMs);
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timerId);
+    if (idleId !== null) win.cancelIdleCallback?.(idleId);
+  };
 }
 
 export function preloadHomeIdle(): void {
-  void loadFinal24().catch(() => {});
   void loadDailyCap().catch(() => {});
   void loadLobby().catch(() => {});
 }

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { dynastyIdentity } from '../../../shared/dynastyLineup.js';
 import { PlayerAvatar } from '../PlayerCard';
+import { DynastyCoverageSelector } from './DynastyCoverageSelector';
+import { DynastyRoleStrip } from './DynastyRoleStrip';
 import type { Attempt } from './types';
 
-export function DynastyPreTip({ attempt, busy, onTipOff }: {
+export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
   attempt: Attempt;
   busy: boolean;
+  moveError?: string;
   onTipOff: (payload: { primaryId: string; stopperId: string; coverage: 'drop' | 'switch' | 'blitz'; closingSwapOutId: string | null }) => void;
 }) {
   const starters = attempt.activeStarters || [];
@@ -21,20 +23,19 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
   const [coverage, setCoverage] = useState<'drop' | 'switch' | 'blitz'>(initial.coverage);
   const [closingOutId, setClosingOutId] = useState<string | null>(attempt.closingSwapOutId || null);
   const keysLockId = attempt.keysActive?.playerId || null;
-  const coverages = attempt.coverages || [
-    { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
-    { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
-    { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1 for turnovers; beaten by short-roll bigs or 4+ shooters' },
-  ];
-  const activeCov = coverages.find(c => c.id === coverage) || coverages[1];
   const sixth = attempt.sixthMan || null;
+
+  // Mirror server secondary-role fallback (server/dynastyRun30.js) so promoting the 2nd option never hides the badge.
+  const effectiveSecondaryId = initial.secondaryId === primaryId
+    ? (starters.find((p) => p.id !== primaryId)?.id || primaryId)
+    : initial.secondaryId;
 
   return (
     <section className="dv-pretip" aria-label="Pre-tip setup">
       <div className="dv-pretip-head">
         <div>
           <p className="dv-meta dv-accent">{attempt.boss.stage || `Round ${attempt.round}`} · Pre-tip</p>
-          <h2>Set roles &amp; coverage</h2>
+          <h2 data-phase-heading tabIndex={-1}>Set roles &amp; coverage</h2>
         </div>
         <span className="dv-style-pill">{attempt.boss.styleLabel || 'Balanced Five'}</span>
       </div>
@@ -46,7 +47,7 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
             {attempt.boss.signature?.name && <span className="dv-keys-pill">{attempt.boss.signature.name}</span>}
           </div>
           <ul className="dv-locker-roster-grid">
-            {attempt.boss.squad.map(p => (
+            {attempt.boss.squad.map((p) => (
               <li key={p.id} className="dv-locker-player">
                 <PlayerAvatar player={p} size="xs" />
                 <div>
@@ -66,68 +67,40 @@ export function DynastyPreTip({ attempt, busy, onTipOff }: {
         </p>
       )}
 
-      <ul className="dv-role-strip">
-        {starters.map(player => {
-          const isPrimary = player.id === primaryId;
-          const isStopper = player.id === stopperId;
-          const isSecondary = player.id === initial.secondaryId && !isPrimary;
-          const cont = attempt.continuity?.[dynastyIdentity(player)] || 0;
-          const locked = keysLockId === player.id;
-          return (
-            <li key={player.id} className="dv-role-card" data-primary={isPrimary} data-stopper={isStopper}>
-              <div className="dv-role-top">
-                <PlayerAvatar player={player} size="xs" />
-                <div>
-                  <strong>{player.name.split(' ').at(-1)}</strong>
-                  <small>{player.seasonLabel} · ${player.capCost}{cont > 0 ? ` · 🔥${cont}` : ''}</small>
-                </div>
-                {isSecondary && <span className="dv-auto-two" title="Auto second option">②</span>}
-              </div>
-              <div className="dv-role-btns">
-                <button
-                  type="button"
-                  aria-pressed={isPrimary}
-                  disabled={Boolean(keysLockId) && !locked}
-                  onClick={() => setPrimaryId(player.id)}
-                >
-                  👑 #1{locked ? ' 🔒' : ''}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isStopper}
-                  onClick={() => setStopperId(player.id)}
-                >
-                  🛡️ Stop
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <DynastyRoleStrip
+        starters={starters}
+        primaryId={primaryId}
+        stopperId={stopperId}
+        secondaryId={effectiveSecondaryId}
+        continuity={attempt.continuity}
+        keysLockId={keysLockId}
+        onSelectPrimary={setPrimaryId}
+        onSelectStopper={setStopperId}
+      />
 
       {sixth && (
         <div className="dv-closer-pill">
           <span className="dv-meta">Closing 5</span>
           <label>
             Swap out for {sixth.name.split(' ').at(-1)}:
-            <select value={closingOutId || ''} onChange={e => setClosingOutId(e.target.value || null)}>
+            <select value={closingOutId || ''} onChange={(e) => setClosingOutId(e.target.value || null)}>
               <option value="">Keep starters</option>
-              {starters.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {starters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
         </div>
       )}
 
-      <div className="dv-cov-block">
-        <div className="dv-cov-pills" role="group" aria-label="Defensive coverage">
-          {coverages.map(c => (
-            <button key={c.id} type="button" aria-pressed={coverage === c.id} onClick={() => setCoverage(c.id)}>
-              {c.label}
-            </button>
-          ))}
-        </div>
-        <p className="dv-cov-sub">{activeCov.subtitle}</p>
-      </div>
+      <DynastyCoverageSelector
+        coverage={coverage}
+        options={attempt.coverages}
+        boss={attempt.boss}
+        onChange={setCoverage}
+      />
+
+      <p className="dv-inline-alert" role={moveError ? 'alert' : undefined} aria-live="polite">
+        {moveError || '\u00A0'}
+      </p>
 
       <button
         type="button"

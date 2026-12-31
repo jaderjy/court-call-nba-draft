@@ -64,6 +64,9 @@ const read = (p) => readFileSync(p, 'utf8');
   assert.match(preload, /function memoizeLoader/, 'preloadRoutes must memoize loaders');
   assert.match(preload, /saveData/, 'preloadRoutes must respect navigator.connection.saveData');
   assert.match(preload, /requestIdleCallback/, 'preloadRoutes must use requestIdleCallback with fallback');
+  assert.match(preload, /window\.setTimeout\(\(\) => \{[\s\S]*requestIdleCallback/, 'scheduleIdlePreload must delay via setTimeout before scheduling requestIdleCallback');
+  const homeIdleMatch = preload.match(/export function preloadHomeIdle\(\): void \{([\s\S]*?)\}/);
+  assert.ok(homeIdleMatch && !homeIdleMatch[1].includes('loadFinal24'), 'preloadHomeIdle must not eagerly preload Final24 heavy data chunks');
 
   const app = read('src/App.tsx');
   assert.match(app, /from '\.\/utils\/preloadRoutes'/, 'App.tsx must reuse preloadRoutes loaders');
@@ -88,7 +91,20 @@ const read = (p) => readFileSync(p, 'utf8');
   const storeSrc = read('server/leaderboardStore.js');
   assert.match(storeSrc, /to_regclass\('public\.final24_leaderboard_entries'\)/, 'LeaderboardStore must fast-path check tables via to_regclass');
   assert.match(storeSrc, /_lastInitAttemptAt/, 'LeaderboardStore must track degraded retry cooldown');
+  assert.match(storeSrc, /finally\s*\{\s*this\._lastInitAttemptAt = Date\.now\(\);/, 'LeaderboardStore must refresh _lastInitAttemptAt in finally so cooldown starts after timeout');
   assert.match(storeSrc, /connectionTimeoutMillis:\s*10000/, 'LeaderboardStore should allow 10s Neon cold-start connect timeout');
+
+  const { LeaderboardStore } = await import('../server/leaderboardStore.js');
+  const cooldownStore = new LeaderboardStore({ databaseUrl: 'postgres://127.0.0.1:1/unreachable' });
+  const firstMode = await cooldownStore.init();
+  assert.equal(firstMode, 'degraded');
+  assert.ok(Date.now() - cooldownStore._lastInitAttemptAt < 1000, 'Cooldown timestamp must be refreshed after failure');
+  let initCalls = 0;
+  const origInit = cooldownStore.init.bind(cooldownStore);
+  cooldownStore.init = async () => { initCalls++; return origInit(); };
+  const secondMode = await cooldownStore.ensureReady();
+  assert.equal(secondMode, 'degraded');
+  assert.equal(initCalls, 0, 'Immediate ensureReady() must honor degraded cooldown without re-invoking init()');
 
   console.log('✓ Non-blocking UI, preloading & socket source assertions passed.');
 }
@@ -206,6 +222,27 @@ const read = (p) => readFileSync(p, 'utf8');
     assert.equal(gzAsset.status, 200);
     assert.equal(gzAsset.headers['content-encoding'], 'gzip');
     assert.deepEqual(zlib.gunzipSync(gzAsset.body), diskBytes, 'Gzip asset bytes must match disk exactly');
+
+    // Accept-Encoding quality q=0 must exclude br and fall back to gzip
+    const q0Asset = await rawGet(indexPath, 'br;q=0, gzip');
+    assert.equal(q0Asset.status, 200);
+    assert.equal(q0Asset.headers['content-encoding'], 'gzip', 'br;q=0 must honor quality weight and select gzip');
+    assert.deepEqual(zlib.gunzipSync(q0Asset.body), diskBytes);
+
+    // No Accept-Encoding must still emit Vary: Accept-Encoding on compressible assets
+    const noEncAsset = await rawGet(indexPath, '');
+    assert.equal(noEncAsset.status, 200);
+    assert.equal(noEncAsset.headers['content-encoding'], undefined);
+    assert.match(String(noEncAsset.headers['vary'] || ''), /Accept-Encoding/i, 'Missing Accept-Encoding must still send Vary: Accept-Encoding');
+
+    // Tiny <1KB static JS asset must skip compression
+    const tinyJs = readdirSync(join('dist', 'assets')).find((f) => /^chevron-down-.*\.js$/.test(f));
+    if (tinyJs) {
+      const tinyRes = await rawGet(`/assets/${tinyJs}`, 'br, gzip');
+      assert.equal(tinyRes.status, 200);
+      assert.equal(tinyRes.headers['content-encoding'], undefined, 'Tiny <1KB static asset must skip compression');
+      assert.match(String(tinyRes.headers['vary'] || ''), /Accept-Encoding/i);
+    }
 
     // GET /night-court/fox.png — already compressed binary image must NOT get Content-Encoding
     const pngRes = await rawGet('/night-court/fox.png', 'br, gzip');

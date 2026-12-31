@@ -5,16 +5,16 @@ import { capForRound } from '../../../shared/dynastyV3Catalog.js';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyScout } from './DynastyDraftBoard';
 import { SeriesTeamBox } from './DynastySeries';
-import type { Attempt, BoxRow, Game, Round } from './types';
+import type { Attempt, BoxRow, Choice, Game, Round } from './types';
 
 function SeriesCompactBox({ rows, label }: { rows: BoxRow[]; label: string }) {
   return (
-    <div className="dv-table-wrap">
+    <div className="dv-table-wrap dv-table-sticky" tabIndex={0} role="region" aria-label={`${label} box score`}>
       <table className="dv-box">
         <caption>{label}</caption>
-        <thead><tr>{['Player', 'MIN', 'PTS', 'REB', 'AST', 'FG', '3PT', 'TOV'].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <thead><tr>{['Player', 'MIN', 'PTS', 'REB', 'AST', 'FG', '3PT', 'TOV'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
-          {rows.map(r => (
+          {rows.map((r) => (
             <tr key={r.playerId}>
               <th scope="row">{r.name}</th>
               <td>{r.min}</td><td>{r.pts}</td><td>{r.reb}</td><td>{r.ast}</td>
@@ -40,17 +40,20 @@ function summarizeFactors(round: Round) {
   return factors;
 }
 
-function GameChipStrip({ games, selectedGame, onSelect, oppLabel }: {
+function GameChipStrip({ games, selectedGame, onSelect, oppName }: {
   games: Game[];
   selectedGame: number | null;
   onSelect: (gameNum: number | null) => void;
-  oppLabel: string;
+  oppName?: string;
 }) {
-  const active = games.find(g => g.game === selectedGame) || null;
+  const active = games.find((g) => g.game === selectedGame) || null;
+  const oppLabel = oppName && !/^(?:First Round|Conf\. Semis|Conf\. Finals|NBA Finals|Title Defense)/i.test(oppName)
+    ? `Opponent (${oppName})`
+    : 'Opponent';
   return (
     <div className="dv-recap-games">
       <div className="dv-game-chips" role="group" aria-label="Game scores">
-        {games.map(g => (
+        {games.map((g) => (
           <button
             key={g.game}
             type="button"
@@ -76,14 +79,25 @@ function GameChipStrip({ games, selectedGame, onSelect, oppLabel }: {
   );
 }
 
-export function DynastyLockerRoom({ attempt, busy, onAction }: {
+export function DynastyLockerRoom({
+  attempt,
+  busy,
+  moveError = '',
+  recruitAnnouncement = '',
+  onContinueToLocker,
+  onAction,
+}: {
   attempt: Attempt;
   busy: boolean;
+  moveError?: string;
+  recruitAnnouncement?: string;
+  onContinueToLocker?: () => void;
   onAction: (fields: Record<string, unknown>) => void;
 }) {
   const locker = attempt.locker;
   const [replaceSys, setReplaceSys] = useState('');
-  const [keysTarget, setKeysTarget] = useState(locker?.eligibleKeysIds?.[0] || '');
+  const [keysTarget, setKeysTarget] = useState('');
+  const [pendingCardId, setPendingCardId] = useState<string | null>(null);
   const [dismissedKey, setDismissedKey] = useState('');
   const [selectedGame, setSelectedGame] = useState<number | null>(null);
   if (!locker) return null;
@@ -110,6 +124,8 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
         : `Cap holds at $${attempt.cap}`
     : `Cap now $${attempt.cap}`;
 
+  const defeatedOppName = attempt.boss?.styleLabel || attempt.boss?.name;
+
   if (showRecap && lastRound) {
     const factors = summarizeFactors(lastRound);
     const eyebrow = isChampion
@@ -123,7 +139,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
           {(isChampion || attempt.round >= 4) && <Trophy size={28} aria-hidden="true" />}
           <div>
             <p className="dv-meta dv-accent">{eyebrow}</p>
-            <h2>{lastRound.stage} Won · {lastRound.wins}–{lastRound.losses}</h2>
+            <h2 data-phase-heading tabIndex={-1}>{lastRound.stage} Won · {lastRound.wins}–{lastRound.losses}</h2>
             {isChampion && <p>Defend your title against sharper Act II adaptations, or bank your ring now.</p>}
           </div>
         </div>
@@ -140,19 +156,19 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
           games={lastRound.games}
           selectedGame={selectedGame}
           onSelect={setSelectedGame}
-          oppLabel={lastRound.stage || 'Opponent'}
+          oppName={defeatedOppName}
         />
 
-        <SeriesTeamBox games={lastRound.games} oppLabel={lastRound.stage || 'Opponent'} />
+        <SeriesTeamBox games={lastRound.games} oppName={defeatedOppName} />
 
         <div className="dv-recap-factors">
-          <span className="dv-meta">Series Net Margin</span>
+          <span className="dv-meta">Series Margin (Actual vs Estimated)</span>
           <div className="dv-factor-pills">
             {[
-              ['Paint', factors.paint],
-              ['3PT', factors.three],
-              ['TOV', factors.tov],
-              ['Glass', factors.glass],
+              ['Paint pts', factors.paint],
+              ['3PT pts', factors.three],
+              ['TOV (est.)', factors.tov],
+              ['Glass (est.)', factors.glass],
             ].map(([k, v]) => {
               const n = Number(v);
               return (
@@ -173,6 +189,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
                 disabled={busy}
                 onClick={() => {
                   setDismissedKey(recapKey);
+                  onContinueToLocker?.();
                   onAction({ type: 'locker-pick', defend: true });
                 }}
               >
@@ -184,7 +201,14 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
             </>
           ) : (
             <>
-              <button type="button" className="dv-primary" onClick={() => setDismissedKey(recapKey)}>
+              <button
+                type="button"
+                className="dv-primary"
+                onClick={() => {
+                  setDismissedKey(recapKey);
+                  onContinueToLocker?.();
+                }}
+              >
                 Continue to Locker Room →
               </button>
               {attempt.rings > 0 && (
@@ -199,6 +223,43 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
     );
   }
 
+  function getCardImpact(card: Choice): { destructive: boolean; needsConfirm: boolean; summary: string; actionLabel: string } {
+    const isKeys = card.id === 'hand-him-the-keys';
+    const isCoach = card.kind === 'coach';
+    const isIronman = card.id === 'thibs-ironman';
+    const replacingCoach = isCoach && Boolean(attempt.coach);
+    const replacingSystem = card.kind === 'scheme' && systems.length >= 2 && !systems.some((s) => s.id === card.id);
+    const removingSixth = isIronman && Boolean(sixth);
+    const replacedSysObj = replacingSystem ? systems.find((s) => s.id === replaceSys) : null;
+    const keysPlayer = isKeys && keysTarget ? starters.find((s) => s.id === keysTarget) : null;
+
+    const notes: string[] = [];
+    if (replacingCoach && attempt.coach) {
+      notes.push(`Replaces Head Coach ${attempt.coach.name}.`);
+    }
+    if (replacingSystem) {
+      notes.push(`Replaces held System: ${replacedSysObj ? replacedSysObj.name : '(choose above)'}.`);
+    }
+    if (removingSixth && sixth) {
+      notes.push(`Removes 6th Man ${sixth.name} (+$${sixth.capCost} freed → $${openCash + sixth.capCost} open) and locks the bench.`);
+    }
+    if (isKeys && keysPlayer) {
+      notes.push(`Locks ${keysPlayer.name} as #1 option for the next series.`);
+    }
+
+    const actionLabel = isKeys
+      ? (keysPlayer ? `Give Keys to ${keysPlayer.name.split(' ').at(-1)}` : 'Choose a player first')
+      : isCoach
+        ? (attempt.coach ? `Replace ${attempt.coach.name} with ${card.name}` : `Hire ${card.name}`)
+        : replacingSystem
+          ? `Swap in ${card.name}`
+          : `Add ${card.name}`;
+
+    const destructive = replacingCoach || replacingSystem || removingSixth;
+    const needsConfirm = destructive || isKeys;
+    return { destructive, needsConfirm, summary: notes.join(' '), actionLabel };
+  }
+
   return (
     <section className="dv-locker" aria-label="Locker room">
       {hasRoundWin && lastRound && (
@@ -211,7 +272,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
             games={lastRound.games}
             selectedGame={selectedGame}
             onSelect={setSelectedGame}
-            oppLabel={lastRound.stage || 'Opponent'}
+            oppName={defeatedOppName}
           />
         </details>
       )}
@@ -227,7 +288,9 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
       <div className="dv-locker-head">
         <div>
           <p className="dv-meta dv-accent">Locker Room · {capPhrase}</p>
-          <h2>{isChampion ? 'Prep for Title Defense #1' : `Prep for ${locker.boss.stage || `Round ${locker.nextRound}`}`}</h2>
+          <h2 data-phase-heading tabIndex={-1}>
+            {isChampion ? 'Prep for Title Defense #1' : `Prep for ${locker.boss.stage || `Round ${locker.nextRound}`}`}
+          </h2>
         </div>
         {attempt.rings > 0 && !isChampion && (
           <button type="button" className="dv-secondary" disabled={busy} onClick={() => onAction({ type: 'finish' })}>
@@ -244,7 +307,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
         </div>
         <div>
           <span className="dv-meta">Systems ({systems.length}/2)</span>
-          <strong>{systems.length ? systems.map(s => s.name).join(' · ') : 'None yet'}</strong>
+          <strong>{systems.length ? systems.map((s) => s.name).join(' · ') : 'None yet'}</strong>
         </div>
       </div>
 
@@ -256,7 +319,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
             <span className="dv-locker-cap">${spend} / ${attempt.cap} spent · ${openCash} open</span>
           </div>
           <ul className="dv-locker-roster-grid" data-has-sixth={Boolean(sixth)}>
-            {starters.map(p => {
+            {starters.map((p) => {
               const cont = attempt.continuity?.[dynastyIdentity(p)] || 0;
               return (
                 <li key={p.id} className="dv-locker-player">
@@ -264,7 +327,7 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
                   <div>
                     <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
                     <strong>{p.name}</strong>
-                    <small>{p.seasonLabel} · ${p.capCost}{cont > 0 ? ` · 🔥${cont}` : ''}</small>
+                    <small>{p.seasonLabel} · ${p.capCost}{cont > 0 ? ` · Cont +${cont}` : ''}</small>
                   </div>
                 </li>
               );
@@ -283,51 +346,117 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
         </div>
       )}
 
+      {/* Opponent shown before recruitment choices (#30) */}
+      <DynastyScout boss={locker.boss} preview={attempt.bracketPreview} expanded />
+
+      {recruitAnnouncement && (
+        <p className="dv-recruit-notice" role="status" aria-live="polite">
+          {recruitAnnouncement}
+        </p>
+      )}
+
+      {moveError && (
+        <p className="dv-inline-alert" role="alert" aria-live="polite">
+          {moveError}
+        </p>
+      )}
+
       {!isChampion && !locker.cardPicked && (
         <div className="dv-locker-step">
           <h3>Pick 1 Coach or System card</h3>
           {systems.length >= 2 && (
             <label className="dv-select">
               Replace if full:
-              <select value={replaceSys} onChange={e => setReplaceSys(e.target.value)}>
+              <select
+                value={replaceSys}
+                onChange={(e) => {
+                  setReplaceSys(e.target.value);
+                  setPendingCardId(null);
+                }}
+              >
                 <option value="">Choose held System</option>
-                {systems.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {systems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </label>
           )}
           <div className="dv-choice-grid">
-            {locker.cardOffers.map(card => {
+            {locker.cardOffers.map((card) => {
               const isKeys = card.id === 'hand-him-the-keys';
-              const needsReplace = card.kind === 'scheme' && systems.length >= 2 && !systems.some(s => s.id === card.id) && !replaceSys;
+              const needsReplace = card.kind === 'scheme' && systems.length >= 2 && !systems.some((s) => s.id === card.id) && !replaceSys;
+              const impact = getCardImpact(card);
+              const isConfirming = pendingCardId === card.id;
               return (
-                <div key={card.id} className="dv-mod-card" data-kind={card.kind}>
+                <div key={card.id} className="dv-mod-card" data-kind={card.kind} data-confirming={isConfirming || undefined}>
                   <span className="dv-meta">{card.kind === 'coach' ? 'Head Coach' : isKeys ? 'Rare Gamble' : 'System'}</span>
                   <strong>{card.name}</strong>
                   <p>{card.desc || card.tagline}</p>
+                  {impact.summary && <p className="dv-impact-note">{impact.summary}</p>}
                   {isKeys && locker.eligibleKeysIds.length > 0 && (
                     <label className="dv-keys-select">
                       Target:
-                      <select value={keysTarget} onChange={e => setKeysTarget(e.target.value)}>
-                        {locker.eligibleKeysIds.map(id => {
-                          const p = attempt.activeStarters?.find(s => s.id === id);
+                      <select
+                        value={keysTarget}
+                        onChange={(e) => {
+                          setKeysTarget(e.target.value);
+                          setPendingCardId(null);
+                        }}
+                      >
+                        <option value="">Choose a player…</option>
+                        {locker.eligibleKeysIds.map((id) => {
+                          const p = attempt.activeStarters?.find((s) => s.id === id);
                           return <option key={id} value={id}>{p ? `${p.name} (${p.seasonLabel})` : id}</option>;
                         })}
                       </select>
                     </label>
                   )}
-                  <button
-                    type="button"
-                    className={isKeys ? 'dv-primary' : 'dv-secondary'}
-                    disabled={busy || needsReplace || (isKeys && !keysTarget)}
-                    onClick={() => onAction({
-                      type: 'locker-pick',
-                      cardId: card.id,
-                      replaceSystemId: replaceSys || undefined,
-                      keysPlayerId: isKeys ? keysTarget : undefined,
-                    })}
-                  >
-                    {isKeys ? 'Lock gamble' : 'Select'}
-                  </button>
+                  {isConfirming ? (
+                    <div className="dv-confirm-pair">
+                      <button
+                        type="button"
+                        className="dv-primary"
+                        disabled={busy || needsReplace || (isKeys && !keysTarget)}
+                        onClick={() => {
+                          setPendingCardId(null);
+                          onAction({
+                            type: 'locker-pick',
+                            cardId: card.id,
+                            replaceSystemId: replaceSys || undefined,
+                            keysPlayerId: isKeys ? keysTarget : undefined,
+                          });
+                        }}
+                      >
+                        Confirm {card.name}
+                      </button>
+                      <button
+                        type="button"
+                        className="dv-secondary"
+                        disabled={busy}
+                        onClick={() => setPendingCardId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={isKeys ? 'dv-primary' : 'dv-secondary'}
+                      disabled={busy || needsReplace || (isKeys && !keysTarget)}
+                      onClick={() => {
+                        if (impact.needsConfirm) {
+                          setPendingCardId(card.id);
+                          return;
+                        }
+                        onAction({
+                          type: 'locker-pick',
+                          cardId: card.id,
+                          replaceSystemId: replaceSys || undefined,
+                          keysPlayerId: isKeys ? keysTarget : undefined,
+                        });
+                      }}
+                    >
+                      {impact.actionLabel}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -344,26 +473,26 @@ export function DynastyLockerRoom({ attempt, busy, onAction }: {
             </button>
           </div>
           <div className="dv-choice-grid">
-            {locker.freeAgents.map(p => (
+            {locker.freeAgents.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 className="dv-market-player"
+                aria-label={`${p.name}, ${p.seasonLabel || p.team || 'All-Time'}, $${p.capCost} fee`}
                 disabled={busy}
                 onClick={() => onAction({ type: 'locker-pick', faId: p.id })}
               >
                 <PlayerAvatar player={p} size="sm" />
-                <div>
-                  <strong>{p.name} <span className="dv-price">${p.capCost}</span></strong>
+                <div className="dv-market-copy">
+                  <strong>{p.name}</strong>
                   <small>{p.seasonLabel}</small>
                 </div>
+                <span className="dv-price dv-market-fee">${p.capCost}</span>
               </button>
             ))}
           </div>
         </div>
       )}
-
-      <DynastyScout boss={locker.boss} preview={attempt.bracketPreview} expanded />
     </section>
   );
 }

@@ -145,9 +145,27 @@ export const EVOLUTION_PAIRS = Object.freeze({
 });
 
 export const COVERAGES_V3 = Object.freeze([
-  { id: 'drop', label: 'DROP', subtitle: 'Protects the rim, gives up pull-up threes' },
-  { id: 'switch', label: 'SWITCH', subtitle: 'Denies threes, opens post mismatches' },
-  { id: 'blitz', label: 'BLITZ', subtitle: 'Traps #1 for turnovers; beaten by short-roll bigs or 4+ shooters' },
+  {
+    id: 'drop',
+    label: 'DROP',
+    stops: 'Rim drives & paint shots',
+    givesUp: 'Pull-up threes & mid-range',
+    subtitle: 'Stops rim drives & paint shots; gives up pull-up threes & mid-range',
+  },
+  {
+    id: 'switch',
+    label: 'SWITCH',
+    stops: 'Clean threes & screen actions',
+    givesUp: 'Size & post mismatches',
+    subtitle: 'Stops clean threes & screen actions; gives up size & post mismatches',
+  },
+  {
+    id: 'blitz',
+    label: 'BLITZ',
+    stops: 'Ball-handler rhythm (forces turnovers)',
+    givesUp: 'Open rolls & threes if they pass out',
+    subtitle: 'Forces turnovers on the ball-handler; gives up open rolls & threes if they pass out',
+  },
 ]);
 
 export const ALL_COACH_IDS = new Set(COACHES_V3.map(c => c.id));

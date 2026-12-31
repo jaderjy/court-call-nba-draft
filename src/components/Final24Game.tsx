@@ -193,6 +193,8 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
   const [forfeitConfirm, setForfeitConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
+  const [acFlipUp, setAcFlipUp] = useState(false);
+  const [acMaxHeight, setAcMaxHeight] = useState<number>(280);
 
   const requestGenRef = useRef(0);
   const dailyAbortRef = useRef<AbortController | null>(null);
@@ -383,10 +385,37 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
   useEffect(() => {
     if (!isListOpen) {
       if (activeAcIdx !== -1) setActiveAcIdx(-1);
+      if (acFlipUp) setAcFlipUp(false);
     } else if (activeAcIdx >= suggestions.length) {
       setActiveAcIdx(suggestions.length - 1);
     }
-  }, [isListOpen, activeAcIdx, suggestions.length]);
+  }, [isListOpen, activeAcIdx, suggestions.length, acFlipUp]);
+
+  // Flip suggestion listbox upward when insufficient viewport space exists below the input (#06)
+  useEffect(() => {
+    if (!isListOpen) return;
+    const updateFlip = () => {
+      const el = inputRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      if (spaceBelow < 220 && spaceAbove > spaceBelow) {
+        setAcFlipUp(true);
+        setAcMaxHeight(Math.max(120, Math.min(260, Math.floor(spaceAbove))));
+      } else {
+        setAcFlipUp(false);
+        setAcMaxHeight(Math.max(120, Math.min(280, Math.floor(spaceBelow))));
+      }
+    };
+    updateFlip();
+    window.addEventListener('scroll', updateFlip, { passive: true });
+    window.addEventListener('resize', updateFlip, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateFlip);
+      window.removeEventListener('resize', updateFlip);
+    };
+  }, [isListOpen, query]);
 
   const handleSelectCandidate = (candidateId: string) => {
     setErrorMsg(null);
@@ -701,6 +730,41 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     });
   };
 
+  const defenseCard = (
+    <section className={`f24-defense-card${activePhase === 'builder' ? ' is-compact-builder' : ''}`} aria-label="Opposing defense">
+      <div className="f24-defense-head">
+        <div>
+          <span className="f24-kicker font-mono-num">TODAY’S DEFENSE</span>
+          <h2 className="eb-display f24-defense-name">{puzzle.defense.headline}</h2>
+        </div>
+        <span className="f24-cov-tag font-mono-num">{puzzle.defense.coverage.toUpperCase()}</span>
+      </div>
+      <div className="f24-def-grid">
+        {puzzle.defense.players.map((df) => (
+          <div key={df.id} className="f24-def-chip">
+            <PlayerAvatar
+              player={{
+                id: df.id,
+                name: df.name,
+                primaryPos: df.pos,
+                team: df.team,
+                teamColor: df.teamColor,
+                secondaryColor: df.secondaryColor,
+                jersey: df.jersey,
+              }}
+              size="sm"
+            />
+            <div className="min-w-0 f24-def-copy">
+              <div className="f24-def-pos font-mono-num">{df.pos}</div>
+              <div className="f24-def-name">{df.name}</div>
+              {df.note && <div className="f24-def-note font-mono-num">{df.note}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
   return (
     <main className="f24-page">
       {/* Top Bar / Mode Toggle */}
@@ -759,39 +823,8 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
         </div>
       )}
 
-      {/* Opponent Defense Card */}
-      <section className="f24-defense-card" aria-label="Opposing defense">
-        <div className="f24-defense-head">
-          <div>
-            <span className="f24-kicker font-mono-num">TODAY’S DEFENSE</span>
-            <h2 className="eb-display f24-defense-name">{puzzle.defense.headline}</h2>
-          </div>
-          <span className="f24-cov-tag font-mono-num">{puzzle.defense.coverage.toUpperCase()}</span>
-        </div>
-        <div className="f24-def-grid">
-          {puzzle.defense.players.map((df) => (
-            <div key={df.id} className="f24-def-chip">
-              <PlayerAvatar
-                player={{
-                  id: df.id,
-                  name: df.name,
-                  primaryPos: df.pos,
-                  team: df.team,
-                  teamColor: df.teamColor,
-                  secondaryColor: df.secondaryColor,
-                  jersey: df.jersey,
-                }}
-                size="sm"
-              />
-              <div className="min-w-0">
-                <div className="f24-def-pos font-mono-num">{df.pos}</div>
-                <div className="f24-def-name">{df.name}</div>
-                {df.note && <div className="f24-def-note font-mono-num">{df.note}</div>}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Outside builder phase, show opponent defense card above the active view */}
+      {activePhase !== 'builder' && defenseCard}
 
       <div ref={contentAnchorRef} className="f24-phase-anchor">
       {/* Active Sim Animation */}
@@ -962,6 +995,26 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
 
           {errorMsg && <p className="f24-error" role="alert">{errorMsg}</p>}
 
+          {/* Upfront Forfeit Cost Preview BEFORE choosing Bank or Forfeit (#10) */}
+          {tab === 'daily' && pendingTry && (() => {
+            const triesLeft = Math.max(0, 3 - (attempt?.triesUsed || 1));
+            const blockedNames = pendingTry.recalledBreakdown?.length
+              ? pendingTry.recalledBreakdown.map((p) => p.name)
+              : pendingTry.recalledIds.map((id) => resolveFinal24Player(id)?.name || id);
+            return (
+              <div className="f24-forfeit-preview" aria-label="Forfeit cost preview">
+                <div className="f24-forfeit-preview-top font-mono-num">
+                  <strong>If you forfeit:</strong>
+                  <span>Lose {pendingTry.score.toFixed(1)} pts · {triesLeft} {triesLeft === 1 ? 'try' : 'tries'} left</span>
+                </div>
+                <p>
+                  Blocks these 3 players for your remaining {triesLeft === 1 ? 'try' : 'tries'}:{' '}
+                  <strong>{blockedNames.join(', ')}</strong>
+                </p>
+              </div>
+            );
+          })()}
+
           {/* Bank vs Forfeit & Replay (CLEARED Try 1-2) OR Try Again */}
           <div className="f24-decision-row">
             {tab === 'daily' && pendingTry ? (
@@ -1038,12 +1091,13 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
             </div>
           )}
 
-          {/* Flexible G / G / F / F / FLEX 5-Man Board */}
+          {/* Flexible G / G / F / F / FLEX 5-Man Board: 2 locked row + 3 open row on phones (#06) */}
           <div className="f24-slots-grid">
-            {layout.slots.map((slotType, slotIdx) => {
-              const slotLabel = slotLabels[slotIdx] || slotType;
-              const lockedPlayer = layout.assigned[slotIdx];
-              if (lockedPlayer) {
+            <div className="f24-locked-row">
+              {layout.slots.map((slotType, slotIdx) => {
+                const lockedPlayer = layout.assigned[slotIdx];
+                if (!lockedPlayer) return null;
+                const slotLabel = slotLabels[slotIdx] || slotType;
                 return (
                   <div key={slotIdx} className="f24-slot-card is-locked">
                     <div className="f24-slot-top font-mono-num">
@@ -1073,72 +1127,79 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                     )}
                   </div>
                 );
-              }
-              const openIdx = layout.openSlotIndices.indexOf(slotIdx);
-              const pickedId = recalledIds[openIdx];
-              const picked = pickedId ? resolveFinal24Player(pickedId) : null;
-              const isFocused = focusedOpenIdx === openIdx;
-              return (
-                <div
-                  key={slotIdx}
-                  className={`f24-slot-card ${isFocused ? 'is-focused' : ''} ${picked ? 'is-filled' : 'is-empty'}`}
-                >
-                  <button
-                    ref={(el) => { slotTriggerRefs.current[openIdx] = el; }}
-                    type="button"
-                    aria-pressed={isFocused}
-                    onClick={() => {
-                      setFocusedOpenIdx(openIdx);
-                      setExplicitSlotTarget(openIdx);
-                      inputRef.current?.focus();
-                    }}
-                    className="f24-slot-select-btn"
+              })}
+            </div>
+            <div className="f24-open-row">
+              {layout.slots.map((slotType, slotIdx) => {
+                const lockedPlayer = layout.assigned[slotIdx];
+                if (lockedPlayer) return null;
+                const slotLabel = slotLabels[slotIdx] || slotType;
+                const openIdx = layout.openSlotIndices.indexOf(slotIdx);
+                const pickedId = recalledIds[openIdx];
+                const picked = pickedId ? resolveFinal24Player(pickedId) : null;
+                const isFocused = focusedOpenIdx === openIdx;
+                return (
+                  <div
+                    key={slotIdx}
+                    className={`f24-slot-card ${isFocused ? 'is-focused' : ''} ${picked ? 'is-filled' : 'is-empty'}`}
                   >
-                    <div className="f24-slot-top font-mono-num">
-                      <span>{slotLabel}</span>
-                      {!picked && <span>OPEN</span>}
-                    </div>
-                    {picked ? (
-                      <div className="f24-slot-body">
-                        <PlayerAvatar
-                          player={{
-                            id: picked.id,
-                            name: picked.name,
-                            primaryPos: picked.pos,
-                            team: picked.team,
-                            teamColor: picked.teamColor,
-                            secondaryColor: picked.secondaryColor,
-                            jersey: picked.jersey,
-                          }}
-                          size="sm"
-                        />
-                        <div className="min-w-0">
-                          <div className="f24-slot-name">{picked.name}</div>
-                          <span className="f24-swap-pill font-mono-num">
-                            <ArrowLeftRight className="h-2.5 w-2.5" aria-hidden="true" /> Swap
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="f24-slot-empty-copy">
-                        <span>Pick a player</span>
-                        <span className="font-mono-num">No timer</span>
-                      </div>
-                    )}
-                  </button>
-                  {picked && (
                     <button
+                      ref={(el) => { slotTriggerRefs.current[openIdx] = el; }}
                       type="button"
-                      aria-label={`Remove ${picked.name} from ${slotLabel}`}
-                      onClick={() => handleRemoveSlot(openIdx)}
-                      className="f24-slot-clear"
+                      aria-pressed={isFocused}
+                      onClick={() => {
+                        setFocusedOpenIdx(openIdx);
+                        setExplicitSlotTarget(openIdx);
+                        inputRef.current?.focus();
+                      }}
+                      className="f24-slot-select-btn"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <div className="f24-slot-top font-mono-num">
+                        <span>{slotLabel}</span>
+                        {!picked && <span>OPEN</span>}
+                      </div>
+                      {picked ? (
+                        <div className="f24-slot-body">
+                          <PlayerAvatar
+                            player={{
+                              id: picked.id,
+                              name: picked.name,
+                              primaryPos: picked.pos,
+                              team: picked.team,
+                              teamColor: picked.teamColor,
+                              secondaryColor: picked.secondaryColor,
+                              jersey: picked.jersey,
+                            }}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <div className="f24-slot-name">{picked.name}</div>
+                            <span className="f24-swap-pill font-mono-num">
+                              <ArrowLeftRight className="h-2.5 w-2.5" aria-hidden="true" /> Swap
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="f24-slot-empty-copy">
+                          <span>Pick a player</span>
+                          <span className="font-mono-num">No timer</span>
+                        </div>
+                      )}
                     </button>
-                  )}
-                </div>
-              );
-            })}
+                    {picked && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${picked.name} from ${slotLabel}`}
+                        onClick={() => handleRemoveSlot(openIdx)}
+                        className="f24-slot-clear"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Blind Name-Only Accessible Combobox */}
@@ -1255,7 +1316,8 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                 {isListOpen && (
                   <ul
                     id="f24-player-listbox"
-                    className="f24-ac-list"
+                    className={`f24-ac-list${acFlipUp ? ' is-flipped' : ''}`}
+                    style={{ maxHeight: `${acMaxHeight}px` }}
                     role="listbox"
                     aria-label="Player suggestions"
                   >
@@ -1286,6 +1348,9 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
               </div>
             );
           })()}
+
+          {/* Defense five placed below search during builder phase (#06) */}
+          {defenseCard}
 
           {/* 3-Play Selector */}
           <div className="f24-plays-section">

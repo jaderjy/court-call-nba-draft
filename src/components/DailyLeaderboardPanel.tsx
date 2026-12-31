@@ -42,7 +42,7 @@ interface DailyLeaderboardPanelProps {
 
 const NAME_STORAGE_KEY = 'cc_name';
 const GROUP_STORAGE_KEY = 'hd_group_code';
-const autoPostedKeys = new Map<string, 'pending' | 'done'>();
+const autoPostedKeys = new Map<string, 'pending' | 'done' | 'failed'>();
 
 export function DailyLeaderboardPanel({
   mode,
@@ -76,6 +76,11 @@ export function DailyLeaderboardPanel({
   const mountedRef = useRef(true);
 
   const clientIdRef = useRef<string>(getOrCreateClientId());
+  const mySubmissionRef = useRef<LeaderboardSubmission | null>(mySubmission);
+  mySubmissionRef.current = mySubmission;
+  const hasSubmission = Boolean(mySubmission);
+  const submissionScore = mySubmission?.score ?? null;
+  const submissionTiebreaker = mySubmission?.tiebreaker ?? null;
   const activeGroup = scope === 'group' ? groupCode : '';
   const viewKey = [mode, dateKey, scope, activeGroup].join('|');
   const currentView = useRef(viewKey);
@@ -119,8 +124,9 @@ export function DailyLeaderboardPanel({
   }, [activeGroup, dateKey, mode, scope, viewKey]);
 
   useEffect(() => {
+    const submission = mySubmissionRef.current;
     // Auto-post completed daily score once per (mode, dateKey, clientId) on global scope using saved name or 'Anonymous'
-    if (scope === 'global' && mySubmission) {
+    if (scope === 'global' && hasSubmission && submission) {
       const state = autoPostedKeys.get(autoKey);
       if (state === 'done') {
         setHasPostedGlobal(true);
@@ -128,6 +134,10 @@ export function DailyLeaderboardPanel({
         return () => { requestRef.current++; };
       }
       if (state === 'pending') {
+        return () => { requestRef.current++; };
+      }
+      if (state === 'failed') {
+        void fetchBoard();
         return () => { requestRef.current++; };
       }
       autoPostedKeys.set(autoKey, 'pending');
@@ -149,8 +159,8 @@ export function DailyLeaderboardPanel({
           name: savedName || 'Anonymous',
           audience: 'global',
           groupCode: '',
-          score: mySubmission.score,
-          meta: mySubmission.meta,
+          score: submission.score,
+          meta: submission.meta,
           clientId: clientIdRef.current,
         }),
       })
@@ -164,7 +174,7 @@ export function DailyLeaderboardPanel({
           }
         })
         .catch(() => {
-          autoPostedKeys.delete(autoKey);
+          autoPostedKeys.set(autoKey, 'failed');
           if (mountedRef.current && currentView.current === viewKey) {
             void fetchBoard();
           }
@@ -176,7 +186,7 @@ export function DailyLeaderboardPanel({
     }
     void fetchBoard();
     return () => { requestRef.current++; };
-  }, [fetchBoard, scope, mode, dateKey, autoKey, mySubmission]);
+  }, [fetchBoard, scope, mode, dateKey, autoKey, hasSubmission, submissionScore, submissionTiebreaker]);
 
   const handleSaveProfile = async (event: React.FormEvent) => {
     event.preventDefault();

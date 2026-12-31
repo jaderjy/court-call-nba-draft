@@ -1,5 +1,6 @@
 import { copyText } from '../utils/copyText';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { preloadDraftStart, scheduleIdlePreload } from '../utils/preloadRoutes';
 import {
   Bot,
   Check,
@@ -65,6 +66,7 @@ export function LobbyScreen({
   const [streamerMode] = useStreamerMode();
 
   const s = room.settings;
+  useEffect(() => scheduleIdlePreload(() => preloadDraftStart(s.mode), 800), [s.mode]);
   const isHost = room.isHost;
   const isBlindFamily = s.mode === 'blind-clue' || s.mode === 'mystery-stats';
   const supportsCustomHost =
@@ -1094,6 +1096,8 @@ export function LobbyScreen({
             {isHost ? (
               <button
                 disabled={!canStart}
+                onPointerEnter={() => preloadDraftStart(s.mode)}
+                onFocus={() => preloadDraftStart(s.mode)}
                 onClick={onStart}
                 className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-[#B83B0B] bg-[#D9480F] py-3.5 font-display text-xl font-bold uppercase tracking-wide text-white transition hover:bg-[#B83B0B] disabled:cursor-not-allowed disabled:bg-[#D6D3CB] disabled:text-[#52525B]"
               >
@@ -1211,6 +1215,8 @@ export function LobbyScreen({
           <button
             type="button"
             disabled={!canStart}
+            onPointerEnter={() => preloadDraftStart(s.mode)}
+            onFocus={() => preloadDraftStart(s.mode)}
             onClick={onStart}
             className="zine-btn flex min-h-[40px] shrink-0 items-center gap-1.5 bg-[#D9480F] px-4 py-2 font-display text-sm font-bold uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-[#D6D3CB] disabled:text-[#52525B]"
           >

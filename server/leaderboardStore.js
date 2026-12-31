@@ -100,10 +100,18 @@ export class LeaderboardStore {
     // { [mode]: { [dateKey]: { [scopeKey]: Array<Entry> } } }
     this.databaseUrl = String(databaseUrl || '').trim();
     this.dataFile = dataFile;
-    this.storageMode = this.databaseUrl ? 'degraded' : 'file';
+    this.storageMode = this.databaseUrl ? 'initializing' : 'file';
     this.pool = null;
+    this._initPromise = null;
     this.data = {};
     if (!this.databaseUrl) this._load();
+  }
+
+  async ensureReady() {
+    if (!this.databaseUrl || this.storageMode === 'postgres') return this.storageMode;
+    if (this._initPromise) return this._initPromise;
+    if (this.storageMode === 'initializing') return this.init();
+    return this.storageMode;
   }
 
   async init() {
@@ -111,124 +119,123 @@ export class LeaderboardStore {
       this.storageMode = 'file';
       return this.storageMode;
     }
-
-    let pool = null;
-    try {
-      const isLocal = /localhost|127\.0\.0\.1/.test(this.databaseUrl);
-      pool = new Pool({
-        connectionString: this.databaseUrl,
-        max: 5,
-        connectionTimeoutMillis: 5000,
-        ssl: isLocal ? false : { rejectUnauthorized: false },
-      });
-
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS daily_leaderboard_entries (
-          mode TEXT NOT NULL,
-          date_key TEXT NOT NULL,
-          scope_key TEXT NOT NULL DEFAULT '',
-          client_id TEXT NOT NULL,
-          name TEXT NOT NULL,
-          score INTEGER NOT NULL,
-          tiebreaker DOUBLE PRECISION NOT NULL DEFAULT 0,
-          meta JSONB NOT NULL DEFAULT '{}'::jsonb,
-          updated_at BIGINT NOT NULL,
-          PRIMARY KEY (mode, date_key, scope_key, client_id)
-        );
-      `);
-
-      await pool.query(`
-        CREATE INDEX IF NOT EXISTS idx_daily_lb_rank
-        ON daily_leaderboard_entries (mode, date_key, scope_key, score DESC, tiebreaker DESC, updated_at ASC);
-      `);
-
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS league_standings (
-          league_code TEXT NOT NULL,
-          player_key TEXT NOT NULL,
-          display_name TEXT NOT NULL,
-          titles INTEGER NOT NULL DEFAULT 0,
-          drafts_played INTEGER NOT NULL DEFAULT 0,
-          best_ovr DOUBLE PRECISION NOT NULL DEFAULT 0,
-          updated_at BIGINT NOT NULL,
-          PRIMARY KEY (league_code, player_key)
-        );
-      `);
-
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS match_recaps (
-          id TEXT PRIMARY KEY,
-          payload JSONB NOT NULL,
-          votes JSONB NOT NULL DEFAULT '{}'::jsonb,
-          created_at BIGINT NOT NULL
-        );
-      `);
-
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS recorded_league_matches (
-          league_code TEXT NOT NULL,
-          match_id TEXT NOT NULL,
-          PRIMARY KEY (league_code, match_id)
-        );
-        CREATE TABLE IF NOT EXISTS ranked_daily_runs (
-          mode TEXT NOT NULL,
-          date_key TEXT NOT NULL,
-          client_id TEXT NOT NULL,
-          score INTEGER NOT NULL,
-          tiebreaker DOUBLE PRECISION NOT NULL,
-          meta JSONB NOT NULL,
-          PRIMARY KEY (mode, date_key, client_id)
-        );
-        CREATE TABLE IF NOT EXISTS ranked_shotclock_attempts (
-          date_key TEXT NOT NULL,
-          client_id TEXT NOT NULL,
-          state JSONB NOT NULL,
-          PRIMARY KEY (date_key, client_id)
-        );
-        CREATE TABLE IF NOT EXISTS ranked_dynasty_attempts (
-          date_key TEXT NOT NULL,
-          client_id TEXT NOT NULL,
-          state JSONB NOT NULL,
-          PRIMARY KEY (date_key, client_id)
-        );
-        CREATE TABLE IF NOT EXISTS ranked_final24_attempts (
-          date_key TEXT NOT NULL,
-          client_id TEXT NOT NULL,
-          state JSONB NOT NULL,
-          PRIMARY KEY (date_key, client_id)
-        );
-        CREATE TABLE IF NOT EXISTS final24_leaderboard_entries (
-          date_key TEXT NOT NULL,
-          scope_key TEXT NOT NULL DEFAULT '',
-          client_id TEXT NOT NULL,
-          name TEXT NOT NULL,
-          cleared BOOLEAN NOT NULL DEFAULT FALSE,
-          score DOUBLE PRECISION NOT NULL,
-          win_prob DOUBLE PRECISION NOT NULL DEFAULT 0,
-          meta JSONB NOT NULL DEFAULT '{}'::jsonb,
-          updated_at BIGINT NOT NULL,
-          PRIMARY KEY (date_key, scope_key, client_id)
-        );
-        CREATE INDEX IF NOT EXISTS idx_final24_lb_rank
-        ON final24_leaderboard_entries (date_key, scope_key, cleared DESC, score DESC, win_prob DESC, updated_at ASC);
-      `);
-      this.pool = pool;
-      this.storageMode = 'postgres';
-      console.log('LeaderboardStore connected to Postgres.');
-      return this.storageMode;
-    } catch (err) {
-      console.warn(
-        'LeaderboardStore database is unavailable. Durable saves are disabled until it reconnects.'
-      );
-      if (pool) {
-        try {
-          await pool.end();
-        } catch {}
-      }
-      this.pool = null;
-      this.storageMode = 'degraded';
+    if (this.pool && this.storageMode === 'postgres') {
       return this.storageMode;
     }
+    if (this._initPromise) return this._initPromise;
+
+    this._initPromise = (async () => {
+      let pool = null;
+      try {
+        const isLocal = /localhost|127\.0\.0\.1/.test(this.databaseUrl);
+        pool = new Pool({
+          connectionString: this.databaseUrl,
+          max: 5,
+          connectionTimeoutMillis: 5000,
+          ssl: isLocal ? false : { rejectUnauthorized: false },
+        });
+
+        // Single multi-statement round-trip cuts cold-start DDL latency on Neon Postgres.
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS daily_leaderboard_entries (
+            mode TEXT NOT NULL,
+            date_key TEXT NOT NULL,
+            scope_key TEXT NOT NULL DEFAULT '',
+            client_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            tiebreaker DOUBLE PRECISION NOT NULL DEFAULT 0,
+            meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+            updated_at BIGINT NOT NULL,
+            PRIMARY KEY (mode, date_key, scope_key, client_id)
+          );
+          CREATE INDEX IF NOT EXISTS idx_daily_lb_rank
+          ON daily_leaderboard_entries (mode, date_key, scope_key, score DESC, tiebreaker DESC, updated_at ASC);
+          CREATE TABLE IF NOT EXISTS league_standings (
+            league_code TEXT NOT NULL,
+            player_key TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            titles INTEGER NOT NULL DEFAULT 0,
+            drafts_played INTEGER NOT NULL DEFAULT 0,
+            best_ovr DOUBLE PRECISION NOT NULL DEFAULT 0,
+            updated_at BIGINT NOT NULL,
+            PRIMARY KEY (league_code, player_key)
+          );
+          CREATE TABLE IF NOT EXISTS match_recaps (
+            id TEXT PRIMARY KEY,
+            payload JSONB NOT NULL,
+            votes JSONB NOT NULL DEFAULT '{}'::jsonb,
+            created_at BIGINT NOT NULL
+          );
+          CREATE TABLE IF NOT EXISTS recorded_league_matches (
+            league_code TEXT NOT NULL,
+            match_id TEXT NOT NULL,
+            PRIMARY KEY (league_code, match_id)
+          );
+          CREATE TABLE IF NOT EXISTS ranked_daily_runs (
+            mode TEXT NOT NULL,
+            date_key TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            tiebreaker DOUBLE PRECISION NOT NULL,
+            meta JSONB NOT NULL,
+            PRIMARY KEY (mode, date_key, client_id)
+          );
+          CREATE TABLE IF NOT EXISTS ranked_shotclock_attempts (
+            date_key TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            state JSONB NOT NULL,
+            PRIMARY KEY (date_key, client_id)
+          );
+          CREATE TABLE IF NOT EXISTS ranked_dynasty_attempts (
+            date_key TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            state JSONB NOT NULL,
+            PRIMARY KEY (date_key, client_id)
+          );
+          CREATE TABLE IF NOT EXISTS ranked_final24_attempts (
+            date_key TEXT NOT NULL,
+            client_id TEXT NOT NULL,
+            state JSONB NOT NULL,
+            PRIMARY KEY (date_key, client_id)
+          );
+          CREATE TABLE IF NOT EXISTS final24_leaderboard_entries (
+            date_key TEXT NOT NULL,
+            scope_key TEXT NOT NULL DEFAULT '',
+            client_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            cleared BOOLEAN NOT NULL DEFAULT FALSE,
+            score DOUBLE PRECISION NOT NULL,
+            win_prob DOUBLE PRECISION NOT NULL DEFAULT 0,
+            meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+            updated_at BIGINT NOT NULL,
+            PRIMARY KEY (date_key, scope_key, client_id)
+          );
+          CREATE INDEX IF NOT EXISTS idx_final24_lb_rank
+          ON final24_leaderboard_entries (date_key, scope_key, cleared DESC, score DESC, win_prob DESC, updated_at ASC);
+        `);
+        this.pool = pool;
+        this.storageMode = 'postgres';
+        console.log('LeaderboardStore connected to Postgres.');
+        return this.storageMode;
+      } catch (err) {
+        console.warn(
+          'LeaderboardStore database is unavailable. Durable saves are disabled until it reconnects.'
+        );
+        if (pool) {
+          try {
+            await pool.end();
+          } catch {}
+        }
+        this.pool = null;
+        this.storageMode = 'degraded';
+        return this.storageMode;
+      } finally {
+        this._initPromise = null;
+      }
+    })();
+
+    return this._initPromise;
   }
 
   requireStorage() {
@@ -454,6 +461,7 @@ export class LeaderboardStore {
   }
 
   async submit({ mode, dateKey, name, groupCode = '', score, tiebreaker = 0, meta = {}, clientId, scoped = false }) {
+    await this.ensureReady();
     if (mode === 'final24') {
       return this._submitFinal24({ dateKey, name, groupCode, score, tiebreaker, meta, clientId, scoped });
     }
@@ -541,6 +549,7 @@ export class LeaderboardStore {
   }
 
   async getBoard({ mode, dateKey, groupCode = '', clientId = '' }) {
+    await this.ensureReady();
     if (mode === 'final24') {
       return this._getFinal24Board({ dateKey, groupCode, clientId });
     }
@@ -553,6 +562,7 @@ export class LeaderboardStore {
   }
 
   async getLeagueStandings(leagueCode) {
+    await this.ensureReady();
     this.requireStorage();
     const code = sanitizeGroupCode(leagueCode);
     if (!code) return [];
@@ -729,6 +739,7 @@ export class LeaderboardStore {
   }
 
   async updateFinal24Attempt(dateKey, clientId, initial, update) {
+    await this.ensureReady();
     this.requireStorage();
     if (this.pool) {
       const connection = await this.pool.connect();
@@ -774,6 +785,7 @@ export class LeaderboardStore {
   }
 
   async updateShotclockAttempt(dateKey, clientId, initial, update) {
+    await this.ensureReady();
     this.requireStorage();
     if (this.pool) {
       const connection = await this.pool.connect();
@@ -822,6 +834,7 @@ export class LeaderboardStore {
   }
 
   async getDynastyV22Distribution(dateKey) {
+    await this.ensureReady();
     this.requireStorage();
     const counts = Array(6).fill(0);
     const add = (score, round, frequency = 1) => {
@@ -843,6 +856,7 @@ export class LeaderboardStore {
   }
 
   async updateDynastyAttempt(dateKey, clientId, initial, update) {
+    await this.ensureReady();
     this.requireStorage();
     if (this.pool) {
       const connection = await this.pool.connect();
@@ -891,6 +905,7 @@ export class LeaderboardStore {
   }
 
   async recordLeagueMatch(leagueCode, entries = [], matchId = null) {
+    await this.ensureReady();
     this.requireStorage();
     const code = sanitizeGroupCode(leagueCode);
     if (!code || !Array.isArray(entries) || entries.length === 0) return [];
@@ -1118,6 +1133,7 @@ export class LeaderboardStore {
   }
 
   async saveMatchRecap(rawPayload, matchId = null) {
+    await this.ensureReady();
     this.requireStorage();
     const payload = this._sanitizeRecapPayload(rawPayload);
     if (!payload) return null;
@@ -1152,6 +1168,7 @@ export class LeaderboardStore {
   }
 
   async getMatchRecap(rawId) {
+    await this.ensureReady();
     this.requireStorage();
     const id = String(rawId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
     if (!id) return null;
@@ -1183,6 +1200,7 @@ export class LeaderboardStore {
   }
 
   async voteMatchRecap(rawId, rawClientId, rawManagerId) {
+    await this.ensureReady();
     this.requireStorage();
     const id = String(rawId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
     const clientId = sanitizeClientId(rawClientId);

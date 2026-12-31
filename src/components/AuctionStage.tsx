@@ -21,6 +21,7 @@ import {
 import { ManagerState, POOL_LABELS, RoomState } from '../types';
 import { shouldIgnoreGlobalShortcut } from '../../shared/keyboardGuards.js';
 import { PlayerAvatar, PlayerCard } from './PlayerCard';
+import { preloadPostDraft, scheduleIdlePreload } from '../utils/preloadRoutes';
 
 interface AuctionStageProps {
   room: RoomState;
@@ -96,6 +97,8 @@ export function AuctionStage({
       : undefined;
 
   // Reset per-round bid inputs when a new lot starts or room changes
+  useEffect(() => scheduleIdlePreload(preloadPostDraft, 1200), []);
+
   useEffect(() => {
     setSealedInputs({});
     setSealedSeat(null);

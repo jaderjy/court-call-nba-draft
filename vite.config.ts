@@ -9,8 +9,11 @@ export default defineConfig({
       output: {
         onlyExplicitManualChunks: true,
         manualChunks(id) {
-          if (id.includes('shared/allPlayers')) return 'nba-directory';
-          if (id.includes('shared/soloEngine')) return 'solo-engine';
+          const normId = id.replace(/\\/g, '/');
+          if (normId.includes('/shared/allPlayers')) return 'nba-directory';
+          if (normId.includes('/shared/simProfiles')) return 'sim-profiles';
+          if (normId.includes('/shared/possessionKernel')) return 'possession-kernel';
+          if (normId.includes('/shared/soloEngine')) return 'solo-engine';
         },
       },
     },

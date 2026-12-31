@@ -21,8 +21,36 @@ import '../dynasty-v22.css';
 const SEED_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ACTIVE_DATE = 'hd_dynasty_active_date_v22';
 const ACTIVE_FREEPLAY = 'hd_dynasty_active_freeplay_v3';
+const BOARD_CACHE_PREFIX = 'hd_dynasty_board_v3:';
+const memoryBoardCache = new Map<string, Board>();
 type Context = { mode: Mode; dateKey: string; seed: string; sessionId: string };
 type ApiResponse = { ok: boolean; board?: Board; attempt?: Attempt | null; error?: string; stale?: boolean };
+
+function boardCacheKey(ctx: Pick<Context, 'mode' | 'dateKey' | 'seed'>) {
+  return `${BOARD_CACHE_PREFIX}${ctx.mode}:${ctx.dateKey}:${ctx.seed}`;
+}
+
+function readCachedBoard(ctx: Pick<Context, 'mode' | 'dateKey' | 'seed'>): Board | null {
+  const key = boardCacheKey(ctx);
+  const mem = memoryBoardCache.get(key);
+  if (mem) return mem;
+  try {
+    const raw = session.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Board;
+    if (parsed && Array.isArray(parsed.rows)) {
+      memoryBoardCache.set(key, parsed);
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function writeCachedBoard(ctx: Pick<Context, 'mode' | 'dateKey' | 'seed'>, value: Board) {
+  const key = boardCacheKey(ctx);
+  memoryBoardCache.set(key, value);
+  try { session.setItem(key, JSON.stringify(value)); } catch {}
+}
 
 function randomSeed() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), byte => SEED_ALPHABET[byte % 32]).join('');
@@ -155,20 +183,25 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const displayName = useMemo(() => (local.getItem('cc_name') || 'Hooper').trim().slice(0, 20) || 'Hooper', []);
   const incomingChallenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
   const [context, setContext] = useState(() => initialContext(today));
-  const [board, setBoard] = useState<Board | null>(null);
+  const [board, setBoard] = useState<Board | null>(() => readCachedBoard(initialContext(today)));
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [selected, setSelected] = useState<DynastyPlayer[]>([]);
   const [sixthMan, setSixthMan] = useState<DynastyPlayer | null>(null);
   const [rosterNotice, setRosterNotice] = useState('');
   const [stats, setStats] = useState(loadDynastyStats);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [boardLoading, setBoardLoading] = useState(() => !readCachedBoard(initialContext(today)));
+  const [syncPending, setSyncPending] = useState(true);
+  const [syncReady, setSyncReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState('');
   const generation = useRef(0);
   const pending = useRef(false);
+  const userTouchedRef = useRef(false);
+  const boardRef = useRef<Board | null>(board);
+  boardRef.current = board;
   const alternate = useRef<DynastyPlayer[]>([]);
   const homepagePick = useRef(new URLSearchParams(window.location.search).get('pick'));
 
@@ -177,7 +210,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const activeBoard = attempt?.rankedBoard || board;
   const expired = context.mode === 'daily' && context.dateKey !== today && context.dateKey !== getEasternGraceDate();
   const stamp = context.mode === 'random' ? context.seed : `#${getDailyChallengeNumber(context.dateKey)}`;
-  const finished = attempt?.status === 'complete' ? attempt : !loading && !attempt ? historicalResult(saved) : null;
+  const finished = attempt?.status === 'complete' ? attempt : (!boardLoading && syncReady && !attempt ? historicalResult(saved) : null);
   const shareLink = useMemo(() => {
     if (context.mode === 'random') {
       return `${window.location.origin}/15-dollar-dynasty?mode=random&seed=${context.seed}`;
@@ -210,14 +243,18 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
     if (pending.current) return;
     generation.current++;
     alternate.current = players;
-    setBoard(null);
+    userTouchedRef.current = false;
+    const cached = readCachedBoard(next);
+    setBoard(cached);
     setAttempt(null);
     setSelected([]);
     setSixthMan(null);
     setRosterNotice('');
     setError('');
     setCopied('');
-    setLoading(true);
+    setBoardLoading(!cached);
+    setSyncPending(true);
+    setSyncReady(false);
     setContext(next);
     const url = new URL(window.location.href);
     for (const name of ['c', 'pick', 'mode', 'seed', 'date', 'v']) url.searchParams.delete(name);
@@ -231,39 +268,91 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   }
 
   useEffect(() => {
-    if (expired || (context.mode === 'daily' && context.dateKey !== today && !attempt && !loading)) {
+    if (expired || (context.mode === 'daily' && context.dateKey !== today && !attempt && !boardLoading && !syncPending)) {
       if (!pending.current) switchContext(makeContext('daily', today));
     }
-  }, [expired, today, context, attempt, loading, busy]);
+  }, [expired, today, context, attempt, boardLoading, syncPending, busy]);
 
   useEffect(() => {
     const token = ++generation.current;
     const abort = new AbortController();
     const params = new URLSearchParams({ mode: context.mode, dateKey: context.dateKey, seed: context.seed });
-    setLoading(true);
+    const cached = readCachedBoard(context);
     setError('');
-    Promise.all([
-      fetch(`/api/dynasty/v3/board?${params}`, { signal: abort.signal }).then(r => r.json()) as Promise<ApiResponse>,
-      requestAttempt(context, clientId, { type: 'sync' }, abort.signal),
-    ]).then(([boardReply, reply]) => {
-      if (generation.current !== token) return;
-      if (!boardReply.ok || !boardReply.board) throw new Error(boardReply.error || 'The board is unavailable.');
-      const nextBoard = reply.attempt?.rankedBoard || boardReply.board;
-      const pool = nextBoard.rows.flatMap(row => row.players).concat(reply.attempt?.recruited || []);
-      const initialIds = reply.attempt?.lastLineupIds?.length ? reply.attempt.lastLineupIds
-        : alternate.current.length ? alternate.current.map(p => p.id) : [homepagePick.current];
+    setSyncPending(true);
+    setSyncReady(false);
+    userTouchedRef.current = false;
+
+    const applySeededPicks = (targetBoard: Board) => {
+      if (userTouchedRef.current) return;
+      const pool = targetBoard.rows.flatMap(row => row.players);
+      const initialIds = alternate.current.length ? alternate.current.map(p => p.id) : [homepagePick.current];
       const initial = initialIds.flatMap(id => pool.find(p => p.id === id) || []);
-      if (canCompleteDynastyRoster(initial, pool, nextBoard.rule, reply.attempt?.cap ?? nextBoard.rule.budget)) setSelected(initial);
-      setSixthMan(reply.attempt?.sixthUnlocked ? (reply.attempt.sixthMan || null) : null);
-      alternate.current = [];
-      homepagePick.current = null;
-      setBoard(nextBoard);
-      setAttempt(reply.attempt || null);
-    }).catch((reason: unknown) => {
-      if (!abort.signal.aborted && generation.current === token) setError(reason instanceof Error ? reason.message : 'Reconnect to load Dynasty.');
-    }).finally(() => {
-      if (generation.current === token) setLoading(false);
-    });
+      if (initial.length > 0 && canCompleteDynastyRoster(initial, pool, targetBoard.rule, targetBoard.rule.budget)) {
+        setSelected(initial);
+      }
+    };
+
+    if (cached) {
+      setBoard(cached);
+      setBoardLoading(false);
+      applySeededPicks(cached);
+    } else {
+      setBoardLoading(true);
+      fetch(`/api/dynasty/v3/board?${params}`, { signal: abort.signal })
+        .then(r => r.json() as Promise<ApiResponse>)
+        .then((boardReply) => {
+          if (generation.current !== token) return;
+          if (!boardReply.ok || !boardReply.board) throw new Error(boardReply.error || 'The board is unavailable.');
+          writeCachedBoard(context, boardReply.board);
+          setBoard((prev) => prev || boardReply.board!);
+          setBoardLoading(false);
+          if (!attempt) applySeededPicks(boardReply.board);
+        })
+        .catch((reason: unknown) => {
+          if (!abort.signal.aborted && generation.current === token) {
+            setBoardLoading(false);
+            setError(reason instanceof Error ? reason.message : 'Reconnect to load Dynasty.');
+          }
+        });
+    }
+
+    // Fire attempt sync independently so the draft board paints immediately without blocking on DB/sync RTT
+    requestAttempt(context, clientId, { type: 'sync' }, abort.signal)
+      .then((reply) => {
+        if (generation.current !== token) return;
+        const resolvedBoard = reply.attempt?.rankedBoard || boardRef.current;
+        if (reply.attempt?.rankedBoard) {
+          setBoard(reply.attempt.rankedBoard);
+          setBoardLoading(false);
+        }
+        if (reply.attempt && resolvedBoard) {
+          const pool = resolvedBoard.rows.flatMap(row => row.players).concat(reply.attempt.recruited || []);
+          const initialIds = reply.attempt.lastLineupIds?.length ? reply.attempt.lastLineupIds
+            : alternate.current.length ? alternate.current.map(p => p.id) : [homepagePick.current];
+          const initial = initialIds.flatMap(id => pool.find(p => p.id === id) || []);
+          if (canCompleteDynastyRoster(initial, pool, resolvedBoard.rule, reply.attempt.cap ?? resolvedBoard.rule.budget)) {
+            setSelected(initial);
+          }
+          setSixthMan(reply.attempt.sixthUnlocked ? (reply.attempt.sixthMan || null) : null);
+        } else if (!userTouchedRef.current && resolvedBoard) {
+          applySeededPicks(resolvedBoard);
+        }
+        alternate.current = [];
+        homepagePick.current = null;
+        setAttempt(reply.attempt || null);
+        setSyncReady(true);
+      })
+      .catch((reason: unknown) => {
+        if (!abort.signal.aborted && generation.current === token) {
+          setSyncReady(false);
+          setError(reason instanceof Error ? reason.message : 'Reconnect to load Dynasty.');
+        }
+      })
+      .finally(() => {
+        if (generation.current === token) setSyncPending(false);
+      });
+
     return () => abort.abort();
   }, [context, clientId, retry]);
 
@@ -319,7 +408,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   }
 
   async function action(fields: Record<string, unknown>) {
-    if (pending.current || expired) return;
+    if (pending.current || expired || !syncReady) return;
     pending.current = true;
     const token = generation.current;
     const prevAttempt = attempt;
@@ -373,9 +462,11 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   const renderDraft = !finished && (!attempt || attempt.status === 'build' || lockerReady || legacyOffseasonReady);
   const scout = lockerReady ? attempt?.locker?.boss : legacyOffseasonReady ? attempt?.offseason?.boss : attempt?.boss || activeBoard?.openingBoss;
   const preview = attempt?.bracketPreview || activeBoard?.bracketPreview || [];
-  const submission = attempt?.status === 'complete' && context.mode === 'daily'
-    ? { score: attempt.rings, tiebreaker: attempt.totalWins, meta: { version: attempt.version } }
-    : null;
+  const submission = useMemo(() => (
+    attempt?.status === 'complete' && context.mode === 'daily'
+      ? { score: attempt.rings, tiebreaker: attempt.totalWins, meta: { version: attempt.version } }
+      : null
+  ), [attempt?.status, attempt?.rings, attempt?.totalWins, attempt?.version, context.mode]);
 
   return (
     <main className="dv-page">
@@ -469,13 +560,13 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
       {error && (
         <div className="dv-error" role="alert">
           <p>{error}</p>
-          <button type="button" disabled={busy || loading} onClick={() => setRetry(v => v + 1)}>Reconnect</button>
+          <button type="button" disabled={busy || boardLoading || syncPending} onClick={() => setRetry(v => v + 1)}>Reconnect</button>
         </div>
       )}
 
-      {loading && <p className="dv-loading" role="status">Loading the scouting sheet…</p>}
+      {boardLoading && <p className="dv-loading" role="status">Loading the scouting sheet…</p>}
 
-      {!loading && activeBoard && (
+      {!boardLoading && activeBoard && (
         finished ? (
           <>
             <DynastyResults
@@ -563,9 +654,16 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
                   sixthMan={sixthMan}
                   systemNotice={rosterNotice}
                   onDismissSystemNotice={() => setRosterNotice('')}
-                  onSelect={setSelected}
-                  onSelectSixth={setSixthMan}
+                  onSelect={(next) => {
+                    userTouchedRef.current = true;
+                    setSelected(next);
+                  }}
+                  onSelectSixth={(next) => {
+                    userTouchedRef.current = true;
+                    setSixthMan(next);
+                  }}
                   busy={busy}
+                  syncPending={!syncReady}
                   onSubmit={(starters, sixth) => {
                     setRosterNotice('');
                     void action({

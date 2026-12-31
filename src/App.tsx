@@ -12,42 +12,43 @@ import { LegalFooter, LegalPage } from './components/LegalFooter';
 import { trackPlay } from './utils/playMetrics';
 import { getOrCreateClientId } from './utils/challengeLink';
 import { getStreamerMode } from './utils/avatarPrefs';
+import {
+  loadAuctionStage,
+  loadDailyCap,
+  loadDeepCutDuel,
+  loadFinal24,
+  loadGuidePages,
+  loadLiveShowdown,
+  loadLobby,
+  loadMatchRecap,
+  loadPrepScreen,
+  loadRankings,
+  loadRevealCeremony,
+  loadRosterBoard,
+  loadShowdown,
+} from './utils/preloadRoutes';
 
 // Code-split the 5,203-player directory + solo trivia/dynasty views out of the initial bundle
-const LobbyScreen = lazy(() => import('./components/LobbyScreen').then(module => ({ default: module.LobbyScreen })));
-const AuctionStage = lazy(() => import('./components/AuctionStage').then(module => ({ default: module.AuctionStage })));
-const RosterBoard = lazy(() => import('./components/RosterBoard').then(module => ({ default: module.RosterBoard })));
-const RevealCeremony = lazy(() => import('./components/RevealCeremony').then(module => ({ default: module.RevealCeremony })));
-const PrepScreen = lazy(() => import('./components/PrepScreen').then(module => ({ default: module.PrepScreen })));
-const ShowdownScreen = lazy(() => import('./components/ShowdownScreen').then(module => ({ default: module.ShowdownScreen })));
-const LiveShowdown = lazy(() => import('./components/LiveShowdown').then(module => ({ default: module.LiveShowdown })));
-const DeepCutDuelStage = lazy(() =>
-  import('./components/DeepCutDuelStage').then((m) => ({ default: m.DeepCutDuelStage }))
-);
-const Final24Game = lazy(() =>
-  import('./components/Final24Game').then((m) => ({ default: m.Final24Game }))
-);
-const DailyCapGame = lazy(() =>
-  import('./components/DailyCapGame').then((m) => ({ default: m.DailyCapGame }))
-);
-const MatchRecapPage = lazy(() =>
-  import('./components/MatchRecapPage').then((m) => ({ default: m.MatchRecapPage }))
-);
-const HowToPlayPage = lazy(() =>
-  import('./components/GuidePages').then((m) => ({ default: m.HowToPlayPage }))
-);
-const RankingsScreen = lazy(() => import('./components/RankingsScreen').then(m => ({ default: m.RankingsScreen })));
-const AboutPage = lazy(() =>
-  import('./components/GuidePages').then((m) => ({ default: m.AboutPage }))
-);
-const ContactPage = lazy(() =>
-  import('./components/GuidePages').then((m) => ({ default: m.ContactPage }))
-);
+const LobbyScreen = lazy(loadLobby);
+const AuctionStage = lazy(loadAuctionStage);
+const RosterBoard = lazy(loadRosterBoard);
+const RevealCeremony = lazy(loadRevealCeremony);
+const PrepScreen = lazy(loadPrepScreen);
+const ShowdownScreen = lazy(loadShowdown);
+const LiveShowdown = lazy(loadLiveShowdown);
+const DeepCutDuelStage = lazy(loadDeepCutDuel);
+const Final24Game = lazy(loadFinal24);
+const DailyCapGame = lazy(loadDailyCap);
+const MatchRecapPage = lazy(loadMatchRecap);
+const HowToPlayPage = lazy(() => loadGuidePages().then((m) => ({ default: m.HowToPlayPage })));
+const RankingsScreen = lazy(loadRankings);
+const AboutPage = lazy(() => loadGuidePages().then((m) => ({ default: m.AboutPage })));
+const ContactPage = lazy(() => loadGuidePages().then((m) => ({ default: m.ContactPage })));
 
 function LazyFallback() {
   return (
-    <div className="flex min-h-[50vh] items-center justify-center p-8">
-      <div className="rounded-md border border-[#343c3a] bg-[#141a1b] px-4 py-2.5 text-xs font-medium text-[#b7bdbb]">
+    <div className="flex min-h-[50vh] w-full items-center justify-center p-8" role="status" aria-live="polite">
+      <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-xs font-medium text-[var(--text-secondary)]">
         Loading…
       </div>
     </div>
@@ -752,8 +753,8 @@ export default function App() {
 
       {/* Phase Router */}
       {!room && rejoining && (
-        <div className="flex min-h-[50vh] items-center justify-center p-8">
-          <div className="rounded-md border border-[#343c3a] bg-[#141a1b] px-4 py-2.5 text-xs font-medium text-[#b7bdbb]">
+        <div className="flex min-h-[50vh] w-full items-center justify-center p-8" role="status" aria-live="polite">
+          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-xs font-medium text-[var(--text-secondary)]">
             Restoring your room…
           </div>
         </div>
@@ -918,6 +919,7 @@ export default function App() {
       )}
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (
+        <Suspense fallback={<LazyFallback />}>
         <main className="mx-auto w-full max-w-7xl overflow-x-hidden px-3 py-4 pb-24 sm:px-4 sm:py-5">
           <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
@@ -1023,9 +1025,11 @@ export default function App() {
             )}
           </div>
         </main>
+        </Suspense>
       )}
 
       {room?.phase === 'revealing' && room.settings.mode !== 'deep-cut-duel' && (
+        <Suspense fallback={<LazyFallback />}>
         <RevealCeremony
           room={room}
           onRevealNext={() => { if (room.isHost) void callAction('reveal:next'); }}
@@ -1036,9 +1040,11 @@ export default function App() {
           onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
           onUsePowerUp={(payload) => callAction('powerup:use', payload)}
         />
+        </Suspense>
       )}
 
       {room?.phase === 'prep' && room.settings.mode !== 'deep-cut-duel' && (
+        <Suspense fallback={<LazyFallback />}>
         <PrepScreen
           room={room}
           onSwapSlots={(managerId, idxA, idxB) =>
@@ -1066,15 +1072,19 @@ export default function App() {
             callAction('prep:respondTrade', { tradeId, accept })
           }
         />
+        </Suspense>
       )}
 
       {room?.phase === 'showdown' && room.showdownPlayback && room.showdownPlayback.stage !== 'final' && (
+        <Suspense fallback={<LazyFallback />}>
         <LiveShowdown room={room} progress={room.showdownPlayback}
           onPlan={(managerId, gameplan, completedGames) => callAction('team:setGameplan', { managerId, gameplan, completedGames })}
           onSkip={(skipAll) => callAction('showdown:skip', { matchId: room.showdownPlayback?.matchId, completedGames: room.showdownPlayback?.completed, skipAll: Boolean(skipAll) })} />
+        </Suspense>
       )}
       {room?.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel' &&
         (!room.showdownPlayback || room.showdownPlayback.stage === 'final') && (
+        <Suspense fallback={<LazyFallback />}>
         <ShowdownScreen
           room={room}
           myVote={myVote}
@@ -1098,6 +1108,7 @@ export default function App() {
           onRematch={accept => callAction('room:instantRematch', { accept, matchId: room.rematch?.matchId })}
           onReturnToLobby={() => callAction('room:rematch')}
         />
+        </Suspense>
       )}
 
       {room && room.phase !== 'lobby' && (

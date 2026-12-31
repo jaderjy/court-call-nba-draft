@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -28,6 +29,134 @@ const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const SHARE_MODE = process.argv.includes('--share') || process.env.SHARE_TUNNEL === '1';
 
+const COMPRESSIBLE_CT_RE = /^(?:text\/|application\/(?:json|javascript|x-javascript|xml|xhtml\+xml)|image\/svg\+xml)/i;
+const MIN_COMPRESS_BYTES = 1024;
+
+function pickResponseEncoding(acceptEncodingHeader) {
+  const header = String(acceptEncodingHeader || '').toLowerCase();
+  if (/\bbr\b/.test(header)) return 'br';
+  if (/\bgzip\b/.test(header)) return 'gzip';
+  return null;
+}
+
+function appendVaryAcceptEncoding(res) {
+  const existing = res.getHeader('Vary');
+  if (!existing) {
+    res.setHeader('Vary', 'Accept-Encoding');
+    return;
+  }
+  const str = Array.isArray(existing) ? existing.join(', ') : String(existing);
+  if (!/accept-encoding/i.test(str)) {
+    res.setHeader('Vary', `${str}, Accept-Encoding`);
+  }
+}
+
+function shouldCompressResponse(req, res) {
+  if (res.headersSent) return false;
+  if (res.statusCode === 204 || res.statusCode === 304 || res.statusCode === 206) return false;
+  if (res.getHeader('Content-Encoding')) return false;
+  const cc = String(res.getHeader('Cache-Control') || '');
+  if (/no-transform/i.test(cc)) return false;
+  const ct = String(res.getHeader('Content-Type') || '');
+  if (!ct || !COMPRESSIBLE_CT_RE.test(ct)) return false;
+  if (req.method === 'HEAD') return false;
+  return true;
+}
+
+function compressionMiddleware(req, res, next) {
+  if (req.method === 'HEAD' || req.path.startsWith('/socket.io') || req.headers.upgrade || req.headers.range) {
+    return next();
+  }
+  const encoding = pickResponseEncoding(req.headers['accept-encoding']);
+  if (!encoding) return next();
+
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  let decided = false;
+  let compressor = null;
+  let passthrough = false;
+
+  const initCompressor = () => {
+    appendVaryAcceptEncoding(res);
+    res.removeHeader('Content-Length');
+    res.removeHeader('Accept-Ranges');
+    res.setHeader('Content-Encoding', encoding);
+    const stream = encoding === 'br'
+      ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
+      : zlib.createGzip({ level: 6 });
+    stream.on('data', (chunk) => {
+      if (res.destroyed) return;
+      if (!origWrite(chunk)) {
+        stream.pause();
+        res.once('drain', () => {
+          if (!stream.destroyed) stream.resume();
+        });
+      }
+    });
+    stream.on('drain', () => {
+      if (!res.destroyed) res.emit('drain');
+    });
+    stream.on('end', () => {
+      if (!res.destroyed) origEnd();
+    });
+    stream.on('error', () => {
+      if (!res.destroyed) res.destroy();
+    });
+    res.on('close', () => {
+      if (!res.writableEnded && !stream.destroyed) stream.destroy();
+    });
+    return stream;
+  };
+
+  res.write = (chunk, encOrCb, maybeCb) => {
+    if (!decided) {
+      decided = true;
+      if (!shouldCompressResponse(req, res)) {
+        passthrough = true;
+      } else {
+        compressor = initCompressor();
+      }
+    }
+    if (passthrough || !compressor) {
+      return origWrite(chunk, encOrCb, maybeCb);
+    }
+    const enc = typeof encOrCb === 'string' ? encOrCb : undefined;
+    const cb = typeof encOrCb === 'function' ? encOrCb : maybeCb;
+    return compressor.write(chunk, enc, cb);
+  };
+
+  res.end = (chunk, encOrCb, maybeCb) => {
+    if (!decided) {
+      decided = true;
+      const enc = typeof encOrCb === 'string' ? encOrCb : undefined;
+      const hasChunk = chunk !== undefined && chunk !== null && chunk !== '';
+      const byteLen = hasChunk
+        ? (Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk, enc || 'utf8'))
+        : 0;
+      const contentLen = Number(res.getHeader('Content-Length'));
+      const tooSmall = (!Number.isFinite(contentLen) || contentLen <= 0) ? byteLen < MIN_COMPRESS_BYTES : contentLen < MIN_COMPRESS_BYTES;
+      if (!shouldCompressResponse(req, res) || tooSmall) {
+        passthrough = true;
+      } else {
+        compressor = initCompressor();
+      }
+    }
+    if (passthrough || !compressor) {
+      return origEnd(chunk, encOrCb, maybeCb);
+    }
+    const enc = typeof encOrCb === 'string' ? encOrCb : undefined;
+    const cb = typeof encOrCb === 'function' ? encOrCb : maybeCb;
+    if (chunk !== undefined && chunk !== null && chunk !== '') {
+      compressor.end(chunk, enc, cb);
+    } else {
+      compressor.end(cb);
+    }
+    return res;
+  };
+
+  return next();
+}
+
 const app = express();
 app.set('trust proxy', 1);
 app.use((req, res, next) => {
@@ -44,6 +173,7 @@ app.use((req, res, next) => {
   }
   return next();
 });
+app.use(compressionMiddleware);
 const smallJsonParser = express.json({ limit: '16kb' });
 app.use((req, res, next) => {
   if (req.method === 'POST' && req.path === '/api/match') return next();
@@ -222,8 +352,10 @@ app.post('/api/play-metric', (req, res) => {
 
 app.get('/api/health', (_req, res) => {
   const presence = getPresenceSnapshot();
-  res.status(leaderboardStore.storageMode === 'degraded' ? 503 : 200).json({
-    ok: leaderboardStore.storageMode !== 'degraded',
+  const isHealthy = leaderboardStore.storageMode !== 'degraded';
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(isHealthy ? 200 : 503).json({
+    ok: isHealthy,
     players: PLAYERS.length,
     teams: NBA_TEAMS.length,
     rooms: roomManager.rooms.size,
@@ -273,6 +405,7 @@ app.get('/api/daily-feature', (_req, res) => {
   })).sort((a, b) => b.cost - a.cost);
   const players = [];
   for (const player of candidates) if (!players.some(p => p.position === player.position || p.id === player.id) && players.length < 3) players.push(player);
+  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   res.json({
     dateKey,
     players,
@@ -291,9 +424,11 @@ app.get('/api/teams', (_req, res) => {
 
 app.get('/api/league/:code', async (req, res) => {
   try {
+    await leaderboardStore.ensureReady();
     const code = String(req.params.code || '').toUpperCase();
     if (!/^[A-Z0-9]{1,10}$/.test(code)) return res.status(400).json({ ok: false, error: 'League codes have up to 10 letters or digits.' });
     const standings = await leaderboardStore.getLeagueStandings(code);
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, leagueCode: code, standings });
   } catch (err) {
     console.error('GET /api/league error:', err?.message || err);
@@ -302,7 +437,9 @@ app.get('/api/league/:code', async (req, res) => {
 });
 
 app.get('/api/leaderboard/:mode', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   try {
+    await leaderboardStore.ensureReady();
     const mode = String(req.params.mode || '').toLowerCase();
     if (!VALID_LEADERBOARD_MODES.has(mode)) {
       return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
@@ -324,9 +461,11 @@ app.get('/api/leaderboard/:mode', async (req, res) => {
 });
 
 app.get('/api/final24/daily', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const dateKey = getTodayDateKey();
   const clientId = String(req.query.clientId || '').trim();
   try {
+    await leaderboardStore.ensureReady();
     const puzzle = sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey));
     let attempt = null;
     if (/^[a-zA-Z0-9_-]{8,64}$/.test(clientId)) {
@@ -340,6 +479,7 @@ app.get('/api/final24/daily', async (req, res) => {
 });
 
 app.post('/api/final24/attempt', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const { type, dateKey, clientId, recalledIds, playId } = req.body || {};
   const now = Date.now();
   if (!['start', 'sync', 'submit', 'bank', 'forfeit'].includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
@@ -352,6 +492,7 @@ app.post('/api/final24/attempt', async (req, res) => {
     return res.status(429).json({ ok: false, error: 'Slow down a sec, then try again.' });
   }
   try {
+    await leaderboardStore.ensureReady();
     const outcome = await leaderboardStore.updateFinal24Attempt(
       dateKey,
       clientId,
@@ -385,6 +526,7 @@ app.post('/api/final24/sim', (req, res) => {
 });
 
 app.post('/api/shotclock/attempt', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const { type, dateKey, clientId, revision, playerId, autocorrected } = req.body || {};
   const now = Date.now();
   if (!['start', 'sync', 'guess', 'skip', 'next'].includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
@@ -395,6 +537,7 @@ app.post('/api/shotclock/attempt', async (req, res) => {
     return res.status(429).json({ ok: false, error: 'Slow down a sec, then reconnect.' });
   }
   try {
+    await leaderboardStore.ensureReady();
     const attempt = await leaderboardStore.updateShotclockAttempt(
       dateKey, clientId, type === 'start' ? newShotclockAttempt(now) : null,
       state => applyShotclockAction(state, { type, revision, playerId, autocorrected }, { dateKey, now: Date.now(), receivedAt: now })
@@ -428,6 +571,7 @@ app.get('/api/dynasty/v22/board', (req, res) => {
   if (!allowDynastyAction(req.ip, false, Date.now())) return res.status(429).json({ ok: false, error: 'Too many board requests. Try again shortly.' });
   try {
     const board = getDynastyV22Board(args.mode, args.seed);
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     res.json({ ok: true, board: publicV22Board(board) });
   } catch {
     res.status(503).json({ ok: false, error: 'The draft board is temporarily unavailable.' });
@@ -435,6 +579,7 @@ app.get('/api/dynasty/v22/board', (req, res) => {
 });
 
 app.post('/api/dynasty/v22/attempt', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const action = req.body || {};
   const context = dynastyContext(action);
   const { clientId, sessionId, type } = action;
@@ -446,6 +591,7 @@ app.post('/api/dynasty/v22/attempt', async (req, res) => {
     return res.status(429).json({ ok: false, error: 'Too many Dynasty requests. Try again shortly.' });
   }
   try {
+    if (context.mode === 'daily') await leaderboardStore.ensureReady();
     const env = { ...context, clientId };
     const initial = type === 'start' && (context.mode !== 'daily' || context.dateKey === getTodayDateKey()) ? newDynastyV22Attempt(env) : null;
     const update = state => state?.version === 2
@@ -476,6 +622,7 @@ app.get('/api/dynasty/v3/board', (req, res) => {
   if (!allowDynastyAction(req.ip, false, Date.now())) return res.status(429).json({ ok: false, error: 'Too many board requests. Try again shortly.' });
   try {
     const board = getDynastyV22Board(args.mode, args.seed);
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
     res.json({ ok: true, board: publicV3Board(board) });
   } catch {
     res.status(503).json({ ok: false, error: 'The draft board is temporarily unavailable.' });
@@ -483,6 +630,7 @@ app.get('/api/dynasty/v3/board', (req, res) => {
 });
 
 app.post('/api/dynasty/v3/attempt', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const action = req.body || {};
   const context = dynastyContext(action);
   const { clientId, sessionId, type } = action;
@@ -494,6 +642,7 @@ app.post('/api/dynasty/v3/attempt', async (req, res) => {
     return res.status(429).json({ ok: false, error: 'Too many Dynasty requests. Try again shortly.' });
   }
   try {
+    if (context.mode === 'daily') await leaderboardStore.ensureReady();
     const env = { ...context, clientId };
     const initial = type === 'start' && (context.mode !== 'daily' || context.dateKey === getTodayDateKey()) ? newDynastyV3Attempt(env) : null;
     const update = state => {
@@ -522,6 +671,7 @@ app.post('/api/dynasty/v3/attempt', async (req, res) => {
 });
 
 app.post('/api/dynasty/attempt', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const { type, dateKey, clientId, revision, lineupIds, adjustmentId, clutchCallId, perkId, replacePerkId, faId, dismissBanner } = req.body || {};
   const now = Date.now();
   if (!['start', 'sync', 'submit-lineup', 'choose-adjustment', 'choose-clutch', 'offseason-select'].includes(type) ||
@@ -535,6 +685,7 @@ app.post('/api/dynasty/attempt', async (req, res) => {
     return res.status(429).json({ ok: false, error: 'Slow down a sec, then reconnect.' });
   }
   try {
+    await leaderboardStore.ensureReady();
     const result = await leaderboardStore.updateDynastyAttempt(
       dateKey,
       clientId,
@@ -556,7 +707,9 @@ app.post('/api/dynasty/attempt', async (req, res) => {
 });
 
 app.post('/api/leaderboard/:mode', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   try {
+    await leaderboardStore.ensureReady();
     if (!checkLeaderboardRateLimit(req.ip)) {
       return res.status(429).json({ ok: false, error: 'Too many score submissions. Please wait a bit.' });
     }
@@ -608,6 +761,7 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
 
 app.post('/api/match', express.json({ limit: '128kb' }), async (req, res) => {
   try {
+    await leaderboardStore.ensureReady();
     if (!checkLeaderboardRateLimit(req.ip)) {
       return res.status(429).json({ ok: false, error: 'Too many requests. Please wait a bit.' });
     }
@@ -643,6 +797,7 @@ app.post('/api/match', express.json({ limit: '128kb' }), async (req, res) => {
 
 app.get('/api/match/:id', async (req, res) => {
   try {
+    await leaderboardStore.ensureReady();
     const id = String(req.params.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
     if (!id) return res.status(400).json({ ok: false, error: 'Invalid match id.' });
     const recap = await leaderboardStore.getMatchRecap(id);
@@ -656,6 +811,7 @@ app.get('/api/match/:id', async (req, res) => {
 
 app.post('/api/match/:id/vote', async (req, res) => {
   try {
+    await leaderboardStore.ensureReady();
     if (!checkLeaderboardRateLimit(req.ip)) {
       return res.status(429).json({ ok: false, error: 'Too many votes. Please wait a bit.' });
     }
@@ -842,9 +998,25 @@ app.get('/ads.txt', (_req, res) => {
 if (fs.existsSync(DIST)) {
   const indexHtmlPath = path.join(DIST, 'index.html');
   const cachedIndexHtml = fs.existsSync(indexHtmlPath) ? fs.readFileSync(indexHtmlPath, 'utf8') : '';
-  app.use('/caricatures', express.static(path.join(DIST, 'caricatures'), { maxAge: '30d', immutable: true }));
-  app.use(express.static(DIST, { index: false }));
+  const setMediaCacheHeaders = (res) => {
+    res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+  };
+  app.use('/assets', express.static(path.join(DIST, 'assets'), {
+    maxAge: '365d',
+    immutable: true,
+    setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'),
+  }));
+  app.use('/fonts', express.static(path.join(DIST, 'fonts'), { setHeaders: setMediaCacheHeaders }));
+  app.use('/caricatures', express.static(path.join(DIST, 'caricatures'), { setHeaders: setMediaCacheHeaders }));
+  app.use('/night-court', express.static(path.join(DIST, 'night-court'), { setHeaders: setMediaCacheHeaders }));
+  app.use(express.static(DIST, {
+    index: false,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    },
+  }));
   app.get('/{*splat}', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     try {
       const origin = getSiteOrigin(req);
       const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
@@ -1527,19 +1699,8 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-async function startServer() {
-  try {
-    await leaderboardStore.init();
-    if (leaderboardStore.storageMode === 'degraded') {
-      const retry = setInterval(async () => {
-        await leaderboardStore.init();
-        if (leaderboardStore.storageMode !== 'degraded') clearInterval(retry);
-      }, 30_000);
-      retry.unref();
-    }
-  } catch (err) {
-    console.warn('LeaderboardStore init error:', err?.message || err);
-  }
+function startServer() {
+  // Bind HTTP port immediately so Cloud Run startup probes, HTML, and static assets never block on DB cold starts.
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
       `HoopDuel server running on http://0.0.0.0:${PORT} (${PLAYERS.length} players loaded, leaderboard=${leaderboardStore.storageMode})`
@@ -1547,6 +1708,18 @@ async function startServer() {
     if (SHARE_MODE) {
       startPublicTunnel(PORT);
     }
+  });
+
+  leaderboardStore.init().then((mode) => {
+    if (mode === 'degraded') {
+      const retry = setInterval(async () => {
+        const nextMode = await leaderboardStore.init();
+        if (nextMode !== 'degraded') clearInterval(retry);
+      }, 30_000);
+      retry.unref();
+    }
+  }).catch((err) => {
+    console.warn('LeaderboardStore init error:', err?.message || err);
   });
 }
 

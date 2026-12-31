@@ -158,7 +158,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
             shotEvent={shotEvent}
             shooterName={replay.shooterName}
             onShotResolve={() => {
-              window.setTimeout(finishOnce, 700);
+              timersRef.current.push(window.setTimeout(finishOnce, 700));
             }}
           />
         </div>

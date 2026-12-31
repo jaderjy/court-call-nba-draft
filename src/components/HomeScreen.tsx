@@ -11,6 +11,15 @@ import { copyText } from '../utils/copyText';
 import { DigitalReadout } from './DigitalReadout';
 import { FormatDuotoneIcon } from './EditorialGraphics';
 import { PlayerAvatar } from './PlayerCard';
+import {
+  loadDailyCap,
+  loadFinal24,
+  loadGuidePages,
+  loadLobby,
+  loadRankings,
+  preloadHomeIdle,
+  scheduleIdlePreload,
+} from '../utils/preloadRoutes';
 
 export interface PresenceInfo {
   online: number;
@@ -163,6 +172,8 @@ export function HomeScreen({
   const waiting = (key: QuickMatchQueueKey) => Math.max(0, (presence?.queue[key] || 0) - Number(quickMatchMode === key));
   const selected = FORMATS.find(item => item.id === format);
 
+  useEffect(() => scheduleIdlePreload(preloadHomeIdle, 1200), []);
+
   useEffect(() => {
     setBrief(null);
     const abort = new AbortController();
@@ -261,6 +272,12 @@ export function HomeScreen({
     }
   };
 
+  const warmLobby = () => { void loadLobby().catch(() => {}); };
+  const warmFinal24 = () => { void loadFinal24().catch(() => {}); };
+  const warmDailyCap = () => { void loadDailyCap().catch(() => {}); };
+  const warmRankings = () => { void loadRankings().catch(() => {}); };
+  const warmGuides = () => { void loadGuidePages().catch(() => {}); };
+
   const resultLinks = (mode: 'deep-cut' | 'dynasty', available: boolean) => (
     <div className="eb-result-links">
       {available && (
@@ -269,7 +286,7 @@ export function HomeScreen({
           <button type="button" className="min-w-[116px] text-left" onClick={() => void copyResult(mode, true)}>{copied === mode + '-challenge' ? 'Copied' : 'Challenge a friend'}</button>
         </>
       )}
-      <button type="button" onClick={() => onOpenRankings(mode)}>Leaderboard →</button>
+      <button type="button" onPointerEnter={warmRankings} onFocus={warmRankings} onTouchStart={warmRankings} onClick={() => onOpenRankings(mode)}>Leaderboard →</button>
     </div>
   );
 
@@ -295,9 +312,9 @@ export function HomeScreen({
             <strong>How much are you spending on prime LeBron?</strong>
           </p>
           <div className="eb-hero-ctas">
-            <button type="button" className="eb-btn eb-btn-primary" onClick={() => open('host')}>Host a Draft</button>
-            <button type="button" className="eb-btn eb-btn-secondary" onClick={() => setDialog('quick')}>Quick 1v1</button>
-            <button type="button" className="eb-hero-cpu-link" onClick={() => open('cpu')}>Play vs CPU →</button>
+            <button type="button" className="eb-btn eb-btn-primary" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => open('host')}>Host a Draft</button>
+            <button type="button" className="eb-btn eb-btn-secondary" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => setDialog('quick')}>Quick 1v1</button>
+            <button type="button" className="eb-hero-cpu-link" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => open('cpu')}>Play vs CPU →</button>
           </div>
           <div className="eb-hero-specs font-mono-num">
             <span>Team Fit &amp; Synergy Sim</span>
@@ -380,13 +397,16 @@ export function HomeScreen({
                 />
                 <button
                   type="submit"
+                  onPointerEnter={warmLobby}
+                  onFocus={warmLobby}
+                  onTouchStart={warmLobby}
                   className={code.trim().length === 4 && !busy ? 'eb-join-submit is-ready' : 'eb-join-submit'}
                   disabled={!code.trim() || busy}
                 >
                   Join
                 </button>
               </form>
-              <button type="button" className="eb-join-strip-link" onClick={() => open('local')}>
+              <button type="button" className="eb-join-strip-link" onPointerEnter={warmLobby} onFocus={warmLobby} onTouchStart={warmLobby} onClick={() => open('local')}>
                 Same Screen
               </button>
             </div>
@@ -423,8 +443,9 @@ export function HomeScreen({
                 key={f.id}
                 aria-pressed={previewMode === f.id}
                 className={'eb-fmt' + (previewMode === f.id ? ' is-preview' : '')}
-                onMouseEnter={() => setPreviewMode(f.id)}
-                onFocus={() => setPreviewMode(f.id)}
+                onMouseEnter={() => { setPreviewMode(f.id); warmLobby(); }}
+                onFocus={() => { setPreviewMode(f.id); warmLobby(); }}
+                onTouchStart={warmLobby}
                 onClick={() => choose(f.id)}
               >
                 <span className="eb-icon-well">
@@ -453,7 +474,7 @@ export function HomeScreen({
           <article className="eb-mode-card eb-dynasty">
             <div className="eb-mode-head">
               <h3 className="eb-display">
-                <a href="/15-dollar-dynasty" onClick={spaClick(() => onOpenDailyCap(false))}>$15 Dynasty</a>
+                <a href="/15-dollar-dynasty" onPointerEnter={warmDailyCap} onFocus={warmDailyCap} onTouchStart={warmDailyCap} onClick={spaClick(() => onOpenDailyCap(false))}>$15 Dynasty</a>
               </h3>
               <span className={'eb-ticket-cap font-mono-num' + (dynastyDone && (dynastyRun?.rings || 0) > 0 ? ' is-ring' : '')}>
                 {dynastyDone && (dynastyRun?.rings || 0) > 0
@@ -481,6 +502,9 @@ export function HomeScreen({
             <a
               href="/15-dollar-dynasty"
               className="eb-dynasty-ticket eb-dynasty-ticket-compact"
+              onPointerEnter={warmDailyCap}
+              onFocus={warmDailyCap}
+              onTouchStart={warmDailyCap}
               onClick={spaClick(() => onOpenDailyCap(false))}
               aria-label={dynastyDone ? 'Open today’s $15 Dynasty result' : 'Open today’s $15 Dynasty board'}
             >
@@ -542,16 +566,19 @@ export function HomeScreen({
                 <a
                   href="/15-dollar-dynasty"
                   className="eb-btn eb-btn-secondary"
+                  onPointerEnter={warmDailyCap}
+                  onFocus={warmDailyCap}
+                  onTouchStart={warmDailyCap}
                   onClick={spaClick(() => onOpenDailyCap(false))}
                 >
                   {dynastyDone ? 'Today’s result' : 'Build My Five'}
                 </a>
-                <button type="button" className="eb-link-quiet" onClick={() => onOpenDailyCap(true)}>
+                <button type="button" className="eb-link-quiet" onPointerEnter={warmDailyCap} onFocus={warmDailyCap} onTouchStart={warmDailyCap} onClick={() => onOpenDailyCap(true)}>
                   Free Play
                 </button>
               </div>
               {dynastyDone ? resultLinks('dynasty', !!dynastyRun) : (
-                <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('dynasty')}>
+                <button type="button" className="eb-lb-link" onPointerEnter={warmRankings} onFocus={warmRankings} onTouchStart={warmRankings} onClick={() => onOpenRankings('dynasty')}>
                   Leaderboard →
                 </button>
               )}
@@ -561,7 +588,7 @@ export function HomeScreen({
           <article className="eb-mode-card eb-shotclock">
             <div className="eb-mode-head">
               <h3 className="eb-display">
-                <a href="/final-24" onClick={spaClick(() => onOpenDeepCut(false))}>Final 24</a>
+                <a href="/final-24" onPointerEnter={warmFinal24} onFocus={warmFinal24} onTouchStart={warmFinal24} onClick={spaClick(() => onOpenDeepCut(false))}>Final 24</a>
               </h3>
               <div className="eb-led-housing eb-led-compact" aria-hidden="true">
                 <DigitalReadout seconds={24} />
@@ -625,15 +652,18 @@ export function HomeScreen({
                 <a
                   href="/final-24"
                   className="eb-btn eb-btn-secondary"
+                  onPointerEnter={warmFinal24}
+                  onFocus={warmFinal24}
+                  onTouchStart={warmFinal24}
                   onClick={spaClick(() => onOpenDeepCut(false))}
                 >
                   {f24Done ? 'Today’s result' : 'Play Today'}
                 </a>
-                <button type="button" className="eb-link-quiet" onClick={() => onOpenDeepCut(true)}>
+                <button type="button" className="eb-link-quiet" onPointerEnter={warmFinal24} onFocus={warmFinal24} onTouchStart={warmFinal24} onClick={() => onOpenDeepCut(true)}>
                   Free Play
                 </button>
               </div>
-              <button type="button" className="eb-lb-link" onClick={() => onOpenRankings('final24')}>
+              <button type="button" className="eb-lb-link" onPointerEnter={warmRankings} onFocus={warmRankings} onTouchStart={warmRankings} onClick={() => onOpenRankings('final24')}>
                 Leaderboard →
               </button>
             </div>
@@ -663,9 +693,9 @@ export function HomeScreen({
             </div>
           </div>
           <div className="eb-accordion-footer">
-            <a href="/how-to-play" onClick={spaClick(onOpenHowToPlay)}>Read full rules &amp; scoring →</a>
-            <a href="/final-24" onClick={spaClick(() => onOpenDeepCut(false))}>Play Final 24</a>
-            <a href="/15-dollar-dynasty" onClick={spaClick(() => onOpenDailyCap(false))}>Play $15 Dynasty</a>
+            <a href="/how-to-play" onPointerEnter={warmGuides} onFocus={warmGuides} onTouchStart={warmGuides} onClick={spaClick(onOpenHowToPlay)}>Read full rules &amp; scoring →</a>
+            <a href="/final-24" onPointerEnter={warmFinal24} onFocus={warmFinal24} onTouchStart={warmFinal24} onClick={spaClick(() => onOpenDeepCut(false))}>Play Final 24</a>
+            <a href="/15-dollar-dynasty" onPointerEnter={warmDailyCap} onFocus={warmDailyCap} onTouchStart={warmDailyCap} onClick={spaClick(() => onOpenDailyCap(false))}>Play $15 Dynasty</a>
           </div>
         </details>
       </section>

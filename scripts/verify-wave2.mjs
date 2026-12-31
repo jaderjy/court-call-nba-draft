@@ -283,6 +283,14 @@ const read = (p) => readFileSync(p, 'utf8');
   assert.match(lbPanel, /'Anonymous'/, 'DailyLeaderboardPanel must default to Anonymous');
   assert.ok(!lbPanel.includes("'Guest'"), 'DailyLeaderboardPanel must never default to Guest');
   assert.match(lbPanel, /Put a name to your result on the leaderboard\./, 'DailyLeaderboardPanel missing exact caption');
+  assert.match(lbPanel, /mySubmissionRef/, 'DailyLeaderboardPanel must keep mySubmission in a ref to prevent refetch loops');
+  assert.match(lbPanel, /autoPostedKeys\.set\(autoKey, 'failed'\)/, 'DailyLeaderboardPanel must mark failed auto-POSTs instead of deleting');
+  assert.ok(!lbPanel.includes('autoPostedKeys.delete(autoKey)'), 'DailyLeaderboardPanel must not delete autoKey on failure');
+  assert.match(lbPanel, /\[fetchBoard, scope, mode, dateKey, autoKey, hasSubmission, submissionScore, submissionTiebreaker\]/, 'DailyLeaderboardPanel auto-post effect must depend on primitives only');
+
+  assert.match(ncCss, /@media \(max-width: 640px\)\s*\{\s*\.eb-sample-lot-actions,\s*\.eb-sample-lot-result\s*\{\s*min-height:\s*54px;/, 'Missing mobile min-height: 54px for sample lot');
+  assert.match(prep, /warnings\.join\(' · '\)/, 'PrepScreen must join simultaneous OOP and heavy-minutes warnings');
+  assert.match(sim, /timersRef\.current\.push\(window\.setTimeout\(finishOnce, 700\)\)/, 'Final24CourtSim must track onShotResolve timeout in timersRef');
 
   const dailyCap = read('src/components/DailyCapGame.tsx');
   assert.ok(!dailyCap.includes('<output>{copied}</output>'), 'DailyCapGame inline <output> should be replaced with button label');

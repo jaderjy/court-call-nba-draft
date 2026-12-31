@@ -444,6 +444,12 @@ html, body {
   flex-shrink: 0;
   min-height: 32px;
 }
+@media (max-width: 640px) {
+  .eb-sample-lot-actions,
+  .eb-sample-lot-result {
+    min-height: 54px;
+  }
+}
 
 /* Compact Join a Room Strip */
 .eb-join-strip {
@@ -4409,6 +4415,7 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   font-size: 12px;
   color: var(--text-secondary);
 }
+.f24-run-btn { min-width: 212px; justify-content: center; }
 .f24-run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* Live 24.0s Court Sim */

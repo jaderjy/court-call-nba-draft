@@ -90,6 +90,7 @@
 .dv-dock li button svg { flex: none; }
 .dv-dock li button[data-fit-warning="true"] { color: var(--accent-gold); }
 .dv-dock-action { display: flex; flex: none; align-items: center; justify-content: space-between; gap: .75rem; }
+.dv-dock-action .dv-primary { min-width: 148px; justify-content: center; }
 .dv-money { font-size: clamp(1.35rem, 3vw, 2rem); white-space: nowrap; }
 .dv-money small { font: .7rem var(--font-mono); color: var(--text-secondary); }
 .dv-notice { margin-top: .3rem; font-size: .75rem; min-height: 1.25rem; }

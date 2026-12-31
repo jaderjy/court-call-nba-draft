@@ -50,7 +50,7 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
 }
 
 export function DynastyDraftBoard({
-  board, attempt, selected, sixthMan, systemNotice, onDismissSystemNotice, onSelect, onSelectSixth, busy, onSubmit,
+  board, attempt, selected, sixthMan, systemNotice, onDismissSystemNotice, onSelect, onSelectSixth, busy, syncPending = false, onSubmit,
 }: {
   board: Board;
   attempt: Attempt | null;
@@ -61,6 +61,7 @@ export function DynastyDraftBoard({
   onSelect: (players: DynastyPlayer[]) => void;
   onSelectSixth: (player: DynastyPlayer | null) => void;
   busy: boolean;
+  syncPending?: boolean;
   onSubmit: (starters: DynastyPlayer[], sixth: DynastyPlayer | null) => void;
 }) {
   const [position, setPosition] = useState<string>('PG');
@@ -253,10 +254,11 @@ export function DynastyDraftBoard({
             <button
               type="button"
               className="dv-primary"
-              disabled={busy || selected.length !== 5}
+              disabled={busy || syncPending || selected.length !== 5}
+              aria-busy={busy || syncPending || undefined}
               onClick={() => onSubmit(selected, effectiveSixth)}
             >
-              {busy ? 'Locking…' : 'Lock five'}
+              {busy ? 'Locking…' : syncPending ? 'Syncing run…' : 'Lock five'}
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>

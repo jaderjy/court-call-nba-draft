@@ -174,7 +174,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       : sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey))
   );
   const [attempt, setAttempt] = useState<ServerAttempt | null>(null);
-  const [loading, setLoading] = useState(!initialPractice);
+  const [dailySyncing, setDailySyncing] = useState(!initialPractice);
   const [dailyReady, setDailyReady] = useState(initialPractice);
   const [submitting, setSubmitting] = useState(false);
 
@@ -201,6 +201,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
   const copiedTimerRef = useRef<number | null>(null);
   const isComposingRef = useRef(false);
   const prevInitialPracticeRef = useRef(initialPractice);
+  const hasCompletedInitialSyncRef = useRef(initialPractice);
   const prevPhaseRef = useRef<string | null>(null);
   const contentAnchorRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -255,12 +256,12 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     clearTimersAndRequests();
   }, [clearTimersAndRequests]);
 
-  const reconcileDailyAttempt = useCallback(async (gen: number, opts?: { showLoading?: boolean; clearError?: boolean }) => {
+  const reconcileDailyAttempt = useCallback(async (gen: number, opts?: { showSyncing?: boolean; clearError?: boolean }) => {
     if (dailyAbortRef.current) dailyAbortRef.current.abort();
     const controller = new AbortController();
     dailyAbortRef.current = controller;
 
-    if (opts?.showLoading) setLoading(true);
+    if (opts?.showSyncing) setDailySyncing(true);
     if (opts?.clearError) setErrorMsg(null);
 
     try {
@@ -289,8 +290,8 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       return false;
     } finally {
       if (dailyAbortRef.current === controller) dailyAbortRef.current = null;
-      if (gen === requestGenRef.current && opts?.showLoading) {
-        setLoading(false);
+      if (gen === requestGenRef.current && opts?.showSyncing) {
+        setDailySyncing(false);
       }
     }
   }, [clientId, dateKey]);
@@ -316,14 +317,14 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
 
     if (nextTab === 'daily') {
       setDailyReady(false);
-      setLoading(true);
+      setDailySyncing(true);
       setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey)));
     } else {
       const nextSeed = opts?.newSeed ? makePracticeSeed() : practiceSeed;
       if (opts?.newSeed) setPracticeSeed(nextSeed);
       setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(nextSeed)));
       setDailyReady(true);
-      setLoading(false);
+      setDailySyncing(false);
     }
 
     setTab(nextTab);
@@ -344,15 +345,16 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     const gen = ++requestGenRef.current;
     if (tab === 'daily') {
       setDailyReady(false);
+      setDailySyncing(true);
       setAttempt(null);
       setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey)));
-      void reconcileDailyAttempt(gen, { showLoading: true, clearError: true });
+      void reconcileDailyAttempt(gen, { showSyncing: true, clearError: true });
     } else {
       resetTransientState();
       setAttempt(null);
       setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(practiceSeed)));
       setDailyReady(true);
-      setLoading(false);
+      setDailySyncing(false);
     }
   }, [tab, dateKey, practiceSeed, reconcileDailyAttempt, resetTransientState]);
 
@@ -602,10 +604,15 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
   const triesUsed = tab === 'daily' ? attempt?.triesUsed || 0 : 0;
   const activeTryNum = Math.min(3, triesUsed + 1);
   const lastForfeited = attempt?.forfeitedScores?.length ? attempt.forfeitedScores[attempt.forfeitedScores.length - 1] : null;
-  const activePhase = loading ? 'loading' : simPlaying ? 'sim' : official ? 'official' : pendingTry ? 'pending' : displayedTry ? 'try-result' : 'builder';
+  const activePhase = simPlaying ? 'sim' : official ? 'official' : pendingTry ? 'pending' : displayedTry ? 'try-result' : 'builder';
 
   useEffect(() => {
-    if (activePhase === 'loading') return;
+    if (tab === 'daily' && dailySyncing) return;
+    if (!hasCompletedInitialSyncRef.current) {
+      hasCompletedInitialSyncRef.current = true;
+      prevPhaseRef.current = activePhase;
+      return;
+    }
     if (prevPhaseRef.current === null) {
       prevPhaseRef.current = activePhase;
       return;
@@ -618,7 +625,36 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     const targetY = Math.max(0, anchor.getBoundingClientRect().top + window.scrollY - mastheadH - 12);
     const behavior: ScrollBehavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     window.scrollTo({ top: targetY, behavior });
-  }, [activePhase]);
+  }, [activePhase, tab, dailySyncing]);
+
+  const leaderboardSubmission = useMemo(() => {
+    if (!official) return null;
+    return {
+      score: official.score,
+      tiebreaker: official.winProb,
+      meta: {
+        cleared: official.status === 'CLEARED',
+        status: official.status,
+        winProb: official.winProb,
+        multiplierDisplay: official.multiplierDisplay,
+        playName: official.playName,
+        triesUsed: official.triesUsed,
+        forfeitedScore: official.forfeitedScore,
+        made: official.made,
+        clockLeft: official.clockLeft,
+      },
+    };
+  }, [
+    official?.score,
+    official?.winProb,
+    official?.status,
+    official?.multiplierDisplay,
+    official?.playName,
+    official?.triesUsed,
+    official?.forfeitedScore,
+    official?.made,
+    official?.clockLeft,
+  ]);
 
   const shareText = useMemo(() => {
     if (!official) return '';
@@ -665,14 +701,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     });
   };
 
-  if (loading) {
-    return (
-      <main className="f24-page">
-        <div className="f24-loading">Loading today’s Final 24…</div>
-      </main>
-    );
-  }
-
   return (
     <main className="f24-page">
       {/* Top Bar / Mode Toggle */}
@@ -714,16 +742,16 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       </div>
 
       {/* Sync Retry Banner when Daily attempt could not be fetched */}
-      {tab === 'daily' && !dailyReady && (
+      {tab === 'daily' && !dailyReady && !dailySyncing && (
         <div className="f24-sync-banner" role="alert">
           <span>{errorMsg || 'Daily run could not be synced.'}</span>
           <button
             type="button"
             className="eb-btn eb-btn-secondary"
-            disabled={loading || submitting}
+            disabled={dailySyncing || submitting}
             onClick={() => {
               const gen = ++requestGenRef.current;
-              void reconcileDailyAttempt(gen, { showLoading: true, clearError: true });
+              void reconcileDailyAttempt(gen, { showSyncing: true, clearError: true });
             }}
           >
             Retry sync
@@ -888,21 +916,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
               mode="final24"
               dateKey={dateKey}
               compact
-              mySubmission={{
-                score: official.score,
-                tiebreaker: official.winProb,
-                meta: {
-                  cleared: official.status === 'CLEARED',
-                  status: official.status,
-                  winProb: official.winProb,
-                  multiplierDisplay: official.multiplierDisplay,
-                  playName: official.playName,
-                  triesUsed: official.triesUsed,
-                  forfeitedScore: official.forfeitedScore,
-                  made: official.made,
-                  clockLeft: official.clockLeft,
-                },
-              }}
+              mySubmission={leaderboardSubmission}
             />
           </div>
         </div>
@@ -956,14 +970,16 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                   type="button"
                   onClick={handleBank}
                   disabled={submitting || !dailyReady}
+                  aria-busy={submitting || dailySyncing || undefined}
                   className="eb-btn eb-btn-primary"
                 >
-                  {submitting ? 'Saving…' : `Bank ${pendingTry.score.toFixed(1)}`}
+                  {submitting ? 'Saving…' : dailySyncing ? 'Syncing run…' : `Bank ${pendingTry.score.toFixed(1)}`}
                 </button>
                 <button
                   type="button"
                   onClick={handleForfeit}
                   disabled={submitting || !dailyReady}
+                  aria-busy={submitting || dailySyncing || undefined}
                   className={`eb-btn ${forfeitConfirm ? 'f24-btn-danger' : 'eb-btn-secondary'}`}
                 >
                   {forfeitConfirm ? `Confirm: Drop ${pendingTry.score.toFixed(1)}?` : 'Forfeit & Replay'}
@@ -1333,9 +1349,10 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
               type="button"
               onClick={handleRunPlay}
               disabled={submitting || (tab === 'daily' && !dailyReady) || recalledIds.some((x) => !x)}
+              aria-busy={submitting || (tab === 'daily' && dailySyncing) || undefined}
               className="eb-btn eb-btn-primary f24-run-btn"
             >
-              {submitting ? 'Simulating…' : 'Inbound & Run 24.0s →'}
+              {submitting ? 'Simulating…' : tab === 'daily' && dailySyncing ? 'Syncing run…' : 'Inbound & Run 24.0s →'}
             </button>
           </div>
         </section>

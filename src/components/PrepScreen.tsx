@@ -9,6 +9,7 @@ import {
 import { AutoSetScope, GameplanId, ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
 import { AutoSetMenu } from './AutoSetMenu';
+import { preloadShowdown, scheduleIdlePreload } from '../utils/preloadRoutes';
 
 const GAMEPLAN_OPTIONS: { id: GameplanId; label: string; tip: string }[] = [
   { id: 'balanced', label: 'Balanced', tip: 'Standard tempo & defense' },
@@ -93,6 +94,8 @@ export function PrepScreen({
     setDirtyMinutes({});
     setDraftClosing({});
   }, [room.code, room.phase]);
+
+  useEffect(() => scheduleIdlePreload(preloadShowdown, 1200), []);
 
   const defaultForRoster = (size: number) => {
     switch (size) {
@@ -449,11 +452,16 @@ export function PrepScreen({
                   <p className="ledger-eyebrow">{m.isBot ? 'CPU opponent' : canControl ? 'Your rotation' : 'Opponent'}</p>
                   <h2>{m.name}</h2>
                   <p className="prep-lineup-warning min-h-[20px]">
-                    {m.metrics && m.metrics.totalPenalty < 0
-                      ? 'Check players listed out of position.'
-                      : injuriesEnabled && mins.some(value => value > 42)
-                      ? 'Heavy minutes increase fatigue and injury risk.'
-                      : '\u00A0'}
+                    {(() => {
+                      const warnings: string[] = [];
+                      if (m.metrics && m.metrics.totalPenalty < 0) {
+                        warnings.push('Check players listed out of position.');
+                      }
+                      if (injuriesEnabled && mins.some(value => value > 42)) {
+                        warnings.push('Heavy minutes increase fatigue and injury risk.');
+                      }
+                      return warnings.length > 0 ? warnings.join(' · ') : '\u00A0';
+                    })()}
                   </p>
                 </div>
 

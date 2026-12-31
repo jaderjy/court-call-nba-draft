@@ -24,6 +24,7 @@ import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
 import { useThemeMode } from '../utils/themePrefs';
 import { HoopBrandMark } from './EditorialGraphics';
+import { loadDailyCap, loadFinal24, loadGuidePages, loadRankings } from '../utils/preloadRoutes';
 
 interface TopBarProps {
   room: RoomState | null;
@@ -211,11 +212,24 @@ export function TopBar({
                     ? 'location'
                     : 'page'
                   : undefined;
+                const warmNav = () => {
+                  if (tab.id === 'daily') {
+                    void loadFinal24().catch(() => {});
+                    void loadDailyCap().catch(() => {});
+                  } else if (tab.id === 'rankings') {
+                    void loadRankings().catch(() => {});
+                  } else if (tab.id === 'how-to-play') {
+                    void loadGuidePages().catch(() => {});
+                  }
+                };
                 return (
                   <a
                     key={tab.id}
                     href={tab.href}
                     aria-current={ariaCurrent}
+                    onPointerEnter={warmNav}
+                    onFocus={warmNav}
+                    onTouchStart={warmNav}
                     onClick={(e) => {
                       if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                         e.preventDefault();
@@ -268,6 +282,18 @@ export function TopBar({
           ) : !room ? (
             <button
               type="button"
+              onPointerEnter={() => {
+                void loadFinal24().catch(() => {});
+                void loadDailyCap().catch(() => {});
+              }}
+              onFocus={() => {
+                void loadFinal24().catch(() => {});
+                void loadDailyCap().catch(() => {});
+              }}
+              onTouchStart={() => {
+                void loadFinal24().catch(() => {});
+                void loadDailyCap().catch(() => {});
+              }}
               onClick={jumpToDaily}
               className="eb-daily-pill font-mono-num"
               title="Jump to today's daily games"

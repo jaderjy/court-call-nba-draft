@@ -494,14 +494,14 @@ export function TopBar({
                   aria-haspopup="menu"
                   aria-label="Account menu"
                   title={profile?.displayName || user.email}
-                  className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[var(--border-strong)] bg-[var(--surface-pill)] text-[11px] font-bold text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                  className="eb-account-btn hd-tactile-btn"
                 >
                   {profile?.avatarUrl && !avatarBroken ? (
                     <img
                       src={profile.avatarUrl}
                       alt=""
                       onError={() => setAvatarBroken(true)}
-                      className="h-full w-full object-cover"
+                      className="eb-account-avatar-img"
                     />
                   ) : (
                     ((profile?.displayName || user.email || 'H').trim().slice(0, 2)).toUpperCase()

@@ -266,6 +266,45 @@ html, body {
 @media (max-width: 480px) {
   .eb-login-btn-icon { display: none; }
 }
+.app-masthead button.eb-account-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-pill);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background 160ms ease-out, border-color 160ms ease-out, transform 90ms ease;
+}
+.app-masthead button.eb-account-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--text-secondary);
+}
+.app-masthead button.eb-account-btn:focus-visible {
+  outline: 2px solid var(--accent-blue-hi);
+  outline-offset: 2px;
+}
+.eb-account-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
+}
 
 /* ===========================
    HOMEPAGE — EDITORIAL BROADCAST
@@ -2054,6 +2093,13 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
   .eb-daily-pill { height: 30px; padding: 0 9px; font-size: 11px; }
   .eb-icon-btn { width: 32px; height: 32px; }
   .eb-login-btn { height: 34px; padding: 0 16px; min-width: 88px; font-size: 13px; border-radius: 8px; gap: 5px; }
+  .app-masthead button.eb-account-btn {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    font-size: 13px;
+  }
 
   .eb-home { padding: 18px 12px 24px; gap: 20px; }
   .eb-hero {
@@ -2125,11 +2171,14 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
   .eb-h1-sub { display: block; margin-left: 0; margin-top: 2px; font-size: 0.36em; }
 }
 
+@media (max-width: 480px) {
+  .eb-daily-pill { display: none; }
+}
+
 @media (max-width: 350px) {
   .eb-brand-word { font-size: 18px; }
   .eb-nav-links { gap: 4px; }
   .eb-nav-link { font-size: 13.5px; padding: 0 5px; }
-  .eb-daily-pill { display: none; }
   .eb-dynasty-cards { grid-template-columns: 1fr; }
   .eb-ticket-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eb-tcard { min-height: 76px; flex-direction: row; align-items: center; padding: 10px 12px; gap: 12px; border-top: 1px solid var(--border-subtle); border-left: 3px solid var(--accent-gold); }
@@ -2142,7 +2191,7 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .eb-btn, .eb-fmt, .eb-tcard, .eb-daily-pill, .eb-icon-btn, .eb-join-row, .eb-nav-link, .eb-nav-link::before { transition: none; }
+  .eb-btn, .eb-fmt, .eb-tcard, .eb-daily-pill, .eb-icon-btn, .eb-join-row, .eb-nav-link, .eb-nav-link::before, .app-masthead button.eb-account-btn { transition: none; }
 }
 
 /* ===========================

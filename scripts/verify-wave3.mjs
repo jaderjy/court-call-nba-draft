@@ -85,6 +85,11 @@ const read = (p) => readFileSync(p, 'utf8');
   const sock = read('src/utils/socket.ts');
   assert.match(sock, /transports:\s*\['websocket',\s*'polling'\]/, 'socket.ts should prefer WebSocket first');
 
+  const storeSrc = read('server/leaderboardStore.js');
+  assert.match(storeSrc, /to_regclass\('public\.final24_leaderboard_entries'\)/, 'LeaderboardStore must fast-path check tables via to_regclass');
+  assert.match(storeSrc, /_lastInitAttemptAt/, 'LeaderboardStore must track degraded retry cooldown');
+  assert.match(storeSrc, /connectionTimeoutMillis:\s*10000/, 'LeaderboardStore should allow 10s Neon cold-start connect timeout');
+
   console.log('✓ Non-blocking UI, preloading & socket source assertions passed.');
 }
 

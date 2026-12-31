@@ -103,6 +103,7 @@ export class LeaderboardStore {
     this.storageMode = this.databaseUrl ? 'initializing' : 'file';
     this.pool = null;
     this._initPromise = null;
+    this._lastInitAttemptAt = 0;
     this.data = {};
     if (!this.databaseUrl) this._load();
   }
@@ -110,7 +111,9 @@ export class LeaderboardStore {
   async ensureReady() {
     if (!this.databaseUrl || this.storageMode === 'postgres') return this.storageMode;
     if (this._initPromise) return this._initPromise;
-    if (this.storageMode === 'initializing') return this.init();
+    if (this.storageMode === 'initializing' || (this.storageMode === 'degraded' && Date.now() - this._lastInitAttemptAt >= 5000)) {
+      return this.init();
+    }
     return this.storageMode;
   }
 
@@ -124,6 +127,7 @@ export class LeaderboardStore {
     }
     if (this._initPromise) return this._initPromise;
 
+    this._lastInitAttemptAt = Date.now();
     this._initPromise = (async () => {
       let pool = null;
       try {
@@ -131,96 +135,112 @@ export class LeaderboardStore {
         pool = new Pool({
           connectionString: this.databaseUrl,
           max: 5,
-          connectionTimeoutMillis: 5000,
+          connectionTimeoutMillis: 10000,
           ssl: isLocal ? false : { rejectUnauthorized: false },
         });
 
-        // Single multi-statement round-trip cuts cold-start DDL latency on Neon Postgres.
-        await pool.query(`
-          CREATE TABLE IF NOT EXISTS daily_leaderboard_entries (
-            mode TEXT NOT NULL,
-            date_key TEXT NOT NULL,
-            scope_key TEXT NOT NULL DEFAULT '',
-            client_id TEXT NOT NULL,
-            name TEXT NOT NULL,
-            score INTEGER NOT NULL,
-            tiebreaker DOUBLE PRECISION NOT NULL DEFAULT 0,
-            meta JSONB NOT NULL DEFAULT '{}'::jsonb,
-            updated_at BIGINT NOT NULL,
-            PRIMARY KEY (mode, date_key, scope_key, client_id)
-          );
-          CREATE INDEX IF NOT EXISTS idx_daily_lb_rank
-          ON daily_leaderboard_entries (mode, date_key, scope_key, score DESC, tiebreaker DESC, updated_at ASC);
-          CREATE TABLE IF NOT EXISTS league_standings (
-            league_code TEXT NOT NULL,
-            player_key TEXT NOT NULL,
-            display_name TEXT NOT NULL,
-            titles INTEGER NOT NULL DEFAULT 0,
-            drafts_played INTEGER NOT NULL DEFAULT 0,
-            best_ovr DOUBLE PRECISION NOT NULL DEFAULT 0,
-            updated_at BIGINT NOT NULL,
-            PRIMARY KEY (league_code, player_key)
-          );
-          CREATE TABLE IF NOT EXISTS match_recaps (
-            id TEXT PRIMARY KEY,
-            payload JSONB NOT NULL,
-            votes JSONB NOT NULL DEFAULT '{}'::jsonb,
-            created_at BIGINT NOT NULL
-          );
-          CREATE TABLE IF NOT EXISTS recorded_league_matches (
-            league_code TEXT NOT NULL,
-            match_id TEXT NOT NULL,
-            PRIMARY KEY (league_code, match_id)
-          );
-          CREATE TABLE IF NOT EXISTS ranked_daily_runs (
-            mode TEXT NOT NULL,
-            date_key TEXT NOT NULL,
-            client_id TEXT NOT NULL,
-            score INTEGER NOT NULL,
-            tiebreaker DOUBLE PRECISION NOT NULL,
-            meta JSONB NOT NULL,
-            PRIMARY KEY (mode, date_key, client_id)
-          );
-          CREATE TABLE IF NOT EXISTS ranked_shotclock_attempts (
-            date_key TEXT NOT NULL,
-            client_id TEXT NOT NULL,
-            state JSONB NOT NULL,
-            PRIMARY KEY (date_key, client_id)
-          );
-          CREATE TABLE IF NOT EXISTS ranked_dynasty_attempts (
-            date_key TEXT NOT NULL,
-            client_id TEXT NOT NULL,
-            state JSONB NOT NULL,
-            PRIMARY KEY (date_key, client_id)
-          );
-          CREATE TABLE IF NOT EXISTS ranked_final24_attempts (
-            date_key TEXT NOT NULL,
-            client_id TEXT NOT NULL,
-            state JSONB NOT NULL,
-            PRIMARY KEY (date_key, client_id)
-          );
-          CREATE TABLE IF NOT EXISTS final24_leaderboard_entries (
-            date_key TEXT NOT NULL,
-            scope_key TEXT NOT NULL DEFAULT '',
-            client_id TEXT NOT NULL,
-            name TEXT NOT NULL,
-            cleared BOOLEAN NOT NULL DEFAULT FALSE,
-            score DOUBLE PRECISION NOT NULL,
-            win_prob DOUBLE PRECISION NOT NULL DEFAULT 0,
-            meta JSONB NOT NULL DEFAULT '{}'::jsonb,
-            updated_at BIGINT NOT NULL,
-            PRIMARY KEY (date_key, scope_key, client_id)
-          );
-          CREATE INDEX IF NOT EXISTS idx_final24_lb_rank
-          ON final24_leaderboard_entries (date_key, scope_key, cleared DESC, score DESC, win_prob DESC, updated_at ASC);
+        // Fast-path schema check skips DDL locks on normal cold starts when tables already exist.
+        const check = await pool.query(`
+          SELECT to_regclass('public.daily_leaderboard_entries') IS NOT NULL
+             AND to_regclass('public.league_standings') IS NOT NULL
+             AND to_regclass('public.match_recaps') IS NOT NULL
+             AND to_regclass('public.recorded_league_matches') IS NOT NULL
+             AND to_regclass('public.ranked_daily_runs') IS NOT NULL
+             AND to_regclass('public.ranked_shotclock_attempts') IS NOT NULL
+             AND to_regclass('public.ranked_dynasty_attempts') IS NOT NULL
+             AND to_regclass('public.ranked_final24_attempts') IS NOT NULL
+             AND to_regclass('public.final24_leaderboard_entries') IS NOT NULL AS ready;
         `);
+
+        if (!check.rows?.[0]?.ready) {
+          // Single multi-statement round-trip cuts cold-start DDL latency on Neon Postgres.
+          await pool.query(`
+            CREATE TABLE IF NOT EXISTS daily_leaderboard_entries (
+              mode TEXT NOT NULL,
+              date_key TEXT NOT NULL,
+              scope_key TEXT NOT NULL DEFAULT '',
+              client_id TEXT NOT NULL,
+              name TEXT NOT NULL,
+              score INTEGER NOT NULL,
+              tiebreaker DOUBLE PRECISION NOT NULL DEFAULT 0,
+              meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+              updated_at BIGINT NOT NULL,
+              PRIMARY KEY (mode, date_key, scope_key, client_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_daily_lb_rank
+            ON daily_leaderboard_entries (mode, date_key, scope_key, score DESC, tiebreaker DESC, updated_at ASC);
+            CREATE TABLE IF NOT EXISTS league_standings (
+              league_code TEXT NOT NULL,
+              player_key TEXT NOT NULL,
+              display_name TEXT NOT NULL,
+              titles INTEGER NOT NULL DEFAULT 0,
+              drafts_played INTEGER NOT NULL DEFAULT 0,
+              best_ovr DOUBLE PRECISION NOT NULL DEFAULT 0,
+              updated_at BIGINT NOT NULL,
+              PRIMARY KEY (league_code, player_key)
+            );
+            CREATE TABLE IF NOT EXISTS match_recaps (
+              id TEXT PRIMARY KEY,
+              payload JSONB NOT NULL,
+              votes JSONB NOT NULL DEFAULT '{}'::jsonb,
+              created_at BIGINT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS recorded_league_matches (
+              league_code TEXT NOT NULL,
+              match_id TEXT NOT NULL,
+              PRIMARY KEY (league_code, match_id)
+            );
+            CREATE TABLE IF NOT EXISTS ranked_daily_runs (
+              mode TEXT NOT NULL,
+              date_key TEXT NOT NULL,
+              client_id TEXT NOT NULL,
+              score INTEGER NOT NULL,
+              tiebreaker DOUBLE PRECISION NOT NULL,
+              meta JSONB NOT NULL,
+              PRIMARY KEY (mode, date_key, client_id)
+            );
+            CREATE TABLE IF NOT EXISTS ranked_shotclock_attempts (
+              date_key TEXT NOT NULL,
+              client_id TEXT NOT NULL,
+              state JSONB NOT NULL,
+              PRIMARY KEY (date_key, client_id)
+            );
+            CREATE TABLE IF NOT EXISTS ranked_dynasty_attempts (
+              date_key TEXT NOT NULL,
+              client_id TEXT NOT NULL,
+              state JSONB NOT NULL,
+              PRIMARY KEY (date_key, client_id)
+            );
+            CREATE TABLE IF NOT EXISTS ranked_final24_attempts (
+              date_key TEXT NOT NULL,
+              client_id TEXT NOT NULL,
+              state JSONB NOT NULL,
+              PRIMARY KEY (date_key, client_id)
+            );
+            CREATE TABLE IF NOT EXISTS final24_leaderboard_entries (
+              date_key TEXT NOT NULL,
+              scope_key TEXT NOT NULL DEFAULT '',
+              client_id TEXT NOT NULL,
+              name TEXT NOT NULL,
+              cleared BOOLEAN NOT NULL DEFAULT FALSE,
+              score DOUBLE PRECISION NOT NULL,
+              win_prob DOUBLE PRECISION NOT NULL DEFAULT 0,
+              meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+              updated_at BIGINT NOT NULL,
+              PRIMARY KEY (date_key, scope_key, client_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_final24_lb_rank
+            ON final24_leaderboard_entries (date_key, scope_key, cleared DESC, score DESC, win_prob DESC, updated_at ASC);
+          `);
+        }
         this.pool = pool;
         this.storageMode = 'postgres';
         console.log('LeaderboardStore connected to Postgres.');
         return this.storageMode;
       } catch (err) {
+        const diag = err?.code || err?.message || 'unknown';
         console.warn(
-          'LeaderboardStore database is unavailable. Durable saves are disabled until it reconnects.'
+          `LeaderboardStore database is unavailable (${diag}). Durable saves are disabled until it reconnects.`
         );
         if (pool) {
           try {

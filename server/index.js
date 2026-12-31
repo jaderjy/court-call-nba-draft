@@ -350,7 +350,13 @@ app.post('/api/play-metric', (req, res) => {
   return res.status(204).end();
 });
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
+  if (leaderboardStore.storageMode !== 'postgres' && leaderboardStore.storageMode !== 'file') {
+    await Promise.race([
+      leaderboardStore.ensureReady().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  }
   const presence = getPresenceSnapshot();
   const isHealthy = leaderboardStore.storageMode !== 'degraded';
   res.setHeader('Cache-Control', 'no-store');

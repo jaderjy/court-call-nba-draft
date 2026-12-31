@@ -257,27 +257,26 @@ export function TopBar({
         {room && (
           <div className="hidden items-center gap-2 md:flex">
             <span
-              className="rounded px-2 py-0.5 text-[11px] font-medium"
-              style={{ background: 'var(--text-primary)', color: 'var(--bg-canvas)' }}
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium"
+              style={{
+                borderColor: 'rgba(229, 181, 79, 0.28)',
+                background: 'var(--surface-pill)',
+                color: 'var(--text-primary)',
+              }}
             >
-              {MODE_META[room.settings.mode].short}
+              <span className="font-semibold">{MODE_META[room.settings.mode].short}</span>
+              {room.settings.mode !== 'deep-cut-duel' && (
+                <>
+                  <span style={{ color: 'var(--text-tertiary)' }}>·</span>
+                  <span className="font-mono-num" style={{ color: 'var(--text-secondary)' }}>
+                    {room.settings.rosterSize}P · {room.settings.positionMode === 'flex' ? 'G/G/F/F/C' : 'PG–C'}
+                  </span>
+                </>
+              )}
             </span>
-            {room.settings.mode !== 'deep-cut-duel' && (
-              <span
-                className="rounded border px-2 py-0.5 font-mono-num text-[11px] font-medium"
-                style={{
-                  borderColor: 'var(--border-subtle)',
-                  background: 'var(--surface-pill)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {room.settings.rosterSize}P •{' '}
-                {room.settings.positionMode === 'flex' ? 'G/G/F/F/C' : 'PG–C'}
-              </span>
-            )}
             {room.spectatorsCount > 0 && (
               <span
-                className="flex items-center gap-1 rounded border px-2 py-0.5 font-mono-num text-[11px] font-medium"
+                className="flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono-num text-[11px] font-medium"
                 style={{
                   borderColor: 'rgba(229, 181, 79, 0.4)',
                   background: 'color-mix(in srgb, var(--accent-gold) 18%, var(--surface-card))',

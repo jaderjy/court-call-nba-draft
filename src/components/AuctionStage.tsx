@@ -344,60 +344,46 @@ export function AuctionStage({
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-1.5 p-2.5">
+        <div className="hd-mgr-slots-grid">
           {m.roster.map((slot) => {
             const p = slot.pick?.player;
             const isHidden = p?.isHidden;
             const fitHint = !p ? slotMatchesPlayer(slot.slotType, previewPlayer) : 'neutral';
+            const lastName = p?.name ? p.name.split(/\s+/).slice(-1)[0] : '';
             return (
               <div
                 key={slot.slotIndex}
-                className={`flex min-h-[40px] items-center gap-2 rounded-lg px-2 py-1.5 ${
-                  p ? 'hd-mgr-slot-filled' : 'hd-mgr-slot-empty'
+                className={`hd-mgr-slot-tile ${
+                  p
+                    ? 'hd-mgr-slot-filled'
+                    : fitHint === 'natural'
+                    ? 'hd-mgr-slot-empty hd-mgr-slot-natural'
+                    : 'hd-mgr-slot-empty'
                 }`}
+                title={p ? `${slot.slotType}: ${p.name}` : `${slot.slotType}: Open`}
               >
-                <span className="flex h-6 w-8 shrink-0 items-center justify-center rounded bg-[var(--surface-hover)] font-display text-[10px] font-bold uppercase text-[var(--text-secondary)]">
+                <span className="hd-mgr-slot-pos font-display">
                   {slot.slotType}
                 </span>
                 {!p ? (
-                  <div className="flex flex-1 items-center justify-between text-[11px]">
-                    <span>Open</span>
-                    {fitHint === 'natural' && (
-                      <span className="font-mono-num text-[9px] font-semibold uppercase text-[var(--accent-success)]">
-                        Natural fit
-                      </span>
-                    )}
-                  </div>
+                  <span className="hd-mgr-slot-open font-mono-num">
+                    {fitHint === 'natural' ? 'FIT' : 'OPEN'}
+                  </span>
                 ) : isHidden ? (
-                  <>
-                    <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[var(--accent-gold)]" />
-                    <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[var(--text-primary)]">
-                      Mystery Pick
+                  <div className="hd-mgr-slot-filled-body">
+                    <HelpCircle className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
+                    <span className="hd-mgr-slot-price font-mono-num">
+                      {slot.pick?.source === 'forced' ? 'FRC' : `$${slot.pick?.pricePaid ?? 0}`}
                     </span>
-                    <span className="font-mono-num text-[10px] font-semibold text-[var(--accent-success)]">
-                      {slot.pick?.source === 'forced' ? 'FORCED' : `$${slot.pick?.pricePaid ?? 0}`}
-                    </span>
-                  </>
+                  </div>
                 ) : (
-                  <>
+                  <div className="hd-mgr-slot-filled-body">
                     <PlayerAvatar player={p} size="xs" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[11.5px] font-semibold leading-tight text-[var(--text-primary)]">
-                        {p.name}
-                      </div>
-                      <div className="truncate text-[9.5px] text-[var(--text-tertiary)]">
-                        {p.team} · {(p.eligiblePos || [p.primaryPos]).join('/')}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right font-mono-num">
-                      {showRatings && p.ovr !== undefined && (
-                        <div className="text-[11px] font-semibold text-[var(--text-primary)]">{p.ovr}</div>
-                      )}
-                      <div className="text-[9.5px] font-semibold text-[var(--accent-success)]">
-                        {slot.pick?.source === 'forced' ? 'FORCED' : `$${slot.pick?.pricePaid ?? 0}`}
-                      </div>
-                    </div>
-                  </>
+                    <span className="hd-mgr-slot-name">{lastName}</span>
+                    <span className="hd-mgr-slot-price font-mono-num">
+                      {slot.pick?.source === 'forced' ? 'FRC' : `$${slot.pick?.pricePaid ?? 0}`}
+                    </span>
+                  </div>
                 )}
               </div>
             );
@@ -1134,8 +1120,40 @@ export function AuctionStage({
       )}
 
       {!auction.isPackageDeal && auction.player && (
-        <div key={`lot_${auction.roundNumber}_${auction.player.id || 'mystery'}`} className="auction-lot">
-          <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} hideStats={!showStats} />
+        <div key={`lot_${auction.roundNumber}_${auction.player.id || 'mystery'}`} className="auction-lot hd-jumbotron-wrap">
+          {auction.player.isHidden ? (
+            <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} hideStats={!showStats} />
+          ) : (() => {
+            const pl = auction.player;
+            const posList = (pl.eligiblePos && pl.eligiblePos.length > 0 ? pl.eligiblePos : [pl.primaryPos]).filter(Boolean).join('/');
+            return (
+              <div className="hd-jumbotron-player">
+                <div className="hd-jumbotron-info">
+                  <div className="hd-jumbotron-name eb-display">{pl.name}</div>
+                  <div className="hd-jumbotron-meta font-mono-num">
+                    {pl.jersey ? `#${pl.jersey}` : pl.team || ''}{posList ? ` · ${posList}` : ''}{showRatings && pl.tier ? ` · TIER ${pl.tier}` : ''}
+                  </div>
+                  {showRatings && pl.ovr !== undefined && (
+                    <div className="hd-jumbotron-ovr font-mono-num">
+                      <span className="hd-jumbotron-ovr-num">{pl.ovr}</span>
+                      <span className="hd-jumbotron-ovr-lbl">OVR</span>
+                    </div>
+                  )}
+                  {showStats && pl.stats && (
+                    <div className="hd-jumbotron-stats font-mono-num tabular-nums">
+                      <span>{pl.stats.ppg} PPG</span>
+                      <span>{pl.stats.rpg} RPG</span>
+                      <span>{pl.stats.apg} APG</span>
+                      <span>{pl.stats.rings} {pl.stats.rings === 1 ? 'RING' : 'RINGS'}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="hd-jumbotron-portrait">
+                  <PlayerAvatar player={pl} size="lg" />
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1259,72 +1277,52 @@ export function AuctionStage({
     </div>
   );
 
-  // Dual Desks (no "Opens at $1" label)
+  // Dual Desks (physical angled gold-trimmed desks on the Draft Night stage)
   const leftDesk = (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-[#C7BEB1]">
-          {lotLabel} · ON THE CLOCK
-        </span>
-        {showBonusClue && (
-          <button
-            type="button"
-            disabled={Boolean(room.clockPaused)}
-            onClick={() => { if (!room.clockPaused) onBonusClue(); }}
-            className="inline-flex items-center gap-1 rounded border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 px-1.5 py-0.5 font-mono-num text-[9.5px] font-bold uppercase text-[var(--accent-gold)] hover:bg-[var(--accent-gold)]/25 disabled:opacity-45"
-          >
-            <Lightbulb className="h-2.5 w-2.5" /> Clue
-          </button>
-        )}
-      </div>
-      <div className="flex items-baseline gap-2">
+    <div className="hd-desk-inner">
+      <div className="hd-desk-line">
+        <span className="hd-desk-lbl font-mono-num">{lotLabel} · ON THE CLOCK</span>
+        <span className="hd-desk-sep">·</span>
         <span
-          className={`font-mono-num text-2xl font-bold leading-none tabular-nums sm:text-3xl ${
-            urgent ? 'hd-urgent-pulse text-[var(--accent-led-red)]' : 'text-[#F5F1EA]'
+          className={`hd-desk-clock font-mono-num tabular-nums ${
+            urgent ? 'hd-urgent-pulse text-[var(--accent-led-red)]' : ''
           }`}
         >
-          {auction.timeLeft}s
-        </span>
-        <span className="truncate text-[11px] font-medium text-[#C7BEB1]">
-          {room.clockPaused
-            ? 'Paused'
-            : isTurnBasedOpen
-            ? room.playStyle === 'online' && isMyTurnOnline
-              ? 'Your turn'
-              : `${auction.activeTurnManagerName}’s turn`
-            : auction.phaseLabel}
+          {room.clockPaused ? 'PAUSED' : `${auction.timeLeft}s`}
         </span>
       </div>
-    </>
+      {showBonusClue && (
+        <button
+          type="button"
+          disabled={Boolean(room.clockPaused)}
+          onClick={() => { if (!room.clockPaused) onBonusClue(); }}
+          className="mt-1 inline-flex items-center gap-1 rounded border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[var(--accent-gold)] hover:bg-[var(--accent-gold)]/25 disabled:opacity-45"
+        >
+          <Lightbulb className="h-2.5 w-2.5" /> Clue
+        </button>
+      )}
+    </div>
   );
 
   const rightDesk = (
-    <>
-      <span className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-[#C7BEB1]">
-        CURRENT BID
-      </span>
-      <div className="flex items-baseline gap-2">
+    <div className="hd-desk-inner">
+      <div className="hd-desk-line">
+        <span className="hd-desk-lbl font-mono-num">CURRENT BID:</span>
         <span
           key={`bid_${auction.roundNumber}_${auction.highBid}`}
-          className={`font-mono-num text-2xl font-bold leading-none tabular-nums sm:text-3xl ${
-            isForceActive ? 'text-[#FCA5A5]' : 'text-[#E5B54F]'
+          className={`hd-desk-bid font-mono-num tabular-nums ${
+            isForceActive ? 'text-[#FCA5A5]' : ''
           }`}
         >
           {auction.highBid > 0 ? `$${auction.highBid}` : '—'}
         </span>
-        {auction.highBidderName && (
-          <span className="truncate text-[11px] font-medium text-[#C7BEB1]">
-            {isForceActive ? (
-              <>
-                <strong className="text-[#FCA5A5]">{auction.highBidderName}</strong> → {auction.forceTargetName}
-              </>
-            ) : (
-              auction.highBidderName
-            )}
-          </span>
-        )}
       </div>
-    </>
+      {auction.highBidderName && (
+        <span className="hd-desk-sub truncate font-mono-num">
+          {isForceActive ? `${auction.highBidderName} → ${auction.forceTargetName}` : auction.highBidderName}
+        </span>
+      )}
+    </div>
   );
 
   // Build Unified Bidding Dock (used either inside 3-col layout or full-width)

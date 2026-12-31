@@ -294,12 +294,21 @@ main.eb-home {
 }
 
 .hd-home-stage.hd-stage-shell--compact {
-  padding: 14px 16px 14px;
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
 }
 
-.hd-home-stage .hd-stage-backdrop {
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.38fr) minmax(0, 0.92fr);
-  gap: 10px;
+.hd-home-stage .hd-stage-canvas {
+  border-radius: 0;
+  border: 0;
+}
+
+.hd-home-stage .hd-stage-footer {
+  margin-top: 0;
+  padding: 10px 14px;
+  background: #14110F;
+  border-top: 1px solid rgba(229, 181, 79, 0.2);
 }
 
 /* Left angled wing: Live Bid Tape */
@@ -309,7 +318,7 @@ main.eb-home {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.55cqw;
 }
 
 .hd-home-tape-row {
@@ -317,14 +326,14 @@ main.eb-home {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 7px;
-  background: rgba(255, 244, 228, 0.05);
-  border: 1px solid rgba(255, 244, 228, 0.08);
+  gap: 0.4cqw;
+  padding: 0.45cqw 0.65cqw;
+  border-radius: 5px;
+  background: rgba(16, 13, 11, 0.78);
+  border: 1px solid rgba(255, 244, 228, 0.14);
   border-left: 2px solid transparent;
-  font-size: 11px;
-  line-height: 1.25;
+  font-size: clamp(7px, 1.05cqw, 11px);
+  line-height: 1.2;
   color: #E8E1D6;
   min-width: 0;
 }
@@ -395,13 +404,16 @@ main.eb-home {
     hdGoldRailFlash 1200ms ease-out both;
 }
 
-/* Center screen: LeBron player showcase */
+/* Center screen: LeBron player showcase (horizontal broadcast fit inside physical plate) */
 .hd-home-center-card {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
-  gap: 8px;
+  gap: 0.45cqw;
 }
 
 .hd-home-center-avatar {
@@ -409,39 +421,43 @@ main.eb-home {
 }
 
 .hd-home-center-avatar > div {
-  width: 68px;
-  height: 68px;
+  width: clamp(36px, 7.6cqw, 62px);
+  height: clamp(36px, 7.6cqw, 62px);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), 0 0 0 1.5px rgba(229, 181, 79, 0.38);
 }
 
 .hd-home-center-name {
-  font-size: clamp(1.35rem, 2vw, 1.75rem);
-  line-height: 1;
-  color: #F5F1EA;
+  font-size: clamp(12px, 2.3cqw, 22px);
+  line-height: 0.98;
+  color: #FFFFFF;
   letter-spacing: 0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
 }
 
 .hd-home-center-meta {
-  font-size: 11px;
+  font-size: clamp(6.5px, 1.0cqw, 10px);
   letter-spacing: 0.06em;
-  color: #B8B0A4;
+  color: rgba(245, 241, 234, 0.84);
+  white-space: nowrap;
 }
 
 .hd-home-center-stats {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 5px 6px;
-  margin-top: 2px;
+  gap: 0.35cqw;
+  margin-top: 0.1cqw;
 }
 
 .hd-home-stat-chip {
-  font-size: 10.5px;
+  font-size: clamp(6px, 0.92cqw, 9.5px);
   font-weight: 600;
   color: #F5F1EA;
-  background: rgba(255, 244, 228, 0.08);
-  border: 1px solid rgba(255, 244, 228, 0.12);
-  border-radius: 6px;
-  padding: 3px 7px;
+  background: rgba(16, 13, 11, 0.65);
+  border: 1px solid rgba(255, 244, 228, 0.16);
+  border-radius: 4px;
+  padding: 0.18cqw 0.48cqw;
   white-space: nowrap;
 }
 
@@ -452,59 +468,63 @@ main.eb-home {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.48cqw;
 }
 
 .hd-home-chat-line {
-  font-size: 11px;
-  line-height: 1.32;
-  color: #DDD5C9;
-  padding: 5px 7px;
-  border-radius: 7px;
-  background: rgba(255, 244, 228, 0.04);
-  border: 1px solid rgba(255, 244, 228, 0.07);
+  font-size: clamp(6.5px, 0.96cqw, 10.5px);
+  line-height: 1.22;
+  color: #EDE6DA;
+  padding: 0.42cqw 0.6cqw;
+  border-radius: 5px;
+  background: rgba(16, 13, 11, 0.78);
+  border: 1px solid rgba(255, 244, 228, 0.14);
 }
 
 .hd-home-chat-line strong {
   color: #E5B54F;
   font-weight: 600;
-  margin-right: 4px;
+  margin-right: 3px;
 }
 
 .hd-home-chat-line.is-you strong {
   color: #F5F1EA;
 }
 
-/* Stage dual desks */
+/* Stage dual desks (scaled cleanly inside the physical plate trapezoids) */
 .hd-home-desk {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15cqw;
   min-width: 0;
+  text-align: center;
 }
 
 .hd-home-desk--right {
-  justify-content: flex-end;
-  gap: 10px;
+  justify-content: center;
+  gap: 0.15cqw;
 }
 
 .hd-home-desk-lbl {
   font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
+  font-size: clamp(6px, 0.85cqw, 9.5px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #B8B0A4;
+  color: #E8DEC8;
   white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
 }
 
 .hd-home-desk-val {
-  font-size: 1.35rem;
+  font-size: clamp(10px, 1.85cqw, 18px);
   font-weight: 700;
   line-height: 1;
-  color: #F5F1EA;
+  color: #FFFFFF;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
 }
 
 .hd-home-desk-val.is-clock {
@@ -1105,46 +1125,86 @@ main.eb-home {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Final 24 Card — Anodized-slate coach's clipboard frame                     */
+/* Final 24 Card — Warm Walnut Coach's Clipboard with Clamped Paper Sheet     */
 /* -------------------------------------------------------------------------- */
 .eb-home .hd-f24-card {
-  background: linear-gradient(180deg, #2B2E33 0%, #202327 100%);
-  border: 1.5px solid #454A52;
-  color: #F3F4F6;
-  padding: 28px 22px 20px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 226, 194, 0.025) 0 2px, transparent 2px 14px),
+    linear-gradient(180deg, #543B2B 0%, #3A271B 52%, #281B12 100%);
+  border: 2px solid #6B4D38;
+  border-radius: 18px;
+  color: #F5F1EA;
+  padding: 12px 10px 10px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 12px 30px rgba(18, 15, 12, 0.16);
+    inset 0 2px 0 rgba(255, 232, 200, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.4),
+    0 14px 32px rgba(18, 15, 12, 0.26);
+  overflow: visible;
 }
 
-/* Centered anodized metallic clipboard clip */
+.hd-f24-sheet {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 240, 215, 0.18);
+  background:
+    radial-gradient(ellipse 88% 40% at 50% 0%, rgba(229, 181, 79, 0.07), transparent 64%),
+    linear-gradient(180deg, #1C1815 0%, #151210 100%);
+  padding: 24px 18px 16px;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 244, 228, 0.08);
+}
+
+/* Sculpted 3D brushed brass-steel spring clip overlapping the paper sheet */
 .hd-f24-clip {
   position: absolute;
-  top: 0;
+  top: -8px;
   left: 50%;
   transform: translateX(-50%);
-  width: 96px;
-  height: 16px;
-  border-radius: 0 0 8px 8px;
-  background: linear-gradient(180deg, #C7CDD6 0%, #8A929D 55%, #636A74 100%);
-  border: 1px solid #3E434B;
-  border-top: 0;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.hd-f24-clip-arch {
+  width: 56px;
+  height: 11px;
+  border-radius: 9px 9px 0 0;
+  border: 3px solid #AEA292;
+  border-bottom: 0;
+  margin-bottom: -2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.hd-f24-clip-jaw {
+  width: 126px;
+  height: 20px;
+  border-radius: 6px 6px 4px 4px;
+  background: linear-gradient(180deg, #CFC3B0 0%, #9A8D7B 48%, #5D5348 100%);
+  border: 1px solid rgba(255, 248, 232, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 6px 12px rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-  z-index: 2;
 }
 
-.hd-f24-clip::before {
+.hd-f24-clip-jaw::before {
   content: '';
-  width: 34px;
+  width: 58px;
   height: 4px;
   border-radius: 999px;
-  background: #363A40;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.5);
+  background: linear-gradient(180deg, #27221E 0%, #564E45 100%);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.65);
 }
 
 .hd-f24-card:hover .hd-f24-clip {
@@ -1185,8 +1245,8 @@ main.eb-home {
 .hd-f24-title-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 10px;
 }
 
 .hd-f24-card h3 {

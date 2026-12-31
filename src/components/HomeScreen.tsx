@@ -823,10 +823,14 @@ export function HomeScreen({
             </div>
           </article>
 
-          {/* Final 24 — Anodized-slate coach's clipboard */}
+          {/* Final 24 — Physical warm walnut coach's clipboard with clamped paper sheet */}
           <article className="hd-daily-card hd-f24-card h-full flex flex-col justify-between">
-            <div className="hd-f24-clip" aria-hidden="true" />
+            <div className="hd-f24-clip" aria-hidden="true">
+              <span className="hd-f24-clip-arch" />
+              <span className="hd-f24-clip-jaw" />
+            </div>
 
+            <div className="hd-f24-sheet">
             <div className="hd-daily-card-top">
               <div className="hd-f24-eyebrow-row">
                 <span className="hd-f24-eyebrow">DAILY #{number} · CLUTCH SITUATION</span>
@@ -862,7 +866,7 @@ export function HomeScreen({
               {f24Done ? (
                 <div className="hd-f24-result-box" aria-label="Today’s Final 24 result">
                   <p className="eb-result">
-                    {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} · {f24Run?.status ?? f24Stats.todayStatus ?? 'DONE'} · {f24Stats.streak ?? 0} day streak
+                    {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} pts · {f24Stats.streak ?? 0} day streak
                   </p>
                   {f24Run && (
                     <div className="hd-f24-result-grid">
@@ -913,7 +917,7 @@ export function HomeScreen({
               )}
 
               <div className="hd-f24-defense-strip">
-                TODAY&apos;S DEFENSE: {f24DefenseText}
+                TODAY&apos;S DEFENSE: VS. {f24DefenseText.replace(/^vs\.?\s*/i, '')}
               </div>
             </div>
 
@@ -950,6 +954,7 @@ export function HomeScreen({
               >
                 Leaderboard →
               </button>
+            </div>
             </div>
           </article>
         </div>

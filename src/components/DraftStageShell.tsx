@@ -47,76 +47,75 @@ export function DraftStageShell({
       style={stageStyle}
       aria-label={marqueeTitle}
     >
-      {/* Overhead truss rigging */}
-      <div className="hd-stage-truss" aria-hidden="true" />
+      {/* Physical Draft Night Auditorium Canvas (locked 1600x801 plate on desktop) */}
+      <div className="hd-stage-canvas">
+        <img
+          src="/night-court/draft-stage-shell.jpg"
+          alt=""
+          aria-hidden="true"
+          className="hd-stage-plate-img"
+          loading="eager"
+          decoding="async"
+        />
 
-      {/* Warm spotlight cones */}
-      <div className="hd-stage-spotlights" aria-hidden="true">
-        <span className="hd-stage-spot hd-stage-spot--left" />
-        <span className="hd-stage-spot hd-stage-spot--center" />
-        <span className="hd-stage-spot hd-stage-spot--right" />
-      </div>
+        {/* Dynamic team-color spotlight wash across the center screen */}
+        <div className="hd-stage-center-wash" aria-hidden="true" />
 
-      {/* Vertical gold architectural pillars */}
-      <span className="hd-stage-pillar hd-stage-pillar--left" aria-hidden="true" />
-      <span className="hd-stage-pillar hd-stage-pillar--right" aria-hidden="true" />
-
-      {/* Curved marquee header */}
-      <div className="hd-stage-marquee">
-        <div className="hd-stage-marquee-arch">
+        {/* Curved upper marquee text overlay */}
+        <div className="hd-stage-marquee">
           <span className="hd-stage-marquee-title eb-display">{marqueeTitle}</span>
         </div>
-      </div>
 
-      {/* Angled 3-zone curved LED backdrop */}
-      <div className="hd-stage-backdrop">
+        {/* Left angled LED wall */}
         <aside className="hd-stage-wing hd-stage-wing--left">
           <div className="hd-stage-wing-title">{leftWingTitle}</div>
           <div className="hd-stage-wing-body">{leftWingContent}</div>
         </aside>
 
+        {/* Center main jumbotron screen */}
         <div className="hd-stage-center">
-          <div className="hd-stage-center-wash" aria-hidden="true" />
           <div className="hd-stage-center-body">{centerContent}</div>
         </div>
 
+        {/* Right angled LED wall */}
         <aside className="hd-stage-wing hd-stage-wing--right">
           <div className="hd-stage-wing-title">{rightWingTitle}</div>
           <div className="hd-stage-wing-body">{rightWingContent}</div>
         </aside>
-      </div>
 
-      {/* Dual gold-trimmed desks + physical center HoopDuel podium */}
-      <div className="hd-stage-desks-wrap">
-        <div className="hd-stage-desks">
-          <div className="hd-stage-desk hd-stage-desk--left">{leftDesk}</div>
-          <div className="hd-stage-podium" aria-hidden="true">
-            <HoopBrandMark className="hd-stage-podium-mark" />
-          </div>
-          <div className="hd-stage-desk hd-stage-desk--right">{rightDesk}</div>
+        {/* Physical left broadcast desk overlay */}
+        <div className="hd-stage-desk hd-stage-desk--left">{leftDesk}</div>
+
+        {/* Physical center podium logo overlay */}
+        <div className="hd-stage-podium" aria-hidden="true">
+          <HoopBrandMark className="hd-stage-podium-mark" />
         </div>
-        <div className="hd-stage-floor-reflection" aria-hidden="true" />
-      </div>
 
-      {/* Single countdown progress bar embedded along the front stage lip */}
-      {clampedPct !== undefined && (
-        <div
-          className={`hd-stage-lip ${urgent ? 'hd-urgent-pulse' : ''}`}
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(clampedPct)}
-          aria-label="Stage countdown progress"
-        >
+        {/* Physical right broadcast desk overlay */}
+        <div className="hd-stage-desk hd-stage-desk--right">{rightDesk}</div>
+
+        {/* Single countdown progress bar embedded along the physical front stage lip */}
+        {clampedPct !== undefined && (
           <div
-            className="hd-stage-lip-fill"
-            style={{
-              width: `${clampedPct}%`,
-              background: urgent ? 'var(--accent-led-red)' : 'var(--accent-gold)',
-            }}
-          />
-        </div>
-      )}
+            className={`hd-stage-lip ${urgent ? 'hd-urgent-pulse' : ''}`}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(clampedPct)}
+            aria-label="Stage countdown progress"
+          >
+            <div
+              className="hd-stage-lip-fill"
+              style={{
+                width: `${clampedPct}%`,
+                background: urgent
+                  ? 'var(--accent-led-red)'
+                  : 'linear-gradient(90deg, #D24B0C 0%, #EA580C 48%, #E5B54F 100%)',
+              }}
+            />
+          </div>
+        )}
+      </div>
 
       {footerBar && <div className="hd-stage-footer">{footerBar}</div>}
     </section>

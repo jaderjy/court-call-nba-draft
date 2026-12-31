@@ -157,7 +157,7 @@ export function computeFinal24Score(args: { winProb: number; recalledTiers: numb
 };
 export function evaluateFinal24(puzzle: Final24Puzzle, recalledIds: string[], playId?: Final24PlayId, opts?: Record<string, unknown>): Final24EvalResult;
 export function getFinal24DailyPuzzle(dateKey?: string): Final24Puzzle;
-export function getFinal24PracticePuzzle(seed?: string): Final24Puzzle;
+export function getFinal24PracticePuzzle(seed?: string, opts?: { starCapEnabled?: boolean }): Final24Puzzle;
 export function sanitizeFinal24PuzzleForClient(puzzle: Final24Puzzle): Final24Puzzle;
 export function buildFinal24ShareText(args: {
   challengeNumber: number;

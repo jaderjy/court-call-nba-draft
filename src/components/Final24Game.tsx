@@ -170,9 +170,10 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
 
   const [tab, setTab] = useState<'daily' | 'practice'>(initialPractice ? 'practice' : 'daily');
   const [practiceSeed, setPracticeSeed] = useState(() => makePracticeSeed());
+  const [practiceCapEnabled, setPracticeCapEnabled] = useState(false);
   const [puzzle, setPuzzle] = useState<Final24Puzzle>(() =>
     initialPractice
-      ? sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(makePracticeSeed()))
+      ? sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(makePracticeSeed(), { starCapEnabled: false }))
       : sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey))
   );
   const [attempt, setAttempt] = useState<ServerAttempt | null>(null);
@@ -332,14 +333,14 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     } else {
       const nextSeed = opts?.newSeed ? makePracticeSeed() : practiceSeed;
       if (opts?.newSeed) setPracticeSeed(nextSeed);
-      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(nextSeed)));
+      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(nextSeed, { starCapEnabled: practiceCapEnabled })));
       setDailyReady(true);
       setDailySyncing(false);
     }
 
     setClipSnapNonce((n) => n + 1);
     setTab(nextTab);
-  }, [dateKey, onSyncSearch, practiceSeed, resetTransientState]);
+  }, [dateKey, onSyncSearch, practiceCapEnabled, practiceSeed, resetTransientState]);
 
   // Sync URL Back/Forward navigation from App.tsx prop updates (only when prop actually changes)
   useEffect(() => {
@@ -363,11 +364,46 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     } else {
       resetTransientState();
       setAttempt(null);
-      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(practiceSeed)));
+      setPuzzle(sanitizeFinal24PuzzleForClient(getFinal24PracticePuzzle(practiceSeed, { starCapEnabled: practiceCapEnabled })));
       setDailyReady(true);
       setDailySyncing(false);
     }
   }, [tab, dateKey, practiceSeed, reconcileDailyAttempt, resetTransientState]);
+
+  // Toggle Star Cap inside Free Play without changing seed/defense/theme/locked pair
+  const handleTogglePracticeCap = () => {
+    if (tab !== 'practice' || submittingRef.current) return;
+    const nextEnabled = !practiceCapEnabled;
+    const nextPuzzle = sanitizeFinal24PuzzleForClient(
+      getFinal24PracticePuzzle(practiceSeed, { starCapEnabled: nextEnabled })
+    );
+    setPracticeCapEnabled(nextEnabled);
+    setPuzzle(nextPuzzle);
+    setErrorMsg(null);
+    setSwapSourceIdx(null);
+    setClipSnapNonce((n) => n + 1);
+    const filled = recalledIds.filter((x): x is string => Boolean(x));
+    if (nextEnabled && filled.length > 0) {
+      let running: (string | null)[] = [null, null, null];
+      let valid = true;
+      for (let i = 0; i < recalledIds.length; i++) {
+        const id = recalledIds[i];
+        if (!id) continue;
+        const chk = validateFinal24PartialPick(nextPuzzle, running, i, id, []);
+        if (!chk.ok) {
+          valid = false;
+          break;
+        }
+        running = chk.recalledIds;
+      }
+      if (!valid) {
+        setRecalledIds([null, null, null]);
+        setFocusedOpenIdx(0);
+        setExplicitSlotTarget(null);
+        setErrorMsg('Star cap turned on — cleared picks that exceeded the cap.');
+      }
+    }
+  };
 
   const layout = useMemo(() => getLineupSlotLayout(puzzle.lockedPair), [puzzle.lockedPair]);
   const slotLabels = useMemo(() => getNumberedSlotLabels(layout.slots), [layout.slots]);
@@ -572,7 +608,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
           setSimPlaying(true);
         }
       } else {
-        const fullPuzzle = getFinal24PracticePuzzle(practiceSeed);
+        const fullPuzzle = getFinal24PracticePuzzle(practiceSeed, { starCapEnabled: practiceCapEnabled });
         const evalRes = evaluateFinal24(fullPuzzle, filled, playId);
         if (gen !== requestGenRef.current) return;
         setSimResult(evalRes);
@@ -857,12 +893,13 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       <div className="f24-arena-vignette" aria-hidden="true" />
       <main className="f24-page">
         <div className="f24-clipboard">
-          {/* Brushed-metal top clip assembly with micro-latch snap animation */}
+          {/* Sculpted 3D brushed-metal spring clip overlapping the inner paper sheet */}
           <div
             key={clipSnapNonce}
             className={`f24-clip-assembly${clipSnapNonce > 0 ? ' is-snapping' : ''}`}
             aria-hidden="true"
           >
+            <div className="f24-clip-arch" />
             <div className="f24-clip-base">
               <div className="f24-clip-bar" />
               <span className="f24-clip-rivet is-left" />
@@ -870,6 +907,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
             </div>
           </div>
 
+          <div className="f24-clipboard-sheet">
           {/* Clipboard Header */}
           <header className="f24-hud">
             <div className="f24-hud-left">
@@ -887,6 +925,18 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
               </div>
             </div>
             <div className="f24-hud-right">
+              {tab === 'practice' && (
+                <button
+                  type="button"
+                  aria-pressed={practiceCapEnabled}
+                  disabled={submitting}
+                  onClick={handleTogglePracticeCap}
+                  className={`f24-cap-toggle font-mono-num${practiceCapEnabled ? ' is-on' : ''}`}
+                  title="Toggle the star cap rule in Free Play"
+                >
+                  Star Cap: {practiceCapEnabled ? 'On' : 'Off'}
+                </button>
+              )}
               <SegmentedToggle
                 ariaLabel="Final 24 mode"
                 size="sm"
@@ -1633,6 +1683,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
         </section>
       )}
       </div>
+          </div>
         </div>
       </main>
     </div>

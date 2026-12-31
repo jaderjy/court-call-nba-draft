@@ -1269,7 +1269,7 @@ function sanitizeLockedCard(p) {
   };
 }
 
-export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, challengeNumber = null, mode = 'daily' } = {}) {
+export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, challengeNumber = null, mode = 'daily', starCapEnabled = null } = {}) {
   const effectiveSeed = seed || `hoopduel-final24-v1:${dateKey}`;
   const num = challengeNumber ?? getDailyChallengeNumber(dateKey);
   const rng = createSfc32(effectiveSeed);
@@ -1287,8 +1287,12 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
   const lockedRaw = pickLockedPair(rng, dayIdx, defIds);
   const lockedIds = new Set(lockedRaw.map((p) => p.id));
 
-  // >= 6 of 7 days capped (only 1 Freestyle day per 7-day cycle!)
-  const isFreestyleDay = dayIdx % 7 === 6;
+  // Daily preserves 6-of-7 capped days; explicit starCapEnabled overrides (used by Free Play toggle)
+  const isFreestyleDay = starCapEnabled === false
+    ? true
+    : starCapEnabled === true
+      ? false
+      : (dayIdx % 7 === 6);
 
   // Pick theme with >= 40 rated eligible players (excluding locked pair)
   let theme = THEME_RULES[dayIdx % THEME_RULES.length];
@@ -1303,9 +1307,9 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
     }
   }
 
-  // Pick star cap (default Max 1 All-Star heavy rotation)
+  // Pick star cap (when disabled, show ONLY the house rule — no "Freestyle" label)
   const capChoice = isFreestyleDay
-    ? { id: 'freestyle', label: 'Freestyle (no star cap)' }
+    ? { id: 'freestyle', label: '' }
     : STAR_CAPS[(dayIdx % 3 === 0 ? 0 : (dayIdx % STAR_CAPS.length))];
 
   const puzzle = {
@@ -1343,7 +1347,7 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
     starCapId: capChoice.id,
     starCapLabel: capChoice.label,
     ruleSummary: isFreestyleDay
-      ? `${theme.label} · Freestyle`
+      ? theme.label
       : capChoice.id === 'max-1-tier15' || capChoice.id === 'max-1-allstar'
         ? `${theme.label} · ${capChoice.label}`
         : `${theme.label} · ${capChoice.label} · Max 1 superstar (All-NBA / 3× All-Star)`,
@@ -1359,9 +1363,16 @@ export function getFinal24DailyPuzzle(dateKey = getTodayDateKey()) {
   return buildFinal24Puzzle({ dateKey, mode: 'daily' });
 }
 
-export function getFinal24PracticePuzzle(seed = `practice-${Date.now()}`) {
+export function getFinal24PracticePuzzle(seed = `practice-${Date.now()}`, opts = {}) {
   const num = (hashSeed(seed)[0] % 900) + 100;
-  return buildFinal24Puzzle({ dateKey: getTodayDateKey(), seed: `f24-prac:${seed}`, challengeNumber: num, mode: 'practice' });
+  const starCapEnabled = typeof opts.starCapEnabled === 'boolean' ? opts.starCapEnabled : false;
+  return buildFinal24Puzzle({
+    dateKey: getTodayDateKey(),
+    seed: `f24-prac:${seed}`,
+    challengeNumber: num,
+    mode: 'practice',
+    starCapEnabled,
+  });
 }
 
 // Strip internal sim vectors before sending daily puzzle to the browser

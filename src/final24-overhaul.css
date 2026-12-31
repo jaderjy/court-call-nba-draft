@@ -1,15 +1,16 @@
 /* Wave 2 Subagent 4: Final 24 Deep Modern NBA Sideline Clipboard & Overhaul Styles */
 
-/* Full-bleed Arena Sideline Backdrop */
+/* Full-bleed Alive NBA Sideline Arena Backdrop */
 .f24-arena-shell {
   position: relative;
   width: 100%;
   min-height: calc(100vh - 60px);
-  background-color: #12100E;
+  background-color: #1A1510;
   background-image: url('/night-court/f24-arena-sideline.jpg');
-  background-position: center top;
+  background-position: center 68%;
   background-size: cover;
   background-repeat: no-repeat;
+  background-attachment: fixed;
   overflow-x: clip;
 }
 
@@ -18,17 +19,21 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 72% 58% at 50% 24%, rgba(18, 16, 14, 0.42) 0%, rgba(12, 10, 8, 0.86) 72%, rgba(10, 9, 8, 0.94) 100%),
-    linear-gradient(180deg, rgba(12, 10, 8, 0.55) 0%, rgba(12, 10, 8, 0.72) 55%, rgba(12, 10, 8, 0.94) 100%);
+    radial-gradient(ellipse 74% 64% at 50% 48%, rgba(16, 12, 9, 0.06) 0%, rgba(12, 9, 7, 0.24) 76%, rgba(10, 8, 6, 0.44) 100%),
+    linear-gradient(180deg, rgba(12, 9, 7, 0.16) 0%, rgba(12, 9, 7, 0.08) 55%, rgba(10, 8, 6, 0.36) 100%);
 }
 
 :root[data-theme="light"] .f24-arena-shell {
-  background-color: #F6F3EC;
-  background-image: none;
+  background-color: #EDE6D8;
+  background-image: url('/night-court/f24-arena-sideline.jpg');
+  background-position: center 68%;
+  background-size: cover;
+  background-attachment: fixed;
 }
 
 :root[data-theme="light"] .f24-arena-vignette {
-  display: none;
+  background:
+    radial-gradient(ellipse 76% 66% at 50% 48%, rgba(246, 243, 236, 0.06) 0%, rgba(246, 243, 236, 0.16) 72%, rgba(28, 22, 16, 0.22) 100%);
 }
 
 /* Container aligned inside 1240px site grid, clipboard centered at ~1080px */
@@ -57,19 +62,44 @@
   }
 }
 
-/* Anodized Dark Slate-Charcoal Tactical Clipboard */
+/* Physical Warm Walnut Coach's Clipboard with Clamped Inner Paper Sheet */
 .f24-clipboard {
-  /* Scope high-contrast dark tactical tokens inside the physical clipboard in BOTH Light & Dark mode */
-  --bg-canvas: #121418;
-  --surface-card: #1B1E24;
-  --surface-pill: #232730;
-  --surface-hover: #272C36;
-  --surface-input: #101216;
-  --border-subtle: rgba(255, 244, 228, 0.12);
-  --border-strong: rgba(255, 244, 228, 0.24);
+  position: relative;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 18px 14px 14px;
+  border-radius: 20px;
+  border: 2px solid #6B4D38;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 226, 194, 0.025) 0 2px, transparent 2px 14px),
+    linear-gradient(180deg, #543B2B 0%, #3A271B 52%, #281B12 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 232, 200, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 28px 68px rgba(0, 0, 0, 0.56),
+    0 6px 20px rgba(0, 0, 0, 0.34);
+}
+
+@media (max-width: 639px) {
+  .f24-clipboard {
+    padding: 10px 6px 6px;
+    border-radius: 14px;
+  }
+}
+
+.f24-clipboard-sheet {
+  /* Distinct matte warm-charcoal tactical paper clamped inside the walnut board */
+  --bg-canvas: #141210;
+  --surface-card: #1E1A17;
+  --surface-pill: #26211D;
+  --surface-hover: #2E2823;
+  --surface-input: #110F0D;
+  --border-subtle: rgba(255, 240, 215, 0.14);
+  --border-strong: rgba(255, 240, 215, 0.26);
   --text-primary: #F5F1EA;
-  --text-secondary: #B8B0A4;
-  --text-tertiary: #958D81;
+  --text-secondary: #C4BCB0;
+  --text-tertiary: #9E9588;
   --disabled-bg: #2A2520;
   --disabled-ink: #8C8378;
   --accent-court: #D24B0C;
@@ -82,64 +112,100 @@
 
   position: relative;
   width: 100%;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 28px 24px 24px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 244, 228, 0.16);
+  padding: 28px 24px 22px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 240, 215, 0.18);
   background:
-    radial-gradient(ellipse 90% 42% at 50% 0%, rgba(229, 181, 79, 0.06), transparent 64%),
-    linear-gradient(180deg, #1E2128 0%, #171A20 42%, #13161B 100%);
+    radial-gradient(ellipse 88% 36% at 50% 0%, rgba(229, 181, 79, 0.06), transparent 64%),
+    linear-gradient(180deg, #1A1614 0%, #151210 100%);
   color: var(--text-primary);
   box-shadow:
-    inset 0 1px 0 rgba(255, 244, 228, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
-    0 26px 64px rgba(0, 0, 0, 0.54),
-    0 4px 16px rgba(0, 0, 0, 0.32);
+    0 8px 22px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 244, 228, 0.09);
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-:root[data-theme="light"] .f24-clipboard {
-  border-color: rgba(28, 25, 23, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 228, 0.14),
-    0 24px 52px rgba(28, 25, 23, 0.22),
-    0 6px 18px rgba(28, 25, 23, 0.12);
+@media (max-width: 639px) {
+  .f24-clipboard-sheet {
+    padding: 20px 12px 16px;
+    gap: 12px;
+  }
 }
 
-/* Brushed-Metal Top Clip Assembly */
+/* Sculpted 3D Brushed Brass-Steel Top Spring Clip overlapping the paper sheet */
 .f24-clip-assembly {
   position: absolute;
-  top: -15px;
+  top: -12px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 4;
+  z-index: 6;
   pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.f24-clip-arch {
+  width: 82px;
+  height: 16px;
+  border-radius: 12px 12px 0 0;
+  border: 4px solid #A89E91;
+  border-bottom: 0;
+  background: transparent;
+  margin-bottom: -2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 -2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .f24-clip-base {
   position: relative;
-  width: 168px;
-  height: 28px;
-  border-radius: 9px 9px 6px 6px;
-  background: linear-gradient(180deg, #686E78 0%, #444952 44%, #2B2F36 100%);
-  border: 1px solid rgba(255, 255, 255, 0.26);
+  width: 184px;
+  height: 30px;
+  border-radius: 8px 8px 5px 5px;
+  background: linear-gradient(180deg, #C7BBA8 0%, #968978 46%, #5B5247 100%);
+  border: 1px solid rgba(255, 248, 232, 0.38);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    0 6px 14px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 9px 18px rgba(0, 0, 0, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .f24-clip-bar {
-  width: 96px;
+  width: 108px;
   height: 6px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #1E2126 0%, #3E434D 100%);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, #27221E 0%, #524A42 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.f24-cap-toggle {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-pill);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.f24-cap-toggle:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  color: var(--text-primary);
+}
+
+.f24-cap-toggle.is-on {
+  border-color: rgba(229, 181, 79, 0.65);
+  background: rgba(229, 181, 79, 0.16);
+  color: var(--accent-gold);
 }
 
 .f24-clip-rivet {

@@ -307,8 +307,8 @@ main.eb-home {
 .hd-home-stage .hd-stage-footer {
   margin-top: 0;
   padding: 10px 14px;
-  background: #14110F;
-  border-top: 1px solid rgba(229, 181, 79, 0.2);
+  background: #0B101D;
+  border-top: 1px solid rgba(59, 130, 246, 0.28);
 }
 
 /* Left angled wing: Live Bid Tape */
@@ -636,14 +636,14 @@ main.eb-home {
 }
 
 .hd-home-stage-btn--pass {
-  background: #24201C;
-  color: #F5F1EA;
-  border-color: rgba(255, 244, 228, 0.2);
+  background: #182234;
+  color: #F1F5F9;
+  border-color: rgba(148, 163, 184, 0.26);
 }
 
 .hd-home-stage-btn--pass:not(:disabled):hover {
-  background: #302A25;
-  border-color: rgba(255, 244, 228, 0.34);
+  background: #212E45;
+  border-color: rgba(96, 165, 250, 0.45);
 }
 
 .hd-home-stage-btn--reset {
@@ -664,6 +664,13 @@ main.eb-home {
 }
 
 @media (max-width: 767px) {
+  .hd-home-center-avatar > div {
+    width: 68px;
+    height: 68px;
+  }
+  .hd-home-stage .hd-stage-footer {
+    padding: 8px 10px;
+  }
   .hd-home-desk,
   .hd-home-desk--right {
     justify-content: center;
@@ -785,17 +792,17 @@ main.eb-home {
 }
 
 /* -------------------------------------------------------------------------- */
-/* $15 Dynasty Card — Dark warm-charcoal rafters + steel truss + banners      */
+/* $15 Dynasty Card — Night Court rafters + steel truss + tall banners        */
 /* -------------------------------------------------------------------------- */
 .eb-home .hd-dynasty-card {
   background:
-    radial-gradient(ellipse 60% 45% at 78% 0%, rgba(229, 181, 79, 0.14), transparent 72%),
-    radial-gradient(ellipse 55% 40% at 22% 0%, rgba(255, 244, 228, 0.08), transparent 68%),
-    #161412;
-  border: 1px solid rgba(229, 181, 79, 0.24);
-  color: #F5F1EA;
+    radial-gradient(ellipse 60% 48% at 78% 0%, rgba(59, 130, 246, 0.16), transparent 72%),
+    radial-gradient(ellipse 55% 40% at 22% 0%, rgba(241, 245, 249, 0.08), transparent 68%),
+    #0E1424;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #F1F5F9;
   padding: 26px 22px 20px;
-  box-shadow: 0 12px 30px rgba(18, 15, 12, 0.18);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
 }
 
 /* Horizontal steel truss rail & downward track spotlights */
@@ -808,13 +815,13 @@ main.eb-home {
   background:
     repeating-linear-gradient(
       -55deg,
-      rgba(255, 244, 228, 0.12) 0px,
-      rgba(255, 244, 228, 0.12) 2px,
+      rgba(226, 232, 240, 0.14) 0px,
+      rgba(226, 232, 240, 0.14) 2px,
       transparent 2px,
       transparent 9px
     ),
-    linear-gradient(180deg, #322D28 0%, #1F1C19 100%);
-  border-bottom: 1px solid rgba(255, 244, 228, 0.22);
+    linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.26);
   pointer-events: none;
   z-index: 1;
 }
@@ -892,17 +899,20 @@ main.eb-home {
 }
 
 .hd-rafter-banner {
-  width: 44px;
-  padding: 5px 3px 6px;
+  width: 50px;
+  min-height: 86px;
+  padding: 7px 3px 8px;
   border-radius: 0;
-  background: linear-gradient(180deg, #8F2028 0%, #70171D 100%);
-  border: 1px solid #E5B54F;
-  border-top: 3px solid #D4A037;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.36);
+  background: linear-gradient(180deg, #9F1F28 0%, #73131A 68%, #590D12 100%);
+  border: 1.5px solid #F5C451;
+  border-top: 3px solid #D9A22B;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.46);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 4px;
   text-align: center;
   transform-origin: top center;
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);

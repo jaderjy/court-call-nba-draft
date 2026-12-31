@@ -154,8 +154,6 @@ export function normalizeCoverageOptions(options?: CoverageOption[]): CoverageOp
 export function DynastyCoverageSelector({
   coverage,
   options,
-  boss,
-  analysis,
   onChange,
 }: {
   coverage: 'drop' | 'switch' | 'blitz';
@@ -165,7 +163,6 @@ export function DynastyCoverageSelector({
   onChange: (next: 'drop' | 'switch' | 'blitz') => void;
 }) {
   const coverages = normalizeCoverageOptions(options);
-  const hints = buildCoverageHints({ boss, analysis });
 
   return (
     <div className="dv-cov-block">
@@ -176,7 +173,6 @@ export function DynastyCoverageSelector({
       <div className="dv-cov-grid" role="group" aria-label="Defensive coverage">
         {coverages.map((c) => {
           const selected = coverage === c.id;
-          const hint = hints[c.id];
           return (
             <button
               key={c.id}
@@ -189,7 +185,7 @@ export function DynastyCoverageSelector({
                 <strong className="dv-cov-card-title">{c.label}</strong>
                 {selected && (
                   <span className="dv-cov-selected">
-                    <Check size={13} aria-hidden="true" />
+                    <Check size={14} aria-hidden="true" />
                     Selected
                   </span>
                 )}
@@ -200,7 +196,6 @@ export function DynastyCoverageSelector({
               <span className="dv-cov-tradeoff is-givesup">
                 <em>Gives up:</em> {c.givesUp}
               </span>
-              {hint && <span className="dv-cov-hint">{hint}</span>}
             </button>
           );
         })}

@@ -307,8 +307,8 @@ export function TopBar({
               <span
                 className="flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono-num text-[11px] font-medium"
                 style={{
-                  borderColor: 'rgba(229, 181, 79, 0.4)',
-                  background: 'color-mix(in srgb, var(--accent-gold) 18%, var(--surface-card))',
+                  borderColor: 'rgba(59, 130, 246, 0.36)',
+                  background: 'var(--surface-pill)',
                   color: 'var(--text-primary)',
                 }}
               >
@@ -353,8 +353,8 @@ export function TopBar({
               onClick={handleCopyInvite}
               className="flex h-9 items-center gap-1.5 rounded-md border px-2.5 font-mono-num text-[11px] font-semibold transition sm:text-xs"
               style={{
-                borderColor: 'rgba(229, 181, 79, 0.42)',
-                background: 'color-mix(in srgb, var(--accent-gold) 16%, var(--surface-card))',
+                borderColor: 'rgba(59, 130, 246, 0.45)',
+                background: 'var(--surface-pill)',
                 color: 'var(--text-primary)',
               }}
               title={room.playStyle === 'local' || room.phase !== 'lobby' || room.managers.length >= 6 ? 'Copy spectator link' : 'Copy invite link'}

@@ -20,8 +20,8 @@ export interface DraftStageShellProps {
 
 function StageWingChevrons({ side }: { side: 'left' | 'right' }) {
   const isRight = side === 'right';
-  const strokeId = isRight ? 'hd-chev-gold-r' : 'hd-chev-gold-l';
-  const dimStrokeId = isRight ? 'hd-chev-dim-r' : 'hd-chev-dim-l';
+  const strokeId = isRight ? 'hd-chev-blue-r' : 'hd-chev-blue-l';
+  const redStrokeId = isRight ? 'hd-chev-red-r' : 'hd-chev-red-l';
 
   return (
     <svg
@@ -32,38 +32,39 @@ function StageWingChevrons({ side }: { side: 'left' | 'right' }) {
     >
       <defs>
         <linearGradient id={strokeId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#B8832A" stopOpacity="0.25" />
-          <stop offset="55%" stopColor="#F0C766" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#FFF0C4" stopOpacity="0.88" />
+          <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.35" />
+          <stop offset="55%" stopColor="#3B82F6" stopOpacity="0.98" />
+          <stop offset="100%" stopColor="#DBEAFE" stopOpacity="0.92" />
         </linearGradient>
-        <linearGradient id={dimStrokeId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#8A611C" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="#E5B54F" stopOpacity="0.45" />
+        <linearGradient id={redStrokeId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#991B1B" stopOpacity="0.35" />
+          <stop offset="65%" stopColor="#EF4444" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#FF6B7A" stopOpacity="0.88" />
         </linearGradient>
       </defs>
       <g transform={isRight ? 'translate(64 0) scale(-1 1)' : undefined}>
-        {/* Primary outer chevron */}
+        {/* Primary outer royal-blue chevron */}
         <path
           d="M-6 2 L46 100 L-6 198"
           fill="none"
           stroke={`url(#${strokeId})`}
-          strokeWidth="3.2"
+          strokeWidth="3.4"
           strokeLinejoin="round"
         />
-        {/* Inner parallel chevron */}
+        {/* Inner parallel crimson-red chevron */}
         <path
           d="M-16 14 L30 100 L-16 186"
           fill="none"
-          stroke={`url(#${dimStrokeId})`}
-          strokeWidth="1.8"
+          stroke={`url(#${redStrokeId})`}
+          strokeWidth="2.1"
           strokeLinejoin="round"
         />
-        {/* Outer diagonal trim glow */}
+        {/* Subtle ice-blue outer rim */}
         <path
           d="M8 -2 L60 100 L8 202"
           fill="none"
-          stroke="#E5B54F"
-          strokeOpacity="0.22"
+          stroke="#60A5FA"
+          strokeOpacity="0.28"
           strokeWidth="1.2"
         />
       </g>
@@ -85,25 +86,25 @@ function StageDeskCabinet({ side }: { side: 'left' | 'right' }) {
     >
       <defs>
         <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#261F19" />
-          <stop offset="16%" stopColor="#171310" />
-          <stop offset="100%" stopColor="#0D0A08" />
+          <stop offset="0%" stopColor="#162138" />
+          <stop offset="18%" stopColor="#0E1526" />
+          <stop offset="100%" stopColor="#070B14" />
         </linearGradient>
         <linearGradient id={railId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#9C6F22" />
-          <stop offset="50%" stopColor="#F5CF74" />
-          <stop offset="100%" stopColor="#9C6F22" />
+          <stop offset="0%" stopColor="#2563EB" />
+          <stop offset="48%" stopColor="#93C5FD" />
+          <stop offset="100%" stopColor="#EF4444" />
         </linearGradient>
       </defs>
       <g transform={isRight ? 'translate(360 0) scale(-1 1)' : undefined}>
-        {/* Angled top desk surface */}
-        <polygon points="10,4 344,12 354,19 4,11" fill="#322820" stroke="#C99A3E" strokeOpacity="0.65" strokeWidth="1.2" />
-        {/* Front dark cabinet body */}
-        <polygon points="4,11 354,19 348,67 12,61" fill={`url(#${fillId})`} stroke="#E5B54F" strokeOpacity="0.45" strokeWidth="1.4" />
-        {/* Glowing gold inner bezel frame */}
-        <polygon points="14,19 344,26 340,60 20,54" fill="none" stroke={`url(#${railId})`} strokeOpacity="0.72" strokeWidth="1.6" />
-        {/* Lower ground trim */}
-        <line x1="12" y1="64" x2="348" y2="70" stroke="#E5B54F" strokeOpacity="0.28" strokeWidth="2" />
+        {/* Angled top chrome-blue desk surface */}
+        <polygon points="10,4 344,12 354,19 4,11" fill="#1E2E4D" stroke="#60A5FA" strokeOpacity="0.72" strokeWidth="1.2" />
+        {/* Front dark navy-obsidian cabinet body */}
+        <polygon points="4,11 354,19 348,67 12,61" fill={`url(#${fillId})`} stroke="#3B82F6" strokeOpacity="0.58" strokeWidth="1.4" />
+        {/* Glowing blue-to-red broadcast inner bezel frame */}
+        <polygon points="14,19 344,26 340,60 20,54" fill="none" stroke={`url(#${railId})`} strokeOpacity="0.82" strokeWidth="1.7" />
+        {/* Lower crimson/blue ground reflection trim */}
+        <line x1="12" y1="64" x2="348" y2="70" stroke="#EF4444" strokeOpacity="0.45" strokeWidth="2" />
       </g>
     </svg>
   );
@@ -115,28 +116,28 @@ function StagePodiumGraphic() {
       <svg className="hd-stage-podium-svg" viewBox="0 0 116 98" fill="none">
         <defs>
           <linearGradient id="hd-pod-body" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2A211B" />
-            <stop offset="45%" stopColor="#16120F" />
-            <stop offset="100%" stopColor="#0C0907" />
+            <stop offset="0%" stopColor="#1A2844" />
+            <stop offset="45%" stopColor="#0E1628" />
+            <stop offset="100%" stopColor="#070B14" />
           </linearGradient>
-          <linearGradient id="hd-pod-gold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#F8D882" />
-            <stop offset="52%" stopColor="#D8A23A" />
-            <stop offset="100%" stopColor="#8E631D" />
+          <linearGradient id="hd-pod-trim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#DBEAFE" />
+            <stop offset="48%" stopColor="#3B82F6" />
+            <stop offset="100%" stopColor="#1D4ED8" />
           </linearGradient>
         </defs>
         {/* Floor contact shadow */}
-        <ellipse cx="58" cy="94" rx="44" ry="4" fill="#000000" fillOpacity="0.58" />
+        <ellipse cx="58" cy="94" rx="44" ry="4" fill="#000000" fillOpacity="0.62" />
         {/* Angled top lectern shelf */}
-        <polygon points="14,6 102,6 108,16 8,16" fill="#352B23" stroke="url(#hd-pod-gold)" strokeWidth="1.6" strokeLinejoin="round" />
+        <polygon points="14,6 102,6 108,16 8,16" fill="#223456" stroke="url(#hd-pod-trim)" strokeWidth="1.6" strokeLinejoin="round" />
         {/* Tapered front body */}
-        <polygon points="12,16 104,16 90,89 26,89" fill="url(#hd-pod-body)" stroke="url(#hd-pod-gold)" strokeWidth="1.8" strokeLinejoin="round" />
-        {/* Outer diagonal gold accent chevrons */}
-        <path d="M21 24 L32 82 M95 24 L84 82" stroke="#E5B54F" strokeOpacity="0.58" strokeWidth="1.5" />
+        <polygon points="12,16 104,16 90,89 26,89" fill="url(#hd-pod-body)" stroke="url(#hd-pod-trim)" strokeWidth="1.8" strokeLinejoin="round" />
+        {/* Outer diagonal crimson-red inner accent strokes */}
+        <path d="M21 24 L32 82 M95 24 L84 82" stroke="#EF4444" strokeOpacity="0.72" strokeWidth="1.8" />
         {/* Inner shield medallion recess */}
-        <polygon points="32,27 84,27 76,75 40,75" fill="#0E0B09" stroke="#E5B54F" strokeOpacity="0.34" strokeWidth="1.2" />
+        <polygon points="32,27 84,27 76,75 40,75" fill="#070B14" stroke="#60A5FA" strokeOpacity="0.45" strokeWidth="1.2" />
         {/* Base plinth */}
-        <rect x="20" y="88" width="76" height="6" rx="2" fill="#1F1914" stroke="#C99A3E" strokeOpacity="0.55" strokeWidth="1.1" />
+        <rect x="20" y="88" width="76" height="6" rx="2" fill="#131E34" stroke="#3B82F6" strokeOpacity="0.68" strokeWidth="1.1" />
       </svg>
       <HoopBrandMark className="hd-stage-podium-mark" />
     </div>
@@ -145,7 +146,7 @@ function StagePodiumGraphic() {
 
 export function DraftStageShell({
   marqueeTitle,
-  teamAccentColor = '#D24B0C',
+  teamAccentColor = '#2563EB',
   compact = false,
   leftWingTitle,
   leftWingContent,
@@ -172,7 +173,7 @@ export function DraftStageShell({
       style={stageStyle}
       aria-label={marqueeTitle}
     >
-      {/* Layer 1: Pure empty auditorium atmosphere backdrop (no baked-in UI furniture) */}
+      {/* Layer 1: Pure empty NBA Draft Night auditorium atmosphere backdrop */}
       <div className="hd-stage-canvas">
         <img
           src="/night-court/draft-theater-bg.jpg"
@@ -187,7 +188,7 @@ export function DraftStageShell({
 
         {/* Layer 2: Parametric SVG & CSS Grid physical draft stage hardware */}
         <div className="hd-stage-rig">
-          {/* Row 1: Curved overhead marquee */}
+          {/* Row 1: Curved overhead marquee (Royal Blue top rail + Crimson bottom rail) */}
           <div className="hd-stage-marquee">
             <svg
               className="hd-stage-marquee-svg"
@@ -197,42 +198,47 @@ export function DraftStageShell({
             >
               <defs>
                 <linearGradient id="hd-marq-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2A221A" />
-                  <stop offset="48%" stopColor="#17120E" />
-                  <stop offset="100%" stopColor="#0E0B09" />
+                  <stop offset="0%" stopColor="#14223F" />
+                  <stop offset="50%" stopColor="#0C1426" />
+                  <stop offset="100%" stopColor="#070B14" />
                 </linearGradient>
-                <linearGradient id="hd-marq-gold" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#9E7124" stopOpacity="0.65" />
-                  <stop offset="22%" stopColor="#F5CF74" />
-                  <stop offset="50%" stopColor="#FFF0C4" />
-                  <stop offset="78%" stopColor="#F5CF74" />
-                  <stop offset="100%" stopColor="#9E7124" stopOpacity="0.65" />
+                <linearGradient id="hd-marq-blue" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.82" />
+                  <stop offset="25%" stopColor="#3B82F6" />
+                  <stop offset="50%" stopColor="#E0F2FE" />
+                  <stop offset="75%" stopColor="#3B82F6" />
+                  <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.82" />
+                </linearGradient>
+                <linearGradient id="hd-marq-red" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#991B1B" stopOpacity="0.78" />
+                  <stop offset="50%" stopColor="#EF4444" />
+                  <stop offset="100%" stopColor="#991B1B" stopOpacity="0.78" />
                 </linearGradient>
               </defs>
-              {/* Rigging suspension rods */}
-              <line x1="150" y1="0" x2="150" y2="18" stroke="#6B5B45" strokeOpacity="0.55" strokeWidth="2.4" />
-              <line x1="410" y1="0" x2="410" y2="18" stroke="#6B5B45" strokeOpacity="0.55" strokeWidth="2.4" />
+              {/* Brushed steel suspension rods */}
+              <line x1="150" y1="0" x2="150" y2="18" stroke="#64748B" strokeOpacity="0.65" strokeWidth="2.4" />
+              <line x1="410" y1="0" x2="410" y2="18" stroke="#64748B" strokeOpacity="0.65" strokeWidth="2.4" />
               {/* Arched marquee housing */}
               <path
                 d="M16 24 Q280 2 544 24 L536 58 Q280 38 24 58 Z"
                 fill="url(#hd-marq-fill)"
-                stroke="#E5B54F"
-                strokeOpacity="0.52"
+                stroke="#3B82F6"
+                strokeOpacity="0.58"
                 strokeWidth="1.5"
               />
-              {/* Top glowing arch rail */}
+              {/* Top glowing royal-blue arch rail */}
               <path
                 d="M16 24 Q280 2 544 24"
                 fill="none"
-                stroke="url(#hd-marq-gold)"
-                strokeWidth="2.8"
+                stroke="url(#hd-marq-blue)"
+                strokeWidth="3"
               />
-              {/* Bottom glowing arch rail */}
+              {/* Bottom glowing crimson-red arch rail */}
               <path
                 d="M24 58 Q280 38 536 58"
                 fill="none"
-                stroke="url(#hd-marq-gold)"
-                strokeWidth="2.2"
+                stroke="url(#hd-marq-red)"
+                strokeWidth="2.4"
               />
             </svg>
             <span className="hd-stage-marquee-title eb-display">{marqueeTitle}</span>
@@ -294,7 +300,7 @@ export function DraftStageShell({
                   width: `${clampedPct}%`,
                   background: urgent
                     ? 'var(--accent-led-red)'
-                    : 'linear-gradient(90deg, #D24B0C 0%, #EA580C 48%, #E5B54F 100%)',
+                    : 'linear-gradient(90deg, #2563EB 0%, #3B82F6 46%, #EF4444 100%)',
                 }}
               />
             </div>

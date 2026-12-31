@@ -5,9 +5,17 @@ export type ThemeMode = 'dark' | 'light';
 
 const THEME_KEY = 'hd_theme_v1';
 
+export function getSystemTheme(): ThemeMode {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+  return 'dark';
+}
+
 export function getSavedTheme(): ThemeMode {
   const saved = local.getItem(THEME_KEY);
-  return saved === 'dark' ? 'dark' : 'light';
+  if (saved === 'dark' || saved === 'light') return saved;
+  return getSystemTheme();
 }
 
 export function applyTheme(theme: ThemeMode): void {
@@ -29,21 +37,36 @@ export function useThemeMode(): [ThemeMode, () => void] {
     applyTheme(theme);
     const onStorage = (e: StorageEvent) => {
       if (e.key === THEME_KEY) {
-        const next = e.newValue === 'dark' ? 'dark' : 'light';
+        const next = e.newValue === 'dark' || e.newValue === 'light' ? e.newValue : getSystemTheme();
         setTheme(next);
         applyTheme(next);
       }
     };
     const onCustom = (e: Event) => {
-      const next = (e as CustomEvent<ThemeMode>).detail === 'dark' ? 'dark' : 'light';
+      const detail = (e as CustomEvent<ThemeMode>).detail;
+      const next = detail === 'dark' || detail === 'light' ? detail : getSystemTheme();
       setTheme(next);
       applyTheme(next);
     };
+    const mql =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: light)')
+        : null;
+    const onSystemChange = () => {
+      const saved = local.getItem(THEME_KEY);
+      if (saved !== 'dark' && saved !== 'light') {
+        const next = getSystemTheme();
+        setTheme(next);
+        applyTheme(next);
+      }
+    };
     window.addEventListener('storage', onStorage);
     window.addEventListener('hd-theme-change', onCustom);
+    mql?.addEventListener?.('change', onSystemChange);
     return () => {
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('hd-theme-change', onCustom);
+      mql?.removeEventListener?.('change', onSystemChange);
     };
   }, [theme]);
 

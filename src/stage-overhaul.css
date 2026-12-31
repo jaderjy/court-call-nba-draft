@@ -1,20 +1,21 @@
 /* Wave 2B + 3-Layer Hybrid Draft Stage: Pure Theater Backdrop + Parametric SVG Hardware */
 
-/* ==================== 3-LAYER HYBRID STAGE SHELL ==================== */
+/* ==================== 3-LAYER HYBRID STAGE SHELL (NBA DRAFT NIGHT) ==================== */
 .hd-stage-shell {
-  --stage-team-accent: #D24B0C;
+  --stage-team-accent: #2563EB;
   position: relative;
   width: 100%;
   max-width: min(100%, 1120px);
   margin: 0 auto;
   overflow: hidden;
   border-radius: 16px;
-  border: 1px solid rgba(229, 181, 79, 0.34);
-  background: #0E0B09;
-  color: #F5F1EA;
+  border: 1px solid rgba(59, 130, 246, 0.44);
+  background: #080C15;
+  color: #F1F5F9;
   box-shadow:
-    0 24px 56px rgba(0, 0, 0, 0.54),
-    inset 0 1px 0 rgba(255, 244, 228, 0.1);
+    0 24px 56px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(239, 68, 68, 0.14),
+    inset 0 1px 0 rgba(191, 219, 254, 0.14);
 }
 
 .hd-stage-shell--compact {
@@ -26,7 +27,7 @@
   position: relative;
   width: 100%;
   overflow: hidden;
-  background: #0E0B09;
+  background: #080C15;
 }
 
 .hd-stage-bg-img {
@@ -40,27 +41,41 @@
   pointer-events: none;
   user-select: none;
   z-index: 0;
+  /* Re-grade empty theater backdrop from warm espresso/amber -> crisp monochrome for blue/red NBA Draft lighting */
+  filter: grayscale(100%) brightness(0.95) contrast(1.22);
 }
 
+/* Dynamic team-color glow + royal-blue / crimson-red NBA Draft column light strips */
 .hd-stage-ambient-glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(
-    ellipse 48% 58% at 50% 44%,
-    color-mix(in srgb, var(--stage-team-accent) 26%, transparent) 0%,
-    transparent 74%
-  );
+  background:
+    linear-gradient(90deg,
+      rgba(15, 23, 42, 0.55) 0%,
+      rgba(37, 99, 235, 0.88) 7.2%,
+      rgba(239, 68, 68, 0.78) 11.2%,
+      rgba(37, 99, 235, 0.46) 14.5%,
+      rgba(10, 18, 36, 0.68) 28%,
+      rgba(10, 18, 36, 0.68) 72%,
+      rgba(37, 99, 235, 0.46) 85.5%,
+      rgba(239, 68, 68, 0.78) 88.8%,
+      rgba(37, 99, 235, 0.88) 92.8%,
+      rgba(15, 23, 42, 0.55) 100%
+    );
+  mix-blend-mode: color;
+  opacity: 0.96;
   pointer-events: none;
   z-index: 1;
-  transition: background 280ms ease;
 }
 
 .hd-stage-vignette {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(10, 8, 6, 0.18) 0%, rgba(10, 8, 6, 0.08) 45%, rgba(10, 8, 6, 0.42) 100%),
-    radial-gradient(ellipse 96% 88% at 50% 46%, transparent 56%, rgba(8, 6, 5, 0.56) 100%);
+    radial-gradient(ellipse 34% 64% at 9% 56%, rgba(37, 99, 235, 0.24) 0%, rgba(239, 68, 68, 0.1) 46%, transparent 74%),
+    radial-gradient(ellipse 34% 64% at 91% 56%, rgba(37, 99, 235, 0.24) 0%, rgba(239, 68, 68, 0.1) 46%, transparent 74%),
+    radial-gradient(ellipse 52% 54% at 50% 42%, color-mix(in srgb, var(--stage-team-accent) 22%, transparent) 0%, transparent 74%),
+    linear-gradient(180deg, rgba(6, 10, 20, 0.28) 0%, rgba(8, 12, 22, 0.14) 45%, rgba(6, 9, 17, 0.48) 100%);
   pointer-events: none;
   z-index: 1;
 }
@@ -112,11 +127,11 @@
   font-size: clamp(12px, 1.4vw, 18px);
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: #F7E8C3;
+  color: #F8FAFC;
   text-transform: uppercase;
   white-space: nowrap;
   padding: 0 28px;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 18px rgba(229, 181, 79, 0.34);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 18px rgba(59, 130, 246, 0.52);
 }
 
 .hd-stage-shell--compact .hd-stage-marquee-title {
@@ -147,13 +162,13 @@
   flex-direction: column;
   min-width: 0;
   min-height: 172px;
-  background: linear-gradient(180deg, rgba(20, 16, 13, 0.92) 0%, rgba(12, 10, 8, 0.94) 100%);
-  border-top: 2px solid rgba(229, 181, 79, 0.68);
-  border-bottom: 2px solid rgba(229, 181, 79, 0.68);
+  background: linear-gradient(180deg, rgba(13, 21, 39, 0.92) 0%, rgba(7, 12, 23, 0.94) 100%);
+  border-top: 2px solid rgba(59, 130, 246, 0.85);
+  border-bottom: 2px solid rgba(239, 68, 68, 0.78);
   overflow: hidden;
   box-shadow:
-    inset 0 1px 14px rgba(229, 181, 79, 0.12),
-    inset 0 -1px 14px rgba(229, 181, 79, 0.1);
+    inset 0 1px 16px rgba(59, 130, 246, 0.16),
+    inset 0 -1px 14px rgba(239, 68, 68, 0.12);
 }
 
 .hd-stage-shell--compact .hd-stage-wing {
@@ -161,7 +176,7 @@
 }
 
 .hd-stage-wing--left {
-  border-left: 2px solid rgba(229, 181, 79, 0.52);
+  border-left: 2px solid rgba(59, 130, 246, 0.68);
   border-top-left-radius: 6px;
   border-bottom-left-radius: 6px;
   transform: rotateY(8deg);
@@ -169,7 +184,7 @@
 }
 
 .hd-stage-wing--right {
-  border-right: 2px solid rgba(229, 181, 79, 0.52);
+  border-right: 2px solid rgba(239, 68, 68, 0.68);
   border-top-right-radius: 6px;
   border-bottom-right-radius: 6px;
   transform: rotateY(-8deg);
@@ -238,11 +253,11 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: #F6E5BE;
+  color: #F1F5F9;
   padding-bottom: 5px;
-  border-bottom: 1px solid rgba(229, 181, 79, 0.28);
+  border-bottom: 1px solid rgba(96, 165, 250, 0.34);
   white-space: nowrap;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.78);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8), 0 0 12px rgba(59, 130, 246, 0.3);
 }
 
 .hd-stage-shell--compact .hd-stage-wing-title {
@@ -269,14 +284,14 @@
   align-items: center;
   justify-content: center;
   padding: 14px 22px;
-  background: linear-gradient(180deg, #191512 0%, #110E0C 100%);
-  border-top: 2px solid rgba(229, 181, 79, 0.85);
-  border-bottom: 2px solid rgba(229, 181, 79, 0.85);
-  border-inline: 3px solid #2A221B;
+  background: linear-gradient(180deg, #101A30 0%, #090E1B 100%);
+  border-top: 2px solid rgba(59, 130, 246, 0.92);
+  border-bottom: 2px solid rgba(239, 68, 68, 0.88);
+  border-inline: 3px solid #1E293B;
   overflow: hidden;
   box-shadow:
-    inset 0 0 0 1px rgba(229, 181, 79, 0.2),
-    inset 0 1px 18px rgba(229, 181, 79, 0.14);
+    inset 0 0 0 1px rgba(147, 197, 253, 0.22),
+    inset 0 1px 18px rgba(59, 130, 246, 0.2);
 }
 
 .hd-stage-shell--compact .hd-stage-center {
@@ -292,9 +307,9 @@
   background:
     radial-gradient(
       ellipse 86% 96% at 72% 48%,
-      color-mix(in srgb, var(--stage-team-accent) 44%, #110E0C) 0%,
-      color-mix(in srgb, var(--stage-team-accent) 18%, #110E0C) 52%,
-      rgba(12, 10, 8, 0.96) 100%
+      color-mix(in srgb, var(--stage-team-accent) 44%, #0B1221) 0%,
+      color-mix(in srgb, var(--stage-team-accent) 18%, #0B1221) 52%,
+      rgba(8, 13, 25, 0.96) 100%
     );
   pointer-events: none;
   z-index: 0;
@@ -390,15 +405,15 @@
   font-size: clamp(24px, 2.7vw, 32px);
   font-weight: 700;
   line-height: 1;
-  color: #F0C766;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  color: #60A5FA;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65), 0 0 12px rgba(59, 130, 246, 0.35);
 }
 
 .hd-jumbotron-ovr-lbl {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: #DFD2BA;
+  color: #CBD5E1;
 }
 
 .hd-jumbotron-stats {
@@ -426,7 +441,7 @@
   overflow: hidden;
   box-shadow:
     0 12px 28px rgba(0, 0, 0, 0.58),
-    0 0 0 2px rgba(229, 181, 79, 0.62);
+    0 0 0 2px rgba(147, 197, 253, 0.68);
   background: #F4F2EC;
 }
 
@@ -439,9 +454,9 @@
 
 /* Compact styling if Blind Clue / Mystery Stats renders inside center LED screen */
 .hd-stage-center .rounded-md {
-  background: rgba(18, 15, 13, 0.72);
-  border-color: rgba(229, 181, 79, 0.28);
-  color: #F5F1EA;
+  background: rgba(9, 14, 27, 0.78);
+  border-color: rgba(96, 165, 250, 0.34);
+  color: #F1F5F9;
 }
 
 /* ---------- Row 3: Dual Trapezoid Broadcast Desks & Tapered Podium ---------- */
@@ -520,24 +535,25 @@
 }
 
 .hd-desk-lbl {
+  font-family: var(--font-sans), sans-serif;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #F6E5BE;
+  color: #E2E8F0;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
 
 .hd-desk-sep {
-  color: rgba(229, 181, 79, 0.72);
+  color: rgba(96, 165, 250, 0.75);
   font-size: 11px;
 }
 
 .hd-desk-clock {
   font-size: 16px;
   font-weight: 700;
-  color: #F59E0B;
-  text-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+  color: #FF5A1F;
+  text-shadow: 0 0 12px rgba(255, 90, 31, 0.45);
 }
 
 .hd-desk-bid {
@@ -549,7 +565,7 @@
 
 .hd-desk-sub {
   font-size: 9.5px;
-  color: #D4C8B4;
+  color: #CBD5E1;
   max-width: 100%;
 }
 
@@ -602,9 +618,9 @@
   height: 7px;
   margin: 8px auto 0;
   border-radius: 999px;
-  background: rgba(255, 244, 228, 0.14);
+  background: rgba(148, 163, 184, 0.18);
   overflow: hidden;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 14px rgba(229, 181, 79, 0.16);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 14px rgba(59, 130, 246, 0.24);
 }
 
 .hd-stage-shell--compact .hd-stage-lip {
@@ -643,13 +659,14 @@
 }
 
 .hd-tape-row {
+  font-family: var(--font-sans), sans-serif;
   border-radius: 6px;
-  border: 1px solid rgba(255, 244, 228, 0.14);
-  background: rgba(14, 11, 9, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(9, 14, 27, 0.86);
   padding: 6px 9px;
   font-size: 11px;
   line-height: 1.28;
-  color: #F5F1EA;
+  color: #F1F5F9;
   animation: hd-tape-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   overflow: hidden;
   display: -webkit-box;
@@ -659,8 +676,8 @@
 
 .hd-tape-row--0 {
   opacity: 1;
-  border-color: rgba(229, 181, 79, 0.56);
-  background: rgba(36, 27, 17, 0.88);
+  border-color: rgba(59, 130, 246, 0.72);
+  background: rgba(30, 58, 138, 0.34);
 }
 
 .hd-tape-row--1 { opacity: 0.8; }
@@ -676,29 +693,30 @@
 }
 
 .hd-chat-wing-msg {
+  font-family: var(--font-sans), sans-serif;
   border-radius: 6px;
-  border: 1px solid rgba(255, 244, 228, 0.12);
-  background: rgba(14, 11, 9, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(9, 14, 27, 0.86);
   padding: 5px 8px;
   font-size: 11px;
   line-height: 1.26;
-  color: #F5F1EA;
+  color: #F1F5F9;
   word-break: break-word;
   animation: hd-tape-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .hd-chat-wing-msg--you {
-  border-color: rgba(210, 75, 12, 0.52);
-  background: rgba(45, 22, 12, 0.84);
+  border-color: rgba(239, 68, 68, 0.58);
+  background: rgba(127, 29, 29, 0.32);
 }
 
 .hd-chat-wing-sender {
-  font-family: var(--font-mono);
-  font-size: 9px;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 9.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #E5B54F;
+  letter-spacing: 0.05em;
+  color: #60A5FA;
   margin-bottom: 1px;
   display: flex;
   align-items: center;
@@ -706,7 +724,7 @@
 }
 
 .hd-chat-wing-sender--you {
-  color: #FDBA74;
+  color: #FCA5A5;
 }
 
 .hd-chat-new-pill {
@@ -1029,27 +1047,24 @@
 }
 
 @media (max-width: 819px) {
-  .hd-stage-rig {
-    padding: 12px 12px 12px;
-    gap: 8px;
+  .hd-stage-rig,
+  .hd-stage-shell--compact .hd-stage-rig {
+    padding: 10px 10px 10px;
+    gap: 6px;
   }
 
-  .hd-stage-marquee {
-    width: 100%;
-    height: 40px;
-    margin-bottom: 0;
-  }
-
-  .hd-stage-marquee-title {
-    font-size: 11.5px;
-    letter-spacing: 0.1em;
-    padding: 0 14px;
+  /* Super-compact mobile stage: drop marquee, bid tape, room chat, and LOT #0X prefix */
+  .hd-stage-marquee,
+  .hd-stage-wing,
+  .hd-stage-shell--compact .hd-stage-wing,
+  .hd-desk-lot-prefix {
+    display: none;
   }
 
   .hd-stage-wall,
   .hd-stage-shell--compact .hd-stage-wall {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 6px;
     perspective: none;
   }
 
@@ -1057,51 +1072,27 @@
   .hd-stage-shell--compact .hd-stage-center {
     order: -1;
     min-height: 0;
-    padding: 12px 14px;
-    border-inline: 2px solid rgba(229, 181, 79, 0.56);
+    padding: 10px 12px;
+    border-inline: 2px solid rgba(59, 130, 246, 0.72);
     border-radius: 8px;
-  }
-
-  .hd-stage-wing,
-  .hd-stage-shell--compact .hd-stage-wing {
-    min-height: 0;
-    transform: none !important;
-    border-radius: 8px;
-    border-inline: 1.5px solid rgba(229, 181, 79, 0.44);
-  }
-
-  .hd-stage-wing-chevrons {
-    display: none;
-  }
-
-  .hd-stage-wing-inner,
-  .hd-stage-wing--right .hd-stage-wing-inner,
-  .hd-stage-shell--compact .hd-stage-wing-inner,
-  .hd-stage-shell--compact .hd-stage-wing--right .hd-stage-wing-inner {
-    padding: 8px 10px;
-  }
-
-  .hd-stage-wing-title,
-  .hd-stage-shell--compact .hd-stage-wing-title {
-    font-size: 11px;
   }
 
   .hd-jumbotron-player {
-    gap: 12px;
+    gap: 10px;
   }
 
-  .hd-jumbotron-name { font-size: 22px; }
-  .hd-jumbotron-meta { font-size: 10.5px; }
-  .hd-jumbotron-ovr-num { font-size: 24px; }
-  .hd-jumbotron-ovr-lbl { font-size: 9.5px; }
-  .hd-jumbotron-stats { font-size: 10.5px; gap: 3px 8px; }
-  .hd-jumbotron-portrait { width: 88px; height: 88px; }
+  .hd-jumbotron-name { font-size: 20px; }
+  .hd-jumbotron-meta { font-size: 10px; }
+  .hd-jumbotron-ovr-num { font-size: 22px; }
+  .hd-jumbotron-ovr-lbl { font-size: 9px; }
+  .hd-jumbotron-stats { font-size: 10px; gap: 2px 8px; }
+  .hd-jumbotron-portrait { width: 72px; height: 72px; }
 
   .hd-stage-floor-row,
   .hd-stage-shell--compact .hd-stage-floor-row {
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-top: 2px;
+    gap: 6px;
+    margin-top: 0;
     width: 100%;
   }
 
@@ -1113,12 +1104,12 @@
   .hd-stage-desk-unit,
   .hd-stage-shell--compact .hd-stage-desk-unit {
     height: auto;
-    min-height: 54px;
-    padding: 8px 10px;
+    min-height: 42px;
+    padding: 6px 8px;
     border-radius: 8px;
-    border: 1.5px solid rgba(229, 181, 79, 0.54);
-    background: linear-gradient(180deg, #241D17 0%, #120F0C 100%);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 228, 0.08);
+    border: 1.5px solid rgba(59, 130, 246, 0.64);
+    background: linear-gradient(180deg, #162138 0%, #090E1B 100%);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(191, 219, 254, 0.12);
   }
 
   .hd-stage-desk-unit--left .hd-stage-desk-content,
@@ -1129,7 +1120,7 @@
   .hd-desk-line {
     gap: 4px;
     flex-wrap: wrap;
-    line-height: 1.2;
+    line-height: 1.15;
   }
 
   .hd-desk-lbl { font-size: 8.5px; }
@@ -1141,7 +1132,7 @@
   .hd-stage-lip,
   .hd-stage-shell--compact .hd-stage-lip {
     width: 100%;
-    margin-top: 4px;
+    margin-top: 2px;
   }
 }
 

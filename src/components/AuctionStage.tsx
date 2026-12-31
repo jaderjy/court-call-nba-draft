@@ -1277,11 +1277,13 @@ export function AuctionStage({
     </div>
   );
 
-  // Dual Desks (physical angled gold-trimmed desks on the Draft Night stage)
+  // Dual Desks (physical angled NBA Draft Night desks on the stage)
   const leftDesk = (
     <div className="hd-desk-inner">
       <div className="hd-desk-line">
-        <span className="hd-desk-lbl font-mono-num">{lotLabel} · ON THE CLOCK</span>
+        <span className="hd-desk-lbl">
+          <span className="hd-desk-lot-prefix">{lotLabel} · </span>ON THE CLOCK
+        </span>
         <span className="hd-desk-sep">·</span>
         <span
           className={`hd-desk-clock font-mono-num tabular-nums ${
@@ -1972,7 +1974,7 @@ export function AuctionStage({
                   </div>
 
                   {/* Helper consequence line neatly underneath button */}
-                  <div className="text-center font-mono-num text-[10.5px] text-[var(--text-tertiary)]">
+                  <div className="text-center font-sans text-[11.5px] font-medium text-[var(--text-secondary)]">
                     {effectiveTab === 'force' && targetOpp
                       ? `$${submitBudgetLeft} budget left · ${deskMgr.openSlots} open · ${targetOpp.name} can reject for $${forceRejectCost}`
                       : submitNextSpots === 0
@@ -2017,8 +2019,8 @@ export function AuctionStage({
                   </div>
                 )}
 
-                <div className="hidden text-center font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)] sm:block">
-                  KEYS: +/- BID · ENTER SUBMIT · P PASS
+                <div className="hidden text-center font-sans text-[10.5px] font-medium tracking-[0.04em] text-[var(--text-tertiary)] sm:block">
+                  Keys: +/− bid · Enter submit · P pass
                 </div>
               </>
             )}

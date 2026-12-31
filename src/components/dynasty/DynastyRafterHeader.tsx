@@ -153,7 +153,11 @@ export function DynastyRafterHeader({
   const showDailyToggleValue = mode === 'random' ? 'random' : 'daily';
 
   return (
-    <header className="dv-rafter-hero" aria-label="$15 Dynasty header">
+    <header
+      className="dv-rafter-hero"
+      data-has-banners={hasAnyBanner ? 'true' : undefined}
+      aria-label="$15 Dynasty header"
+    >
       {/* Steel truss rail + soft downward track spotlights */}
       <div className="dv-truss-rail" aria-hidden="true">
         <span className="dv-spot dv-spot-1" />
@@ -228,9 +232,18 @@ export function DynastyRafterHeader({
 
           {hasConfWin && (
             <div className="dv-banner-slot">
-              <span className="dv-banner-cord" aria-hidden="true" />
+              <div className="dv-banner-rig" aria-hidden="true">
+                <span className="dv-banner-cables" />
+                <span className="dv-banner-bar" />
+              </div>
               <div className="dv-banner dv-banner-conf dv-banner-drop">
                 <span className="dv-banner-inner">
+                  <span className="dv-banner-kicker">PLAYOFFS</span>
+                  <span className="dv-banner-emblem">
+                    <span className="dv-banner-rule" aria-hidden="true" />
+                    <BasketballGlyph />
+                    <span className="dv-banner-rule" aria-hidden="true" />
+                  </span>
                   <span className="dv-banner-top">CONF</span>
                   <span className="dv-banner-bot">CHAMPS</span>
                 </span>
@@ -245,10 +258,19 @@ export function DynastyRafterHeader({
                 const isFirstIgnite = ringNum === 1 && phoenixIgniting;
                 return (
                   <div key={ringNum} className="dv-banner-slot">
-                    <span className="dv-banner-cord" aria-hidden="true" />
+                    <div className="dv-banner-rig" aria-hidden="true">
+                      <span className="dv-banner-cables" />
+                      <span className="dv-banner-bar" />
+                    </div>
                     {isFirstIgnite && (
                       <div className="dv-banner dv-banner-conf dv-banner-ignite-out" aria-hidden="true">
                         <span className="dv-banner-inner">
+                          <span className="dv-banner-kicker">PLAYOFFS</span>
+                          <span className="dv-banner-emblem">
+                            <span className="dv-banner-rule" />
+                            <BasketballGlyph />
+                            <span className="dv-banner-rule" />
+                          </span>
                           <span className="dv-banner-top">CONF</span>
                           <span className="dv-banner-bot">CHAMPS</span>
                         </span>
@@ -259,8 +281,13 @@ export function DynastyRafterHeader({
                       style={isFirstIgnite ? undefined : { animationDelay: `${Math.min(idx * 65, 260)}ms` }}
                     >
                       <span className="dv-banner-inner">
+                        <span className="dv-banner-kicker">DYNASTY</span>
+                        <span className="dv-banner-emblem">
+                          <span className="dv-banner-rule" aria-hidden="true" />
+                          <BasketballGlyph />
+                          <span className="dv-banner-rule" aria-hidden="true" />
+                        </span>
                         <span className="dv-banner-top">RING #{ringNum}</span>
-                        <BasketballGlyph />
                         <span className="dv-banner-bot">CHAMPS</span>
                       </span>
                     </div>

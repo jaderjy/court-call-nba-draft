@@ -387,7 +387,7 @@ export function HomeScreen({
   const maxBid = lotState === 'bid' ? '$6' : '$16';
   const baseCap = brief?.budget ?? 15;
   const f24DefenseText = f24Teaser?.defenseHeadline
-    ? `VS. ${f24Teaser.defenseHeadline.toUpperCase()}`
+    ? `VS. ${f24Teaser.defenseHeadline.replace(/^vs\.?\s+/i, '').toUpperCase()}`
     : 'VS. CLASSIC PLAYOFF DEFENSE · REVEALED AT TIP-OFF';
   const f24RuleText = f24Teaser?.ruleSummary
     || '2 locked teammates · recall 3 players · 1 possession to win.';
@@ -548,7 +548,9 @@ export function HomeScreen({
             }
             leftDesk={
               <div className="hd-home-desk">
-                <span className="hd-home-desk-lbl">LOT #01 · ON THE CLOCK</span>
+                <span className="hd-home-desk-lbl">
+                  <span className="hd-desk-lot-prefix">LOT #01 · </span>ON THE CLOCK
+                </span>
                 <span className="hd-home-desk-val is-clock font-mono-num tabular-nums">16s</span>
               </div>
             }

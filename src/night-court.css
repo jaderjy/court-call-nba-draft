@@ -140,7 +140,7 @@ html, body {
   font-weight: 600;
   border-bottom-color: var(--accent-court-hi) !important;
 }
-.eb-nav-controls { gap: 8px; }
+.eb-nav-controls { gap: 12px; }
 .eb-daily-pill {
   height: 32px;
   padding: 0 12px;
@@ -208,7 +208,8 @@ html, body {
 }
 .eb-login-btn {
   height: 40px;
-  padding: 0 18px;
+  padding: 0 26px;
+  min-width: 124px;
   border-radius: 9px;
   border: 1px solid rgba(96, 165, 250, 0.55);
   background: linear-gradient(180deg, #2563EB 0%, #1D4ED8 100%);
@@ -220,7 +221,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   white-space: nowrap;
   flex-shrink: 0;
   text-decoration: none;
@@ -2019,10 +2020,10 @@ details[open] > .eb-settings-summary::before { transform: rotate(90deg); }
     gap: clamp(12px, 4vw, 24px);
   }
   .eb-nav-link { font-size: 13px; }
-  .eb-nav-controls { margin-left: auto; gap: 6px; }
+  .eb-nav-controls { margin-left: auto; gap: 8px; }
   .eb-daily-pill { height: 30px; padding: 0 9px; font-size: 11px; }
   .eb-icon-btn { width: 32px; height: 32px; }
-  .eb-login-btn { height: 34px; padding: 0 12px; font-size: 13px; border-radius: 8px; gap: 5px; }
+  .eb-login-btn { height: 34px; padding: 0 16px; min-width: 88px; font-size: 13px; border-radius: 8px; gap: 5px; }
 
   .eb-home { padding: 18px 12px 24px; gap: 20px; }
   .eb-hero {

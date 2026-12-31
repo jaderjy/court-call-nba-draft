@@ -320,7 +320,7 @@ export function TopBar({
         )}
 
         {/* Right Controls */}
-        <div className="eb-nav-controls flex shrink-0 items-center gap-2">
+        <div className="eb-nav-controls flex shrink-0 items-center">
           {showPresenceCount ? (
             <span className={room ? 'eb-presence nc-room-presence' : 'eb-presence'} role="status" aria-live="polite">
               <span className="eb-online-dot" aria-hidden="true" />

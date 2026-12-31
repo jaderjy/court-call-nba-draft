@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Lock, Trophy, X } from 'lucide-react';
+import { Lock, Plus, Trophy, X } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
 import { parseRoomCodeInput } from '../../shared/roomCode.js';
 import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
@@ -62,6 +62,7 @@ type DailyBrief = {
 
 type Final24Teaser = {
   ruleSummary?: string;
+  defenseName?: string;
   defenseHeadline?: string;
 };
 
@@ -386,11 +387,14 @@ export function HomeScreen({
   const spotsLeft = lotState === 'bid' ? '4' : '5';
   const maxBid = lotState === 'bid' ? '$6' : '$16';
   const baseCap = brief?.budget ?? 15;
-  const f24DefenseText = f24Teaser?.defenseHeadline
-    ? `VS. ${f24Teaser.defenseHeadline.replace(/^vs\.?\s+/i, '').toUpperCase()}`
-    : 'VS. CLASSIC PLAYOFF DEFENSE · REVEALED AT TIP-OFF';
+  const rawDefense = f24Teaser?.defenseName
+    || f24Teaser?.defenseHeadline?.split('·')[0]?.trim()
+    || '';
+  const f24DefenseText = rawDefense
+    ? rawDefense.replace(/^vs\.?\s*/i, '').toUpperCase()
+    : 'CLASSIC PLAYOFF DEFENSE';
   const f24RuleText = f24Teaser?.ruleSummary
-    || '2 locked teammates · recall 3 players · 1 possession to win.';
+    || '2 locked teammates · name 3 players · 1 possession to win.';
 
   return (
     <main className={`eb-home ${CONTAINER}`}>
@@ -678,7 +682,7 @@ export function HomeScreen({
             <div className="hd-daily-card-top">
               <div className="hd-rafters-header">
                 <div className="hd-rafters-head-text">
-                  <span className="hd-rafters-eyebrow">DAILY #{number} · PLAYOFF RUN</span>
+                  <span className="hd-rafters-eyebrow">DAILY #{number} · BUILD A DYNASTY</span>
                   <h3 className="eb-display">
                     <a
                       href="/15-dollar-dynasty"
@@ -719,7 +723,7 @@ export function HomeScreen({
                 </>
               ) : (
                 <p className="hd-dynasty-desc">
-                  Build a real five under ${baseCap}. Team fit, spacing, and roles matter across a Best-of-7 run.
+                  Starting with $15, build a starting 5 under the cap. Team fit, spacing, and roles matter across a Best-of-7 run.
                 </p>
               )}
 
@@ -859,7 +863,7 @@ export function HomeScreen({
               </div>
 
               <p className="hd-f24-desc">
-                Down 1 · 24.0s left · Recall 3 players and run the last possession.
+                Down 1 · 24.0s left · Name 3 players and run the last possession.
               </p>
 
               <div className="hd-f24-rule-strip">
@@ -894,10 +898,10 @@ export function HomeScreen({
                   onFocus={warmFinal24}
                   onTouchStart={warmFinal24}
                   onClick={spaClick(() => onOpenDeepCut(false))}
-                  aria-label="Preview Final 24 mystery lineup: 2 locked teammates and 3 recall slots"
+                  aria-label="Preview Final 24 mystery lineup: 2 locked teammates and 3 open slots"
                 >
                   <div className="hd-f24-lineup-head">
-                    <span>2 LOCKED · 3 RECALL SLOTS</span>
+                    <span>2 LOCKED · 3 OPEN SLOTS</span>
                   </div>
                   <div className="hd-f24-slots">
                     <div className="hd-f24-slots-locked">
@@ -912,7 +916,9 @@ export function HomeScreen({
                     <div className="hd-f24-slots-recall">
                       {[1, 2, 3].map(slot => (
                         <div key={`recall-${slot}`} className="hd-f24-slot hd-f24-slot--recall">
-                          <strong>+ RECALL</strong>
+                          <span className="hd-f24-slot-plus" aria-hidden="true">
+                            <Plus size={18} strokeWidth={2.4} />
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -921,7 +927,7 @@ export function HomeScreen({
               )}
 
               <div className="hd-f24-defense-strip">
-                TODAY&apos;S DEFENSE: VS. {f24DefenseText.replace(/^vs\.?\s*/i, '')}
+                TODAY&apos;S DEFENSE: VS. {f24DefenseText}
               </div>
             </div>
 
@@ -978,7 +984,7 @@ export function HomeScreen({
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
+              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>

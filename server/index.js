@@ -450,6 +450,7 @@ app.get('/api/daily-feature', (_req, res) => {
     },
     final24: {
       ruleSummary: f24Daily.ruleSummary,
+      defenseName: f24Daily.defense.name,
       defenseHeadline: f24Daily.defense.headline,
     },
   });

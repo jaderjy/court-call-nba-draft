@@ -1414,14 +1414,31 @@ main.eb-home {
   background: rgba(255, 255, 255, 0.04);
   border: 1.5px dashed rgba(210, 75, 12, 0.62);
   color: #FDBA74;
+  transition: border-color 140ms ease, background 140ms ease;
 }
 
-.hd-f24-slot--recall strong {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
+.hd-f24-slot-plus {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(210, 75, 12, 0.16);
+  border: 1px solid rgba(253, 186, 116, 0.36);
+  color: #FDBA74;
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.hd-f24-lineup-wrap:hover .hd-f24-slot--recall {
+  border-color: rgba(253, 186, 116, 0.78);
+  background: rgba(210, 75, 12, 0.08);
+}
+
+.hd-f24-lineup-wrap:hover .hd-f24-slot-plus {
+  background: rgba(210, 75, 12, 0.28);
+  border-color: rgba(253, 186, 116, 0.6);
+  transform: scale(1.06);
 }
 
 .hd-f24-defense-strip {

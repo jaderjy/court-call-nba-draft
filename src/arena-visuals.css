@@ -14,8 +14,8 @@ main.eb-home.eb-home--arena {
 .eb-home--arena > .hd-arena { grid-column: 1 / -1; }
 
 .hd-arena {
-  /* Uses the window height too, so the draft buttons stay on the first screen. The 74vw keeps the
-     mirrored sides narrow enough that they only ever show seats. */
+  /* Uses the window height too, so the draft buttons stay on the first screen. The 74vw keeps
+     the picture itself across most of a wide window. */
   --scene: min(100vw, max(1000px, 120vh, min(74vw, 1500px)));
   position: relative;
   isolation: isolate;
@@ -39,20 +39,25 @@ main.eb-home.eb-home--arena {
   height: 100%;
 }
 
-/* Mirrored copies carry the seats out to the edges on wide windows, so nothing is stretched */
-.hd-arena-wing {
+/* Wide windows need more arena than the picture holds. Enlarged copies behind it, scaled about the
+   point its balcony lines run to, carry the stands outward without mirroring or stretching them. */
+.hd-arena-far {
   position: absolute;
-  top: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   background: url('/night-court/draft-day-stage.jpg') center / 100% 100% no-repeat;
-  transform: scaleX(-1);
-  /* 17.5% is where the draft board starts in the picture */
-  -webkit-mask-image: linear-gradient(var(--fade), #000 13%, transparent 17.5%);
-  mask-image: linear-gradient(var(--fade), #000 13%, transparent 17.5%);
+  transform: scale(var(--far));
+  transform-origin: 50% 40.5%;
+  /* Ends level with the picture instead of running on below it */
+  clip-path: inset(0 0 calc(59.5% - 59.5% / var(--far)) 0);
 }
-.hd-arena-wing.is-left { --fade: 90deg; right: calc(100% - 1px); }
-.hd-arena-wing.is-right { --fade: 270deg; left: calc(100% - 1px); }
+.hd-arena-far.is-near { --far: 1.4; }
+/* Only ultrawide windows reach this one */
+.hd-arena-far.is-outer { --far: 1.96; }
+.hd-arena-far,
+.hd-arena-img {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
 
 /* Shades the crowd under the copy; the board and stage above stay clear */
 .hd-arena::after {
@@ -215,7 +220,7 @@ main.eb-home.eb-home--arena {
 @media (max-width: 639px) {
   .hd-arena-scene { width: 100%; margin: 0; aspect-ratio: auto; }
   .hd-arena-img,
-  .hd-arena-wing,
+  .hd-arena-far,
   .hd-arena::after { display: none; }
   .hd-arena-sign {
     display: block;

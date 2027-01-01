@@ -2699,30 +2699,48 @@
 .dv-mod-card > .dv-meta, .dv-mod-card > strong { order: -1; }
 .dv-card-actions button { gap: .3rem; }
 
-/* ---- Arena rafters behind the page top. Scrolls away with the page so it never sits behind the board. ---- */
-.dv-arena { position: relative; isolation: isolate; overflow: clip; }
-.dv-rafters-bg { position: absolute; inset: 0 0 auto; z-index: -1; height: 640px; pointer-events: none; }
-.dv-rafters-bg svg { display: block; width: 100%; height: 100%; }
-.dv-rafters-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, var(--bg-canvas) 96%); }
-.dv-rafter-hero { background: transparent; border-color: transparent; box-shadow: none; }
-.dv-rafter-hero .dv-truss-rail { visibility: hidden; }
-.dv-rafter-strip, .dv-opp-accordion { background: #0D1322; }
-/* Keeps the title and the controls on plain dark, with banners in the gap and the side margins */
-.dv-rafters-bg::before {
-  content: ''; position: absolute; z-index: 1; inset: 36px 0 auto; height: 130px;
-  background: linear-gradient(90deg,
-    transparent calc(50% - 690px), #0B1120 calc(50% - 625px), #0B1120 calc(50% - 62px), transparent calc(50% - 42px),
-    transparent calc(50% + 345px), #0B1120 calc(50% + 375px), #0B1120 calc(50% + 625px), transparent calc(50% + 690px));
-  mask-image: linear-gradient(#000 82%, transparent);
+/* ---- Arena behind the page top. It scales as one picture, and the title starts below its banner row. ---- */
+.dv-arena {
+  --arena-w: clamp(1100px, 100vw, 2000px);
+  --arena-banners: calc(var(--arena-w) * .073);
+  position: relative; isolation: isolate; overflow: clip;
 }
+.dv-rafters-bg { position: absolute; z-index: -1; top: 0; left: 50%; width: var(--arena-w); translate: -50% 0; pointer-events: none; }
+.dv-rafters-bg img { display: block; width: 100%; height: auto; }
+.dv-rafters-bg::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, var(--bg-canvas), transparent 4%, transparent 96%, var(--bg-canvas)),
+    linear-gradient(transparent 16%, rgb(9 13 22 / .36) 24%, rgb(9 13 22 / .4) 48%, var(--bg-canvas) 97%);
+}
+@media (max-width: 2000px) {
+  .dv-rafters-bg::after { background: linear-gradient(transparent 16%, rgb(9 13 22 / .36) 24%, rgb(9 13 22 / .4) 48%, var(--bg-canvas) 97%); }
+}
+.dv-rafter-hero { background: transparent; border-color: transparent; box-shadow: none; overflow: visible; }
+.dv-rafter-hero .dv-truss-rail { display: none; }
+.dv-rafter-top { padding-top: var(--arena-banners); align-items: start; }
+.dv-rafter-strip, .dv-opp-accordion { background: #0D1322; }
+.dv-rafter-strip { border-radius: 12px 12px 0 0; }
+.dv-rafter-strip:last-child { border-radius: 12px; }
+.dv-opp-accordion { border-radius: 0 0 12px 12px; }
+.dv-rafter-brand { text-shadow: 0 1px 3px #05080f, 0 0 14px #05080f; }
+.dv-rafter-brand button { text-shadow: none; }
 .dv-rafter-empty-label { display: none; }
 .dv-rafter-link, .dv-rafter-run-btn { background: #0D1322 !important; }
-/* The player's own banners take over the middle once they are earned */
-.dv-arena:has(.dv-rafter-hero[data-has-banners]) .dv-rafters-near { opacity: .22; }
-@media (max-width: 1023px) {
-  .dv-rafters-bg { height: 320px; }
-  .dv-rafters-bg::before { inset: 18px 0 auto; height: 62px; background: linear-gradient(90deg, #0B1120 490px, transparent 530px); }
+.dv-rafter-brand :is(p, .dv-rafter-stats) { color: #C3CEDE; }
+@media (min-width: 821px) {
+  /* The player's own banners hang from the roof, in front of the row behind them */
+  .dv-rafter-hero[data-has-banners="true"] .dv-rafter-top { padding-top: 0; }
+  .dv-rafter-hero[data-has-banners="true"] :is(.dv-rafter-brand, .dv-rafter-controls) { padding-top: var(--arena-banners); }
 }
-@media (max-width: 767px) {
-  .dv-rafters-bg::before { background: linear-gradient(90deg, #0B1120 190px, transparent 215px); }
+@media (max-width: 820px) {
+  .dv-arena { --arena-w: max(100vw, 700px); --arena-banners: calc(var(--arena-w) * .124 - 18px); }
+  .dv-rafter-hero[data-in-run] .dv-rafter-top { padding-top: var(--arena-banners); }
+  .dv-rafters-bg { top: -18px; }
+}
+@media (max-width: 820px) {
+  /* Earned banners hang over the roof row instead of taking their own row */
+  .dv-rafter-hero[data-has-banners="true"] .dv-rafter-top { min-height: 0; }
+  .dv-rafter-hero[data-has-banners="true"] :is(.dv-rafter-brand, .dv-rafter-controls) { padding-top: 0; }
+  .dv-rafter-hero[data-has-banners="true"] .dv-rafter-center { position: absolute; top: -20px; left: .85rem; width: max-content; scale: .54; transform-origin: 0 0; }
 }

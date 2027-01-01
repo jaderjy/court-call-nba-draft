@@ -36,7 +36,7 @@ export const FINAL24_SCENARIOS = {
 };
 
 // Earlier dailies keep Down 1 and its three plays, so a puzzle never changes while people are playing it.
-export const FINAL24_DOWN2_START = '2027-01-04';
+export const FINAL24_DOWN2_START = '2027-01-11';
 export const FINAL24_WIN_BONUS = 10;
 
 export const FINAL24_PLAYS = [

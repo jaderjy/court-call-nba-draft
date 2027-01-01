@@ -15,10 +15,18 @@ import {
 } from '../shared/final24Engine.js';
 import { ALL_NBA_DIRECTORY } from '../shared/soloEngine.js';
 import { applyFinal24Action, newFinal24Attempt, upgradeFinal24Attempt, verifyFinal24Leaderboard } from '../server/final24Attempt.js';
+import { assertFinal24StartSafe, isStartSafe } from './final24-start-guard.mjs';
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const startMs = Date.parse(`${FINAL24_DOWN2_START}T12:00:00Z`);
 const dayKey = (d) => new Date(startMs + d * 86_400_000).toISOString().slice(0, 10);
+
+// 0. A late release must not change a daily that is already live
+assert.equal(isStartSafe('2027-01-11', null, '2027-01-10'), true);
+assert.equal(isStartSafe('2027-01-11', null, '2027-01-11'), false, 'same day is too late');
+assert.equal(isStartSafe('2027-01-11', '2027-01-11', '2027-02-01'), true, 'already live');
+assert.equal(isStartSafe('2027-02-09', '2027-01-11', '2027-02-01'), false, 'cannot move a date that has passed');
+assertFinal24StartSafe('FINAL24_DOWN2_START', FINAL24_DOWN2_START);
 
 // 1. Every day is the same situation, with the old one untouched before the start date
 for (let d = -10; d < 30; d++) {

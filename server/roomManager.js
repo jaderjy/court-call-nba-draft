@@ -43,6 +43,12 @@ import {
   simulateShowdown,
 } from '../shared/gameEngine.js';
 import {
+  MAX_TRADE_ROSTER,
+  MIN_TRADE_ROSTER,
+  buildTradedRoster,
+  reconcileClosingSlots,
+} from '../shared/rosterTrade.js';
+import {
   getMaxRosterSizeForRoom,
   getMinBudgetForSettings,
   getMinPoolSizeForDraft,
@@ -121,6 +127,10 @@ function generateRoomCode(existing) {
     if (!existing.has(code)) return code;
   }
   return `NB${Math.floor(10 + Math.random() * 89)}`;
+}
+
+function listNames(names) {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 function clamp(n, lo, hi) {
@@ -2318,7 +2328,7 @@ export class RoomManager {
     return { error: 'Unknown power-up.' };
   }
 
-  autoOptimizeRoster(room, socketId, managerId, scope = 'lineup') {
+  autoOptimizeRoster(room, socketId, managerId, scope = 'lineup', rotationSize = null) {
     if (room.showdownPlayback) return { error: 'This match uses the starting lineups from tip-off.' };
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr) return { error: 'Manager not found.' };
@@ -2328,6 +2338,14 @@ export class RoomManager {
     const cleanScope = ['lineup', 'minutes', 'both'].includes(scope) ? scope : 'lineup';
     if (cleanScope === 'minutes' && room.settings.minutesAllocationEnabled === false) {
       return { error: 'Minutes allocation is disabled in this room.' };
+    }
+    const sized = rotationSize !== null && rotationSize !== undefined;
+    if (sized) {
+      const largest = Math.min(10, mgr.roster.length);
+      if (cleanScope === 'lineup') return { error: 'A rotation size only applies to minutes.' };
+      if (!Number.isInteger(rotationSize) || rotationSize < 5 || rotationSize > largest) {
+        return { error: largest > 5 ? `Pick a rotation of 5 to ${largest} players.` : 'Your team only has 5 players.' };
+      }
     }
     const doLineup = cleanScope === 'lineup' || cleanScope === 'both';
     const doMinutes =
@@ -2341,10 +2359,14 @@ export class RoomManager {
     if (doMinutes) {
       const autoMins = optimizeRosterMinutes(mgr.roster, {
         injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+        rotationSize: sized ? rotationSize : null,
+        fullGame: room.settings.rosterSize > 5,
       });
       mgr.roster.forEach((slot, idx) => {
         slot.minutes = autoMins[idx];
       });
+      // Nobody sitting at 0m can stay in the Closing 5.
+      if (mgr.roster.length > 5) mgr.closingSlots = reconcileClosingSlots(mgr.roster, normalizeClosingSlots(mgr.closingSlots, mgr.roster.length));
     }
 
     if (room.phase === 'prep') {
@@ -2358,7 +2380,9 @@ export class RoomManager {
     }
 
     const msg =
-      doLineup && doMinutes
+      sized
+        ? `${mgr.name} set a ${rotationSize}-man rotation.`
+        : doLineup && doMinutes
         ? `${mgr.name} auto-set their lineup & rotation minutes!`
         : doMinutes
         ? `${mgr.name} auto-set their rotation minutes!`
@@ -2385,7 +2409,9 @@ export class RoomManager {
     if (!Array.isArray(mgr.roster) || mgr.roster.length === 0) {
       return { error: 'Roster is empty.' };
     }
-    const normalized = normalizeMinutesArray(minutesBySlot, mgr.roster.length);
+    const normalized = normalizeMinutesArray(minutesBySlot, mgr.roster.length, {
+      fullGame: room.settings.rosterSize > 5,
+    });
     mgr.roster.forEach((slot, idx) => {
       slot.minutes = normalized[idx];
     });
@@ -3256,30 +3282,54 @@ export class RoomManager {
     if (!room.auction || room.auction.status !== 'open') return false;
     if (room.auction.isPackageDeal && countOpenSlots(m.roster) < 2) return false;
     if (room.auction.highBidderId === m.id) return false;
-    if (room.auction.highBid > 0) {
-      const nextBid = room.auction.highBid + 1;
-      const canTake = getMaxLegalBid(m, room.settings.budgetRule) >= nextBid;
-      const maxForce =
-        room.settings.budgetRule === 'reserve-one'
-          ? Math.max(0, m.budget - countOpenSlots(m.roster))
-          : Math.max(0, m.budget);
-      const hasForceOpp =
-        room.settings.allowForceDump &&
-        maxForce >= nextBid &&
-        room.managers.some(
-          (o) =>
-            o.id !== m.id &&
-            !o.isHostOnly &&
-            countOpenSlots(o.roster) >= (room.auction.isPackageDeal ? 2 : 1)
-        );
-      const bailoutCost = this.getForceBailoutCost(room.auction.highBid);
-      const canBlockForce =
-        room.auction.bidIntent === 'force' &&
-        room.auction.forceTargetId === m.id &&
-        maxForce >= bailoutCost;
-      return canTake || hasForceOpp || canBlockForce;
-    }
-    return true;
+    if (room.auction.highBid > 0) return this.canAffordNextBid(room, m);
+    // Nobody has bid yet. A manager who can't open the bidding is skipped (not passed) until
+    // every manager who can has passed, then gets the chance to claim the player for $0.
+    return this.canAffordNextBid(room, m) || this.canClaimForFree(room, m);
+  }
+
+  // Can this manager still do anything that costs money on the current lot (raise, force or block)?
+  canAffordNextBid(room, m) {
+    const nextBid = room.auction.highBid + 1;
+    const canTake = getMaxLegalBid(m, room.settings.budgetRule) >= nextBid;
+    const maxForce =
+      room.settings.budgetRule === 'reserve-one'
+        ? Math.max(0, m.budget - countOpenSlots(m.roster))
+        : Math.max(0, m.budget);
+    const hasForceOpp =
+      room.settings.allowForceDump &&
+      maxForce >= nextBid &&
+      room.managers.some(
+        (o) =>
+          o.id !== m.id &&
+          !o.isHostOnly &&
+          countOpenSlots(o.roster) >= (room.auction.isPackageDeal ? 2 : 1)
+      );
+    const bailoutCost = this.getForceBailoutCost(room.auction.highBid);
+    const canBlockForce =
+      room.auction.bidIntent === 'force' &&
+      room.auction.forceTargetId === m.id &&
+      maxForce >= bailoutCost;
+    return canTake || hasForceOpp || canBlockForce;
+  }
+
+  // A $0 claim is open when nobody has bid and no other manager still in the lot could start the
+  // bidding. A manager who can afford $1 only gets it free once everyone else has passed.
+  canClaimForFree(room, m) {
+    if (!room.auction || room.auction.status !== 'open') return false;
+    if (room.auction.highBid > 0 || room.auction.highBidderId) return false;
+    const unpassed = this.getUnpassedEligibleDrafters(room);
+    if (!unpassed.some((other) => other.id === m.id)) return false;
+    if (unpassed.length === 1) return true;
+    return !unpassed.some((other) => this.canAffordNextBid(room, other));
+  }
+
+  // Why the turn order is skipping a manager who has not passed themselves.
+  getAutoPassStatus(room, m) {
+    if (!room.auction || room.auction.status !== 'open' || m.isHostOnly) return null;
+    if (m.passedCurrent || isRosterFull(m.roster) || room.auction.highBidderId === m.id) return null;
+    if (this.canManagerActInAuction(room, m)) return null;
+    return room.auction.highBid > 0 ? 'auto-passed' : 'waiting-free';
   }
 
   setInitialAuctionTurn(room) {
@@ -3346,7 +3396,7 @@ export class RoomManager {
     if (room.phase !== 'drafting' || room.auction?.status !== 'open') return;
     const bot = room.managers.find((m) => m.id === room.auction.activeTurnManagerId && m.isBot);
     if (!bot) return;
-    if (!room.auction.highBidderId && this.getUnpassedEligibleDrafters(room).length === 1) {
+    if (this.canClaimForFree(room, bot)) {
       this.scheduleBot(room, () => {
         if (
           room.phase !== 'drafting' ||
@@ -3724,8 +3774,7 @@ export class RoomManager {
     if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
       return { error: 'You can only accept for your own team.' };
     }
-    const unpassed = this.getUnpassedEligibleDrafters(room);
-    if (unpassed.length !== 1 || unpassed[0].id !== mgr.id) {
+    if (!this.canClaimForFree(room, mgr)) {
       return { error: 'Opponents have not all passed yet.' };
     }
     if (room.auction.activeTurnManagerId && room.auction.activeTurnManagerId !== mgr.id) {
@@ -5096,17 +5145,111 @@ export class RoomManager {
 
   expireMovedTrades(room) {
     if (!room.pendingTrades?.length) return;
+    const unmoved = (manager, players) =>
+      players.every((p) => manager?.roster[p.slotIndex]?.pick?.pickId === p.pickId);
     room.pendingTrades = room.pendingTrades.filter(trade => {
       const from = room.managers.find(manager => manager.id === trade.fromManagerId);
       const to = room.managers.find(manager => manager.id === trade.toManagerId);
-      if (from?.roster[trade.fromSlotIndex]?.pick?.pickId === trade.fromPickId &&
-          to?.roster[trade.toSlotIndex]?.pick?.pickId === trade.toPickId) return true;
+      if (unmoved(from, trade.fromPlayers) && unmoved(to, trade.toPlayers)) return true;
       this.addFeed(room, `Trade expired: ${trade.fromPlayerName} ↔ ${trade.toPlayerName}.`, 'neutral');
       return false;
     });
   }
 
-  proposeTrade(room, socketId, { fromManagerId, fromSlotIndex, toManagerId, toSlotIndex, fromPickId, toPickId } = {}) {
+  // Resolve one side of an offer to its roster slots. Accepts pick ids, or a single slot index.
+  getTradeSlots(mgr, pickIds, slotIndex, pickId) {
+    if (pickIds === undefined) {
+      const slot = mgr.roster[Number(slotIndex)];
+      if (!slot?.pick?.player) return { error: 'Both slots must have players.' };
+      if (pickId && pickId !== slot.pick.pickId) {
+        return { error: 'A player moved. Review both lineups before sending the offer again.' };
+      }
+      pickIds = [slot.pick.pickId];
+    }
+    if (!Array.isArray(pickIds) || pickIds.length === 0) return { error: 'Pick at least one player from each team.' };
+    if (new Set(pickIds).size !== pickIds.length) return { error: 'Each player can only be in an offer once.' };
+    const slots = pickIds.map((id) => mgr.roster.find((slot) => slot.pick?.player && slot.pick.pickId === id));
+    if (slots.some((slot) => !slot)) {
+      return { error: 'A player moved. Review both lineups before sending the offer again.' };
+    }
+    if (slots.some((slot) => slot.pick.revealed === false)) {
+      return { error: 'Cannot trade unrevealed mystery players.' };
+    }
+    return { slots: slots.sort((a, b) => a.slotIndex - b.slotIndex) };
+  }
+
+  getTradeSizeError(mgr, outCount, inCount) {
+    const size = mgr.roster.length - outCount + inCount;
+    if (size < MIN_TRADE_ROSTER) return `${mgr.name} would be left with ${size} players. Every team needs at least ${MIN_TRADE_ROSTER}.`;
+    if (size > MAX_TRADE_ROSTER) return `${mgr.name} would have ${size} players. Teams can hold up to ${MAX_TRADE_ROSTER}.`;
+    return null;
+  }
+
+  // Shared salary cap boards let two teams own the same player, but one team can't hold both copies.
+  getTradeDuplicateError(mgr, outSlots, inSlots) {
+    const held = new Set(
+      mgr.roster.filter((slot) => slot.pick?.player && !outSlots.includes(slot)).map((slot) => getPlayerBaseKey(slot.pick.player))
+    );
+    for (const { pick } of inSlots) {
+      const key = getPlayerBaseKey(pick.player);
+      if (held.has(key)) return `${mgr.name} would have ${pick.player.name} twice.`;
+      held.add(key);
+    }
+    return null;
+  }
+
+  getTradeError(fromMgr, fromSlots, toMgr, toSlots) {
+    return (
+      this.getTradeSizeError(fromMgr, fromSlots.length, toSlots.length) ||
+      this.getTradeSizeError(toMgr, toSlots.length, fromSlots.length) ||
+      this.getTradeDuplicateError(fromMgr, fromSlots, toSlots) ||
+      this.getTradeDuplicateError(toMgr, toSlots, fromSlots)
+    );
+  }
+
+  previewTradedTeam(room, mgr, outSlots, inSlots) {
+    const { rosterSize, positionMode, oopPenaltyEnabled } = room.settings;
+    const injuriesEnabled = Boolean(room.settings.injuriesEnabled);
+    const team = buildTradedRoster({
+      roster: mgr.roster,
+      closingSlots: mgr.closingSlots,
+      outPickIds: outSlots.map((slot) => slot.pick.pickId),
+      incomingPicks: inSlots.map((slot) => slot.pick),
+      draftRosterSize: rosterSize,
+      positionMode,
+      oopPenaltyEnabled,
+      injuriesEnabled,
+    });
+    // CPU teams can't adjust their own rotation afterwards, so settle it for them now.
+    if (mgr.isBot && team.roster.length !== mgr.roster.length) {
+      team.roster = this.setBestRotation(room, team.roster);
+      team.closingSlots = reconcileClosingSlots(team.roster, team.closingSlots);
+    }
+    return team;
+  }
+
+  setBestRotation(room, roster) {
+    const next = optimizeRosterPositions(roster, room.settings.oopPenaltyEnabled);
+    const minutes = optimizeRosterMinutes(next, {
+      injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+      fullGame: room.settings.rosterSize > 5,
+    });
+    return next.map((slot, idx) => ({ ...slot, minutes: minutes[idx] }));
+  }
+
+  completeTrade(room, fromMgr, fromSlots, toMgr, toSlots) {
+    const fromTeam = this.previewTradedTeam(room, fromMgr, fromSlots, toSlots);
+    const toTeam = this.previewTradedTeam(room, toMgr, toSlots, fromSlots);
+    for (const [mgr, team] of [[fromMgr, fromTeam], [toMgr, toTeam]]) {
+      mgr.roster = team.roster;
+      mgr.closingSlots = team.closingSlots;
+      // CPU teams and empty seats can't ready up again, so they stay ready.
+      mgr.prepReady = mgr.isBot || this.hasAbsentSeat(room, mgr);
+    }
+  }
+
+  proposeTrade(room, socketId, payload = {}) {
+    const { fromManagerId, toManagerId } = payload;
     if (room.phase !== 'prep') return { error: 'Trades are only open during Pre-Game prep.' };
     if (fromManagerId === toManagerId) return { error: 'Pick a different team to trade with.' };
     const fromMgr = room.managers.find((m) => m.id === fromManagerId && !m.isHostOnly);
@@ -5115,52 +5258,49 @@ export class RoomManager {
     if (!this.canControlManager(room, socketId, fromMgr)) {
       return { error: 'You can only propose trades from your own team.' };
     }
-    const fSlot = fromMgr.roster[Number(fromSlotIndex)];
-    const tSlot = toMgr.roster[Number(toSlotIndex)];
-    if (!fSlot?.pick?.player || !tSlot?.pick?.player) {
-      return { error: 'Both slots must have players.' };
-    }
-    if ((fromPickId && fromPickId !== fSlot.pick.pickId) || (toPickId && toPickId !== tSlot.pick.pickId)) {
-      return { error: 'A player moved. Review both lineups before sending the offer again.' };
-    }
-    if (fSlot.pick.revealed === false || tSlot.pick.revealed === false) {
-      return { error: 'Cannot trade unrevealed mystery players.' };
-    }
+    const from = this.getTradeSlots(fromMgr, payload.fromPickIds, payload.fromSlotIndex, payload.fromPickId);
+    if (from.error) return from;
+    const to = this.getTradeSlots(toMgr, payload.toPickIds, payload.toSlotIndex, payload.toPickId);
+    if (to.error) return to;
+    const problem = this.getTradeError(fromMgr, from.slots, toMgr, to.slots);
+    if (problem) return { error: problem };
 
-    // Auto-evaluate CPU bot trade acceptance using Team OVR + archetype synergy!
+    const describe = (slots) =>
+      slots.map((slot) => ({
+        pickId: slot.pick.pickId,
+        slotIndex: slot.slotIndex,
+        slotType: slot.slotType,
+        playerName: slot.pick.player.name,
+      }));
+    const names = (slots) => listNames(slots.map((slot) => slot.pick.player.name));
+    const fromPlayerName = names(from.slots);
+    const toPlayerName = names(to.slots);
+
+    // CPU teams compare their best rotation before and after the deal.
     if (toMgr.isBot) {
-      const before = calculateTeamMetrics(toMgr.roster, room.settings.oopPenaltyEnabled).teamOvr;
-      const testRoster = toMgr.roster.map((s) => ({ ...s }));
-      testRoster[tSlot.slotIndex] = { ...testRoster[tSlot.slotIndex], pick: fSlot.pick };
-      const after = calculateTeamMetrics(testRoster, room.settings.oopPenaltyEnabled).teamOvr;
-      if (after >= before) {
-        const tmp = fSlot.pick;
-        fSlot.pick = tSlot.pick;
-        tSlot.pick = tmp;
-        fromMgr.prepReady = false;
-        this.addFeed(
-          room,
-          `TRADE! ${fromMgr.name} swapped ${tmp.player.name} for ${toMgr.name}'s ${fSlot.pick.player.name}.`,
-          'emerald'
-        );
+      const rate = (roster) =>
+        calculateTeamMetrics(this.setBestRotation(room, roster), room.settings.oopPenaltyEnabled).teamOvr;
+      const after = this.previewTradedTeam(room, toMgr, to.slots, from.slots).roster;
+      if (rate(after) >= rate(toMgr.roster)) {
+        this.completeTrade(room, fromMgr, from.slots, toMgr, to.slots);
+        this.addFeed(room, `TRADE! ${fromMgr.name} sent ${fromPlayerName} to ${toMgr.name} for ${toPlayerName}.`, 'emerald');
         this.emit(room);
         return { ok: true, accepted: true };
       }
-      this.addFeed(
-        room,
-        `${toMgr.name} declined ${fromMgr.name}'s offer (${fSlot.pick.player.name} for ${tSlot.pick.player.name}).`,
-        'amber'
-      );
+      this.addFeed(room, `${toMgr.name} declined ${fromMgr.name}'s offer (${fromPlayerName} for ${toPlayerName}).`, 'amber');
       this.emit(room);
       return { ok: true, accepted: false, error: `${toMgr.name} declined — wants better value or fit.` };
     }
 
+    const offerKey = (players) => players.map((p) => p.pickId).sort().join('|');
+    const fromPlayers = describe(from.slots);
+    const toPlayers = describe(to.slots);
     const dup = (room.pendingTrades || []).some(
       (tr) =>
         tr.fromManagerId === fromMgr.id &&
-        tr.fromSlotIndex === fSlot.slotIndex &&
         tr.toManagerId === toMgr.id &&
-        tr.toSlotIndex === tSlot.slotIndex
+        offerKey(tr.fromPlayers) === offerKey(fromPlayers) &&
+        offerKey(tr.toPlayers) === offerKey(toPlayers)
     );
     if (dup) return { error: 'That trade offer is already pending.' };
 
@@ -5168,24 +5308,16 @@ export class RoomManager {
       id: makeId('trd'),
       fromManagerId: fromMgr.id,
       fromManagerName: fromMgr.name,
-      fromSlotIndex: fSlot.slotIndex,
-      fromPlayerName: fSlot.pick.player.name,
-      fromPickId: fSlot.pick.pickId,
-      fromSlotType: fSlot.slotType,
+      fromPlayers,
+      fromPlayerName,
       toManagerId: toMgr.id,
       toManagerName: toMgr.name,
-      toSlotIndex: tSlot.slotIndex,
-      toPlayerName: tSlot.pick.player.name,
-      toPickId: tSlot.pick.pickId,
-      toSlotType: tSlot.slotType,
+      toPlayers,
+      toPlayerName,
       createdAt: Date.now(),
     };
     room.pendingTrades.push(trade);
-    this.addFeed(
-      room,
-      `${fromMgr.name} offered ${trade.fromPlayerName} to ${toMgr.name} for ${trade.toPlayerName}.`,
-      'blue'
-    );
+    this.addFeed(room, `${fromMgr.name} offered ${fromPlayerName} to ${toMgr.name} for ${toPlayerName}.`, 'blue');
     this.emit(room);
     return { ok: true, trade };
   }
@@ -5211,22 +5343,27 @@ export class RoomManager {
       return { ok: true, accepted: false };
     }
 
-    const fSlot = fromMgr?.roster[tr.fromSlotIndex];
-    const tSlot = toMgr?.roster[tr.toSlotIndex];
-    if (fSlot?.pick?.pickId !== tr.fromPickId || tSlot?.pick?.pickId !== tr.toPickId) {
+    const slotsFor = (mgr, players) => {
+      const slots = players.map((p) => mgr?.roster[p.slotIndex]);
+      return slots.every((slot, i) => slot?.pick?.pickId === players[i].pickId) ? slots : null;
+    };
+    const fromSlots = slotsFor(fromMgr, tr.fromPlayers);
+    const toSlots = slotsFor(toMgr, tr.toPlayers);
+    if (!fromSlots || !toSlots) {
       this.emit(room);
       return { error: 'This trade expired because a player moved.' };
     }
+    // Another trade may have changed either team since this offer was sent.
+    const problem = this.getTradeError(fromMgr, fromSlots, toMgr, toSlots);
+    if (problem) {
+      this.emit(room);
+      return { error: problem };
+    }
 
-    const tmp = fSlot.pick;
-    fSlot.pick = tSlot.pick;
-    tSlot.pick = tmp;
-    fromMgr.prepReady = false;
-    toMgr.prepReady = false;
-
+    this.completeTrade(room, fromMgr, fromSlots, toMgr, toSlots);
     this.addFeed(
       room,
-      `TRADE ACCEPTED! ${fromMgr.name} got ${fSlot.pick.player.name}; ${toMgr.name} got ${tSlot.pick.player.name}.`,
+      `TRADE ACCEPTED! ${fromMgr.name} got ${tr.toPlayerName}; ${toMgr.name} got ${tr.fromPlayerName}.`,
       'emerald'
     );
     this.emit(room);
@@ -5488,6 +5625,7 @@ export class RoomManager {
         maxLegalBid: getMaxLegalBid(m, room.settings.budgetRule),
         openSlots: countOpenSlots(m.roster),
         passedCurrent: m.passedCurrent,
+        autoPassStatus: this.getAutoPassStatus(room, m),
         wildcardUsed: m.wildcardUsed,
         powerUpUsed: Boolean(m.powerUpUsed),
         frozenUntil: m.frozenUntil || 0,
@@ -5582,8 +5720,9 @@ export class RoomManager {
           if (room.auction.status !== 'open' || room.auction.highBid > 0 || room.auction.highBidderId) {
             return null;
           }
-          const unpassed = this.getUnpassedEligibleDrafters(room);
-          return unpassed.length === 1 ? unpassed[0].id : null;
+          const claimants = this.getUnpassedEligibleDrafters(room).filter((m) => this.canClaimForFree(room, m));
+          const onClock = claimants.find((m) => m.id === room.auction.activeTurnManagerId);
+          return (onClock || (claimants.length === 1 ? claimants[0] : null))?.id || null;
         })(),
         mySealedBid:
           isSealed && room.playStyle === 'online' && myManager && room.auction.sealedBids?.[myManager.id] !== undefined

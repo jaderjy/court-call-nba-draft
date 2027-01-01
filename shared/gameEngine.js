@@ -577,6 +577,12 @@ export function clampRosterSize(size = 5) {
   return Math.max(5, Math.min(10, n));
 }
 
+// Uneven trades can push a team past the 10-man draft limit, up to an NBA-sized 15.
+function clampTeamSize(size = 5) {
+  const n = Math.round(Number(size) || 5);
+  return Math.max(5, Math.min(15, n));
+}
+
 export function getRecommendedBudget(rosterSize = 5, mode = 'open-auction') {
   const r = clampRosterSize(rosterSize);
   return mode === 'salary-cap' ? r * 3 : 20 + (r - 5) * 2;
@@ -590,7 +596,7 @@ export function computeFatiguePenalty(mins) {
 }
 
 export function getRosterSlots(rosterSize = 5, positionMode = 'strict') {
-  const size = clampRosterSize(rosterSize);
+  const size = clampTeamSize(rosterSize);
   const starters =
     positionMode === 'flex'
       ? ['G', 'G', 'F', 'F', 'C']
@@ -606,7 +612,9 @@ export function getRosterSlots(rosterSize = 5, positionMode = 'strict') {
 }
 
 export function getDefaultMinutes(rosterSize = 5) {
-  switch (clampRosterSize(rosterSize)) {
+  const size = clampTeamSize(rosterSize);
+  if (size > 10) return [...getDefaultMinutes(10), ...new Array(size - 10).fill(0)];
+  switch (size) {
     case 5: return [38, 38, 38, 38, 38];
     case 6: return [41, 41, 40, 40, 40, 38];
     case 7: return [38, 38, 36, 36, 36, 30, 26];
@@ -617,8 +625,10 @@ export function getDefaultMinutes(rosterSize = 5) {
   }
 }
 
-export function normalizeMinutesArray(rawMinutes, rosterSize = 5) {
-  const count = clampRosterSize(rosterSize);
+// fullGame: a 5-player team in a room drafted with a bench covers all 240 minutes itself.
+export function normalizeMinutesArray(rawMinutes, rosterSize = 5, { fullGame = false } = {}) {
+  const count = clampTeamSize(rosterSize);
+  if (count === 5 && fullGame) return [48, 48, 48, 48, 48];
   const defaults = getDefaultMinutes(count);
   const hasBench = count > 5;
   const lo = hasBench ? 0 : 24;
@@ -635,8 +645,11 @@ export function normalizeMinutesArray(rawMinutes, rosterSize = 5) {
       guard += 1;
       const diff = 240 - total;
       const step = diff > 0 ? 1 : -1;
+      // Give spare minutes to players already in the rotation before bringing back a 0m player.
+      const keepBenched = step > 0 && clamped.some((v) => v > 0 && v < 48);
       let changed = false;
       for (let i = 0; i < count && total !== 240; i++) {
+        if (keepBenched && clamped[i] === 0) continue;
         const next = clamped[i] + step;
         if (next >= 0 && next <= 48) {
           clamped[i] = next;
@@ -929,7 +942,8 @@ export function optimizeRosterPositions(roster, oopPenaltyEnabled = true) {
   return next;
 }
 
-export function optimizeRosterMinutes(roster, { injuriesEnabled = false } = {}) {
+// rotationSize (5-10) picks the starters plus the best bench players and sets everyone else to 0m.
+export function optimizeRosterMinutes(roster, { injuriesEnabled = false, rotationSize = null, fullGame = false } = {}) {
   const n = Array.isArray(roster) ? roster.length : 0;
   if (n <= 0) return [];
   const defaults = getDefaultMinutes(n);
@@ -950,6 +964,7 @@ export function optimizeRosterMinutes(roster, { injuriesEnabled = false } = {}) 
   });
 
   if (n <= 5) {
+    if (fullGame) return normalizeMinutesArray([], n, { fullGame });
     const ranked = [...info].filter((x) => x.hasPlayer).sort((a, b) => b.effOvr - a.effOvr || b.ovr - a.ovr);
     const out = new Array(n).fill(38);
     const targets = [40, 40, 38, 38, 36];
@@ -960,25 +975,38 @@ export function optimizeRosterMinutes(roster, { injuriesEnabled = false } = {}) 
     return out;
   }
 
-  // 6–10 man rosters: smart starter/bench rotation summing to exact 240
+  const sized = Number.isInteger(rotationSize);
+  const inRotation = new Set(
+    sized
+      ? [...info]
+          .filter((x) => x.hasPlayer)
+          .sort((a, b) => Number(a.isBench) - Number(b.isBench) || b.effOvr - a.effOvr || b.ovr - a.ovr)
+          .slice(0, Math.max(5, rotationSize))
+          .map((x) => x.idx)
+      : info.map((x) => x.idx)
+  );
+
+  // 6+ man rosters: smart starter/bench rotation summing to exact 240
   const caps = info.map((x) => {
+    if (!inRotation.has(x.idx)) return 0;
     if (!x.hasPlayer) return x.isBench ? 24 : 38;
     if (!x.isBench) return x.isFragile ? 38 : 40;
     return x.isFragile ? 30 : 34;
   });
 
   const mins = info.map((x, idx) => {
+    if (!inRotation.has(idx)) return 0;
     if (!x.hasPlayer) return x.isBench ? Math.min(14, defaults[idx] ?? 14) : 36;
     if (!x.isBench) {
       const base = x.ovr >= 93 ? 40 : x.ovr >= 89 ? 38 : x.ovr >= 85 ? 36 : x.ovr >= 80 ? 33 : 28;
       return Math.min(caps[idx], base);
     }
     const base = x.ovr >= 88 ? 28 : x.ovr >= 84 ? 24 : x.ovr >= 80 ? 18 : x.ovr >= 76 ? 10 : 4;
-    return Math.min(caps[idx], base);
+    return Math.min(caps[idx], sized ? Math.max(6, base) : base);
   });
 
   // DNP-CD weak bench players (< 75 OVR) when the rest of the roster can carry 240 comfortably
-  if (n >= 7) {
+  if (n >= 7 && !sized) {
     const weakBench = info
       .filter((x) => x.isBench && x.hasPlayer && x.ovr < 75)
       .sort((a, b) => a.ovr - b.ovr);
@@ -1016,8 +1044,19 @@ export function optimizeRosterMinutes(roster, { injuriesEnabled = false } = {}) 
     // Pass 2: relax up to 48 only if still short of 240
     for (const item of addOrder) {
       if (total >= 240) break;
+      if (!inRotation.has(item.idx)) continue;
       const hardCap = item.isFragile ? 41 : 48;
       if (mins[item.idx] < hardCap) {
+        mins[item.idx] += 1;
+        total += 1;
+        changed = true;
+      }
+    }
+    if (changed) continue;
+    // Pass 3: a short rotation the person asked for plays through the injury-risk cap
+    for (const item of sized ? addOrder : []) {
+      if (total >= 240) break;
+      if (inRotation.has(item.idx) && mins[item.idx] < 48) {
         mins[item.idx] += 1;
         total += 1;
         changed = true;
@@ -1031,7 +1070,7 @@ export function optimizeRosterMinutes(roster, { injuriesEnabled = false } = {}) 
     let changed = false;
     for (const item of subOrder) {
       if (total <= 240) break;
-      const floor = item.isBench ? 0 : 20;
+      const floor = item.isBench ? (sized && inRotation.has(item.idx) ? 6 : 0) : 20;
       if (mins[item.idx] > floor) {
         mins[item.idx] -= 1;
         total -= 1;

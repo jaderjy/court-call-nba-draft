@@ -1977,10 +1977,10 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
-  socket.on('roster:autoOptimize', ({ managerId, scope } = {}, cb) => {
+  socket.on('roster:autoOptimize', ({ managerId, scope, rotationSize } = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');
-    const res = roomManager.autoOptimizeRoster(room, socket.id, managerId, scope);
+    const res = roomManager.autoOptimizeRoster(room, socket.id, managerId, scope, rotationSize);
     if (res.error) return replyErr(cb, res.error);
     replyOk(cb, res);
   });

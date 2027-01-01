@@ -910,7 +910,7 @@ export default function App() {
       {room && <LeagueSaveNotice room={room} onRetry={matchId => callAction('league:retry', { matchId })} />}
       {/* Live Toast (bottom on mobile so it never hides the Pool strip / shot clock) */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16">
+        <div className={`pointer-events-none fixed left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16 ${room?.phase === 'prep' ? 'top-2' : 'bottom-16'}`}>
           <div
             className={`flex items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-center text-xs font-medium shadow-md ${
               toast.tone === 'red'
@@ -1340,7 +1340,7 @@ export default function App() {
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }
-          onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
+          onAutoOptimize={(managerId, scope, rotationSize) => callAction('roster:autoOptimize', { managerId, scope, rotationSize })}
           onSetMinutes={(managerId, minutesBySlot) =>
             callAction('roster:setMinutes', { managerId, minutesBySlot })
           }
@@ -1352,7 +1352,7 @@ export default function App() {
             callAction('team:setGameplan', { managerId, gameplan })
           }
           onProposeTrade={async (payload) => {
-            const res = await emitAck<{ accepted?: boolean }>('prep:proposeTrade', payload);
+            const res = await emitAck<{ accepted?: boolean }>('prep:proposeTrade', { ...payload });
             if (!res.ok && res.error) showToast(res.error, 'red');
             else if (res.accepted === false && res.error) showToast(res.error, 'gold');
             else if (res.accepted === true) showToast('Trade accepted!', 'emerald');

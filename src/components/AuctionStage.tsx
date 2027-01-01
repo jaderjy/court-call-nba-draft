@@ -1841,7 +1841,13 @@ export function AuctionStage({
                 <div className="font-display text-2xl font-bold uppercase text-[var(--text-primary)]">
                   {auction.activeTurnManagerName}’s Turn
                 </div>
-                <div className="text-xs text-[var(--text-secondary)]">Your timer is paused.</div>
+                <div className="text-xs text-[var(--text-secondary)]">
+                  {deskMgr.autoPassStatus === 'auto-passed'
+                    ? `Auto-passed. You can't top $${auction.highBid}.`
+                    : deskMgr.autoPassStatus === 'waiting-free'
+                    ? 'You can claim this player for $0 if nobody bids.'
+                    : 'Your timer is paused.'}
+                </div>
               </div>
             ) : showAcceptBanner ? (
               <div className="space-y-2.5">
@@ -1851,7 +1857,7 @@ export function AuctionStage({
                     onClick={() => onAcceptFree(deskMgr.id, activeSlotVal)}
                     className="hd-tactile-btn hd-bid-cta flex-1 rounded-xl px-4 py-3.5 text-sm font-bold uppercase tracking-wide"
                   >
-                    Take for $0
+                    Claim for $0
                   </button>
                   <button
                     type="button"
@@ -1862,14 +1868,14 @@ export function AuctionStage({
                   </button>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-[var(--text-tertiary)]">
-                  <span>Opponent passed — take for $0 or skip.</span>
-                  <button
+                  <span>{deskMgr.maxLegalBid >= 1 ? 'Opponent passed — take for $0 or skip.' : 'Nobody bid. Claim this player for $0 or skip.'}</span>
+                  {deskMgr.maxLegalBid >= 1 && <button
                     type="button"
                     onClick={() => setShowAcceptOverride(true)}
                     className="font-semibold text-[var(--text-secondary)] underline-offset-2 hover:text-[var(--text-primary)] hover:underline"
                   >
                     Open bid instead
-                  </button>
+                  </button>}
                 </div>
               </div>
             ) : (

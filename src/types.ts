@@ -54,18 +54,23 @@ export interface PlayerRatings {
 
 export type GameplanId = 'balanced' | 'pace-and-space' | 'lockdown' | 'paint-bully' | 'feed-star';
 
+export interface TradePlayer {
+  pickId: string;
+  slotIndex: number;
+  slotType: string;
+  playerName: string;
+}
+
 export interface PendingTrade {
   id: string;
   fromManagerId: string;
   fromManagerName: string;
-  fromSlotIndex: number;
+  fromPlayers: TradePlayer[];
   fromPlayerName: string;
-  fromSlotType: string;
   toManagerId: string;
   toManagerName: string;
-  toSlotIndex: number;
+  toPlayers: TradePlayer[];
   toPlayerName: string;
-  toSlotType: string;
   createdAt: number;
 }
 
@@ -220,6 +225,7 @@ export interface ManagerState {
   maxLegalBid: number;
   openSlots: number;
   passedCurrent: boolean;
+  autoPassStatus?: 'auto-passed' | 'waiting-free' | null;
   wildcardUsed: boolean;
   powerUpUsed: boolean;
   frozenUntil: number;

@@ -95,6 +95,13 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
+### Playtest Batch 2: Draft Flow, Prep Screen & Trades (built, NOT committed or deployed; waiting on owner check)
+- **$0 managers (`server/roomManager.js`, `AuctionStage.tsx`, `RosterBoard.tsx`):** Turn order skips anyone who can't afford the next bid, including before the first bid. If every manager with cash passes, $0 managers get `Claim for $0` in turn order. Public managers carry `autoPassStatus` (`auto-passed` | `waiting-free`).
+- **Rotation size (`optimizeRosterMinutes({ rotationSize })`):** 5 to 10 man rotations at exactly 240 minutes, everyone else at 0m. Starters always stay in the rotation.
+- **Trades (`shared/rosterTrade.js`, `src/components/prep/TradePicker.tsx`):** Any size, 5-player minimum and 15-player maximum per team, no duplicate players on one team. Overflow arrives on `BN` spots at 0m. A team that loses depth has its minutes re-split; a team cut to 5 in a bench draft plays all 48 minutes each.
+- **Prep screen (`PrepScreen.tsx`, `src/components/prep/OpponentPanel.tsx`, `src/prep-overhaul.css`):** Wide own-rotation column with uniform rows, tabbed read-only opponents.
+- **Checks:** `node scripts/verify-prep-trades.mjs`.
+
 - **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
 

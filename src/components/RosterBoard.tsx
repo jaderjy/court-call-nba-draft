@@ -309,7 +309,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                 ? `hd-mgr-panel--waiting ${isLeading ? 'hd-mgr-panel--leading' : ''}`
                 : isLeading
                 ? 'hd-mgr-panel--leading'
-                : m.passedCurrent && room.auction?.status === 'open'
+                : (m.passedCurrent || m.autoPassStatus) && room.auction?.status === 'open'
                 ? 'opacity-75'
                 : ''
             }`}
@@ -378,6 +378,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   )}
                   {m.passedCurrent && room.auction?.status === 'open' && (
                     <span className="whitespace-nowrap text-[var(--accent-crimson)]">• Passed</span>
+                  )}
+                  {m.autoPassStatus && (
+                    <span className="whitespace-nowrap text-[var(--text-tertiary)]">
+                      • {m.autoPassStatus === 'auto-passed' ? 'Auto-passed' : 'Can claim for $0 if unsold'}
+                    </span>
                   )}
                   {m.frozenUntil > Date.now() && (
                     <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[var(--text-primary)]">

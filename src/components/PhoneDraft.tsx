@@ -22,7 +22,7 @@ export function ManagerRail({
         const onClock = turn?.managerId === m.id;
         const leading = isOpen && auction?.highBidderId === m.id;
         const forcing = leading && auction?.bidIntent === 'force';
-        const passed = isOpen && m.passedCurrent;
+        const passed = isOpen && (m.passedCurrent || m.autoPassStatus === 'auto-passed');
         const filled = m.roster.length - m.openSlots;
         const isYou = room.playStyle === 'online' && m.isYou;
         const status = onClock ? 'on the clock' : forcing ? 'forcing' : leading ? 'leading' : passed ? 'passed' : '';

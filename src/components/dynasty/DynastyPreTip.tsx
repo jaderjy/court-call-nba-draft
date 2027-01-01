@@ -4,7 +4,8 @@ import { sortByCourtPosition } from '../../../shared/dynastyLineup.js';
 import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyCoverageSelector } from './DynastyCoverageSelector';
-import { DynastyRoleStrip } from './DynastyRoleStrip';
+import { assignRole, type TeamRoles } from '../../../shared/teamRoles.js';
+import { RoleSlots } from '../RoleSlots';
 import type { Attempt } from './types';
 import { firstNameOf, lastNameOf } from '../../utils/playerName';
 
@@ -12,7 +13,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
   attempt: Attempt;
   busy: boolean;
   moveError?: string;
-  onTipOff: (payload: { primaryId: string; stopperId: string; coverage: 'drop' | 'switch' | 'blitz'; closingSwapOutId: string | null; simSeries: boolean }) => void;
+  onTipOff: (payload: { primaryId: string; stopperId: string; secondaryId: string; coverage: 'drop' | 'switch' | 'blitz'; closingSwapOutId: string | null; simSeries: boolean }) => void;
 }) {
   const starters = attempt.activeStarters || [];
   const initial = attempt.hierarchy || {
@@ -21,17 +22,11 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
     secondaryId: starters[1]?.id || '',
     coverage: 'switch' as const,
   };
-  const [primaryId, setPrimaryId] = useState(initial.primaryId);
-  const [stopperId, setStopperId] = useState(initial.stopperId);
+  const [roles, setRoles] = useState<TeamRoles>({ primaryId: initial.primaryId, secondaryId: initial.secondaryId, stopperId: initial.stopperId });
   const [coverage, setCoverage] = useState<'drop' | 'switch' | 'blitz'>(initial.coverage);
   const [closingOutId, setClosingOutId] = useState<string | null>(attempt.closingSwapOutId || null);
   const keysLockId = attempt.keysActive?.playerId || null;
   const sixth = attempt.sixthMan || null;
-
-  // Mirror server secondary-role fallback (server/dynastyRun30.js) so promoting the 2nd option never hides the badge.
-  const effectiveSecondaryId = initial.secondaryId === primaryId
-    ? (starters.find((p) => p.id !== primaryId)?.id || primaryId)
-    : initial.secondaryId;
 
   return (
     <section className="dv-pretip" aria-label="Pre-tip setup">
@@ -70,15 +65,12 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
         </p>
       )}
 
-      <DynastyRoleStrip
-        starters={sortByCourtPosition(starters)}
-        primaryId={primaryId}
-        stopperId={stopperId}
-        secondaryId={effectiveSecondaryId}
-        continuity={attempt.continuity}
-        keysLockId={keysLockId}
-        onSelectPrimary={setPrimaryId}
-        onSelectStopper={setStopperId}
+      <RoleSlots
+        players={sortByCourtPosition(starters).map((p) => ({ ...p, stats: { ppg: p.statLine?.points ?? undefined } }))}
+        roles={roles}
+        lockedPrimaryId={keysLockId}
+        twoWayNote="A #1 Option who is also the stopper tires faster."
+        onSetRole={(role, id) => setRoles((current) => assignRole(current, role, id))}
       />
 
       {sixth && (
@@ -113,7 +105,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
             className={className}
             disabled={busy}
             title={simSeries ? 'Play the whole series with these calls' : 'Pause at turning points to adjust'}
-            onClick={() => onTipOff({ primaryId, stopperId, coverage, closingSwapOutId: closingOutId, simSeries })}
+            onClick={() => onTipOff({ primaryId: roles.primaryId!, secondaryId: roles.secondaryId!, stopperId: roles.stopperId!, coverage, closingSwapOutId: closingOutId, simSeries })}
           >
             {busy ? 'Simulating…' : label}
             {simSeries && <ChevronRight size={18} aria-hidden="true" />}

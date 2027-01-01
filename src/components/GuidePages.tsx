@@ -151,6 +151,9 @@ export function HowToPlayPage({
                 <strong style={{ color: 'var(--text-primary)' }}>Minutes &amp; closing five:</strong> On 6–10 man rosters, divide 240 game minutes and pick a crunch-time five before tip-off. <em>Auto-Set</em> can handle lineup, minutes, or both.
               </li>
               <li>
+                <strong style={{ color: 'var(--text-primary)' }}>Player roles:</strong> Before tip-off, choose a #1 Option, a #2 Option and a Main Stopper. They start filled in. The stopper shadows the opponent&apos;s #1 Option, but a height gap of 5 or 6 inches halves the effect, and at 7 or more he guards a scorer closer to his size.
+              </li>
+              <li>
                 <strong style={{ color: 'var(--text-primary)' }}>Injuries &amp; Pro Mode:</strong> Optional injury sim scales with durability and workload. You can also hide tiers, OVR, and stats entirely.
               </li>
             </ul>
@@ -183,7 +186,7 @@ export function HowToPlayPage({
                   $15 Dynasty
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Draft five under $15 with player ratings hidden. Team OVR shows after each round. Sim Series plays the round in one click, or Lock five to set roles and coverage and adjust after Game 2. Between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run.
+                  Draft five under $15 with player ratings hidden. Team OVR shows after each round. Sim Series plays the round in one click, or Lock five to set roles and coverage and adjust after Game 2. Between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run. Two or more ball-dominant stars slow your offense unless you hold Spurs Motion. After your first ring the cap is $22, and returning $3+ players cost more.
                 </p>
               </div>
             </div>

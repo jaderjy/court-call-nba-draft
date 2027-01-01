@@ -12,6 +12,16 @@
 
 ## 1. Shipped & Live Right Now
 
+### Draft roles and `$15 Dynasty` strategy rules (built 2027-01-01, goes live with the next release)
+- **Before releasing:** `DYNASTY_STRATEGY_START` (`shared/dynastyV3Catalog.js`) must be a future US Eastern day. Dailies before it, and runs already started, keep the old rules (`state.strategy` is missing or false). Free Play switches at once. `scripts/verify-dynasty-strategy.mjs` fails if the date isn't safe and compares 12 older dailies with `origin/main`.
+- **Draft roles (`shared/teamRoles.js`, `RoleSlots.tsx`, `team:setRole`):** `#1 Option`, `#2 Option` and `Main Stopper` on the setup screen of every draft format, filled in automatically, for CPU teams too. Starters or bench players with 24+ minutes. A weak #1 costs up to about 3 points a game, a weak #2 up to 1.5, a specialist stopper is worth about 2. Option and stopper at once: -1.5 points of shooting percentage and 85% of the defense. Height gap 5-6": half effect; 7"+: guards a closer-sized scorer.
+- **Setup timer:** online rooms with 2+ people get 45s (`prepSetupMs`), ending early when all are ready. A new or accepted trade leaves at least 20s, up to 135s in total.
+- **Anchor estimate (`simulateSingleGame`):** it is measured without roles, because its own sampling error (2-3 points) would otherwise change with every role pick.
+- **Star tiers (`shared/dynastyStarTiers.js`):** hidden, server and sim only. Two ball-dominant stars cost about 4 points a game and three about 9 unless the team holds Spurs Motion; none costs about 1. Warnings are team-level only, after Game 2 and in the recap.
+- **Cap:** `$15/$16/$17/$18`, then `$22` from Round 5. First title team raises: `$3`→`$4`, `$4`→`$5`, `$5`→`$7`, `$6`→`$8`. Limits such as `One Max Slot` use the original price (`draftCost`).
+- **Boards, opponents, free agents:** about 1.5 players rated 94+ per board (was 3.9); opponents built to `84.5/87.5/90/92.5`; free agents are `$1`-`$3` specialists labeled by need, with a `$4` player in about 15% of markets.
+- **Difficulty (300 runs per bot):** first ring Casual `21.7%`, Solid `49.0%`, Sharp `73.0%`.
+
 ### Update 1: January 2027 playtest fixes (21 issues)
 - **Live draft (`AuctionStage.tsx`, `DraftStageShell.tsx`, `PhoneDraft.tsx`, `stage-overhaul.css`):** draft day arena background, `YOUR TURN` / `FORCE BID` states, smooth timer, one-screen phone layout, team codes on cards, shared `formatPositions` order.
 - **Sim (`shared/gameEngine.js`):** expected margin follows Team OVR, including small gaps; less random swing; Finals MVP uses full-series impact; Team OVR always shows one decimal (`formatTeamOvr`).

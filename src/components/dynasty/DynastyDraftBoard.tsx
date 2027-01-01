@@ -61,8 +61,8 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
 export function DynastyDraftBoard({
   board,
   attempt,
-  selected,
-  sixthMan,
+  selected: pickedStarters,
+  sixthMan: pickedSixth,
   stageLabel,
   systemNotice,
   moveError = '',
@@ -106,6 +106,11 @@ export function DynastyDraftBoard({
   const pulseTimerRef = useRef<number | null>(null);
 
   const cap = attempt?.cap ?? board.rule.budget;
+  const alternatives = board.rows.flatMap((row) => row.players).concat(attempt?.recruited || []);
+  // Always use today's price: Act II raises can land after a player was picked.
+  const priced = (p: DynastyPlayer) => alternatives.find((a) => a.id === p.id) || p;
+  const selected = pickedStarters.map(priced);
+  const sixthMan = pickedSixth && priced(pickedSixth);
   const activeSystems = (attempt?.systems || []).map((s) => s.id);
   const sixthUnlocked = Boolean(attempt?.sixthUnlocked);
   const hasIronman = activeSystems.includes('thibs-ironman');
@@ -114,7 +119,6 @@ export function DynastyDraftBoard({
   const startersSpend = selected.reduce((sum, p) => sum + p.capCost, 0);
   const spent = startersSpend + (effectiveSixth ? effectiveSixth.capCost : 0);
   const remaining = cap - spent;
-  const alternatives = board.rows.flatMap((row) => row.players).concat(attempt?.recruited || []);
   const slotted = slotDynastyPlayers(selected, board.rule, 0, activeSystems) || [];
   const continuity = attempt?.continuity || {};
   const inlineAlert = moveError || notice;
@@ -298,7 +302,7 @@ export function DynastyDraftBoard({
         data-position={player.boardPos || player.primaryPos}
         data-selected={isPicked}
         data-sixth={isSixth}
-        data-cost={player.capCost}
+        data-cost={Math.min(6, player.capCost)}
         data-premium={player.capCost >= 5}
       >
         <button
@@ -324,6 +328,7 @@ export function DynastyDraftBoard({
           </span>
           <span className="dv-price-stack">
             <span className={`dv-price${isShaking ? ' hd-micro-shake' : ''}`}>${player.capCost}</span>
+            {player.draftCost && <s className="dv-price-was">${player.draftCost}</s>}
             {isPicked && (
               <span className="dv-check-badge" aria-hidden="true">
                 <Check size={10} strokeWidth={3} />
@@ -339,14 +344,16 @@ export function DynastyDraftBoard({
   }
 
   const prepRound = attempt?.locker?.nextRound ?? attempt?.round ?? 1;
-  const capNote = isRetool ? capChangeNote(prepRound, board.rule).note : '';
-  const canSubmit = selected.length === 5 && !busy && !syncPending;
+  const capNote = isRetool ? capChangeNote(prepRound, board.rule, board.curveId).note : '';
+  const canSubmit = selected.length === 5 && remaining >= 0 && !busy && !syncPending;
 
   const headingText = isRetool
     ? `${stageLabel || `Round ${attempt?.round || 1}`} Lineup`
     : 'Build your five';
 
-  const subtitleText = !isRetool
+  const subtitleText = board.strategy && prepRound === 5
+    ? 'Returning players cost more now: $3 to $4, $4 to $5, $5 to $7, $6 to $8.'
+    : !isRetool
     ? 'Pick five players under the cap. Every card is a real season.'
     : sixthUnlocked
       ? 'Swap dollar-for-dollar, or add an optional 6th Man.'
@@ -366,6 +373,7 @@ export function DynastyDraftBoard({
       <div className="dv-section-head">
         <h2 data-phase-heading tabIndex={-1}>{headingText}</h2>
         <p>{subtitleText}</p>
+        {board.strategy && <p className="dv-touch-rule" data-retool={isRetool}>Two or more ball-dominant stars slow your offense unless you hold Spurs Motion.</p>}
         <span className="dv-fit-pill" role="note" data-cap={Boolean(capNote)}>
           {capNote ? `Cap $${cap} · ${capNote}` : 'Player ratings stay hidden · Team OVR shows after each round'}
         </span>
@@ -446,7 +454,7 @@ export function DynastyDraftBoard({
               className={`dv-money hd-tabular${budgetPulse ? ' dv-money-pulse' : ''}`}
               data-tight={remaining <= 2 || selected.length === 5}
             >
-              ${remaining} LEFT <small>{selected.length}/5{effectiveSixth ? '+1' : ''}</small>
+              {remaining < 0 ? `$${-remaining} OVER` : `$${remaining} LEFT`} <small>{selected.length}/5{effectiveSixth ? '+1' : ''}</small>
             </strong>
             <div className="dv-dock-buttons">
               <button
@@ -497,13 +505,15 @@ export function DynastyDraftBoard({
             <PlayerAvatar player={inspect} size="lg" />
             <p className="dv-meta">{shortSeason(inspect.seasonLabel || normalizeTeamCode(inspect.team))} · {formatPositions(inspect)}</p>
             <h2 id="dv-player-dialog-title">{inspect.name}</h2>
-            <p><span className="dv-price">${inspect.capCost}</span></p>
+            <p><span className="dv-price">${inspect.capCost}</span>{inspect.draftCost ? ` Was $${inspect.draftCost} before your title.` : ''}</p>
             {!!inspect.traits?.length && <p className="dv-dialog-traits">{inspect.traits.join(' · ')}</p>}
             {inspect.statLine && (
               <dl>
                 {inspect.statLine.points != null && <div><dt>PPG</dt><dd>{inspect.statLine.points.toFixed(1)}</dd></div>}
                 {inspect.statLine.rebounds != null && <div><dt>RPG</dt><dd>{inspect.statLine.rebounds.toFixed(1)}</dd></div>}
                 {inspect.statLine.assists != null && <div><dt>APG</dt><dd>{inspect.statLine.assists.toFixed(1)}</dd></div>}
+                {inspect.statLine.usage != null && <div><dt>USG%</dt><dd>{inspect.statLine.usage.toFixed(1)}</dd></div>}
+                {inspect.statLine.threesAttempted != null && <div><dt>3PA</dt><dd>{inspect.statLine.threesAttempted.toFixed(1)}</dd></div>}
               </dl>
             )}
           </>

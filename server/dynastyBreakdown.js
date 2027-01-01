@@ -11,27 +11,27 @@ const BARS = ['offense', 'defense', 'playmaking', 'rebounding', 'clutch'];
 const STARTER_MIN = 36;
 const SIXTH_MIN = 20;
 
-function metricsFor(slotted, sixth = null) {
+function metricsFor(slotted, sixth = null, strategy = false) {
   const roster = slotted.map(({ player, slotType }, slotIndex) => ({
     slotIndex, slotType, isBench: false, minutes: STARTER_MIN, pick: { player },
   }));
   if (sixth) roster.push({ slotIndex: 5, slotType: '6TH', isBench: true, minutes: SIXTH_MIN, pick: { player: sixth } });
-  return calculateTeamMetrics(roster);
+  return calculateTeamMetrics(roster, true, { ballClash: !strategy });
 }
 
 // Lineup quality inputs shared by the sim and the breakdown, so a tag shown to the player is one the sim used.
-export function dynastyLineupMetrics(starters, sixth, rule, systems = []) {
+export function dynastyLineupMetrics(starters, sixth, rule, systems = [], strategy = false) {
   const slots = slotDynastyPlayers(starters, rule, 0, systems);
   const slotted = (slots || starters.map(player => ({ player, slot: 'FLEX', penalty: 0 })))
     .map(({ player, slot, penalty }) => ({ player, slotType: penalty > 0 ? slot : player.primaryPos }));
   return {
-    metrics: metricsFor(slotted, sixth),
+    metrics: metricsFor(slotted, sixth, strategy),
     oopPenalty: (slots || []).reduce((sum, s) => sum + s.penalty, 0),
   };
 }
 
-export function dynastyOpponentMetrics(players) {
-  return metricsFor(players.map((player, i) => ({ player, slotType: DYNASTY_POSITIONS[i] })));
+export function dynastyOpponentMetrics(players, strategy = false) {
+  return metricsFor(players.map((player, i) => ({ player, slotType: DYNASTY_POSITIONS[i] })), null, strategy);
 }
 
 function publicMetrics(m) {
@@ -142,12 +142,24 @@ export function seriesTakeaway({ games, won, yourOvr, oppOvr, issues = [] }) {
   return `${first} ${star.name} ${won ? 'led you with' : 'averaged'} ${star.ppg} points on ${star.fg}% shooting${won ? '' : ' against you'}.`;
 }
 
-export function buildSeriesBreakdown({ games, won, starters, sixth, rule, coach, systems, bossPlayers }) {
-  const you = dynastyLineupMetrics(starters, sixth, rule, systems).metrics;
-  const opponent = dynastyOpponentMetrics(bossPlayers);
-  const { issues } = evaluateV3Fit(starters, { coaches: coach ? [coach] : [], systems });
+const TOUCH_LABELS = ['Crowded touches', 'Needs a primary creator'];
+const FIT_TO_OVR = 1.24; // the sim weighs a point of fit penalty like this much Team OVR
+
+// Team-level only: says what went wrong with touches, never which player caused it.
+export function touchesNote(starters, coach, systems, strategy) {
+  if (!strategy) return null;
+  const issue = evaluateV3Fit(starters, { coaches: coach ? [coach] : [], systems, strategy }).issues.find(i => TOUCH_LABELS.includes(i.label));
+  return issue ? { label: issue.label, copy: issue.copy } : null;
+}
+
+export function buildSeriesBreakdown({ games, won, starters, sixth, rule, coach, systems, bossPlayers, strategy = false }) {
+  const you = dynastyLineupMetrics(starters, sixth, rule, systems, strategy).metrics;
+  const opponent = dynastyOpponentMetrics(bossPlayers, strategy);
+  const { issues } = evaluateV3Fit(starters, { coaches: coach ? [coach] : [], systems, strategy });
+  const yours = publicMetrics(you);
+  for (const i of issues) if (TOUCH_LABELS.includes(i.label)) yours.tags.push({ label: i.label, delta: -Math.round(i.penalty * FIT_TO_OVR * 10) / 10 });
   return {
-    you: { ...publicMetrics(you), usage: seriesUsage(games, 'yourBox') },
+    you: { ...yours, usage: seriesUsage(games, 'yourBox') },
     opponent: { ...publicMetrics(opponent), usage: seriesUsage(games, 'theirBox') },
     takeaway: seriesTakeaway({ games, won, yourOvr: you.teamOvr, oppOvr: opponent.teamOvr, issues }),
   };

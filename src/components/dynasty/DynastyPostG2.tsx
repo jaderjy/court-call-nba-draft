@@ -275,6 +275,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
         <span className="dv-meta">Game {series.games.length + 1} Read</span>
         <p>{series.pauseReason?.note ? `${series.pauseReason.note} ` : ''}{analysis.adaptation.chyron}</p>
         <p className="dv-chyron-tradeoff">{gameReadTradeoff}</p>
+        {analysis.touches && <p className="dv-touches"><strong>{analysis.touches.label}:</strong> {analysis.touches.copy}</p>}
       </div>
 
       {/* 4. Opponent Five + Live Form Badges (shown before coaching choices) */}

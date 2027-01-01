@@ -178,3 +178,4 @@ p.prep-bar { min-height: 34px; }
   .role-slot-name { font-size: 12.5px; }
   .role-slot-player > :not(.role-slot-name):not(svg) { display: none; }
 }
+@media (max-width: 359.98px) { .role-slot-label { font-size: 10px; white-space: nowrap; letter-spacing: -.01em; } }

@@ -431,7 +431,7 @@ export function evaluateClosingFive(roster, closingSlots = null, oopPenaltyEnabl
   };
 }
 
-export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
+export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true, { ballClash = true } = {}) {
   const starters = roster.filter((s) => !s.isBench && s.pick?.player && s.pick.revealed !== false);
   const analyzed = starters.map((s) => {
     const info = getPlayerArchetype(s.pick.player);
@@ -529,7 +529,8 @@ export function evaluateTeamSynergy(roster, _oopPenaltyEnabled = true) {
       badges.push({ label: 'Cramped Paint', tone: 'rose', delta: -0.9 });
     }
 
-    if (heliocentricCount >= 4) {
+    // $15 Dynasty's strategy rules score shared touches on their own
+    if (!ballClash) { /* no badge */ } else if (heliocentricCount >= 4) {
       badges.push({ label: 'Only One Basketball', tone: 'rose', delta: -2.2 });
     } else if (heliocentricCount === 3) {
       badges.push({ label: 'Only One Basketball', tone: 'rose', delta: -1.1 });
@@ -1326,7 +1327,7 @@ export function buildLineupScoutingReport(roster, oopPenaltyEnabled = true) {
   };
 }
 
-export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
+export function calculateTeamMetrics(roster, oopPenaltyEnabled = true, options = {}) {
   const starterSlots = roster.filter((s) => !s.isBench);
   const benchSlots = roster.filter((s) => s.isBench);
 
@@ -1419,7 +1420,7 @@ export function calculateTeamMetrics(roster, oopPenaltyEnabled = true) {
   const clutch = avgStatWeighted('clutch', baseDetails);
 
   // Archetype-based team synergy + strategic bench unit folded into chemistry & team OVR
-  const synergy = evaluateTeamSynergy(roster, oopPenaltyEnabled);
+  const synergy = evaluateTeamSynergy(roster, oopPenaltyEnabled, options);
   const benchSynergy = evaluateBenchUnit(roster, oopPenaltyEnabled);
   const baseChem =
     playmaking * 0.35 +

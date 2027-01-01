@@ -1,5 +1,6 @@
 // $15 Dynasty difficulty soak through the real server state machine (draft, cards, free agents, 6th Man, sim).
-// Usage: node scripts/soak-dynasty-difficulty.mjs [runs per bot, default 300]
+// Usage: node scripts/soak-dynasty-difficulty.mjs [runs per bot, default 300] [one bot]
+//   The three bots can run side by side, one process each.
 //   Casual: buys the biggest scorers, takes random cards.
 //   Solid:  reads public info only (price, traits, stat lines), builds for fit, picks sensible cards.
 //   Sharp:  drafts with full knowledge of hidden ratings, fit, and position, and picks the best coverage.
@@ -13,18 +14,20 @@ import { findDynastyPlayer, getDynastyV22Board } from '../server/dynastyDraft.js
 import { applyDynastyV3Action, newDynastyV3Attempt } from '../server/dynastyRun30.js';
 
 const RUNS = Number(process.argv[2] || 300);
+const ONLY = process.argv[3];
+const strategy = true;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
 
 const scorers = {
   Casual: five => sum(five, p => (p.stats?.ppg ?? 12)),
-  Solid: five => {
-    const fit = evaluateV3Fit(five);
+  Solid: (five, rule, systems) => {
+    const fit = evaluateV3Fit(five, { systems, strategy });
     return sum(five, p => p.capCost) * 1.4 + fit.combos.length * 1.5 - fit.issues.length * 2.5 + sum(five, p => p.stats?.ppg ?? 12) * 0.05;
   },
   Sharp: (five, rule, systems) => {
-    const { metrics, oopPenalty } = dynastyLineupMetrics(five, null, rule, systems);
-    return metrics.starterOvr + metrics.synergy.bonus - sum(evaluateV3Fit(five, { systems }).issues, i => i.penalty) * 1.2 - oopPenalty * 0.3;
+    const { metrics, oopPenalty } = dynastyLineupMetrics(five, null, rule, systems, strategy);
+    return metrics.starterOvr + metrics.synergy.bonus - sum(evaluateV3Fit(five, { systems, strategy }).issues, i => i.penalty) * 1.2 - oopPenalty * 0.3;
   },
 };
 
@@ -83,8 +86,9 @@ function play(bot, i) {
   };
   let five = null;
   while (v.status !== 'complete' && v.round < 12) {
-    const shelf = state.recruited.map(r => ({ ...findDynastyPlayer(r.id), capCost: r.capCost }));
-    const pool = [...board.players, ...shelf];
+    // Prices come from the public view, which already includes Act II raises.
+    const offered = [...v.rankedBoard.rows.flatMap(row => row.players), ...v.recruited];
+    const pool = [...new Map(offered.map(p => [p.id, { ...findDynastyPlayer(p.id), capCost: p.capCost, draftCost: p.draftCost }])).values()];
     if (v.status === 'build' || (v.status === 'locker' && v.locker.cardPicked && v.locker.faPicked)) {
       const current = five && state.lastLineupIds.map(id => pool.find(p => p.id === id)).filter(Boolean);
       five = pickFive(bot, pool, rule, v.cap, state.systems, rng, current?.length === 5 ? current : null);
@@ -113,12 +117,15 @@ function play(bot, i) {
 }
 
 const table = {};
-for (const bot of Object.keys(scorers)) {
+const bots = Object.keys(scorers).filter(bot => !ONLY || bot === ONLY);
+const furthest = [0, 0, 0, 0, 0, 0];
+for (const bot of bots) {
   const won = [0, 0, 0, 0], played = [0, 0, 0, 0], swept = [0, 0, 0, 0];
   let rings = 0, two = 0, actOneSweep = 0, upsets = 0, series = 0;
   const gaps = [];
   for (let i = 0; i < RUNS; i++) {
     const v = play(bot, i);
+    furthest[v.rings >= 2 ? 5 : v.rings >= 1 ? 4 : Math.min(3, Math.max(0, v.round - 1))]++;
     if (v.rings >= 1) rings++;
     if (v.rings >= 2) two++;
     const act1 = v.roundResults.slice(0, 4);
@@ -145,11 +152,14 @@ for (const bot of Object.keys(scorers)) {
   };
 }
 console.table(table);
+console.log('Furthest-round counts (for STRATEGY_DISTRIBUTION):', JSON.stringify(furthest));
 if (RUNS >= 300) {
   // Targets set by the site owner after playtest 2: a casual player should win a first ring about 1 run in 5.
-  assert.ok(table.Casual.ringNum >= 0.14 && table.Casual.ringNum <= 0.27, `Casual Ring #1 ${table.Casual.ring1} out of band`);
-  assert.ok(table.Solid.ringNum >= 0.35 && table.Solid.ringNum <= 0.54, `Solid Ring #1 ${table.Solid.ring1} out of band`);
-  assert.ok(table.Sharp.ringNum >= 0.57 && table.Sharp.ringNum <= 0.76, `Sharp Ring #1 ${table.Sharp.ring1} out of band`);
-  assert.ok(table.Sharp.sweepNum >= 1.6 * table.Casual.sweepNum, 'Sweeps must favour sharp builds');
+  const bands = { Casual: [0.14, 0.27], Solid: [0.35, 0.54], Sharp: [0.57, 0.76] };
+  for (const bot of bots) {
+    const [low, high] = bands[bot];
+    assert.ok(table[bot].ringNum >= low && table[bot].ringNum <= high, `${bot} Ring #1 ${table[bot].ring1} out of band`);
+  }
+  if (!ONLY) assert.ok(table.Sharp.sweepNum >= 1.6 * table.Casual.sweepNum, 'Sweeps must favour sharp builds');
   console.log('PASS Dynasty difficulty bands');
 }

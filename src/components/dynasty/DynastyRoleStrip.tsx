@@ -70,7 +70,7 @@ export function DynastyRoleStrip({
                 </span>
               )}
               {isStopper && <span className="dv-role-badge is-stopper">Stopper</span>}
-              {isSecondary && <span className="dv-role-badge is-secondary">2nd Option</span>}
+              {isSecondary && <span className="dv-role-badge is-secondary">#2 Option</span>}
               {chip?.label && (
                 <span className="dv-hc-chip" data-state={chip.state}>
                   {chip.label}
@@ -103,11 +103,11 @@ export function DynastyRoleStrip({
                 <button
                   type="button"
                   aria-pressed={isSecondary}
-                  aria-label={`Set ${player.name} as 2nd option`}
+                  aria-label={`Set ${player.name} as #2 option`}
                   disabled={isPrimary}
                   onClick={() => onSelectSecondary(player.id)}
                 >
-                  2nd <span>Option {last}</span>
+                  #2 <span>{last}</span>
                 </button>
               )}
             </div>

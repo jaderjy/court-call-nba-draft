@@ -1,5 +1,5 @@
 // Jersey numbers for decade cards whose team or number differs from the player's own card.
-// The stats tables do not carry numbers. Key: player:team, or player:team:pool when the number changed between decades.
+// The stats tables do not carry numbers. Checked 2027-01-01 against basketball-reference.com/friv/numbers.cgi and player pages. Key: player:team, or player:team:pool when the number changed between decades.
 export const DECADE_JERSEYS = {
   'wilt-chamberlain:GSW': '13',
   'charles-barkley:PHI': '34',
@@ -135,4 +135,6 @@ export const DECADE_JERSEYS = {
   'mario-chalmers:MIA:2000s': '6',
   'bismack-biyombo:CHA': '8',
   'corey-brewer:MIN:2000s': '22',
+  'ron-artest:LAL': '15',
+  'hasheem-thabeet:MEM': '34',
 };

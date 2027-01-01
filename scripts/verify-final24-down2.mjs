@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   FINAL24_DOWN2_START,
+  FINAL24_FAIR_RULES_START,
   FINAL24_STRONG_CLEAR_WIN_PROB,
   FINAL24_WIN_BONUS,
   buildFinal24ShareText,
@@ -27,6 +28,14 @@ assert.equal(isStartSafe('2027-01-11', null, '2027-01-11'), false, 'same day is 
 assert.equal(isStartSafe('2027-01-11', '2027-01-11', '2027-02-01'), true, 'already live');
 assert.equal(isStartSafe('2027-02-09', '2027-01-11', '2027-02-01'), false, 'cannot move a date that has passed');
 assertFinal24StartSafe('FINAL24_DOWN2_START', FINAL24_DOWN2_START);
+assertFinal24StartSafe('FINAL24_FAIR_RULES_START', FINAL24_FAIR_RULES_START);
+
+// A height rule must never leave an open position that almost nobody fits
+for (let d = 0; d < 120; d++) {
+  const key = new Date(Date.parse(`${FINAL24_FAIR_RULES_START}T12:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
+  const puz = getFinal24DailyPuzzle(key);
+  if (puz.themeId === 'short-63') assert.ok(puz.lockedPair.every((p) => p.posGroup !== 'G'), `${key}: short forwards needed`);
+}
 
 // 1. Every day is the same situation, with the old one untouched before the start date
 for (let d = -10; d < 30; d++) {

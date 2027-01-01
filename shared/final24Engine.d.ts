@@ -133,6 +133,7 @@ export const FINAL24_SCENARIOS: Record<string, Final24Scenario>;
 export const FINAL24_PLAYS: Final24Play[];
 export const FINAL24_CALLS: Final24Play[];
 export const FINAL24_DOWN2_START: string;
+export const FINAL24_FAIR_RULES_START: string;
 export const FINAL24_WIN_BONUS: number;
 export function getFinal24OvertimeChance(five: any[]): number;
 export function getFinal24ResultLabel(args: { made: boolean; outcome?: Final24Outcome; clockLeft?: number }): string;

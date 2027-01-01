@@ -37,6 +37,8 @@ export const FINAL24_SCENARIOS = {
 
 // Earlier dailies keep Down 1 and its three plays, so a puzzle never changes while people are playing it.
 export const FINAL24_DOWN2_START = '2027-01-11';
+// From this date a daily rule must leave enough players for every open position.
+export const FINAL24_FAIR_RULES_START = '2027-01-09';
 export const FINAL24_WIN_BONUS = 10;
 
 export const FINAL24_PLAYS = [
@@ -1344,6 +1346,8 @@ function sanitizeLockedCard(p) {
   };
 }
 
+const MIN_PLAYERS_PER_SLOT = 8;
+
 export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, challengeNumber = null, mode = 'daily', starCapEnabled = null } = {}) {
   const effectiveSeed = seed || `hoopduel-final24-v1:${dateKey}`;
   const num = challengeNumber ?? getDailyChallengeNumber(dateKey);
@@ -1370,23 +1374,33 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
       ? false
       : (dayIdx % 7 === 6);
 
+  // Pick star cap (when disabled, show ONLY the house rule — no "Freestyle" label)
+  const capChoice = isFreestyleDay
+    ? { id: 'freestyle', label: '' }
+    : STAR_CAPS[(dayIdx % 3 === 0 ? 0 : (dayIdx % STAR_CAPS.length))];
+
   // Pick theme with >= 40 rated eligible players (excluding locked pair)
   let theme = THEME_RULES[dayIdx % THEME_RULES.length];
   let eligibleCount = 0;
+  // Some rules clash with the open positions: "6'3\" or shorter" has almost no forwards. Skip a rule
+  // unless enough non-star players fit every open spot.
+  const checkSlots = mode === 'practice' || dateKey >= FINAL24_FAIR_RULES_START;
+  const openSlots = new Set(getLineupSlotLayout(lockedRaw).openSlotTypes);
+  const fillsOpenSlots = (pool) => {
+    const easy = pool.filter((p) => p.underdogTier !== 15 && !capChoice.isStar?.(p));
+    return [...openSlots].every((slot) => easy.filter((p) => playerFitsSlot(p, slot)).length >= MIN_PLAYERS_PER_SLOT);
+  };
+  // Jump ahead when skipping, so the replacement isn't tomorrow's rule too
+  const skipStep = checkSlots ? 11 : 1;
   for (let off = 0; off < THEME_RULES.length; off++) {
-    const candTheme = THEME_RULES[(dayIdx + off) % THEME_RULES.length];
+    const candTheme = THEME_RULES[(dayIdx + off * skipStep) % THEME_RULES.length];
     const pool = RATED_POOL.filter((p) => !lockedIds.has(p.id) && candTheme.test(p));
-    if (pool.length >= 40) {
+    if (pool.length >= 40 && (!checkSlots || fillsOpenSlots(pool))) {
       theme = candTheme;
       eligibleCount = pool.length;
       break;
     }
   }
-
-  // Pick star cap (when disabled, show ONLY the house rule — no "Freestyle" label)
-  const capChoice = isFreestyleDay
-    ? { id: 'freestyle', label: '' }
-    : STAR_CAPS[(dayIdx % 3 === 0 ? 0 : (dayIdx % STAR_CAPS.length))];
 
   const puzzle = {
     version: FINAL24_VERSION,

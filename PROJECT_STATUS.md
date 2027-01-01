@@ -13,6 +13,7 @@
 
 ### Final 24 Rebuild — Down 2 Every Day (Ready to Ship, in PR)
 - **Owner's decision (2027-01-01):** keep the daily simple. Down 2 every day from `FINAL24_DOWN2_START` (`2027-01-11`); earlier dailies keep Down 1 and its three plays. **If this merges on or after that date, move the constant to a future day first**, or the live daily changes mid-day; `verify-final24-down2.mjs` fails to warn you. Free Play is Down 2 straight away.
+- **Unfair rule fixed from Jan 9, 2027 (`FINAL24_FAIR_RULES_START`):** "6'3" or shorter" could land on a day that needed a forward, and only one rated player fits. A rule is now skipped unless at least 8 non-star players fit each open position.
 - **Two calls (`FINAL24_CALLS`):** `three` = Go for the Win, `two` = Play for Overtime. A made 3 wins. A made 2 goes to overtime, where the chance (`25–80%`) comes from the five's all-round creation and defense. Each call is better for about half of lineups: shooters suit the 3, all-round teams the 2.
 - **Score:** `win chance × underdog`, plus `FINAL24_WIN_BONUS` (10) for a win. Result screens lead with WIN or LOSS.
 - **Tries:** 3, best one counts automatically. The run is `complete` from Try 1 (`finished` = no tries left or "Done for today"). Bank and forfeit are gone. Compare links need a `finished` run, because they show picks. Checked by `scripts/verify-final24-down2.mjs`.

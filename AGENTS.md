@@ -99,7 +99,9 @@ shared/
   dailyCalendar.js         # Eastern Time date keys & streak helpers
   streakEngine.js          # Unified daily streak, Daily Double, Coach's Timeouts & Play-In Redemption (+ .d.ts)
   softPromptCooldown.js    # 72h inline account soft-prompt cooldown helper (+ .d.ts)
+.github/workflows/checks.yml # Build + every verify-*.mjs on pull requests and pushes to main
 scripts/
+  run-checks.mjs           # `npm test`: runs every verify-*.mjs (new ones are picked up automatically)
   verify-engine.mjs        # 24 engine + Socket.IO E2E suites
   verify-auth.mjs          # Account system verification (AUTH_TEST_MODE=1 isolated server)
   verify-stage1-retention.mjs # Stage 1 hd_gid, fast auth, claim-guest, streaks & preference sync checks
@@ -128,6 +130,7 @@ docs/
 - **Verification commands:**
   ```powershell
   npm.cmd run build
+  npm.cmd test   # every suite below and more; storage suite is skipped without HOOPDUEL_PG_TEST_URL
   node scripts/verify-engine.mjs
   node scripts/verify-auth.mjs
   node scripts/verify-dynasty-v3.mjs

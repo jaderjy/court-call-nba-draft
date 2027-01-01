@@ -1,7 +1,7 @@
 // Wave 2 Verification Suite
 // Covers:
 // 1. Final 24 FLARE SCREEN 3 Curry > Hauser shooter selection + pnr roller + distinct flare/pnr/iso scores
-// 2. Try 3 "Best Try Kept" server metadata & UI callout contract
+// 2. Final 24 bank / forfeit flow, Try 3 auto-lock server metadata & UI callout contract
 // 3. Superstar definition in ruleSummary
 // 4. Anonymous-default leaderboard auto-post + clientId name-update upsert (zero duplicates)
 // 5. Layout-stability CSS & TSX assertions (w-full on all .eb-app page wrappers, zero shrink-wrap)
@@ -21,6 +21,7 @@ import {
   getFinal24DailyPuzzle,
   resolveFinal24Player,
   searchFinal24Players,
+  validateFinal24Submission,
 } from '../shared/final24Engine.js';
 import { applyFinal24Action, newFinal24Attempt } from '../server/final24Attempt.js';
 import { LeaderboardStore } from '../server/leaderboardStore.js';
@@ -125,53 +126,73 @@ const read = (p) => readFileSync(p, 'utf8');
 }
 
 // =========================================================================
-// 3. Try 3 "Best Try Kept" server metadata
+// 3. Bank / forfeit decision after Try 1 & Try 2, then Try 3 auto-lock metadata
 // =========================================================================
 {
   const dateKey = getTodayDateKey();
   const puz = getFinal24DailyPuzzle(dateKey);
-  const state = newFinal24Attempt(dateKey);
+  const act = (state, action) => applyFinal24Action(state, action, { dateKey });
 
-  // Pick a legal low-scoring trio that scores SHORT (non-star bench/role players)
-  const lockedIds = new Set(puz.lockedPair.map((p) => p.id));
+  // A forfeit blocks all 3 recalled players, so three tries need three disjoint legal trios.
+  const lockedIds = puz.lockedPair.map((p) => p.id);
   const candidates = [];
   for (const q of ['Sam', 'Aaron', 'Joe', 'Mike', 'Chris', 'Jeff', 'Tim', 'Grant', 'Ryan', 'Alex']) {
-    for (const item of searchFinal24Players(q, [...lockedIds], 12)) {
-      if (!candidates.some((c) => c.id === item.id)) candidates.push(item);
+    for (const item of searchFinal24Players(q, lockedIds, 12)) {
+      if (!candidates.includes(item.id)) candidates.push(item.id);
     }
   }
-  const trio = [];
-  for (let i = 0; i < candidates.length && !trio.length; i++) {
-    for (let j = i + 1; j < candidates.length && !trio.length; j++) {
-      for (let k = j + 1; k < candidates.length && !trio.length; k++) {
-        const ids = [candidates[i].id, candidates[j].id, candidates[k].id];
-        const tryRes = applyFinal24Action(
-          newFinal24Attempt(dateKey),
-          { type: 'submit', recalledIds: ids, playId: 'flare' },
-          { dateKey }
-        );
-        if (tryRes.ok && tryRes.latestTry.status === 'SHORT') {
-          trio.push(...ids);
+  const findTrio = (used) => {
+    const pool = candidates.filter((id) => !used.includes(id));
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        for (let k = j + 1; k < pool.length; k++) {
+          const ids = [pool[i], pool[j], pool[k]];
+          if (validateFinal24Submission(puz, ids).ok) return ids;
         }
       }
     }
-  }
-  assert.equal(trio.length, 3, 'Could not find a legal SHORT trio for Try 3 test');
+    assert.fail(`Could not find 3 disjoint legal trios for ${dateKey}`);
+  };
+  const trios = [];
+  while (trios.length < 3) trios.push(findTrio(trios.flat()));
 
-  const plays = ['flare', 'pnr', 'iso'];
-  let res;
-  for (const pl of plays) {
-    res = applyFinal24Action(state, { type: 'submit', recalledIds: trio, playId: pl }, { dateKey });
-    assert.equal(res.ok, true);
+  // Forfeit path: Try 1 -> forfeit -> Try 2 -> forfeit -> Try 3 locks automatically.
+  const state = newFinal24Attempt(dateKey);
+  const scores = [];
+  for (const [i, playId] of ['flare', 'pnr', 'iso'].entries()) {
+    const res = act(state, { type: 'submit', recalledIds: trios[i], playId });
+    assert.equal(res.ok, true, res.error);
+    scores.push(res.latestTry.score);
+    if (i === 2) break;
+
+    assert.equal(state.status, 'pending_decision', `Try ${i + 1} must wait for bank or forfeit`);
+    const early = act(state, { type: 'submit', recalledIds: trios[i + 1], playId });
+    assert.equal(early.ok, false, 'A new try must be refused until the current one is banked or forfeited');
+    assert.equal(state.triesUsed, i + 1, 'A refused submit must not use a try');
+
+    assert.equal(act(state, { type: 'forfeit' }).ok, true);
+    assert.equal(state.status, 'active');
+    const reuse = act(state, { type: 'submit', recalledIds: trios[i], playId });
+    assert.equal(reuse.ok, false, 'Forfeited players must stay blocked');
   }
   assert.equal(state.status, 'complete');
-  assert.ok(state.officialResult.bestTryNumber >= 1 && state.officialResult.bestTryNumber <= 3);
-  assert.ok(state.lastTry && state.lastTry.tryNumber === 3);
-  if (state.officialResult.bestTryNumber !== 3) {
-    assert.ok(state.officialResult.lastTry, 'officialResult.lastTry must be present when earlier try was kept');
-    assert.equal(state.officialResult.lastTry.tryNumber, 3);
-  }
-  console.log(`✓ Try 3 best-try-kept metadata verified (bestTry=${state.officialResult.bestTryNumber}, lastTry=${state.lastTry.tryNumber}).`);
+  assert.equal(state.triesUsed, 3);
+  assert.deepEqual(state.forfeitedScores, scores.slice(0, 2));
+  assert.equal(state.lastTry.tryNumber, 3);
+  assert.equal(state.officialResult.bestTryNumber, 3, 'Forfeited tries must never become the official result');
+  assert.equal(state.officialResult.score, scores[2]);
+  assert.equal(state.officialResult.forfeitedScore, scores[1]);
+
+  // Bank path: banking Try 1 ends the run with that score.
+  const banked = newFinal24Attempt(dateKey);
+  const first = act(banked, { type: 'submit', recalledIds: trios[0], playId: 'flare' });
+  assert.equal(act(banked, { type: 'bank' }).ok, true);
+  assert.equal(banked.status, 'complete');
+  assert.equal(banked.officialResult.bestTryNumber, 1);
+  assert.equal(banked.officialResult.score, first.latestTry.score);
+  assert.equal(act(banked, { type: 'submit', recalledIds: trios[1], playId: 'pnr' }).ok, false, 'A banked run must stay locked');
+
+  console.log(`✓ Final 24 bank / forfeit flow and Try 3 auto-lock verified (scores=${scores.join('/')}).`);
 }
 
 // =========================================================================
@@ -226,19 +247,20 @@ const read = (p) => readFileSync(p, 'utf8');
   const indexCss = read('src/index.css');
   assert.match(indexCss, /\.home-ledger\s*\{[^}]*width:\s*100%;/, 'Missing .home-ledger width: 100%');
 
+  assert.match(read('src/utils/layout.ts'), /CONTAINER = 'mx-auto w-full max-w-/, 'Shared CONTAINER must keep w-full');
   const wFullFiles = [
-    ['src/App.tsx', /<main className="mx-auto w-full max-w-7xl/],
+    ['src/App.tsx', /<main className=\{`\$\{CONTAINER\} /],
     ['src/App.tsx', /role="alert" className="mx-auto w-full max-w-5xl/],
     ['src/App.tsx', /role="status" className="mx-auto w-full max-w-5xl/],
     ['src/components/PrepScreen.tsx', /prep-ledger mx-auto w-full max-w-7xl/],
     ['src/components/RevealCeremony.tsx', /animate-page-in mx-auto w-full max-w-7xl/],
     ['src/components/ShowdownScreen.tsx', /mx-auto w-full max-w-7xl space-y-6/],
-    ['src/components/LobbyScreen.tsx', /mx-auto w-full max-w-7xl px-4 py-5/],
+    ['src/components/LobbyScreen.tsx', /<div className=\{`\$\{CONTAINER\} py-5/],
     ['src/components/LeagueSaveNotice.tsx', /mx-auto w-full max-w-7xl divide-y/],
     ['src/components/MatchRecapPage.tsx', /mx-auto w-full max-w-4xl/],
     ['src/components/MatchRecapPage.tsx', /mx-auto w-full max-w-3xl/],
     ['src/components/MatchRecapPage.tsx', /mx-auto w-full max-w-6xl/],
-    ['src/components/GuidePages.tsx', /mx-auto w-full max-w-3xl/],
+    ['src/components/GuidePages.tsx', /<main className=\{`\$\{CONTAINER\} /],
     ['src/components/LegalFooter.tsx', /mx-auto w-full max-w-3xl/],
   ];
   for (const [file, re] of wFullFiles) {
@@ -282,7 +304,7 @@ const read = (p) => readFileSync(p, 'utf8');
   assert.match(lbPanel, /autoPostedKeys/, 'DailyLeaderboardPanel missing StrictMode auto-post guard');
   assert.match(lbPanel, /'Anonymous'/, 'DailyLeaderboardPanel must default to Anonymous');
   assert.ok(!lbPanel.includes("'Guest'"), 'DailyLeaderboardPanel must never default to Guest');
-  assert.match(lbPanel, /Put a name to your result on the leaderboard\./, 'DailyLeaderboardPanel missing exact caption');
+  assert.match(lbPanel, /Put a name to your result on the leaderboard!/, 'DailyLeaderboardPanel missing exact caption');
   assert.match(lbPanel, /mySubmissionRef/, 'DailyLeaderboardPanel must keep mySubmission in a ref to prevent refetch loops');
   assert.match(lbPanel, /autoPostedKeys\.set\(autoKey, 'failed'\)/, 'DailyLeaderboardPanel must mark failed auto-POSTs instead of deleting');
   assert.ok(!lbPanel.includes('autoPostedKeys.delete(autoKey)'), 'DailyLeaderboardPanel must not delete autoKey on failure');
@@ -294,7 +316,8 @@ const read = (p) => readFileSync(p, 'utf8');
 
   const dailyCap = read('src/components/DailyCapGame.tsx');
   assert.ok(!dailyCap.includes('<output>{copied}</output>'), 'DailyCapGame inline <output> should be replaced with button label');
-  assert.match(dailyCap, /min-w-\[142px\]/, 'DailyCapGame copy button missing fixed min-w');
+  const rafterHeader = read('src/components/dynasty/DynastyRafterHeader.tsx');
+  assert.match(rafterHeader, /\{copied \|\| 'Copy board link'\}/, 'DynastyRafterHeader must confirm the copy inside the button label');
 
   console.log('✓ Layout stability & Wave 2 UI source assertions passed.');
 }

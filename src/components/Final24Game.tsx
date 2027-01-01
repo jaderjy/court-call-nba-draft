@@ -13,7 +13,6 @@ import {
   searchFinal24Players,
   validateFinal24PartialPick,
   validateFinal24Submission,
-  getFinal24ParNote,
   getFinal24ResultLabel,
   type Final24EvalResult,
   type Final24PlayId,
@@ -34,7 +33,7 @@ import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { SegmentedToggle } from './SegmentedToggle';
 
 const shotTone = (r: { made: boolean; outcome?: string }) =>
-  r.outcome === 'overtime' ? 'is-overtime' : r.made ? 'is-made' : 'is-miss';
+  (r.outcome ? r.outcome.endsWith('win') : r.made) ? 'is-made' : 'is-miss';
 
 const STATS_KEY = 'hd_final24_v1';
 const RUNS_KEY = 'hd_final24_runs_v1';
@@ -824,8 +823,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [swapSourceIdx]);
 
-  const parNote = getFinal24ParNote(puzzle.scenario);
-
   const leaderboardSubmission = useMemo(() => {
     if (!official) return null;
     return {
@@ -861,7 +858,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
       challengeNumber: puzzle.challengeNumber,
       defenseName: puzzle.defense.name,
       scenarioLabel: puzzle.scenario.label,
-      targetWinProb: puzzle.scenario.targetWinProb,
       clockSeconds: puzzle.scenario.clockSeconds,
       playName: official.playName,
       winProb: official.winProb,
@@ -891,7 +887,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
       challengeNumber: puzzle.challengeNumber,
       defenseName: puzzle.defense.name,
       scenarioLabel: puzzle.scenario.label,
-      targetWinProb: puzzle.scenario.targetWinProb,
       playName: official.playName,
       winProb: official.winProb,
       multiplierDisplay: official.multiplierDisplay,
@@ -1120,7 +1115,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                   </div>
                   <p className="f24-formula font-mono-num">{official.formulaText}</p>
                   <p className="f24-wp-caption font-mono-num">{official.winProb}% win chance · {official.multiplierDisplay}× underdog multiplier</p>
-                  {parNote && <p className="f24-wp-caption font-mono-num">{parNote}</p>}
                   {official.forfeitedScore != null && (
                     <p className="f24-forfeit-note font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</p>
                   )}
@@ -1216,7 +1210,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                 </div>
                 <div className="f24-share-stats font-mono-num">
                   <div>
-                    <span>WIN CHANCE{puzzle.scenario.targetWinProb === 50 ? '' : ` · PAR ${puzzle.scenario.targetWinProb}%`}</span>
+                    <span>WIN CHANCE</span>
                     <strong>{official.winProb}%</strong>
                   </div>
                   <div>
@@ -1302,7 +1296,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
               </div>
               <p className="f24-formula font-mono-num">{displayedTry.formulaText}</p>
               <p className="f24-wp-caption font-mono-num">{displayedTry.winProb}% win chance from 100 simulations · {displayedTry.multiplierDisplay}× underdog multiplier</p>
-              {parNote && <p className="f24-wp-caption font-mono-num">{parNote}</p>}
             </div>
             <span className={`f24-shot-badge font-mono-num ${shotTone(displayedTry.replay)}`}>
               {getFinal24ResultLabel(displayedTry.replay)}
@@ -1833,8 +1826,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
               })}
             </div>
           </div>
-
-          {parNote && <p className="f24-wp-caption f24-par-note font-mono-num">{parNote}</p>}
 
           <div className="f24-submit-row">
             <div className="f24-submit-meta">

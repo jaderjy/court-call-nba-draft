@@ -4811,7 +4811,6 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
 }
 .f24-court-card.is-made { border-color: var(--accent-gold); }
 .f24-court-card.is-miss { border-color: var(--accent-led-red); }
-.f24-court-card.is-overtime { border-color: #E5B54F; }
 .f24-court-head, .f24-court-foot { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-tertiary); }
 .f24-court-stage { color: var(--accent-gold); font-weight: 700; }
 .f24-court-svg { width: 100%; height: auto; display: block; border-radius: 6px; }
@@ -4935,7 +4934,6 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   border: 1px solid color-mix(in srgb, var(--accent-court) 40%, transparent);
 }
 .f24-formula { margin: 6px 0 0; font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
-.f24-par-note { text-align: center; }
 .f24-wp-caption { margin: 2px 0 0; font-size: 11.5px; color: var(--text-secondary); }
 .f24-forfeit-note { margin: 4px 0 0; font-size: 11px; color: var(--text-tertiary); }
 .f24-shot-badge {
@@ -4948,11 +4946,6 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   background: color-mix(in srgb, var(--accent-success) 14%, transparent);
   color: var(--accent-success);
   border: 1px solid color-mix(in srgb, var(--accent-success) 40%, transparent);
-}
-.f24-shot-badge.is-overtime {
-  background: color-mix(in srgb, #E5B54F 18%, transparent);
-  color: var(--text-primary);
-  border: 1px solid color-mix(in srgb, #E5B54F 60%, transparent);
 }
 .f24-shot-badge.is-miss {
   background: color-mix(in srgb, var(--accent-led-red) 14%, transparent);
@@ -5024,7 +5017,6 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
 .f24-share-stats span { display: block; font-size: 9.5px; color: #8993A4; margin-bottom: 3px; }
 .f24-share-stats strong { font-size: 13px; color: #F0F2F5; }
 .f24-share-stats strong.is-made { color: #34D399; }
-.f24-share-stats strong.is-overtime { color: #E5B54F; }
 .f24-share-stats strong.is-miss { color: #EF4444; }
 .f24-share-foot { display: flex; justify-content: space-between; font-size: 10px; color: #8993A4; }
 

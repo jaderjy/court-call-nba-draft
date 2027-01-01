@@ -172,7 +172,7 @@ export function HowToPlayPage({
                   Final 24
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  24.0 seconds left against a classic NBA defense, in a new situation each day: tied, down 1, down 2 or down 3. Pair 3 recalled players with 2 locked teammates on G / G / F / F / FLEX, call the play, and chase the highest composite score across 3 tries with multiplicative underdog upside. Each situation has its own par win chance, and hitting par is always worth 50 points, so a down 3 day scores as fairly as a tied one.
+                  24.0 seconds left against a classic NBA defense, in a new situation each day: tied, down 1, down 2 or down 3. Pair 3 recalled players with 2 locked teammates on G / G / F / F / FLEX, call the play, and chase the highest composite score across 3 tries with multiplicative underdog upside. If the last shot leaves the game tied, it is settled in overtime.
                 </p>
               </div>
               <div className="hd-guide-box p-4">

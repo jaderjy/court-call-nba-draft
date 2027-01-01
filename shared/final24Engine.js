@@ -26,9 +26,9 @@ export const UNDERDOG_WEIGHT = 0.4;
 export const FINAL24_SLOTS = ['G', 'G', 'F', 'F', 'FLEX'];
 export const FINAL24_ROLES = ['handler', 'screener', 'finisher', 'inbounder', 'spacer'];
 
-// targetWinProb is the situation's par. winProbFloor is the win chance a hopeless possession still
+// targetWinProb is what an average lineup's win chance is in that situation. winProbFloor is the win chance a hopeless possession still
 // leaves (tied games reach overtime). EV_CALIBRATION puts each situation's raw possession value on
-// the Down 1 scale, so the same quality of lineup earns about the same points in every situation.
+// the Down 1 scale, so a lineup that is average when Down 1 is average in every situation.
 // scripts/verify-final24-situations.mjs fails if engine changes pull the situations apart.
 export const FINAL24_SCENARIOS = {
   down1: { id: 'down1', label: 'Down 1', deficit: 1, clockSeconds: 24.0, scoreYou: 97, scoreOpp: 98, targetWinProb: 50, winProbFloor: 0 },
@@ -792,43 +792,32 @@ export function continuationWinValue(scoreDiff, timeLeftSec, oppHasBall = true) 
 }
 
 // --- Scoring Formula (Exact Locked Specification) ---
-// situationPoints is the win chance graded against the situation's par: hitting par is always worth 50.
-// It equals winProb when Down 1 (par 50), which is the original formula.
-export function computeFinal24Score({ winProb, recalledTiers, targetWinProb = 50, situationPoints = winProb }) {
+export function computeFinal24Score({ winProb, recalledTiers, targetWinProb = 50 }) {
   const tiers = [0, 1, 2].map((i) => {
     const v = recalledTiers?.[i];
     return Number.isFinite(v) && v > 0 ? v : 0;
   });
   const avgUnderdog = (tiers[0] + tiers[1] + tiers[2]) / 3;
   const multiplier = 1 + UNDERDOG_WEIGHT * (avgUnderdog / 100); // unrounded!
-  const toPct = (v) => Math.max(0, Math.min(100, Math.round(finite(v, 0))));
-  const wp = toPct(winProb);
-  const points = toPct(situationPoints);
-  const score = points === 0 ? 0 : Math.round(points * multiplier * 10) / 10;
-  const status = (targetWinProb === 50 ? wp : points) >= 50 ? 'CLEARED' : 'SHORT';
-  const lead = targetWinProb === 50 ? `${wp}%` : `${points} pts`;
+  const wp = Math.max(0, Math.min(100, Math.round(finite(winProb, 0))));
+  const score = wp === 0 ? 0 : Math.round(wp * multiplier * 10) / 10;
+  const status = wp >= targetWinProb ? 'CLEARED' : 'SHORT';
   return {
     winProb: wp,
-    situationPoints: points,
     avgUnderdog,
     multiplier,
     multiplierDisplay: multiplier.toFixed(2),
     score,
     status,
     targetWinProb,
-    formulaText: `${lead} × ${multiplier.toFixed(2)} = ${score.toFixed(1)}`,
+    formulaText: `${wp}% × ${multiplier.toFixed(2)} = ${score.toFixed(1)}`,
   };
-}
-
-// One-line explanation of par scoring; empty when Down 1, where win chance and points are the same.
-export function getFinal24ParNote(scenario) {
-  if (!scenario || scenario.targetWinProb === 50) return '';
-  return `${scenario.label} is graded on par: a ${scenario.targetWinProb}% win chance earns 50 points.`;
 }
 
 // Result wording shared by every result badge. Runs saved before situations existed have no outcome.
 export function getFinal24ResultLabel({ made, outcome, clockLeft }) {
-  if (outcome === 'overtime') return made ? '✓ TIED IT · OT' : '✕ MISS · OT';
+  if (outcome === 'ot-win') return '✓ WON IN OT';
+  if (outcome === 'ot-loss') return '✕ LOST IN OT';
   return made ? `✓ MADE · ${Number(clockLeft ?? 0.4).toFixed(1)}s` : '✕ MISS';
 }
 
@@ -1182,14 +1171,13 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
     0.10 * h.creation -
     clogPenalty;
   // Execution quality on the Down 1 scale, then the real win chance it means from this situation
-  const situationPoints = clamp(sigmoid((rawQuality - 0.508) * 10.6) * 100, 12, 96);
+  const execution = clamp(sigmoid((rawQuality - 0.508) * 10.6) * 100, 12, 96);
   const winProbFloor = scenario.winProbFloor || 0;
-  const rawWinProb = winProbFloor + (scenario.targetWinProb - winProbFloor) * (situationPoints / 50);
+  const rawWinProb = winProbFloor + (scenario.targetWinProb - winProbFloor) * (execution / 50);
   const scoring = computeFinal24Score({
     winProb: rawWinProb,
     recalledTiers: [0, 1, 2].map((i) => recalledPlayers[i]?.underdogTier ?? 0),
     targetWinProb: scenario.targetWinProb,
-    situationPoints,
   });
 
   // Select single causal 1-line diagnostic (>= 10 occurrences && > 2 pp impact)
@@ -1208,9 +1196,9 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
   const takeaway = diagCandidates[0]?.text
     || (eliteSpacers.length >= 2
       ? `Off-ball gravity from ${eliteSpacers.slice(0, 2).map((p) => p.name.split(' ').slice(-1)[0]).join(' & ')} stretched ${defense.name} and opened clean looks.`
-      : scoring.situationPoints >= 75
+      : execution >= 74.5
         ? `Sharp execution against ${defense.name} — spacing, ball movement, and role fit opened a great look.`
-        : scoring.situationPoints >= 50
+        : execution >= 49.5
           ? `Solid look against ${defense.name}'s coverage — room to climb with sharper spacing or a better play call.`
           : `Tough look against ${defense.name}'s coverage — tighten the spacing or find a stronger closer.`);
 
@@ -1232,7 +1220,10 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
     : deficit === 0 ? clamp(scoring.winProb * 2 - 100, 5, 95) : scoring.winProb;
   const made = makeRoll < makeChance;
   const finalMargin = (made ? repPts : 0) - deficit;
-  const outcome = finalMargin > 0 ? 'win' : finalMargin === 0 ? 'overtime' : 'loss';
+  // A tie is played out in overtime, so every run ends in a win or a loss
+  const wonOvertime = finalMargin === 0 && repRng() < 0.5;
+  const outcome = finalMargin > 0 ? 'win' : finalMargin < 0 ? 'loss' : wonOvertime ? 'ot-win' : 'ot-loss';
+  const otPoints = finalMargin !== 0 ? [0, 0] : wonOvertime ? [9, 6] : [6, 9];
   const clockLeft = Number((0.2 + repRng() * 1.4).toFixed(1));
   const spacingLine = eliteSpacers.length >= 2
     ? `Off-ball gravity from ${eliteSpacers[0].name} and ${eliteSpacers[1].name} pins the corners wide.`
@@ -1250,8 +1241,8 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
     shooterId: repShooter.id,
     clockLeft,
     buzzerBeater: clockLeft <= 0.6,
-    finalScoreYou: scenario.scoreYou + (made ? repPts : 0),
-    finalScoreOpp: scenario.scoreOpp,
+    finalScoreYou: scenario.scoreYou + (made ? repPts : 0) + otPoints[0],
+    finalScoreOpp: scenario.scoreOpp + otPoints[1],
     playByPlay: [
       { clock: '18.2s', wp: Math.min(scoring.winProb, Math.max(12, scoring.winProb - 16)), text: `${h.name} brings it across as ${spacingLine}` },
       { clock: '09.4s', wp: Math.min(scoring.winProb, Math.max(15, scoring.winProb - 7)), text: `${sc.name} sets the angle off ${play.name}, pulling ${rimAnchor.name} into space.` },
@@ -1498,7 +1489,6 @@ export function buildFinal24ShareText({
   challengeNumber,
   defenseName,
   scenarioLabel = 'Down 1',
-  targetWinProb = 50,
   clockSeconds = 24.0,
   playName,
   winProb,
@@ -1515,13 +1505,13 @@ export function buildFinal24ShareText({
   const scoreStr = Number(score).toFixed(1);
   const clockStr = Number(clockSeconds).toFixed(1);
   const leftStr = Number(clockLeft ?? 0.4).toFixed(1);
-  const shotToken = outcome === 'overtime' ? getFinal24ResultLabel({ made, outcome, clockLeft }) : made ? `✓ MADE · ${leftStr}s left` : '✕ MISS';
+  const shotToken = outcome?.startsWith('ot-') ? getFinal24ResultLabel({ made, outcome, clockLeft }) : made ? `✓ MADE · ${leftStr}s left` : '✕ MISS';
   const forfeitTag = forfeitedScore != null ? ` (forfeited ${Number(forfeitedScore).toFixed(1)})` : '';
   return [
     `HOOPDUEL · FINAL 24 #${challengeNumber}`,
     `vs. ${defenseName} (${scenarioLabel} · ${clockStr}s)`,
     `Play: ${playName}`,
-    `Win Chance: ${winProb}%${targetWinProb === 50 ? '' : ` (par ${targetWinProb}%)`} · Underdog: ${multStr}×`,
+    `Win Chance: ${winProb}% · Underdog: ${multStr}×`,
     `Score: ${scoreStr} · ${shotToken} · ${triesUsed}/3 tries${forfeitTag}`,
     `hoopduel.app/final-24`,
   ].join('\n');

@@ -8,7 +8,6 @@ export interface Final24CardInput {
   challengeNumber: number;
   defenseName: string;
   scenarioLabel: string;
-  targetWinProb: number;
   playName: string;
   winProb: number;
   multiplierDisplay: string;
@@ -81,12 +80,12 @@ export async function downloadFinal24Card(data: Final24CardInput) {
   const gap = 20;
   const boxW = (808 - gap * 2) / 3;
   const boxes = [
-    { label: data.targetWinProb === 50 ? 'WIN CHANCE' : `WIN CHANCE · PAR ${data.targetWinProb}%`, value: `${data.winProb}%`, color: data.winProb >= data.targetWinProb * 1.5 ? '#34D399' : '#F5F1EA' },
+    { label: 'WIN CHANCE', value: `${data.winProb}%`, color: data.winProb >= 75 ? '#34D399' : '#F5F1EA' },
     { label: 'UNDERDOG', value: `${data.multiplierDisplay}×`, color: '#E5B54F' },
     {
       label: 'RESULT',
       value: getFinal24ResultLabel(data),
-      color: data.outcome === 'overtime' ? '#E5B54F' : data.made ? '#34D399' : '#EF4444',
+      color: (data.outcome ? data.outcome.endsWith('win') : data.made) ? '#34D399' : '#EF4444',
     },
   ];
   boxes.forEach((b, idx) => {

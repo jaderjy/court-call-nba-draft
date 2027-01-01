@@ -220,8 +220,11 @@ export function TopBar({
               title="HoopDuel Home"
             >
               <HoopLogoMark />
-              <span className="eb-brand-word eb-display">
-                HoopDuel
+              <span className="inline-flex items-start">
+                <span className="eb-brand-word eb-display">HoopDuel</span>
+                <span className="relative inline-flex items-center justify-center select-none border border-[#f97316]/[0.38] bg-[#f97316]/[0.12] text-[#fb923c] font-['IBM_Plex_Mono',monospace] text-[10px] font-semibold uppercase leading-none tracking-[0.1em] rounded-[3.5px] py-[2px] px-[3.5px] -top-[10px] ml-[1px]">
+                  <span className="block -mr-[0.1em]">Beta</span>
+                </span>
               </span>
             </a>
           ) : (
@@ -231,8 +234,11 @@ export function TopBar({
               title="HoopDuel Home"
             >
               <HoopLogoMark />
-              <span className="hidden sm:inline eb-brand-word eb-display">
-                HoopDuel
+              <span className="hidden items-start sm:inline-flex">
+                <span className="eb-brand-word eb-display">HoopDuel</span>
+                <span className="relative inline-flex items-center justify-center select-none border border-[#f97316]/[0.38] bg-[#f97316]/[0.12] text-[#fb923c] font-['IBM_Plex_Mono',monospace] text-[10px] font-semibold uppercase leading-none tracking-[0.1em] rounded-[3.5px] py-[2px] px-[3.5px] -top-[10px] ml-[1px]">
+                  <span className="block -mr-[0.1em]">Beta</span>
+                </span>
               </span>
             </button>
           )}

@@ -509,7 +509,6 @@ export function AuctionStage({
 
   // Bottom utility bar: left expandable Draft Log + right inline chat & speech-bubble reactions
   const renderUtilityBar = () => {
-    const latestFeed = room.feed?.[0];
     return (
       <div className="hd-utility-bar">
         {/* Expanded Draft Log Drawer */}
@@ -555,7 +554,7 @@ export function AuctionStage({
             Draft Log
           </span>
           <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-primary)]">
-            {latestFeed ? latestFeed.text : 'Waiting for first bid…'}
+            {logOpen ? 'Hide the full log' : `See all ${room.feed.length} moves`}
           </span>
           <ChevronDown
             className={`h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] transition-transform ${
@@ -1129,7 +1128,7 @@ export function AuctionStage({
 
   // Right Wing: 3 most recent room chat messages + non-intrusive New pill
   const recentChat = chatList.slice(-3);
-  const rightWingTitle = hasUnreadChat ? 'ROOM CHAT' : 'ROOM CHAT';
+  const rightWingTitle = 'ROOM CHAT';
   const rightWingContent = (
     <div className="flex flex-1 flex-col justify-between gap-2">
       <div className="hd-chat-wing-list">
@@ -2260,7 +2259,7 @@ export function AuctionStage({
   }
 
   return (
-    <div className="space-y-0">
+    <div className={fullStageLayout ? 'hd-duel' : 'hd-crowd'}>
       {pausedBanner}
 
       {stage}
@@ -2274,7 +2273,7 @@ export function AuctionStage({
       ) : (
         // Rooms of 3+ share the width with the rosters, so bidding comes before the feeds to stay on screen.
         <>
-          <div className="mt-3">{renderBiddingDock()}</div>
+          <div className="hd-crowd-dock">{renderBiddingDock()}</div>
           <div className="hd-stage-feeds-below">
             <StageFeed side="left" title="LIVE BID TAPE">{leftWingContent}</StageFeed>
             <StageFeed side="right" title={rightWingTitle}>{rightWingContent}</StageFeed>

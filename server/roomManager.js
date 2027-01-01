@@ -1214,6 +1214,10 @@ export class RoomManager {
             room.hostName = existing.name;
           }
         }
+        if (existing.leftAnnounced) {
+          existing.leftAnnounced = false;
+          this.addFeed(room, `${existing.name} is back.`, 'emerald');
+        }
         this.emit(room);
         return { room, manager: existing, role: 'manager', reconnected: true };
       }
@@ -1292,6 +1296,10 @@ export class RoomManager {
       for (const m of room.managers) {
         if (m.socketId === socketId && !m.isBot) {
           this.markDisconnected(room, m);
+          if (this.gameUnderway(room)) {
+            m.leftAnnounced = true;
+            this.addFeed(room, `${m.name} left.${room.phase === 'drafting' ? ' The draft plays on without them until they return.' : ''}`, 'amber');
+          }
           changed = true;
         }
       }
@@ -1314,6 +1322,10 @@ export class RoomManager {
     }
   }
 
+  gameUnderway(room) {
+    return room.playStyle === 'online' && (room.phase === 'drafting' || room.phase === 'prep');
+  }
+
   markDisconnected(room, manager) {
     manager.connected = false;
     manager.disconnectedAt = Date.now();
@@ -1322,6 +1334,11 @@ export class RoomManager {
     const disconnectedAt = manager.disconnectedAt;
     const grace = setTimeout(() => {
       if (manager.connected || manager.disconnectedAt !== disconnectedAt || this.getRoom(room.code) !== room) return;
+      if (this.gameUnderway(room) && !manager.leftAnnounced) {
+        manager.leftAnnounced = true;
+        this.addFeed(room, `${manager.name} lost connection.${room.phase === 'drafting' ? ' The draft plays on without them until they return.' : ''}`, 'amber');
+        this.emit(room);
+      }
       if (room.snake && !room.clockPaused) this.scheduleSnakeBotIfNeeded(room);
       if (room.phase === 'prep') this.readyAbsentManager(room, manager);
       if (room.phase === 'showdown') {

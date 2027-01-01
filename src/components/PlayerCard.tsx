@@ -137,14 +137,14 @@ export function PlayerCard({
       ? player.displayClues
       : ['Mystery NBA superstar or sneaky trap pick!'];
     return (
-      <div className={`relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] ${isCompact ? 'p-3' : 'p-5'}`}>
+      <div className={`relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] ${isCompact ? 'p-3' : 'hd-clue-card p-5'}`}>
         <div className="relative flex flex-col items-center text-center">
-          <div className={`flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] font-bold uppercase tracking-[0.2em] text-[#141413] ${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'mb-3 px-3 py-1 text-[11px]'}`}>
+          <div className={`flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] font-bold uppercase tracking-[0.2em] text-[#141413] ${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'hd-clue-pill mb-3 px-3 py-1 text-[11px]'}`}>
             <HelpCircle className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
-            Blind Clue Mystery
+            Blind Auction
           </div>
 
-          <div className={`flex items-center justify-center rounded-md border border-dashed border-[#C8C4BA] bg-[#F4F3EE] ${isCompact ? 'mb-2.5 h-12 w-12' : 'mb-4 h-24 w-24'}`}>
+          <div className={`flex items-center justify-center rounded-md border border-dashed border-[#C8C4BA] bg-[#F4F3EE] ${isCompact ? 'mb-2.5 h-12 w-12' : 'hd-clue-mark mb-4 h-24 w-24'}`}>
             <span className={`font-display font-bold text-[#141413] ${isCompact ? 'text-2xl' : 'text-5xl'}`}>?</span>
           </div>
 
@@ -169,7 +169,7 @@ export function PlayerCard({
           </div>
 
           {!isCompact && (
-            <div className="mt-3 text-[11px] font-medium text-[#52525B]">
+            <div className="hd-clue-note mt-3 text-[11px] font-medium text-[#52525B]">
               Identity stays locked until the Grand Reveal
             </div>
           )}
@@ -182,20 +182,20 @@ export function PlayerCard({
   if (player.isHidden && player.revealMode === 'mystery-stats') {
     const s = player.stats;
     return (
-      <div className="relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
+      <div className="relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] hd-clue-card p-5 shadow-xs">
         <div className="relative flex flex-col items-center">
-          <div className="mb-3 flex items-center gap-2 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#141413]">
+          <div className="hd-clue-pill mb-3 flex items-center gap-2 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#141413]">
             <ShieldQuestion className="h-3.5 w-3.5" />
-            Mystery Stat Sheet
+            Mystery Stats
           </div>
 
-          <div className="mb-3 flex items-center gap-3">
-            <div className="flex h-16 w-16 items-center justify-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] font-display text-3xl font-bold text-[#141413]">
+          <div className="hd-clue-who mb-3 flex items-center gap-3">
+            <div className="hd-clue-mark flex h-16 w-16 items-center justify-center rounded-md border border-[#D6D3CB] bg-[#F4F3EE] font-display text-3xl font-bold text-[#141413]">
               ???
             </div>
             <div>
               <div className="font-display text-2xl font-bold uppercase tracking-wider text-[#141413]">
-                Redacted Player
+                Mystery Player
               </div>
               <div className="text-xs font-semibold text-[#141413]">
                 {s?.draftPick === 0 ? `Undrafted (${s?.draftYear})` : `Drafted ${s?.draftYear}${s?.draftPick ? ` (#${s.draftPick} overall)` : ''}`} • {s?.height}
@@ -203,7 +203,7 @@ export function PlayerCard({
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-3 gap-2">
+          <div className="hd-clue-nums grid w-full grid-cols-3 gap-2">
             {[
               { label: 'PPG', val: s?.ppg.toFixed(1) },
               { label: 'RPG', val: s?.rpg.toFixed(1) },
@@ -216,9 +216,9 @@ export function PlayerCard({
             ))}
           </div>
 
-          <div className="mt-2.5 flex flex-wrap justify-center gap-2">
+          <div className="hd-clue-chips mt-2.5 flex flex-wrap justify-center gap-2">
             <span className="flex items-center gap-1 rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-2.5 py-1 text-xs font-bold text-[#141413]">
-              <Trophy className="h-3.5 w-3.5" /> {s?.rings} Rings
+              <Trophy className="h-3.5 w-3.5" /> {s?.rings} {s?.rings === 1 ? 'Ring' : 'Rings'}
             </span>
             <span className="flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-2.5 py-1 text-xs font-bold text-[#15803D]">
               <Star className="h-3.5 w-3.5" /> {s?.allStars}x All-Star

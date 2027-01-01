@@ -3420,8 +3420,11 @@ function buildKernelPlayByPlay(teamA, teamB, rawPossessions, boxMapA, boxMapB, f
 }
 
 // Draft games are anchored to TEAM OVR, so the number managers see is the number that decides games.
-const MARGIN_PER_OVR = 1.9; // expected points per 1.0 of TEAM OVR gap
-const LINEUP_STYLE_SHARE = 0.25; // how much of the kernel's own opinion of the lineups survives
+// Drafts from one shared pool usually finish a few OVR apart, so the first points of gap count most
+// and the edge levels off (about 3, 6, 9 and 12 points at gaps of 1, 2, 3 and 5).
+const MAX_OVR_MARGIN = 16;
+const OVR_GAP_SCALE = 5;
+const LINEUP_STYLE_SHARE = 0.15; // how much of the kernel's own opinion of the lineups survives
 const MARGIN_PER_LOGIT = 84; // points of margin per 1.0 of symmetric log-odds shift
 const PILOT_GAMES = 40;
 const REPLACEMENT_OVR = 72;
@@ -3649,7 +3652,7 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
       const repMin = plan.filled.reduce((s, x, i) => s + (String(x.pick.player.id).startsWith('__rep_') ? plan.regMinutes[i] : 0), 0);
       return team.metrics.teamOvr - (repMin / 240) * Math.max(0, team.metrics.teamOvr - REPLACEMENT_OVR);
     };
-    const ovrMargin = (effectiveOvr(effA, planA) - effectiveOvr(effB, planB)) * MARGIN_PER_OVR
+    const ovrMargin = MAX_OVR_MARGIN * Math.tanh((effectiveOvr(effA, planA) - effectiveOvr(effB, planB)) / OVR_GAP_SCALE)
       + (matchup.deltaA - matchup.deltaB) * 0.6
       + (pedA - pedB) * 0.6
       - ((ftA?.penalty || 0) - (ftB?.penalty || 0)) * 0.6;

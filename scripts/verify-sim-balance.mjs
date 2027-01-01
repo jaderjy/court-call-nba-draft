@@ -40,7 +40,7 @@ for (let i = 0; i < 1500 && (buckets.close.n < 480 || buckets.clear.n < 480); i+
 }
 const rate = (x) => x.w / x.n;
 console.log(`OVR gap 1-3: better team wins ${(rate(buckets.close) * 100).toFixed(0)}% of games; gap 4-6: ${(rate(buckets.clear) * 100).toFixed(0)}%`);
-assert(rate(buckets.close) > 0.54 && rate(buckets.close) < 0.74, 'Close OVR gaps should lean to the better team but stay competitive');
+assert(rate(buckets.close) > 0.58 && rate(buckets.close) < 0.78, 'Close OVR gaps should lean to the better team but stay competitive');
 assert(rate(buckets.clear) > 0.70 && rate(buckets.clear) < 0.93, 'Clear OVR gaps should usually go to the better team');
 assert(buckets.clear.routs / buckets.clear.n < 0.01, 'A clearly better team should almost never be routed by 25+');
 

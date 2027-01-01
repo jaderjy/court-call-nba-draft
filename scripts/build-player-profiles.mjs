@@ -41,6 +41,39 @@ const TARGET_DEFENSES = [
   { key: '2013-mia', season: 2013, abbrev: 'MIA' },
   { key: '2017-gsw', season: 2017, abbrev: 'GSW' },
   { key: '2024-min', season: 2024, abbrev: 'MIN' },
+  { key: '1989-det', season: 1989, abbrev: 'DET' },
+  { key: '2011-dal', season: 2011, abbrev: 'DAL' },
+  { key: '1994-nyk', season: 1994, abbrev: 'NYK' },
+  { key: '2025-okc', season: 2025, abbrev: 'OKC' },
+  { key: '1983-phi', season: 1983, abbrev: 'PHI' },
+  { key: '2014-ind', season: 2014, abbrev: 'IND' },
+  { key: '1996-sea', season: 1996, abbrev: 'SEA' },
+  { key: '2005-sas', season: 2005, abbrev: 'SAS' },
+  { key: '2021-mil', season: 2021, abbrev: 'MIL' },
+  { key: '1997-mia', season: 1997, abbrev: 'MIA' },
+  { key: '2011-chi', season: 2011, abbrev: 'CHI' },
+  { key: '1986-bos', season: 1986, abbrev: 'BOS' },
+  { key: '2018-uta', season: 2018, abbrev: 'UTA' },
+  { key: '2004-ind', season: 2004, abbrev: 'IND' },
+  { key: '2022-bos', season: 2022, abbrev: 'BOS' },
+  { key: '1991-chi', season: 1991, abbrev: 'CHI' },
+  { key: '2009-orl', season: 2009, abbrev: 'ORL' },
+  { key: '2013-mem', season: 2013, abbrev: 'MEM' },
+  { key: '2000-lal', season: 2000, abbrev: 'LAL' },
+  { key: '2024-bos', season: 2024, abbrev: 'BOS' },
+  { key: '1999-sas', season: 1999, abbrev: 'SAS' },
+  { key: '2012-okc', season: 2012, abbrev: 'OKC' },
+  { key: '2003-njn', season: 2003, abbrev: 'NJN' },
+  { key: '2018-hou', season: 2018, abbrev: 'HOU' },
+  { key: '1987-lal', season: 1987, abbrev: 'LAL' },
+  { key: '2009-cle', season: 2009, abbrev: 'CLE' },
+  { key: '2023-cle', season: 2023, abbrev: 'CLE' },
+  { key: '1994-hou', season: 1994, abbrev: 'HOU' },
+  { key: '2010-lal', season: 2010, abbrev: 'LAL' },
+  { key: '1997-uta', season: 1997, abbrev: 'UTA' },
+  { key: '2007-hou', season: 2007, abbrev: 'HOU' },
+  { key: '2016-cle', season: 2016, abbrev: 'CLE' },
+  { key: '2006-mia', season: 2006, abbrev: 'MIA' },
 ];
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -1027,6 +1060,27 @@ for (const p of PLAYERS) {
 
 const compiledMap = new Map(); // key: nbaId (number)
 const slugToNbaId = {};
+// NBA champion by season-ending year, 1947 onward. Append each new champion before rebuilding.
+const CHAMPIONS = ('PHW BLB MNL MNL ROC MNL MNL MNL SYR PHW BOS STL BOS BOS BOS BOS BOS BOS BOS BOS PHI BOS BOS NYK MIL LAL NYK BOS GSW BOS '
+  + 'POR WSB SEA LAL BOS LAL PHI BOS LAL BOS LAL LAL DET DET CHI CHI CHI HOU HOU CHI CHI CHI SAS LAL LAL LAL SAS DET SAS MIA SAS BOS LAL LAL '
+  + 'DAL MIA MIA SAS GSW CLE GSW GSW TOR LAL MIL GSW DEN BOS OKC NYK').split(' ');
+// Played for the champion that season but left (waived, traded or retired) before the title.
+const NOT_ON_TITLE_TEAM = new Set(['1972:bayloel01', '1986:willisl01', '1989:dawkida01', '2005:glovedi01', '2009:mihmch01', '2016:harrijo01', '2017:varejan01']);
+
+// Rings = seasons finished on the champion's roster, from Basketball Reference season rows.
+function countRings(brefId) {
+  const teamRows = new Map();
+  for (const row of totalsRows) {
+    if (row.player_id !== brefId || /^(TOT|\dTM)$/.test(row.team)) continue;
+    teamRows.set(Number(row.season), row.team); // rows run in order, so the last team is where the season ended
+  }
+  let rings = 0;
+  for (const [season, team] of teamRows) {
+    if (team === CHAMPIONS[season - 1947] && !NOT_ON_TITLE_TEAM.has(`${season}:${brefId}`)) rings++;
+  }
+  return rings;
+}
+
 const brefSummaryCache = new Map();
 function getBrefSummary(brefId) {
   if (brefSummaryCache.has(brefId)) return brefSummaryCache.get(brefId);
@@ -1051,12 +1105,12 @@ function compileEntry({ nbaId, name, slugId = null, curated = null, fromYear = n
   const summary = getBrefSummary(brefId);
   if (!summary) return null;
 
-  // Use maximum of curated vs BRef awards (rings/dpoys from curated where BRef tables don't include rings)
+  // Use maximum of curated vs BRef awards; rings are counted from championship rosters
   const allNba = summary.allNba;
   const allStars = Math.max(summary.allStars, curated?.stats?.allStars || 0);
   const mvps = Math.max(summary.mvps, curated?.stats?.mvps || 0);
   const dpoys = Math.max(summary.dpoys, curated?.stats?.dpoys || 0);
-  const rings = curated?.stats?.rings || 0;
+  const rings = countRings(brefId);
   const isTrap = Boolean(slugId && DYNASTY_TRAPS[slugId]);
 
   const underdogTier = classifyUnderdogTier({

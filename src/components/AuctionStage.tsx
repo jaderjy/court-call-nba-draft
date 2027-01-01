@@ -31,6 +31,8 @@ import { BidSlider, ManagerRail, PhoneSheet, PhoneTicker } from './PhoneDraft';
 import { RosterBoard } from './RosterBoard';
 import { usePhoneLayout } from '../utils/usePhoneLayout';
 import { getAuctionTurn, isWaitingOpponent } from '../utils/draftTurn';
+import { useTurnTip } from '../utils/firstDraftTips';
+import { FirstDraftTip } from './FirstDraftTip';
 import { isTurnChimeOn, setTurnChimeOn } from '../utils/turnChime';
 import { formatPositions } from '../utils/positions';
 import { preloadPostDraft, scheduleIdlePreload } from '../utils/preloadRoutes';
@@ -124,6 +126,7 @@ export function AuctionStage({
   const lastChatCountRef = useRef((room.chat || []).length);
   const floatSeqRef = useRef(0);
   const isPhone = usePhoneLayout();
+  const turnTip = useTurnTip(room);
   // Phone drawer: 'feed' for the bid log and chat, otherwise the manager whose roster is open
   const [phoneSheet, setPhoneSheet] = useState<string | null>(null);
   const [seenChatId, setSeenChatId] = useState<string | null>(() => room.chat?.[room.chat.length - 1]?.id ?? null);
@@ -1722,6 +1725,7 @@ export function AuctionStage({
 
     return (
       <div className={`hd-dock-card ${turn?.isYours ? 'hd-dock-card--your-turn' : ''}`}>
+        <FirstDraftTip tip={turnTip} />
         {/* Mobile-only expandable My Squad drawer (hidden when fullStageLayout shows cards directly) */}
         {!fullStageLayout && !isPhone && deskMgr && (
           <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-hover)] px-3 py-2 lg:hidden">

@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { UnifiedStreak } from '../../shared/streakEngine.js';
+import type { LobbyPreset } from '../../shared/lobbyPresets.js';
 import type { JerseyConfig } from '../../shared/authValidation.js';
 import { setAvatarMode, type AvatarMode } from './avatarPrefs';
 import { local, session } from './browserStorage';
 import { getOrCreateClientId } from './challengeLink';
+import { syncSocketIdentity } from './socket';
 import { setSavedTheme, type ThemeMode } from './themePrefs';
 
 export interface AuthUser {
@@ -16,6 +18,7 @@ export interface AuthUser {
 export interface UserPreferences {
   theme?: ThemeMode;
   avatarMode?: AvatarMode;
+  lobbyPresets?: LobbyPreset[];
 }
 
 export interface ArenaMilestonePlayer {
@@ -219,6 +222,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mountedRef.current = false;
     };
   }, [refresh]);
+
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!loading) syncSocketIdentity(userId);
+  }, [loading, userId]);
 
   useEffect(() => {
     const onPrefChange = (e: Event) => {

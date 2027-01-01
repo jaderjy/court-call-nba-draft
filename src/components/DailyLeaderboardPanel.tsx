@@ -2,6 +2,7 @@ import { local } from '../utils/browserStorage';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { ArrowRight, RefreshCw, Trophy } from 'lucide-react';
 import { getOrCreateClientId } from '../utils/challengeLink';
+import { setMyCrew } from '../utils/crew';
 import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { SegmentedToggle } from './SegmentedToggle';
 
@@ -206,7 +207,7 @@ export function DailyLeaderboardPanel({
     setGmName(cleanName);
     try {
       local.setItem(NAME_STORAGE_KEY, cleanName);
-      if (scope === 'group') local.setItem(GROUP_STORAGE_KEY, cleanGroup);
+      if (scope === 'group' && !mySubmission) setMyCrew(cleanGroup);
     } catch {}
     if (!mySubmission) {
       if (scope === 'group') setGroupCode(cleanGroup);
@@ -240,6 +241,7 @@ export function DailyLeaderboardPanel({
           setStatusMsg(scope === 'global' ? 'Name saved.' : 'Score posted.');
         }
       }
+      if (scope === 'group') setMyCrew(cleanGroup);
     } catch (error) {
       if (mountedRef.current && currentView.current === viewKey) {
         setError(error instanceof Error ? error.message : 'Score could not be posted.');
@@ -320,6 +322,10 @@ export function DailyLeaderboardPanel({
           </button>
         </div>
       </div>
+
+      {scope === 'group' && groupCode && (
+        <a className="ledger-link mb-2 inline-flex min-h-11 items-center text-xs" href={`/league/${groupCode}`}>Open {groupCode} crew page</a>
+      )}
 
       {/* Name & Group Code */}
       {(mySubmission || scope === 'group') && (
@@ -406,7 +412,7 @@ export function DailyLeaderboardPanel({
           </div>
           <p className="max-w-sm text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
             {scope === 'global'
-              ? "The top spot is open — finish today's puzzle to claim #1"
+              ? `The top spot is open. Finish today's ${mode === 'dynasty' ? 'run' : 'puzzle'} to claim #1`
               : (
                 <>
                   No scores in <span className="font-mono-num">{groupCode}</span> yet today.

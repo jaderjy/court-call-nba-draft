@@ -42,7 +42,7 @@ export function OpponentPanel({ teams, planLabel, minutesFor, minutesEnabled, sh
       </div>
       <div id="prep-opponent-panel" role="tabpanel" aria-labelledby={`prep-tab-${team.id}`}>
         <p className="prep-opponent-meta">
-          <span>{team.isBot ? 'CPU' : status}</span>
+          <span>{team.isBot ? (team.isChallengeTeam ? 'Challenge team' : 'CPU') : status}</span>
           <span>{planLabel(team)}</span>
           {showTeamRating && team.metrics && <span className="prep-num">{team.metrics.teamOvr.toFixed(1)} OVR</span>}
         </p>

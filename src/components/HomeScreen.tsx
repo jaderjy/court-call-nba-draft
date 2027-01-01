@@ -10,9 +10,11 @@ import { useDailyStatus } from '../utils/dailyStatus';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
+import { useMastery } from '../utils/mastery';
 import { Final24BuzzerIcon, FormatDuotoneIcon } from './EditorialGraphics';
 import { HomeArena } from './HomeArena';
 import { HeroPreviewCard, type HeroPreviewTab } from './HeroPreviewCard';
+import { MasteryCallout, MasteryLedgers } from './MasteryLedgers';
 import { PlayerAvatar } from './PlayerCard';
 import {
   loadDailyCap,
@@ -63,6 +65,7 @@ type DailyBrief = {
 
 type Final24Teaser = {
   ruleSummary?: string;
+  scenarioLabel?: string;
   defenseName?: string;
   defenseHeadline?: string;
 };
@@ -110,7 +113,7 @@ function BannerBasketballGlyph() {
 
 function EditorialDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); return () => ref.current?.close(); }, []);
+  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus(); return () => ref.current?.close(); }, []);
   return (
     <dialog
       ref={ref}
@@ -172,6 +175,7 @@ export function HomeScreen({
     unifiedStreak,
     milestones,
   } = useDailyStatus();
+  const mastery = useMastery();
   const [inspectedBanner, setInspectedBanner] = useState<{
     dateKey: string;
     challengeNum: number;
@@ -319,6 +323,7 @@ export function HomeScreen({
         value={name}
         placeholder="Guest"
         autoComplete="nickname"
+        data-dialog-focus
         onChange={e => { setName(e.target.value); local.setItem('cc_name', e.target.value); }}
       />
     </label>
@@ -386,6 +391,7 @@ export function HomeScreen({
   const f24DefenseText = rawDefense
     ? rawDefense.replace(/^vs\.?\s*/i, '').toUpperCase()
     : 'CLASSIC PLAYOFF DEFENSE';
+  const f24Situation = f24Teaser?.scenarioLabel || '';
   const f24RuleText = f24Teaser?.ruleSummary
     || '2 locked teammates · name 3 players · 1 possession to win.';
 
@@ -593,15 +599,15 @@ export function HomeScreen({
           </div>
           {unifiedStreak && (
             <div className="hd-streak-strip font-mono-num" aria-label="Daily streak status">
-              <span className="hd-streak-count">{displayStreak}-day streak</span>
+              <span className="hd-streak-count">{displayStreak > 0 ? `${displayStreak}-day streak` : 'Start a streak today'}</span>
               <span className={`hd-streak-pip${f24Done ? ' is-done' : ''}`}>Final 24 {f24Done ? '✓' : '○'}</span>
               <span className={`hd-streak-pip${dynastyDone ? ' is-done' : ''}`}>$15 Dynasty {dynastyDone ? '✓' : '○'}</span>
               {unifiedStreak.todayStatus.dailyDouble && (
                 <span className="hd-dd-inline-stamp">DAILY DOUBLE</span>
               )}
               <span className="hd-timeout-pill" title="Coach's Timeouts automatically protect your streak for 1 missed day">
-                {unifiedStreak.timeoutsAvailable}/2 Timeouts
-                {unifiedStreak.timeoutsAvailable < 2 ? ` · ${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold}` : ''}
+                {unifiedStreak.timeoutsAvailable} {unifiedStreak.timeoutsAvailable === 1 ? 'timeout' : 'timeouts'} left
+                {unifiedStreak.timeoutsAvailable < 2 ? ` · ${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold} to next` : ''}
               </span>
             </div>
           )}
@@ -745,6 +751,12 @@ export function HomeScreen({
                   })()}
                 </div>
               </a>
+              {mastery && (
+                <MasteryCallout lines={[
+                  { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: mastery.today.houseRuleId },
+                  { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: mastery.today.boardLayoutId },
+                ]} />
+              )}
             </div>
 
             <div className="hd-daily-card-foot">
@@ -796,7 +808,7 @@ export function HomeScreen({
             <div className="hd-daily-card-top">
               <div className="hd-f24-eyebrow-row">
                 <span className="hd-f24-eyebrow">DAILY #{number} · CLUTCH SITUATION</span>
-                <span className="hd-f24-badge">DOWN 1 · 24.0S · CLUTCH</span>
+                <span className="hd-f24-badge">{f24Situation ? `${f24Situation.toUpperCase()} · ` : ''}24.0S · CLUTCH</span>
               </div>
 
               <div className="hd-f24-title-row">
@@ -820,7 +832,7 @@ export function HomeScreen({
               </div>
 
               <p className="hd-f24-desc">
-                Down 1 · 24.0s left · Name 3 players and run the last possession.
+                {f24Situation ? `${f24Situation} · ` : ''}24.0s left · Name 3 players and run the last possession.
               </p>
 
               <div className="hd-f24-rule-strip">
@@ -886,6 +898,11 @@ export function HomeScreen({
               <div className="hd-f24-defense-strip">
                 TODAY&apos;S DEFENSE: VS. {f24DefenseText}
               </div>
+              {mastery && (
+                <MasteryCallout lines={[
+                  { label: 'Defense', ledger: mastery.ledgers.defenses, id: mastery.today.defenseId },
+                ]} />
+              )}
             </div>
 
             <div className="hd-daily-card-foot">
@@ -927,6 +944,8 @@ export function HomeScreen({
         </div>
       </section>
 
+      {mastery && <MasteryLedgers ledgers={mastery.ledgers} />}
+
       {/* Compact, collapsed crawlable accordion just above footer */}
       <section className="eb-guide-accordion-wrap" aria-label="How to Play HoopDuel">
         <details className="eb-accordion">
@@ -941,7 +960,7 @@ export function HomeScreen({
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
+              <p>Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>

@@ -18,6 +18,7 @@ import { MasteryCallout } from './MasteryLedgers';
 import { DynastyLockerRoom } from './dynasty/DynastyLockerRoom';
 import { DynastyPostG2 } from './dynasty/DynastyPostG2';
 import { DynastyPreTip } from './dynasty/DynastyPreTip';
+import { DynastyRafters } from './dynasty/DynastyRafters';
 import { DynastyRafterHeader } from './dynasty/DynastyRafterHeader';
 import { DynastyResults, type Result } from './dynasty/DynastyResults';
 import { DynastyOffseason, DynastySeries } from './dynasty/DynastySeries';
@@ -588,6 +589,8 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
   const headerCopyVisible = context.mode === 'random' && !finished;
 
   return (
+    <div className="dv-arena">
+      <DynastyRafters />
     <main className="dv-page">
       <DynastyRafterHeader
         mode={context.mode}
@@ -820,5 +823,6 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
         )
       )}
     </main>
+    </div>
   );
 }

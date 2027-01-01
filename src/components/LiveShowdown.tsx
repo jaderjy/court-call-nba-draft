@@ -3,6 +3,7 @@ import { FastForward, SkipForward, Trophy } from 'lucide-react';
 import { BoxScoreRow, GameplanId, ManagerState, RoomState, ShowdownCursor, ShowdownPlayback } from '../types';
 import { FINAL_GAME_IDX, GAME_END_PLAY_IDX } from '../../shared/spoilerCursor.js';
 import { PlayerAvatar } from './PlayerCard';
+import { formatTeamOvr } from '../utils/formatOvr';
 
 const PLANS: { id: GameplanId; label: string; detail: string }[] = [
   { id: 'balanced', label: 'Balanced', detail: 'Keep a mix of shots and matchups.' },
@@ -78,7 +79,7 @@ function TeamBreakdownCard({
         </div>
         {showRatings && m && (
           <div className="bc-team-ovr">
-            <strong className="font-mono-num">{m.teamOvr}</strong>
+            <strong className="font-mono-num">{formatTeamOvr(m.teamOvr)}</strong>
             <span>Team OVR</span>
           </div>
         )}

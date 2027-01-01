@@ -6,6 +6,7 @@ import { getSimProfile } from './simProfiles.js';
 import {
   clamp as kClamp,
   compileLineupContext,
+  createSfc32,
   finite as kFinite,
   reduceEventsToBox,
   resolveSinglePossession,
@@ -1679,22 +1680,29 @@ function randRange(min, max, random = Math.random) {
   return min + random() * (max - min);
 }
 
-function pickSeriesMvp(games, boxKey) {
+// Finals MVP impact: scoring and creation lead. Rebounds stay light so a 19/8/1 big can't pass a better scorer.
+function seriesImpact(t) {
+  return t.pts + t.reb * 0.4 + t.ast * 0.8 + t.stl * 0.5 + t.blk * 0.4 - t.tov * 0.3;
+}
+
+export function pickSeriesMvp(games, boxKey) {
   if (!games.length) return null;
+  // Full-series totals, so one hot night (or a short injury stint) can't outrank sustained impact.
+  const SUM_KEYS = ['pts', 'reb', 'ast', 'stl', 'blk', 'tov'];
   const totals = new Map();
   for (const game of games) {
     for (const row of game[boxKey] || []) {
-      if (!totals.has(row.playerId)) totals.set(row.playerId, { ...row, pts: 0, reb: 0, ast: 0, played: 0 });
+      if (!totals.has(row.playerId)) {
+        totals.set(row.playerId, { ...row, ...Object.fromEntries(SUM_KEYS.map((key) => [key, 0])), played: 0 });
+      }
       if (row.min === 0) continue;
       const total = totals.get(row.playerId);
-      total.pts += row.pts;
-      total.reb += row.reb;
-      total.ast += row.ast;
+      for (const key of SUM_KEYS) total[key] += row[key] || 0;
       total.played++;
     }
   }
   const mvp = [...totals.values()].filter(player => player.played).sort((a, b) =>
-    (b.pts + b.reb * .8 + b.ast * 1.2) - (a.pts + a.reb * .8 + a.ast * 1.2)
+    seriesImpact(b) - seriesImpact(a) || b.pts - a.pts
   )[0];
   if (!mvp) return null;
   const mean = stat => (mvp[stat] / mvp.played).toFixed(1);
@@ -3372,7 +3380,31 @@ function buildKernelPlayByPlay(teamA, teamB, rawPossessions, boxMapA, boxMapB, f
   return plays;
 }
 
-function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null, playoffSeries = false, random = Math.random, variance = 1, scoreOffsetA = 0, scoreOffsetB = 0 } = {}) {
+// Draft games are anchored to TEAM OVR, so the number managers see is the number that decides games.
+const MARGIN_PER_OVR = 1.9; // expected points per 1.0 of TEAM OVR gap
+const LINEUP_STYLE_SHARE = 0.25; // how much of the kernel's own opinion of the lineups survives
+const MARGIN_PER_LOGIT = 84; // points of margin per 1.0 of symmetric log-odds shift
+const PILOT_GAMES = 40;
+const REPLACEMENT_OVR = 72;
+
+// Average margin (team A minus team B) the possession kernel gives these exact rotations.
+// Seeded from the lineups, so a matchup always gets the same answer and never touches the game's RNG.
+function estimateKernelMargin(stints, hooksA, hooksB, seed) {
+  const rng = createSfc32(seed);
+  let margin = 0;
+  let possessions = 0;
+  for (const { cA, cB, mins } of stints) {
+    const n = Math.round((mins / 48) * 100 * PILOT_GAMES);
+    for (let i = 0; i < n; i++) {
+      margin += resolveSinglePossession(cA, cB, { offenseSide: 'home', clockTicks: 2400 }, rng, { recordEvents: false, hooks: hooksA }).points;
+      margin -= resolveSinglePossession(cB, cA, { offenseSide: 'away', clockTicks: 2400 }, rng, { recordEvents: false, hooks: hooksB }).points;
+    }
+    possessions += n;
+  }
+  return (margin / Math.max(1, possessions)) * 100;
+}
+
+function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, injuriesEnabled = false, injuryStateA = null, injuryStateB = null, playoffSeries = false, random = Math.random, variance = 1, scoreOffsetA = 0, scoreOffsetB = 0, ovrAnchorCache = null } = {}) {
   const roll = (min, max) => randRange(min, max, random);
   const prepA = prepareGameTeamWithInjuries(teamA, injuryStateA, gameNum, oopPenaltyEnabled, injuriesEnabled, random);
   const prepB = prepareGameTeamWithInjuries(teamB, injuryStateB, gameNum, oopPenaltyEnabled, injuriesEnabled, random);
@@ -3471,9 +3503,6 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     0.36
   );
 
-  // Slight per-game variance shift (controlled by variance opt) so games range from thrillers to blowouts
-  const gSwing = (roll(-1, 1) * 0.055) * variance;
-
   // Detect real No-Big Interior Collapse: true center (max height >= 82") vs no-big lineup (<= 80" or guard at C)
   const analyzeBig = (plan) => {
     const heights = plan.players.filter((p) => !p.isSixthMan).map((p) => Number(p.heightIn || 78));
@@ -3533,12 +3562,7 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     }
     return map;
   };
-  const boxMapA = initBoxMap(planA);
-  const boxMapB = initBoxMap(planB);
-
   // Merge minute-by-minute lineups into contiguous stints within each quarter
-  const ctxCacheA = new Map();
-  const ctxCacheB = new Map();
   const getCtx = (cache, plan, indices, gp, offBonus, defBonus) => {
     const key = indices.join(',');
     let ctx = cache.get(key);
@@ -3554,9 +3578,6 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     return ctx;
   };
 
-  const basePace = 101 + Math.round((gpA.paceDelta + gpB.paceDelta) * 0.5) + Math.round(roll(-3, 3) * variance);
-  const targetPoss = Math.max(88, Math.min(110, basePace));
-
   // Build merged quarter stints across minutes 0..47
   const rawStints = [];
   for (let m = 0; m < 48; m++) {
@@ -3570,81 +3591,129 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
       rawStints.push({ q, keyA, keyB, idxA: planA.minuteLineups[m], idxB: planB.minuteLineups[m], mins: 1 });
     }
   }
-  const possPerStint = rawStints.map((s) => Math.max(1, Math.round((s.mins / 48) * targetPoss)));
-  let pDiff = targetPoss - possPerStint.reduce((a, b) => a + b, 0);
-  if (pDiff !== 0 && possPerStint.length > 0) {
-    possPerStint[0] = Math.max(1, possPerStint[0] + pDiff);
+  // Anchor the expected margin to TEAM OVR (which already includes OOP, synergy, bench, fatigue and gameplan).
+  let anchorShift = 0;
+  if (ovrAnchorCache) {
+    const sig = (plan, team, bonus) => `${plan.players.map((p) => p.id).join(',')}|${plan.regMinutes.join(',')}|${(team.closingSlots || []).join(',')}|${team.gameplan}|${bonus.toFixed(3)}`;
+    const seed = `${sig(planA, effA, offBonusA)}~${sig(planB, effB, offBonusB)}`;
+    if (!ovrAnchorCache.has(seed)) {
+      const pilotStints = rawStints.map((st) => ({
+        mins: st.mins,
+        cA: getCtx(new Map(), planA, st.idxA, gpA, offBonusA, gpB.defDelta),
+        cB: getCtx(new Map(), planB, st.idxB, gpB, offBonusB, gpA.defDelta),
+      }));
+      ovrAnchorCache.set(seed, estimateKernelMargin(pilotStints, hooksA, hooksB, seed));
+    }
+    const kernelMargin = ovrAnchorCache.get(seed);
+    // Short-handed teams: minutes covered by replacement players pull the rating down.
+    const effectiveOvr = (team, plan) => {
+      const repMin = plan.filled.reduce((s, x, i) => s + (String(x.pick.player.id).startsWith('__rep_') ? plan.regMinutes[i] : 0), 0);
+      return team.metrics.teamOvr - (repMin / 240) * Math.max(0, team.metrics.teamOvr - REPLACEMENT_OVR);
+    };
+    const ovrMargin = (effectiveOvr(effA, planA) - effectiveOvr(effB, planB)) * MARGIN_PER_OVR
+      + (matchup.deltaA - matchup.deltaB) * 0.6
+      + (pedA - pedB) * 0.6
+      - ((ftA?.penalty || 0) - (ftB?.penalty || 0)) * 0.6;
+    const target = ovrMargin + (kClamp(kernelMargin, -40, 40) - ovrMargin) * LINEUP_STYLE_SHARE;
+    anchorShift = kClamp((target - kernelMargin) / MARGIN_PER_LOGIT, -0.6, 0.6);
   }
 
-  let scoreA = 0;
-  let scoreB = 0;
-  let possId = 0;
-  const rawPossessions = [];
+  const playGame = (gSwing) => {
+    const boxMapA = initBoxMap(planA);
+    const boxMapB = initBoxMap(planB);
 
-  for (let si = 0; si < rawStints.length; si++) {
-    const st = rawStints[si];
-    const cA = getCtx(ctxCacheA, planA, st.idxA, gpA, offBonusA + gSwing, gpB.defDelta);
-    const cB = getCtx(ctxCacheB, planB, st.idxB, gpB, offBonusB - gSwing, gpA.defDelta);
-    for (let i = 0; i < possPerStint[si]; i++) {
-      possId++;
-      const rA = resolveSinglePossession(cA, cB, { possessionId: possId, offenseSide: 'home', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksA });
-      const ptsA = reduceEventsToBox(rA.events, boxMapA, boxMapB);
-      scoreA += ptsA.homePts;
-      scoreB += ptsA.awayPts;
-      rawPossessions.push({ q: st.q, offSide: 'home', events: rA.events });
+    const ctxCacheA = new Map();
+    const ctxCacheB = new Map();
+    const basePace = 101 + Math.round((gpA.paceDelta + gpB.paceDelta) * 0.5) + Math.round(roll(-3, 3) * variance);
+    const targetPoss = Math.max(88, Math.min(110, basePace));
 
-      possId++;
-      const rB = resolveSinglePossession(cB, cA, { possessionId: possId, offenseSide: 'away', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksB });
-      const ptsB = reduceEventsToBox(rB.events, boxMapA, boxMapB);
-      scoreA += ptsB.homePts;
-      scoreB += ptsB.awayPts;
-      rawPossessions.push({ q: st.q, offSide: 'away', events: rB.events });
+    const possPerStint = rawStints.map((s) => Math.max(1, Math.round((s.mins / 48) * targetPoss)));
+    let pDiff = targetPoss - possPerStint.reduce((a, b) => a + b, 0);
+    if (pDiff !== 0 && possPerStint.length > 0) {
+      possPerStint[0] = Math.max(1, possPerStint[0] + pDiff);
     }
-  }
 
-  // Overtime: exactly ONE 'OT' period adding 5 min per Closing 5 player (EXACTLY 265 team min!).
-  // If still tied after 10 possessions each, sudden-death extra possessions stay labeled 'OT'.
-  let overtime = false;
-  if (scoreA === scoreB) {
-    overtime = true;
-    for (const idx of planA.otFive) {
-      const r = boxMapA.get(planA.filled[idx].pick.player.id);
-      if (r) r.min += 5;
-    }
-    for (const idx of planB.otFive) {
-      const r = boxMapB.get(planB.filled[idx].pick.player.id);
-      if (r) r.min += 5;
-    }
-    const cAot = getCtx(ctxCacheA, planA, planA.otFive, gpA, offBonusA + gSwing, gpB.defDelta);
-    const cBot = getCtx(ctxCacheB, planB, planB.otFive, gpB, offBonusB - gSwing, gpA.defDelta);
-    let otLoop = 0;
-    while ((otLoop < 10 || scoreA === scoreB) && otLoop < 30) {
-      otLoop++;
-      possId++;
-      const rA = resolveSinglePossession(cAot, cBot, { possessionId: possId, offenseSide: 'home', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksA });
-      const ptsA = reduceEventsToBox(rA.events, boxMapA, boxMapB);
-      scoreA += ptsA.homePts;
-      scoreB += ptsA.awayPts;
-      rawPossessions.push({ q: 'OT', offSide: 'home', events: rA.events });
+    let scoreA = 0;
+    let scoreB = 0;
+    let possId = 0;
+    const rawPossessions = [];
 
-      possId++;
-      const rB = resolveSinglePossession(cBot, cAot, { possessionId: possId, offenseSide: 'away', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksB });
-      const ptsB = reduceEventsToBox(rB.events, boxMapA, boxMapB);
-      scoreA += ptsB.homePts;
-      scoreB += ptsB.awayPts;
-      rawPossessions.push({ q: 'OT', offSide: 'away', events: rB.events });
+    for (let si = 0; si < rawStints.length; si++) {
+      const st = rawStints[si];
+      const cA = getCtx(ctxCacheA, planA, st.idxA, gpA, offBonusA + anchorShift + gSwing, gpB.defDelta);
+      const cB = getCtx(ctxCacheB, planB, st.idxB, gpB, offBonusB - anchorShift - gSwing, gpA.defDelta);
+      for (let i = 0; i < possPerStint[si]; i++) {
+        possId++;
+        const rA = resolveSinglePossession(cA, cB, { possessionId: possId, offenseSide: 'home', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksA });
+        const ptsA = reduceEventsToBox(rA.events, boxMapA, boxMapB);
+        scoreA += ptsA.homePts;
+        scoreB += ptsA.awayPts;
+        rawPossessions.push({ q: st.q, offSide: 'home', events: rA.events });
+
+        possId++;
+        const rB = resolveSinglePossession(cB, cA, { possessionId: possId, offenseSide: 'away', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksB });
+        const ptsB = reduceEventsToBox(rB.events, boxMapA, boxMapB);
+        scoreA += ptsB.homePts;
+        scoreB += ptsB.awayPts;
+        rawPossessions.push({ q: st.q, offSide: 'away', events: rB.events });
+      }
     }
+
+    // Overtime: exactly ONE 'OT' period adding 5 min per Closing 5 player (EXACTLY 265 team min!).
+    // If still tied after 10 possessions each, sudden-death extra possessions stay labeled 'OT'.
+    let overtime = false;
     if (scoreA === scoreB) {
-      // Ultimate sudden-death FT tie-break (still 100% reconciled in boxScore + plays)
-      const winnerSide = random() < 0.5 ? 'home' : 'away';
-      const shooter = (winnerSide === 'home' ? cAot : cBot).players[0];
-      const ev = [{ type: 'ft', possId: ++possId, side: winnerSide, playerId: shooter.id, made: true, attempt: 1, total: 1, clockTicks: 0 }];
-      reduceEventsToBox(ev, boxMapA, boxMapB);
-      if (winnerSide === 'home') scoreA++;
-      else scoreB++;
-      rawPossessions.push({ q: 'OT', offSide: winnerSide, events: ev });
+      overtime = true;
+      for (const idx of planA.otFive) {
+        const r = boxMapA.get(planA.filled[idx].pick.player.id);
+        if (r) r.min += 5;
+      }
+      for (const idx of planB.otFive) {
+        const r = boxMapB.get(planB.filled[idx].pick.player.id);
+        if (r) r.min += 5;
+      }
+      const cAot = getCtx(ctxCacheA, planA, planA.otFive, gpA, offBonusA + anchorShift + gSwing, gpB.defDelta);
+      const cBot = getCtx(ctxCacheB, planB, planB.otFive, gpB, offBonusB - anchorShift - gSwing, gpA.defDelta);
+      let otLoop = 0;
+      while ((otLoop < 10 || scoreA === scoreB) && otLoop < 30) {
+        otLoop++;
+        possId++;
+        const rA = resolveSinglePossession(cAot, cBot, { possessionId: possId, offenseSide: 'home', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksA });
+        const ptsA = reduceEventsToBox(rA.events, boxMapA, boxMapB);
+        scoreA += ptsA.homePts;
+        scoreB += ptsA.awayPts;
+        rawPossessions.push({ q: 'OT', offSide: 'home', events: rA.events });
+
+        possId++;
+        const rB = resolveSinglePossession(cBot, cAot, { possessionId: possId, offenseSide: 'away', clockTicks: 2400 }, random, { recordEvents: true, hooks: hooksB });
+        const ptsB = reduceEventsToBox(rB.events, boxMapA, boxMapB);
+        scoreA += ptsB.homePts;
+        scoreB += ptsB.awayPts;
+        rawPossessions.push({ q: 'OT', offSide: 'away', events: rB.events });
+      }
+      if (scoreA === scoreB) {
+        // Ultimate sudden-death FT tie-break (still 100% reconciled in boxScore + plays)
+        const winnerSide = random() < 0.5 ? 'home' : 'away';
+        const shooter = (winnerSide === 'home' ? cAot : cBot).players[0];
+        const ev = [{ type: 'ft', possId: ++possId, side: winnerSide, playerId: shooter.id, made: true, attempt: 1, total: 1, clockTicks: 0 }];
+        reduceEventsToBox(ev, boxMapA, boxMapB);
+        if (winnerSide === 'home') scoreA++;
+        else scoreB++;
+        rawPossessions.push({ q: 'OT', offSide: winnerSide, events: ev });
+      }
     }
+
+    return { boxMapA, boxMapB, scoreA, scoreB, overtime, rawPossessions };
+  };
+
+  // Slight per-game variance shift (controlled by variance opt) so games range from thrillers to blowouts
+  const nextGame = () => playGame((roll(-1, 1) * 0.055) * variance);
+  let played = nextGame();
+  if (ovrAnchorCache) {
+    // Play the night three times and keep the middle result: same honest box score, fewer freak blowouts.
+    played = [played, nextGame(), nextGame()].sort((x, y) => (x.scoreA - x.scoreB) - (y.scoreA - y.scoreB))[1];
   }
+  const { boxMapA, boxMapB, scoreA, scoreB, overtime, rawPossessions } = played;
 
   const stripInternal = (r) => {
     const { rimM, rimA, midM, midA, ...rest } = r;
@@ -3775,6 +3844,7 @@ function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = tr
   const allInjuries = [];
   const injuryStateA = new Map();
   const injuryStateB = new Map();
+  const ovrAnchorCache = new Map();
   let g = 1;
   while (winsA < winsNeeded && winsB < winsNeeded && g <= validBestOf) {
     const res = simulateSingleGame(teamA, teamB, g, {
@@ -3783,6 +3853,7 @@ function simulateBestOfSeries(teamA, teamB, bestOf = 7, { oopPenaltyEnabled = tr
       injuryStateA,
       injuryStateB,
       playoffSeries: validBestOf >= 5,
+      ovrAnchorCache,
     });
     games.push(res);
     if (res.injuries?.length) allInjuries.push(...res.injuries);
@@ -3877,6 +3948,7 @@ export function resimRemainingSeriesGames(
   }
 
   const nextGames = [...keptGames];
+  const ovrAnchorCache = new Map();
   let gNum = keptGames.length + 1;
   while (winsA < winsNeeded && winsB < winsNeeded && gNum <= bestOf) {
     const res = simulateSingleGame(teamA, teamB, gNum, {
@@ -3885,6 +3957,7 @@ export function resimRemainingSeriesGames(
       injuryStateA,
       injuryStateB,
       playoffSeries: bestOf >= 5,
+      ovrAnchorCache,
     });
     nextGames.push(res);
     if (res.injuries?.length) allInjuries.push(...res.injuries);
@@ -3983,7 +4056,7 @@ export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLengt
   let gameCounter = 1;
   for (let i = 0; i < teams.length; i++) {
     for (let j = i + 1; j < teams.length; j++) {
-      const gm = simulateSingleGame(teams[i], teams[j], gameCounter++, { oopPenaltyEnabled, injuriesEnabled });
+      const gm = simulateSingleGame(teams[i], teams[j], gameCounter++, { oopPenaltyEnabled, injuriesEnabled, ovrAnchorCache: new Map() });
       matchups.push({
         teamAId: teams[i].id,
         teamAName: teams[i].name,

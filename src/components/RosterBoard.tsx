@@ -5,6 +5,7 @@ import { PlayerAvatar } from './PlayerCard';
 import { AutoSetMenu } from './AutoSetMenu';
 import { formatPositions } from '../utils/positions';
 import { getAuctionTurn, isWaitingOpponent } from '../utils/draftTurn';
+import { formatTeamOvr } from '../utils/formatOvr';
 
 interface RosterBoardProps {
   room: RoomState;
@@ -335,7 +336,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                 <div className="flex min-h-[16px] flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   <span>{m.roster.length - m.openSlots}/{m.roster.length} Filled</span>
                   {showRatings && m.metrics && m.metrics.teamOvr > 0 && (
-                    <span className="text-[var(--text-primary)]">• {m.metrics.teamOvr} Team OVR</span>
+                    <span className="text-[var(--text-primary)]">• {formatTeamOvr(m.metrics.teamOvr)} Team OVR</span>
                   )}
                   {m.metrics?.synergy && m.metrics.synergy.label !== 'Incomplete' && (
                     <span

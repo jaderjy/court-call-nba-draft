@@ -37,6 +37,7 @@ import {
 } from '../../shared/roomConstraints.js';
 import { useStreamerMode } from '../utils/avatarPrefs';
 import { CONTAINER } from '../utils/layout';
+import { formatTeamOvr } from '../utils/formatOvr';
 
 interface LobbyScreenProps {
   room: RoomState;
@@ -1662,7 +1663,7 @@ export function LobbyScreen({
                         style={{ color: 'var(--text-primary)' }}
                       >
                         {entry.titles}W
-                        {s.showRatings !== false ? ` • Best ${entry.bestTeamOvr}` : ''}
+                        {s.showRatings !== false ? ` • Best ${formatTeamOvr(entry.bestTeamOvr)}` : ''}
                       </span>
                     </div>
                   ))}

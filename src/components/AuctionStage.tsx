@@ -34,6 +34,7 @@ import { getAuctionTurn, isWaitingOpponent } from '../utils/draftTurn';
 import { isTurnChimeOn, setTurnChimeOn } from '../utils/turnChime';
 import { formatPositions } from '../utils/positions';
 import { preloadPostDraft, scheduleIdlePreload } from '../utils/preloadRoutes';
+import { formatTeamOvr } from '../utils/formatOvr';
 
 interface AuctionStageProps {
   room: RoomState;
@@ -350,7 +351,7 @@ export function AuctionStage({
             </div>
             <div className="font-mono-num text-[10px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
               {label} · {filledCount}/{m.roster.length} Filled
-              {showRatings && m.metrics && m.metrics.teamOvr > 0 ? ` · ${m.metrics.teamOvr} OVR` : ''}
+              {showRatings && m.metrics && m.metrics.teamOvr > 0 ? ` · ${formatTeamOvr(m.metrics.teamOvr)} OVR` : ''}
             </div>
           </div>
 

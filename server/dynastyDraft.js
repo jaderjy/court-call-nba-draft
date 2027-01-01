@@ -3,6 +3,7 @@ import { BOSS_ARCHETYPES, DYNASTY_PERKS, DYNASTY_SCHEMES, seededShuffleV2 } from
 import { canCompleteDynastyRoster, dynastyIdentity, DYNASTY_POSITIONS, pureCentre } from '../shared/dynastyLineup.js';
 import { COACHES_V3, HAND_HIM_THE_KEYS_CARD, isKeysEligibleId, OPPONENT_STYLE_LABELS, SYSTEMS_V3 } from '../shared/dynastyV3Catalog.js';
 import { classifyDynastyProfile } from '../shared/dynastyV3Profile.js';
+import { dynastyOpponentMetrics } from './dynastyBreakdown.js';
 import { DYNASTY_CATALOG, DYNASTY_CATALOG_BY_ID } from './dynastyChapters.js';
 import { BOSS_IDS, dynastyRandom, getDynastySchedule } from './dynastyVariety.js';
 
@@ -185,9 +186,9 @@ function archetypeWeights(p, id) {
   })[id] ? 7.2 : 1;
 }
 
-export function buildV22Opponent(board, seed, round, extraExcluded = []) {
+export function buildV22Opponent(board, seed, round, extraExcluded = [], variant = 0) {
   const { schedule } = board;
-  const rng = dynastyRandom(seed, `opponent-${round}`);
+  const rng = dynastyRandom(seed, `opponent-${round}${variant ? `-v${variant}` : ''}`);
   const possible = BOSS_IDS.filter(id => !schedule.rule.forbidArchetypes.includes(id));
   const arch = round === 4 ? schedule.finals.archetypeId : round > 4 ?
     possible[(possible.indexOf(schedule.finals.archetypeId) + round - 4) % possible.length]
@@ -207,6 +208,28 @@ export function buildV22Opponent(board, seed, round, extraExcluded = []) {
 }
 import { FINALS_SIGNATURES as V22_FINALE } from './dynastyVariety.js';
 
+// Team OVR each v3 opponent is built toward. Without a target the same round could draw an
+// 82 or an 88, and the soft draws were where easy sweeps came from.
+const V3_OPPONENT_OVR = [87.5, 90.5, 92.5, 95];
+const V3_OPPONENT_DRAWS = 10;
+const opponentCache = new Map();
+
+export function buildV3Opponent(board, seed, round, extraExcluded = []) {
+  const key = `${seed}:${round}:${extraExcluded.map(dynastyIdentity).sort().join(',')}`;
+  let variant = opponentCache.get(key);
+  if (variant === undefined) {
+    const target = V3_OPPONENT_OVR[round - 1] ?? Math.min(97.5, 95 + (round - 4) * 0.5);
+    let bestGap = Infinity;
+    for (let v = 0; v < V3_OPPONENT_DRAWS && bestGap > 0.3; v++) {
+      const gap = Math.abs(dynastyOpponentMetrics(buildV22Opponent(board, seed, round, extraExcluded, v).players).teamOvr - target);
+      if (gap < bestGap) { bestGap = gap; variant = v; }
+    }
+    if (opponentCache.size >= 2048) opponentCache.delete(opponentCache.keys().next().value);
+    opponentCache.set(key, variant);
+  }
+  return buildV22Opponent(board, seed, round, extraExcluded, variant);
+}
+
 export function publicV22Opponent(boss) {
   return {
     name: boss.stage,
@@ -221,7 +244,7 @@ export function publicV22Opponent(boss) {
 
 export function buildV3BracketPreview(board, seed, startRound, extraExcluded = []) {
   return [startRound + 1, startRound + 2].map(r => {
-    const opp = buildV22Opponent(board, seed, r, extraExcluded);
+    const opp = buildV3Opponent(board, seed, r, extraExcluded);
     const stars = [...opp.players].sort((a, b) => (b.stats?.ppg ?? 0) - (a.stats?.ppg ?? 0)).slice(0, 2);
     return {
       round: r,

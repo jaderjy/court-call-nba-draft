@@ -53,7 +53,7 @@ export const RULES = [
   rule('R19', 'Run It Back', '2× continuity gain; cap rises +$1 every other round (max $18)', { continuity: 2, smallerRaise: true, difficulty: .35 }),
   rule('R20', 'Down 0–1', 'Start every Act I series trailing 0–1', { startsDown: true, difficulty: 1.25 }),
   rule('R21', 'Film Room', 'Opponents adjust earlier after Game 2 and tighten defense', { difficulty: .25 }),
-  rule('R22', 'No Adjustments', 'No Post-Game 2 pause; coverage, roles, and Closing 5 lock all series', { preScheme: true }),
+  rule('R22', 'No Adjustments', 'No mid-series changes. Your roles and coverage stay set', { preScheme: true }),
   rule('R23', 'Make-or-Miss', 'Hot and cold streaks swing twice as hard', { difficulty: .30 }),
   rule('R24', 'Training Camp', 'Start Round 1 with a random System card', { tierTwo: true, difficulty: -.30 }),
 ];

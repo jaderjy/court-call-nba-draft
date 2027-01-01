@@ -35,6 +35,7 @@ interface DynastyRafterHeaderProps {
   archiveDates: { dateKey: string; label: string }[];
   busy: boolean;
   finished: boolean;
+  inRun: boolean;
   rings: number;
   round: number;
   roundResults: Round[];
@@ -66,6 +67,7 @@ export function DynastyRafterHeader({
   archiveDates,
   busy,
   finished,
+  inRun,
   rings,
   round,
   roundResults,
@@ -86,7 +88,7 @@ export function DynastyRafterHeader({
   onToggleEndRun,
   onNewBoard,
 }: DynastyRafterHeaderProps) {
-  const [oppOpen, setOppOpen] = useState(false);
+  const [oppOpen, setOppOpen] = useState(true);
   const [phoenixIgniting, setPhoenixIgniting] = useState(false);
 
   // Strict in-run banner state (never leak historical career banners onto Round 1)
@@ -112,9 +114,9 @@ export function DynastyRafterHeader({
     }
   }, [rings, hasConfWin, round]);
 
-  // Collapse opponent accordion when switching boards or rounds
+  // Every new board or round starts with the opponent open
   useEffect(() => {
-    setOppOpen(false);
+    setOppOpen(true);
   }, [mode, stamp, round]);
 
   const eyebrowLabel = mode === 'daily'
@@ -135,14 +137,9 @@ export function DynastyRafterHeader({
     { step: 1, label: 'R1', sub: `$${activeStep === 1 ? cap : (board?.rule.budget ?? 15)}` },
     { step: 2, label: 'SEMIS', sub: activeStep === 2 ? `$${cap}` : undefined },
     { step: 3, label: 'CONF', sub: activeStep === 3 ? `$${cap}` : undefined },
-    { step: 4, label: 'FINALS', sub: rings >= 1 ? `Ring #${rings}` : 'Ring' },
+    { step: 4, label: 'FINALS', sub: rings >= 1 ? `Ring #${rings}` : activeStep === 4 ? `$${cap}` : 'Ring' },
   ];
 
-  const ruleText = board
-    ? board.rule.id === 'R00'
-      ? 'Standard Cap · Build five real seasons under the cap'
-      : `${board.rule.name} · ${board.rule.desc}`
-    : '';
   const oppStageShort = boss?.stage
     ? boss.stage
         .replace(/^First Round$/i, 'R1')
@@ -159,6 +156,7 @@ export function DynastyRafterHeader({
     <header
       className="dv-rafter-hero"
       data-has-banners={hasAnyBanner ? 'true' : undefined}
+      data-in-run={inRun || undefined}
       aria-label="$15 Dynasty header"
     >
       {/* Steel truss rail + soft downward track spotlights */}
@@ -221,7 +219,7 @@ export function DynastyRafterHeader({
             <div className="dv-rafter-stats">
               <span>Shareable board</span>
               <span aria-hidden="true">·</span>
-              <button type="button" className="dv-rafter-link" onClick={onCopyBoardLink}>
+              <button type="button" className="dv-rafter-link dv-rafter-copy-board" onClick={onCopyBoardLink}>
                 {copied || 'Copy board link'}
               </button>
               <button
@@ -371,22 +369,22 @@ export function DynastyRafterHeader({
         </div>
       </div>
 
-      {/* Bottom Strip: House Rule + 4-Step Playoff Ladder + Collapsed Opponent Pill */}
+      {/* House Rule banner (the only place the rule is shown) + Playoff Ladder + Opponent Pill */}
       {board && (
         <div className="dv-rafter-strip">
-          <div className="dv-rafter-rule">
-            <span className="dv-rafter-rule-kicker">
-              {board.rule.id === 'R00' ? "TODAY'S FORMAT" : "TODAY'S HOUSE RULE"}
-            </span>
-            <span className="dv-rafter-rule-text">
-              {ruleText}
-              {board.signature && (
-                <>
-                  {' '}
-                  <span className="dv-rafter-wrinkle">· Finals: {board.signature.name}</span>
-                </>
-              )}
-            </span>
+          <div className="dv-rafter-rule" role="note" aria-label="House rule">
+            <div>
+              <span className="dv-rafter-rule-kicker">House rule</span>
+              <strong>{board.rule.name}</strong>
+              <p>{board.rule.desc}</p>
+            </div>
+            {board.signature && (!inRun || activeStep === 4) && (
+              <div data-finals={activeStep === 4}>
+                <span className="dv-rafter-rule-kicker">In the Finals</span>
+                <strong>{board.signature.name}</strong>
+                <p>{board.signature.desc}</p>
+              </div>
+            )}
           </div>
 
           <div className="dv-rafter-strip-right">
@@ -461,7 +459,7 @@ export function DynastyRafterHeader({
                   <PlayerAvatar player={p} size="xs" />
                   <div className="dv-opp-expanded-copy">
                     <span className="dv-opp-expanded-pos">{p.slot || p.primaryPos}</span>
-                    <strong>{p.name}</strong>
+                    <strong title={p.name}><span>{p.name.split(' ').slice(0, -1).join(' ')} </span>{p.name.split(' ').at(-1)}</strong>
                     <small>{normalizeSeasonLabel(p.seasonLabel || normalizeTeamCode(p.team))}</small>
                   </div>
                 </li>

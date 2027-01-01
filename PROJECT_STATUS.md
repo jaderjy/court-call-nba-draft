@@ -9,6 +9,18 @@
 
 ---
 
+## 0. Built, Not Shipped (awaiting playtest sign-off)
+
+### `$15 Dynasty` playtest batch 4 (issues 17 to 21)
+- **Screens:** current opponent open by default; one House Rule banner; locker room shows cards and free agents side by side in either order, one click each; lineup sorted PG to C; round tracker follows the round being prepped; phone draft board shows names again.
+- **Series:** `Sim Series` plays the round in one click and gives the same result as clicking through on suggested calls. `Play Again` leads the results page.
+- **Team Breakdown (`server/dynastyBreakdown.js`):** after each round, both teams' Team OVR, five bars, fit tags, and a takeaway. Individual ratings stay hidden until the run ends.
+- **Difficulty:** opponents are built to a Team OVR target; Team OVR and out-of-position penalties now move the Dynasty sim; Blitz, continuity and coach boosts rebalanced. Owner target after the second pass: a casual player wins a first ring about 20% of the time. `scripts/soak-dynasty-difficulty.mjs`, 300 runs per bot: Casual `22.0%`, Solid `44.0%`, Sharp `65.7%`. These replace the older soak numbers below once shipped.
+- **Second pass:** locker room is two numbered steps with one card marked `Good pick`, and a single `You vs current opponent` panel; usage share in the Team Breakdown and series box score; phone screens show one decision at a time.
+- **Depends on** the Blitz fix in `shared/possessionKernel.js` (from the sim batch). The numbers above were measured with it, and no player reached 60 points in round 1.
+
+---
+
 ## 1. Shipped & Live Right Now
 
 ### Stage 4 — Home Screen Install (PWA Manifest & Touch Icons)

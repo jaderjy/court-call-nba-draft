@@ -65,7 +65,8 @@ Local project root at the time of inspection was `C:\Users\jiayu\Documents\Codex
 | [dynastyV3Profile.js](../shared/dynastyV3Profile.js) | Player profiles and lineup evaluation |
 | [dynastyRun30.js](../server/dynastyRun30.js) | Series orchestration and persistent state |
 | [dynastyChapters.js](../server/dynastyChapters.js) | Historical player catalogue |
-| [soak-dynasty-v3.mjs](../scripts/soak-dynasty-v3.mjs) | Existing balance testing |
+| [soak-dynasty-v3.mjs](../scripts/soak-dynasty-v3.mjs) | Cap-curve and card comparison |
+| [soak-dynasty-difficulty.mjs](../scripts/soak-dynasty-difficulty.mjs) | Dynasty difficulty targets through the real run flow |
 
 ## 0.1 Actual simulation test results
 

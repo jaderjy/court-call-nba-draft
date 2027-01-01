@@ -107,7 +107,8 @@ scripts/
   verify-stage1-retention.mjs # Stage 1 hd_gid, fast auth, claim-guest, streaks & preference sync checks
   verify-stage2-identity.mjs  # Stage 2 @handle, /gm/:handle, rafters, compare & PNG OG checks
   verify-dynasty-v3.mjs    # $15 Dynasty v3 verification suite
-  soak-dynasty-v3.mjs      # $15 Dynasty v3 balance & win-rate soak suite
+  soak-dynasty-v3.mjs      # $15 Dynasty v3 cap-curve & card comparison soak
+  soak-dynasty-difficulty.mjs # $15 Dynasty difficulty targets through the real run flow (run after any tuning)
   verify-remediation.mjs   # Multiplayer remediation checks
   verify-release.mjs       # Release verification suite
   verify-night-court.mjs   # Editorial/asset/API leakage checks

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { sortByCourtPosition } from '../../../shared/dynastyLineup.js';
 import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyCoverageSelector } from './DynastyCoverageSelector';
@@ -10,7 +11,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
   attempt: Attempt;
   busy: boolean;
   moveError?: string;
-  onTipOff: (payload: { primaryId: string; stopperId: string; coverage: 'drop' | 'switch' | 'blitz'; closingSwapOutId: string | null }) => void;
+  onTipOff: (payload: { primaryId: string; stopperId: string; coverage: 'drop' | 'switch' | 'blitz'; closingSwapOutId: string | null; simSeries: boolean }) => void;
 }) {
   const starters = attempt.activeStarters || [];
   const initial = attempt.hierarchy || {
@@ -53,7 +54,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
                 <PlayerAvatar player={p} size="xs" />
                 <div>
                   <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
-                  <strong>{p.name}</strong>
+                  <strong title={p.name}><span>{p.name.split(' ').slice(0, -1).join(' ')} </span>{p.name.split(' ').at(-1)}</strong>
                   <small>{normalizeSeasonLabel(p.seasonLabel || normalizeTeamCode(p.team))}</small>
                 </div>
               </li>
@@ -69,7 +70,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
       )}
 
       <DynastyRoleStrip
-        starters={starters}
+        starters={sortByCourtPosition(starters)}
         primaryId={primaryId}
         stopperId={stopperId}
         secondaryId={effectiveSecondaryId}
@@ -103,15 +104,21 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
         {moveError || '\u00A0'}
       </p>
 
-      <button
-        type="button"
-        className="dv-primary dv-cta-full"
-        disabled={busy}
-        onClick={() => onTipOff({ primaryId, stopperId, coverage, closingSwapOutId: closingOutId })}
-      >
-        {busy ? 'Tipping off…' : 'Tip off series'}
-        <ChevronRight size={18} aria-hidden="true" />
-      </button>
+      <div className="dv-action-bar">
+        {([[false, 'dv-secondary', 'Tip off'], [true, 'dv-primary', 'Sim Series']] as const).map(([simSeries, className, label]) => (
+          <button
+            key={label}
+            type="button"
+            className={className}
+            disabled={busy}
+            title={simSeries ? 'Play the whole series with these calls' : 'Pause at turning points to adjust'}
+            onClick={() => onTipOff({ primaryId, stopperId, coverage, closingSwapOutId: closingOutId, simSeries })}
+          >
+            {busy ? 'Simulating…' : label}
+            {simSeries && <ChevronRight size={18} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

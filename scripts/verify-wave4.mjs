@@ -195,12 +195,13 @@ const read = (p) => readFileSync(p, 'utf8');
   assert.match(post, /No attempts/, '#47 Must render No attempts when attempts === 0');
 
   const roleStrip = read('src/components/dynasty/DynastyRoleStrip.tsx');
-  assert.match(roleStrip, /Stopper \{last\}/, '#37 Role buttons must include player name');
+  assert.match(roleStrip, /Stopper <span>\{last\}<\/span>/, '#37 Role buttons must include player name (hidden on phones, where the name sits in the same row)');
+  assert.match(roleStrip, /aria-label=\{`Set \$\{player\.name\} as defensive stopper`\}/, '#37 Role buttons must name the player for screen readers');
   assert.ok(!/[👑🛡️②]/.test(roleStrip), '#30 Shared role strip must not use emoji role markers');
 
   const locker = read('src/components/dynasty/DynastyLockerRoom.tsx');
   assert.match(locker, /useState\(''\);/, '#30 Keys target must not silently preselect');
-  assert.ok(locker.indexOf('<DynastyScout') < locker.indexOf('Pick 1 Coach or System card'), '#30 Opponent must appear before Locker Room choices');
+  assert.ok(locker.indexOf('locker.boss.styleLabel') < locker.indexOf('Pick 1 Coach or System card') && /<DynastyMatchup/.test(locker), '#30 Opponent must appear before Locker Room choices');
   assert.match(locker, /Removes 6th Man/, '#38 Must preview 6th Man removal + cap refund');
 
   const board = read('src/components/dynasty/DynastyDraftBoard.tsx');

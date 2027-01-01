@@ -27,6 +27,9 @@ export interface Choice {
   name: string;
   tagline?: string;
   desc?: string;
+  short?: string;
+  gains?: string[];
+  costs?: string[];
   upside?: string;
   risk?: string;
   tier?: number;
@@ -136,6 +139,22 @@ export interface Game {
   fitNotes?: { label: string; copy: string }[];
 }
 
+export interface BreakdownTeam {
+  teamOvr: number;
+  bars: Record<'offense' | 'defense' | 'playmaking' | 'rebounding' | 'clutch', number>;
+  fitLabel: string;
+  fitBonus: number;
+  tags: { label: string; delta: number }[];
+  oopCount: number;
+  usage?: { id: string; name: string; usage: number; ppg: number; ts: number }[];
+}
+
+export interface SeriesBreakdown {
+  you: BreakdownTeam;
+  opponent: BreakdownTeam;
+  takeaway: string;
+}
+
 export interface Round {
   round: number;
   stage: string;
@@ -143,6 +162,7 @@ export interface Round {
   losses: number;
   won: boolean;
   evolved?: { from: string; to: string; name: string; cost: number } | null;
+  breakdown?: SeriesBreakdown;
   games: Game[];
   decisions?: { trigger: string; game: number; choice: string }[];
 }
@@ -213,7 +233,8 @@ export interface Attempt {
     cardOffers: Choice[];
     keysOffered: boolean;
     eligibleKeysIds: string[];
-    cardPicked: boolean;
+    suggestedCard?: { id: string; reason: string } | null;
+  cardPicked: boolean;
     faPicked: boolean;
     freeAgents: DynastyPlayer[];
     boss: Boss;

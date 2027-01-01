@@ -83,7 +83,7 @@ const read = (p) => readFileSync(p, 'utf8');
   assert.match(dc, /syncPending=\{!syncReady\}/, 'DailyCapGame must disable Lock five until sync completes');
 
   const board = read('src/components/dynasty/DynastyDraftBoard.tsx');
-  assert.match(board, /syncPending \? 'Syncing run…' : 'Lock five'/, 'DynastyDraftBoard must display Syncing run… until synced');
+  assert.match(board, /syncPending \? 'Syncing run…' : 'Sim Series'/, 'DynastyDraftBoard must display Syncing run… until synced');
 
   const sock = read('src/utils/socket.ts');
   assert.match(sock, /transports:\s*\['websocket',\s*'polling'\]/, 'socket.ts should prefer WebSocket first');

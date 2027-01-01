@@ -577,7 +577,8 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
   const canEndFreePlay = context.mode === 'random' && Boolean(attempt && attempt.status !== 'complete');
   const endRunWillBank = Boolean(attempt && attempt.rings > 0 && ['locker', 'champion'].includes(attempt.status));
   const activeRings = finished ? finished.rings : (attempt?.rings || 0);
-  const activeRound = finished ? finished.round : (attempt?.round || 1);
+  // Once a series is won the run is prepping for the next round, so the tracker moves with it.
+  const activeRound = finished ? finished.round : (attempt?.locker?.nextRound ?? attempt?.round ?? 1);
   const activeRoundResults = finished ? (finished.roundResults || []) : (attempt?.roundResults || []);
   const activeCap = attempt?.cap ?? activeBoard?.rule.budget ?? 15;
   const headerCopyVisible = context.mode === 'random' && !finished;
@@ -592,6 +593,7 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
         archiveDates={archiveDates}
         busy={busy}
         finished={Boolean(finished)}
+        inRun={Boolean(attempt && !finished && !renderDraft)}
         rings={activeRings}
         round={activeRound}
         roundResults={activeRoundResults}
@@ -703,7 +705,7 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
               shareLink={shareLink}
               countdown={countdown}
               onPractice={replay}
-              onNewBoard={context.mode === 'random' ? () => switchContext(makeContext('random', '', randomSeed(), true)) : undefined}
+              onNewBoard={() => switchContext(makeContext('random', '', randomSeed(), true))}
               onNavigatePath={onNavigatePath}
             />
             {context.mode === 'daily' && (
@@ -714,20 +716,6 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
           </>
         ) : (
           <>
-            {attempt?.status !== 'coach' && !renderDraft && (() => {
-              const showRule = activeBoard.rule.id !== 'R00';
-              const showSignature = Boolean(activeBoard.signature);
-              if (!showRule && !showSignature) return null;
-              return (
-                <section className="dv-rule-sheet" data-count={(showRule ? 1 : 0) + (showSignature ? 1 : 0)} aria-label="Today’s rules">
-                  {showRule && <div><span className="dv-meta">House rule</span><h3>{activeBoard.rule.name}</h3><p>{activeBoard.rule.desc}</p></div>}
-                  {showSignature && (
-                    <div><span className="dv-meta">Finals wrinkle</span><h3>{activeBoard.signature!.name}</h3><p>{activeBoard.signature!.desc}</p></div>
-                  )}
-                </section>
-              );
-            })()}
-
             {/* Active Coach / Systems bar during retool */}
             {!isLegacyV22 && attempt && (attempt.coach || (attempt.systems?.length ?? 0) > 0) && renderDraft && (
               <div className="dv-active-mods dv-active-mods-slim">
@@ -803,12 +791,13 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
                   }}
                   busy={busy}
                   syncPending={!syncReady}
-                  onSubmit={(starters, sixth) => {
+                  onSubmit={(starters, sixth, simSeries) => {
                     setRosterNotice('');
                     void action({
                       type: 'submit-lineup',
                       lineupIds: starters.map((p) => p.id),
                       sixthManId: attempt?.sixthUnlocked ? (sixth?.id || null) : null,
+                      simSeries,
                     });
                   }}
                 />

@@ -183,7 +183,7 @@ export function HowToPlayPage({
                   $15 Dynasty
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Draft five under $15 with Team OVR hidden. Set pre-tip roles and defensive coverage, adjust after Game 2, and between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run.
+                  Draft five under $15 with player ratings hidden. Team OVR shows after each round. Sim Series plays the round in one click, or Lock five to set roles and coverage and adjust after Game 2. Between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run.
                 </p>
               </div>
             </div>

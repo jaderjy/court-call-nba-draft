@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Trophy } from 'lucide-react';
-import { dynastyIdentity } from '../../../shared/dynastyLineup.js';
-import { capForRound } from '../../../shared/dynastyV3Catalog.js';
+import { Check, Trophy } from 'lucide-react';
+import { sortByCourtPosition } from '../../../shared/dynastyLineup.js';
+import { capChangeNote } from '../../../shared/dynastyV3Catalog.js';
 import { normalizeSeasonLabel } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
-import { DynastyScout } from './DynastyDraftBoard';
+import { DynastyMatchup } from './DynastyMatchup';
+import { DynastyTeamBreakdown } from './DynastyTeamBreakdown';
 import { SeriesTeamBox } from './DynastySeries';
 import type { Attempt, BoxRow, Choice, Game, Round } from './types';
 
@@ -96,9 +97,6 @@ export function DynastyLockerRoom({
   onAction: (fields: Record<string, unknown>) => void;
 }) {
   const locker = attempt.locker;
-  const [replaceSys, setReplaceSys] = useState('');
-  const [keysTarget, setKeysTarget] = useState('');
-  const [pendingCardId, setPendingCardId] = useState<string | null>(null);
   const [dismissedKey, setDismissedKey] = useState('');
   const [selectedGame, setSelectedGame] = useState<number | null>(null);
   if (!locker) return null;
@@ -110,20 +108,12 @@ export function DynastyLockerRoom({
   const hasRoundWin = Boolean(lastRound?.won && lastRound.round === attempt.round);
   const showRecap = hasRoundWin && !locker.cardPicked && !locker.faPicked && (isChampion || dismissedKey !== recapKey);
 
-  const starters = attempt.activeStarters || [];
+  const starters = sortByCourtPosition(attempt.activeStarters || []);
   const sixth = attempt.sixthMan || null;
   const spend = starters.reduce((s, p) => s + p.capCost, 0) + (sixth ? sixth.capCost : 0);
   const openCash = Math.max(0, attempt.cap - spend);
-  const rule = attempt.rankedBoard?.rule;
-  const prevCap = rule ? capForRound(attempt.round, rule) : null;
-  const maxCap = rule ? capForRound(20, rule) : null;
-  const capPhrase = prevCap !== null && attempt.cap <= prevCap
-    ? maxCap !== null && attempt.cap >= maxCap
-      ? `Cap at $${attempt.cap} max`
-      : rule?.id === 'R19'
-        ? `Cap holds at $${attempt.cap} · Run It Back`
-        : `Cap holds at $${attempt.cap}`
-    : `Cap now $${attempt.cap}`;
+  const capNote = attempt.rankedBoard ? capChangeNote(locker.nextRound, attempt.rankedBoard.rule).note : '';
+  const capPhrase = capNote ? `Cap $${attempt.cap} · ${capNote}` : `Cap $${attempt.cap}`;
 
   const defeatedOppName = attempt.boss?.styleLabel || attempt.boss?.name;
 
@@ -153,6 +143,8 @@ export function DynastyLockerRoom({
           </div>
         )}
 
+        {lastRound.breakdown && <DynastyTeamBreakdown breakdown={lastRound.breakdown} />}
+
         <GameChipStrip
           games={lastRound.games}
           selectedGame={selectedGame}
@@ -160,6 +152,8 @@ export function DynastyLockerRoom({
           oppName={defeatedOppName}
         />
 
+        <details className="dv-more">
+          <summary>Full box score and margins</summary>
         <SeriesTeamBox games={lastRound.games} oppName={defeatedOppName} />
 
         <div className="dv-recap-factors">
@@ -181,7 +175,9 @@ export function DynastyLockerRoom({
           </div>
         </div>
 
-        <div className="dv-recap-actions">
+        </details>
+
+        <div className="dv-recap-actions dv-action-bar">
           {isChampion ? (
             <>
               <button
@@ -224,60 +220,33 @@ export function DynastyLockerRoom({
     );
   }
 
-  function getCardImpact(card: Choice): { destructive: boolean; needsConfirm: boolean; summary: string; actionLabel: string } {
-    const isKeys = card.id === 'hand-him-the-keys';
-    const isCoach = card.kind === 'coach';
-    const isIronman = card.id === 'thibs-ironman';
-    const replacingCoach = isCoach && Boolean(attempt.coach);
-    const replacingSystem = card.kind === 'scheme' && systems.length >= 2 && !systems.some((s) => s.id === card.id);
-    const removingSixth = isIronman && Boolean(sixth);
-    const replacedSysObj = replacingSystem ? systems.find((s) => s.id === replaceSys) : null;
-    const keysPlayer = isKeys && keysTarget ? starters.find((s) => s.id === keysTarget) : null;
+  const systemsFull = systems.length >= 2;
 
+  function cardNote(card: Choice) {
     const notes: string[] = [];
-    if (replacingCoach && attempt.coach) {
-      notes.push(`Replaces Head Coach ${attempt.coach.name}.`);
-    }
-    if (replacingSystem) {
-      notes.push(`Replaces held System: ${replacedSysObj ? replacedSysObj.name : '(choose above)'}.`);
-    }
-    if (removingSixth && sixth) {
+    if (card.kind === 'coach' && attempt.coach) notes.push(`Replaces Head Coach ${attempt.coach.name}.`);
+    if (card.id === 'thibs-ironman' && sixth) {
       notes.push(`Removes 6th Man ${sixth.name} (+$${sixth.capCost} freed → $${openCash + sixth.capCost} open) and locks the bench.`);
     }
-    if (isKeys && keysPlayer) {
-      notes.push(`Locks ${keysPlayer.name} as #1 option for the next series.`);
+    if (card.id === 'hand-him-the-keys') notes.push('Pick his name to lock him as #1 option next series.');
+    return notes.join(' ');
+  }
+
+  // One button per outcome, so every pick is a single tap with its effect in the label.
+  function cardActions(card: Choice): { key: string; verb: string; label: string; fields: Record<string, unknown> }[] {
+    if (card.id === 'hand-him-the-keys') {
+      return starters
+        .filter((p) => locker!.eligibleKeysIds.includes(p.id))
+        .map((p) => ({ key: p.id, verb: 'Keys to', label: p.name, fields: { keysPlayerId: p.id } }));
     }
-
-    const actionLabel = isKeys
-      ? (keysPlayer ? `Give Keys to ${keysPlayer.name.split(' ').at(-1)}` : 'Choose a player first')
-      : isCoach
-        ? (attempt.coach ? `Replace ${attempt.coach.name} with ${card.name}` : `Hire ${card.name}`)
-        : replacingSystem
-          ? `Swap in ${card.name}`
-          : `Add ${card.name}`;
-
-    const destructive = replacingCoach || replacingSystem || removingSixth;
-    const needsConfirm = destructive || isKeys;
-    return { destructive, needsConfirm, summary: notes.join(' '), actionLabel };
+    if (card.kind === 'scheme' && systemsFull && !systems.some((s) => s.id === card.id)) {
+      return systems.map((s) => ({ key: s.id, verb: 'Swap for', label: s.name, fields: { replaceSystemId: s.id } }));
+    }
+    return [{ key: card.id, verb: card.kind === 'coach' ? 'Hire' : 'Add', label: card.name, fields: {} }];
   }
 
   return (
     <section className="dv-locker" aria-label="Locker room">
-      {hasRoundWin && lastRound && (
-        <details className="dv-last-recap-mini">
-          <summary>
-            <span>{lastRound.stage} Won {lastRound.wins}–{lastRound.losses}</span>
-            <span className="dv-meta">View game scores</span>
-          </summary>
-          <GameChipStrip
-            games={lastRound.games}
-            selectedGame={selectedGame}
-            onSelect={setSelectedGame}
-            oppName={defeatedOppName}
-          />
-        </details>
-      )}
-
       {lastRound?.evolved && (
         <div className="dv-evolved-banner">
           <span className="dv-meta">Keys paid off</span>
@@ -288,67 +257,23 @@ export function DynastyLockerRoom({
 
       <div className="dv-locker-head">
         <div>
-          <p className="dv-meta dv-accent">Locker Room · {capPhrase}</p>
+          <p className="dv-locker-next">
+            Next: <strong>{locker.boss.stage || `Round ${locker.nextRound}`}</strong>{locker.boss.styleLabel ? ` vs ${locker.boss.styleLabel}` : ''}
+          </p>
           <h2 data-phase-heading tabIndex={-1}>
-            {isChampion ? 'Prep for Title Defense #1' : `Prep for ${locker.boss.stage || `Round ${locker.nextRound}`}`}
+            {isChampion ? 'Prep for Title Defense #1' : 'Pick 1 card, then 1 free agent'}
           </h2>
         </div>
+        <p className="dv-locker-cash"><strong>${openCash} to spend</strong> Cap ${attempt.cap}{capNote ? ` · ${capNote}` : ''}</p>
+        {(attempt.coach || systems.length > 0) && (
+          <p className="dv-held">You hold: <strong>{[attempt.coach?.name, ...systems.map((s) => s.name)].filter(Boolean).join(' · ')}</strong></p>
+        )}
         {attempt.rings > 0 && !isChampion && (
           <button type="button" className="dv-secondary" disabled={busy} onClick={() => onAction({ type: 'finish' })}>
             Bank {attempt.rings === 1 ? '1 ring' : `${attempt.rings} rings`}
           </button>
         )}
       </div>
-
-      {/* Active Coach & Systems bar */}
-      <div className="dv-active-mods">
-        <div>
-          <span className="dv-meta">Head Coach ({attempt.coach ? '1/1' : '0/1'})</span>
-          <strong>{attempt.coach ? attempt.coach.name : 'None yet'}</strong>
-        </div>
-        <div>
-          <span className="dv-meta">Systems ({systems.length}/2)</span>
-          <strong>{systems.length ? systems.map((s) => s.name).join(' · ') : 'None yet'}</strong>
-        </div>
-      </div>
-
-      {/* Your current lineup */}
-      {starters.length > 0 && (
-        <div className="dv-locker-roster" aria-label="Your current lineup">
-          <div className="dv-locker-roster-head">
-            <span className="dv-meta">Your lineup</span>
-            <span className="dv-locker-cap">${spend} / ${attempt.cap} spent · ${openCash} open</span>
-          </div>
-          <ul className="dv-locker-roster-grid" data-has-sixth={Boolean(sixth)}>
-            {starters.map((p) => {
-              const cont = attempt.continuity?.[dynastyIdentity(p)] || 0;
-              return (
-                <li key={p.id} className="dv-locker-player">
-                  <PlayerAvatar player={p} size="xs" />
-                  <div>
-                    <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
-                    <strong>{p.name}</strong>
-                    <small>{normalizeSeasonLabel(p.seasonLabel)} · ${p.capCost}{cont > 0 ? ` · Cont +${cont}` : ''}</small>
-                  </div>
-                </li>
-              );
-            })}
-            {sixth && (
-              <li key={sixth.id} className="dv-locker-player dv-locker-sixth">
-                <PlayerAvatar player={sixth} size="xs" />
-                <div>
-                  <span className="dv-locker-pos">6TH</span>
-                  <strong>{sixth.name}</strong>
-                  <small>{normalizeSeasonLabel(sixth.seasonLabel)} · ${sixth.capCost}</small>
-                </div>
-              </li>
-            )}
-          </ul>
-        </div>
-      )}
-
-      {/* Opponent shown before recruitment choices (#30) */}
-      <DynastyScout boss={locker.boss} preview={attempt.bracketPreview} expanded />
 
       {recruitAnnouncement && (
         <p className="dv-recruit-notice" role="status" aria-live="polite">
@@ -362,137 +287,104 @@ export function DynastyLockerRoom({
         </p>
       )}
 
-      {!isChampion && !locker.cardPicked && (
-        <div className="dv-locker-step">
-          <h3>Pick 1 Coach or System card</h3>
-          {systems.length >= 2 && (
-            <label className="dv-select">
-              Replace if full:
-              <select
-                value={replaceSys}
-                onChange={(e) => {
-                  setReplaceSys(e.target.value);
-                  setPendingCardId(null);
-                }}
-              >
-                <option value="">Choose held System</option>
-                {systems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-          )}
-          <div className="dv-choice-grid">
-            {locker.cardOffers.map((card) => {
-              const isKeys = card.id === 'hand-him-the-keys';
-              const needsReplace = card.kind === 'scheme' && systems.length >= 2 && !systems.some((s) => s.id === card.id) && !replaceSys;
-              const impact = getCardImpact(card);
-              const isConfirming = pendingCardId === card.id;
-              return (
-                <div key={card.id} className="dv-mod-card" data-kind={card.kind} data-confirming={isConfirming || undefined}>
-                  <span className="dv-meta">{card.kind === 'coach' ? 'Head Coach' : isKeys ? 'Rare Gamble' : 'System'}</span>
-                  <strong>{card.name}</strong>
-                  <p>{card.desc || card.tagline}</p>
-                  {impact.summary && <p className="dv-impact-note">{impact.summary}</p>}
-                  {isKeys && locker.eligibleKeysIds.length > 0 && (
-                    <label className="dv-keys-select">
-                      Target:
-                      <select
-                        value={keysTarget}
-                        onChange={(e) => {
-                          setKeysTarget(e.target.value);
-                          setPendingCardId(null);
-                        }}
-                      >
-                        <option value="">Choose a player…</option>
-                        {locker.eligibleKeysIds.map((id) => {
-                          const p = attempt.activeStarters?.find((s) => s.id === id);
-                          return <option key={id} value={id}>{p ? `${p.name} (${normalizeSeasonLabel(p.seasonLabel)})` : id}</option>;
-                        })}
-                      </select>
-                    </label>
-                  )}
-                  {isConfirming ? (
-                    <div className="dv-confirm-pair">
-                      <button
-                        type="button"
-                        className="dv-primary"
-                        disabled={busy || needsReplace || (isKeys && !keysTarget)}
-                        onClick={() => {
-                          setPendingCardId(null);
-                          onAction({
-                            type: 'locker-pick',
-                            cardId: card.id,
-                            replaceSystemId: replaceSys || undefined,
-                            keysPlayerId: isKeys ? keysTarget : undefined,
-                          });
-                        }}
-                      >
-                        Confirm {card.name}
-                      </button>
-                      <button
-                        type="button"
-                        className="dv-secondary"
-                        disabled={busy}
-                        onClick={() => setPendingCardId(null)}
-                      >
-                        Cancel
-                      </button>
+      {!isChampion && (
+        <div className="dv-locker-picks" data-step={locker.cardPicked ? 'agent' : 'card'}>
+          <div className="dv-locker-step" data-kind="card">
+            <h3><b>1</b> {locker.cardPicked ? 'Card picked' : 'Pick 1 Coach or System card'}</h3>
+            <p className="dv-step-why">Lasts the rest of your run.</p>
+            {locker.cardPicked ? (
+              <p className="dv-step-done"><Check size={16} aria-hidden="true" /> Now pick or skip a free agent.</p>
+            ) : (
+              <div className="dv-card-list">
+                {locker.cardOffers.map((card) => {
+                  const note = cardNote(card);
+                  const fits = locker.suggestedCard?.id === card.id ? locker.suggestedCard.reason : '';
+                  return (
+                    <div key={card.id} className="dv-mod-card" data-kind={card.kind} data-fits={Boolean(fits)}>
+                      {fits && <p className="dv-fits"><strong>Good pick</strong> {fits}</p>}
+                      <span className="dv-meta">
+                        {card.kind === 'coach' ? 'Head Coach' : card.id === 'hand-him-the-keys' ? 'Rare Gamble' : 'System'}
+                      </span>
+                      <strong>{card.name}</strong>
+                      <div className="dv-chip-row">
+                        {(card.gains || []).map((text) => <span key={text} className="dv-stat-chip" data-tone="gain">{text}</span>)}
+                        {(card.costs || []).map((text) => <span key={text} className="dv-stat-chip" data-tone="cost">{text}</span>)}
+                      </div>
+                      <p>{card.short || card.desc || card.tagline}</p>
+                      {note && <p className="dv-impact-note">{note}</p>}
+                      <div className="dv-card-actions" data-single={cardActions(card)[0]?.label === card.name}>
+                        {cardActions(card).map(({ key, verb, label, fields }) => (
+                          <button
+                            key={key}
+                            type="button"
+                            className={fits ? 'dv-primary' : 'dv-secondary'}
+                            disabled={busy}
+                            onClick={() => onAction({ type: 'locker-pick', cardId: card.id, ...fields })}
+                          >
+                            {verb} <span data-repeat={label === card.name}>{label}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className={isKeys ? 'dv-primary' : 'dv-secondary'}
-                      disabled={busy || needsReplace || (isKeys && !keysTarget)}
-                      onClick={() => {
-                        if (impact.needsConfirm) {
-                          setPendingCardId(card.id);
-                          return;
-                        }
-                        onAction({
-                          type: 'locker-pick',
-                          cardId: card.id,
-                          replaceSystemId: replaceSys || undefined,
-                          keysPlayerId: isKeys ? keysTarget : undefined,
-                        });
-                      }}
-                    >
-                      {impact.actionLabel}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="dv-locker-step" data-kind="agent">
+            <div className="dv-locker-subhead">
+              <h3><b>2</b> {locker.faPicked ? 'Free agent done' : 'Pick 1 free agent'}</h3>
+              {!locker.faPicked && (
+                <button type="button" className="dv-secondary" disabled={busy} onClick={() => onAction({ type: 'locker-pick', skipFa: true })}>
+                  Skip
+                </button>
+              )}
+            </div>
+            <p className="dv-step-why">Joins your board. You can swap him in next.</p>
+            {locker.faPicked ? (
+              <p className="dv-step-done"><Check size={16} aria-hidden="true" /> Now pick a card.</p>
+            ) : (
+              <div className="dv-fa-list">
+                {locker.freeAgents.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="dv-market-player"
+                    aria-label={`${p.name}, ${p.seasonLabel || p.team || 'All-Time'}, $${p.capCost} fee`}
+                    disabled={busy}
+                    onClick={() => onAction({ type: 'locker-pick', faId: p.id })}
+                  >
+                    <PlayerAvatar player={p} size="sm" />
+                    <div className="dv-market-copy">
+                      <strong>{p.name}</strong>
+                      <small>{p.boardPos || p.primaryPos} · {normalizeSeasonLabel(p.seasonLabel)}</small>
+                    </div>
+                    <span className="dv-price dv-market-fee">${p.capCost}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {!isChampion && locker.cardPicked && !locker.faPicked && (
-        <div className="dv-locker-step">
-          <div className="dv-locker-subhead">
-            <h3>Recruit 1 Free Agent <small>(adds to your shelf)</small></h3>
-            <button type="button" className="dv-secondary" disabled={busy} onClick={() => onAction({ type: 'locker-pick', skipFa: true })}>
-              Skip free agents →
-            </button>
-          </div>
-          <div className="dv-choice-grid">
-            {locker.freeAgents.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="dv-market-player"
-                aria-label={`${p.name}, ${p.seasonLabel || p.team || 'All-Time'}, $${p.capCost} fee`}
-                disabled={busy}
-                onClick={() => onAction({ type: 'locker-pick', faId: p.id })}
-              >
-                <PlayerAvatar player={p} size="sm" />
-                <div className="dv-market-copy">
-                  <strong>{p.name}</strong>
-                  <small>{normalizeSeasonLabel(p.seasonLabel)}</small>
-                </div>
-                <span className="dv-price dv-market-fee">${p.capCost}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* The opponent style is named in the heading; the full matchup stays open below the picks */}
+      {starters.length > 0 && <DynastyMatchup starters={starters} sixth={sixth} boss={locker.boss} />}
+
+      {hasRoundWin && lastRound && (
+        <details className="dv-last-recap-mini">
+          <summary>
+            <span>{lastRound.stage} Won {lastRound.wins}–{lastRound.losses}</span>
+            <span className="dv-meta">View game scores</span>
+          </summary>
+          <GameChipStrip
+            games={lastRound.games}
+            selectedGame={selectedGame}
+            onSelect={setSelectedGame}
+            oppName={defeatedOppName}
+          />
+        </details>
       )}
     </section>
   );

@@ -16,11 +16,11 @@ main.eb-home.eb-home--arena {
 .hd-arena {
   /* Uses the window height too, so the draft buttons stay on the first screen. The 74vw keeps the
      mirrored sides narrow enough that they only ever show seats. */
-  --scene: min(100vw, max(1000px, 124vh, min(74vw, 1500px)));
+  --scene: min(100vw, max(1000px, 120vh, min(74vw, 1500px)));
   position: relative;
   isolation: isolate;
   overflow: clip;
-  background: #04060C;
+  background: var(--bg-canvas);
   color: #F4F6FB;
 }
 
@@ -61,7 +61,7 @@ main.eb-home.eb-home--arena {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(transparent 46%, rgba(4, 6, 12, 0.82) 68%, #04060C 96%);
+  background: linear-gradient(transparent 46%, rgba(9, 13, 22, 0.82) 68%, var(--bg-canvas) 96%);
 }
 
 .hd-arena-board {
@@ -160,24 +160,27 @@ main.eb-home.eb-home--arena {
   position: relative;
   z-index: 5;
   width: min(1296px, 100% - 40px);
-  /* The stage ends 65% down the picture, so the copy climbs over the crowd below it */
-  margin: calc(var(--scene) * -0.192) auto 0;
+  /* The stage ends 65% down the picture: climb back over the crowd, then leave room under the stage */
+  margin: calc(var(--scene) * -0.201 + 34px) auto 0;
   padding-bottom: 28px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 34px;
   align-items: start;
 }
+.eb-home .hd-arena .eb-eyebrow { text-shadow: 0 1px 6px #000, 0 0 12px #000; }
 .eb-home .hd-arena .eb-hero-copy h1 { font-size: clamp(min(2.9rem, 11.4vw), 5vw, 4.5rem); text-shadow: 0 3px 18px #000; }
 .eb-home .hd-arena .eb-hero-copy p { max-width: 62ch; color: #E1E7F2; text-shadow: 0 1px 8px #000; }
 .eb-home .hd-arena .eb-join-strip { max-width: 620px; }
 
-.hd-modes { padding: 14px 16px; border: 1px solid #35507F; border-radius: 14px; background: rgba(10, 18, 36, 0.94); scroll-margin-top: 84px; }
-.hd-modes h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 30px; line-height: 1; text-transform: uppercase; }
-.hd-modes h2 b { color: #FF7B4A; font-size: 46px; font-weight: 800; line-height: 0.8; }
-.hd-modes > p { margin: 4px 0 10px; color: #C3CEE2; font-size: 14px; }
-.eb-home .hd-modes .eb-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.eb-home .hd-modes .eb-fmt { min-height: 50px; padding: 4px 10px; gap: 11px; }
+.hd-modes { scroll-margin-top: 84px; }
+.hd-modes h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; text-shadow: 0 2px 14px #000; }
+.hd-modes h2 b { color: #FF5A1F; font-size: 40px; font-weight: 800; line-height: 0.85; }
+.hd-modes > p { margin: 6px 0 12px; color: #C3CEE2; font-size: 14px; text-shadow: 0 1px 8px #000; }
+.eb-home .hd-modes .eb-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 13px; }
+.eb-home .hd-modes .eb-fmt { min-height: 50px; padding: 4px 10px; gap: 12px; border-radius: 8px; background: rgba(21, 30, 50, 0.92); }
+.eb-home .hd-modes .eb-fmt:hover { background: #1D2943; }
+:root .eb-home.eb-home--arena .hd-modes .eb-fmt.is-preview { border-color: #3A4761; background: #1D2943; box-shadow: inset 3px 0 0 #FF5A1F; }
 .eb-home .hd-modes .eb-icon-well { width: 38px; height: 38px; }
 
 .hd-arena-spot {
@@ -192,17 +195,17 @@ main.eb-home.eb-home--arena {
 
 @media (max-width: 1023px) {
   .hd-arena-scene { width: 100%; }
-  .hd-arena-front { margin-top: -17vw; }
+  .hd-arena-front { margin-top: calc(-20vw + 30px); }
 }
 
 /* Zoomed in so the board still fills the width, with everything below in one column */
 @media (max-width: 899px) {
   .hd-arena-scene { width: 160%; margin-left: -30%; }
-  .hd-arena::after { background: linear-gradient(transparent 58vw, rgba(4, 6, 12, 0.9) 68vw, #04060C 86vw); }
+  .hd-arena::after { background: linear-gradient(transparent 58vw, rgba(9, 13, 22, 0.9) 68vw, var(--bg-canvas) 86vw); }
   /* The modes sit right under the main buttons, ahead of the room code */
-  .hd-arena-front { margin-top: -28vw; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .hd-arena-front { margin-top: calc(-32vw + 30px); grid-template-columns: minmax(0, 1fr); gap: 0; }
   .eb-home .hd-arena .eb-hero-copy { display: contents; }
-  .hd-modes { margin-top: 20px; }
+  .hd-modes { margin-top: 28px; }
   .hd-arena .hd-home-specs,
   .hd-arena .eb-join-strip { order: 1; }
 }
@@ -243,7 +246,7 @@ main.eb-home.eb-home--arena {
     width: 100%;
     height: 27vw;
     background:
-      linear-gradient(transparent 82%, #04060C),
+      linear-gradient(transparent 82%, var(--bg-canvas)),
       url('/night-court/draft-day-stage.jpg') 50% -35.8vw / 160vw auto no-repeat;
   }
   .hd-arena-face,
@@ -262,7 +265,50 @@ main.eb-home.eb-home--arena {
 
 @media (max-width: 430px) {
   .eb-home .hd-modes .eb-fmt { padding: 7px 8px; gap: 8px; }
-  .hd-modes { padding: 14px 10px; }
+  .eb-home .hd-modes .eb-formats { gap: 8px; }
+}
+
+/* ==================== DAILY GAMES BACKDROP ==================== */
+/* Full width, with the cards held to the page column. Each game sits in its own arena: the
+   championship rafters for $15 Dynasty, the Final 24 floor for Final 24. */
+.eb-home--arena > .eb-daily-section {
+  grid-column: 1 / -1;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  margin-top: 14px;
+  padding: 30px max(20px, calc((100% - 1296px) / 2)) 44px;
+  border-top: 0;
+}
+.eb-home--arena .hd-daily-sec-head h2 { color: #F4F6FB; font-size: 15px; }
+.eb-home--arena .hd-daily-sec-head .eb-sec-meta { color: #C3CEE2; }
+.eb-home--arena .eb-daily-row { padding-top: 124px; }
+.hd-daily-slot { min-width: 0; }
+.hd-daily-bg { position: absolute; z-index: -1; top: 0; bottom: 0; width: 56%; pointer-events: none; }
+.is-dynasty > .hd-daily-bg {
+  left: 0;
+  background:
+    linear-gradient(var(--bg-canvas), transparent 90px, transparent 45%, var(--bg-canvas) 96%),
+    url('/night-court/dynasty-arena.webp') 4% 52px / auto 720px no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent);
+  mask-image: linear-gradient(90deg, #000 78%, transparent);
+}
+.is-f24 > .hd-daily-bg {
+  right: 0;
+  background:
+    linear-gradient(var(--bg-canvas), rgba(9, 13, 22, 0.15) 84px, rgba(9, 13, 22, 0.3) 230px, var(--bg-canvas) var(--floor-end, 410px)),
+    url('/night-court/f24-arena-sideline.jpg') 100% calc(82px - 0.1716 * max(56vw, 889px)) / max(56vw, 889px) auto no-repeat;
+  -webkit-mask-image: linear-gradient(270deg, #000 78%, transparent);
+  mask-image: linear-gradient(270deg, #000 78%, transparent);
+}
+
+/* Cards stack here, so each backdrop follows its own card */
+@media (max-width: 1023px) {
+  .eb-home--arena .eb-daily-row { padding-top: 104px; gap: 128px; }
+  .hd-daily-slot { position: relative; }
+  .eb-home--arena .hd-daily-bg { top: -128px; bottom: -44px; left: -20px; right: -20px; width: auto; -webkit-mask-image: none; mask-image: none; }
+  .is-dynasty > .hd-daily-bg { background-size: auto, auto 640px; background-position: 0 0, 50% 8px; }
+  .is-f24 > .hd-daily-bg { --floor-end: 370px; background-size: auto, max(100%, 853px) auto; background-position: 0 0, 88% -100px; }
 }
 
 /* Today's games banner */

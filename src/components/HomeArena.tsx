@@ -163,7 +163,7 @@ export function HomeArena({ children }: { children: ReactNode }) {
             <div key={player.id} className="hd-arena-in">
               <h2 style={{ '--len': Math.max(...player.name.split(' ').map((w) => w.length)) } as CSSProperties}>{player.name}</h2>
               <p className="font-mono-num">{player.team} · {player.pos}</p>
-              <p>{player.ppg} points, {player.rpg} rebounds, {player.apg} assists</p>
+              <p>{player.ppg} pts, {player.rpg} reb, {player.apg} ast</p>
             </div>
           </div>
         </div>

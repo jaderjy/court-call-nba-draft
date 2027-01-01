@@ -103,7 +103,8 @@ const makeDraftTeam = (id, name, size, offset, gameplan = 'balanced') => {
 };
 
 let sPts = 0, sGames = 0;
-for (const size of [5, 7, 8, 10]) {
+// Three passes: one pass is about 10 games, too few for a steady average.
+for (const size of [5, 7, 8, 10, 5, 7, 8, 10, 5, 7, 8, 10]) {
   const teamA = makeDraftTeam(`ta_${size}`, `TeamA${size}`, size, 0, 'balanced');
   const teamB = makeDraftTeam(`tb_${size}`, `TeamB${size}`, size, 3, 'balanced');
   if (size >= 7) {

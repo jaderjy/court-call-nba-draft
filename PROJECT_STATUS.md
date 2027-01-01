@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Latest verified code commit:** TopBar & Draft Lobby text color override fixes (`src/index.css`, `src/components/LobbyScreen.tsx`) on top of `66208d86` (`Beta` wordmark badge)
+- **Latest verified code commit:** Update 1, the January 2027 playtest fixes (see section 1)
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
 - **Account System:** Option A — Supabase Auth (`vsfmeirhnivfhmzscwwa`, Auth-only behind Express `HttpOnly` cookie adapter) + `profiles` table in Neon Postgres. **Fully LIVE** on Cloud Run (`https://hoopduel.app`, `authConfigured: true`, Email instant signup with `mailer_autoconfirm: true`, **Google OAuth**, **Discord OAuth**, and **Resend Custom SMTP** enabled).
@@ -9,7 +9,13 @@
 
 ---
 
-## 0. Built, Not Shipped (awaiting playtest sign-off)
+## 1. Shipped & Live Right Now
+
+### Update 1: January 2027 playtest fixes (21 issues, owner approved 2027-01-01)
+- **Live draft (`AuctionStage.tsx`, `DraftStageShell.tsx`, `PhoneDraft.tsx`, `stage-overhaul.css`):** draft day arena background, `YOUR TURN` / `FORCE BID` states, smooth timer, one-screen phone layout, team codes on cards, shared `formatPositions` order.
+- **Sim (`shared/gameEngine.js`):** expected margin follows Team OVR, including small gaps; less random swing; Finals MVP uses full-series impact; Team OVR always shows one decimal (`formatTeamOvr`).
+- **Blitz fix (`shared/possessionKernel.js`):** beating a blitz used to send every shot to the tallest opponent, giving 60 to 130 point games. Escapes now spread to teammates. Affects live drafts and `$15 Dynasty`, not `Final 24`.
+- **Checks:** `verify-sim-balance.mjs`, `soak-dynasty-difficulty.mjs`.
 
 ### `$15 Dynasty` playtest batch 4 (issues 17 to 21)
 - **Screens:** current opponent open by default; one House Rule banner; locker room shows cards and free agents side by side in either order, one click each; lineup sorted PG to C; round tracker follows the round being prepped; phone draft board shows names again.
@@ -18,10 +24,6 @@
 - **Difficulty:** opponents are built to a Team OVR target; Team OVR and out-of-position penalties now move the Dynasty sim; Blitz, continuity and coach boosts rebalanced. Owner target after the second pass: a casual player wins a first ring about 20% of the time. `scripts/soak-dynasty-difficulty.mjs`, 300 runs per bot: Casual `22.0%`, Solid `44.0%`, Sharp `65.7%`. These replace the older soak numbers below once shipped.
 - **Second pass:** locker room is two numbered steps with one card marked `Good pick`, and a single `You vs current opponent` panel; usage share in the Team Breakdown and series box score; phone screens show one decision at a time.
 - **Depends on** the Blitz fix in `shared/possessionKernel.js` (from the sim batch). The numbers above were measured with it, and no player reached 60 points in round 1.
-
----
-
-## 1. Shipped & Live Right Now
 
 ### Stage 4 — Home Screen Install (PWA Manifest & Touch Icons)
 - **`public/manifest.webmanifest`, `public/icons/`, `index.html`:** HoopDuel installs to the iOS/Android Home Screen and opens full screen (`display: standalone`, `#090D16` theme). Icons are generated from `public/favicon.svg` by `scripts/build-app-icons.mjs`. Deliberately **no service worker**: not needed to install, and it could serve stale builds.
@@ -107,7 +109,7 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
-### Playtest Batch 2: Draft Flow, Prep Screen & Trades (built, NOT committed or deployed; waiting on owner check)
+### Playtest Batch 2: Draft Flow, Prep Screen & Trades
 - **$0 managers (`server/roomManager.js`, `AuctionStage.tsx`, `RosterBoard.tsx`):** Turn order skips anyone who can't afford the next bid, including before the first bid. If every manager with cash passes, $0 managers get `Claim for $0` in turn order. Public managers carry `autoPassStatus` (`auto-passed` | `waiting-free`).
 - **Rotation size (`optimizeRosterMinutes({ rotationSize })`):** 5 to 10 man rotations at exactly 240 minutes, everyone else at 0m. Starters always stay in the rotation.
 - **Trades (`shared/rosterTrade.js`, `src/components/prep/TradePicker.tsx`):** Any size, 5-player minimum and 15-player maximum per team, no duplicate players on one team. Overflow arrives on `BN` spots at 0m. A team that loses depth has its minutes re-split; a team cut to 5 in a bench draft plays all 48 minutes each.
@@ -149,7 +151,7 @@
 
 | Commit | Summary |
 | --- | --- |
-| *(pull request, not merged yet)* | **Automatic Checks (`.github/workflows/checks.yml`, `scripts/run-checks.mjs`, `npm test`):** Build plus every `verify-*.mjs` suite runs on pull requests and pushes to `main`, with a disposable Postgres. Updated `verify-wave2.mjs` for the bank/forfeit rule and the redesigned UI. Cloud Run still deploys every push to `main`; blocking a failed check needs a GitHub branch rule requiring `Build and tests`. |
+| *(Update 1)* | **Automatic Checks (`.github/workflows/checks.yml`, `scripts/run-checks.mjs`, `npm test`):** Build plus every `verify-*.mjs` suite runs on pull requests and pushes to `main`, with a disposable Postgres. Updated `verify-wave2.mjs` for the bank/forfeit rule and the redesigned UI. Cloud Run still deploys every push to `main`; blocking a failed check needs a GitHub branch rule requiring `Build and tests`. |
 | *(this push)* | **TopBar & Draft Lobby Text Color Overrides (`src/index.css`, `src/components/LobbyScreen.tsx`):** Removed the legacy nested-span rule that recolored the in-room `HoopDuel` wordmark and `BETA` badge. Removed inline orange text overrides from selected Draft Lobby options so `.hd-option-btn[data-active="true"]` supplies primary text color (`var(--text-primary)`), including `Pro Mode` heading/icon. |
 | `66208d86` | **Static `Beta` Wordmark Badge (`src/components/TopBar.tsx`):** Added a small raised orange `BETA` superscript badge (self-hosted `IBM Plex Mono` 600, `10px`, `#f97316` tinted border/fill, `-top-[10px]`) beside the `HoopDuel` wordmark in both the homepage `<a>` and in-room `<button>` brand links (in-room still hidden below `sm`). No `index.html` font link added — Plex Mono is already self-hosted via `src/index.css`. |
 | `1ce07bef` | **Final 24 Canonical Slot Order + Homepage & TopNav Overhaul (`Final24Game.tsx`, `TopBar.tsx`, `HomeScreen.tsx`, `HeroPreviewCard.tsx`, `dailyStatus.ts`, `EditorialGraphics.tsx`, `layout.ts`, `night-court.css`, `home-overhaul.css`, `final24-overhaul.css`, `verify-wave4.mjs`):** Restored canonical `Guard 1 \| Guard 2 \| Forward 1 \| Forward 2 \| Flex` ordering in `Final24Game` (2-over-3 grid on mobile, 5-col on desktop); added shared `useDailyStatus()` hook syncing `TopBar`, `"Today's Dailies"` top banner, and Daily Games `#N` & completion states; unified plain equally spaced TopNav links (`clamp(22px, 2.8vw, 36px)`), static `Daily #N ▾` dropdown anchored inside viewport (`fixed` on `<=640px`), fluid `1360px` container, `8 DRAFT MODES · 2 DAILY GAMES` eyebrow, 2-col hero down to `720px` with `8 Draft Formats` peeking above the fold, interactive tabbed `HeroPreviewCard` (`Open Auction`, `Blind Auction`, `Mystery Stats`, vertical 3-row slot-reel `Team Spin` with `Spin Team` + mid-spin cancel, `+4 more →`, static `5s` / `27%` clock, zero pulse/blink), custom `Final24BuzzerIcon` dome SVG, vertical-reel `team-auction` icon + `"Reel picks squad"`, and verified across `1440×900`, `800×900`, and `390×844` (including compact 2-row mobile header & badge containment). |

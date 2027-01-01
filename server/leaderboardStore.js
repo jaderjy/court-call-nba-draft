@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { sanitizeLobbyPresets } from '../shared/lobbyPresets.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,7 @@ import { getFinal24DailyPuzzle, resolveFinal24Player } from '../shared/final24En
 import { computeUnifiedStreak, isDynastyR1Won } from '../shared/streakEngine.js';
 import { ALL_MODIFIER_LOOKUP } from '../shared/dynastyV3Catalog.js';
 import { findDynastyPlayer, getDynastyV22Board } from './dynastyDraft.js';
+import { buildMasteryLedgers } from './masteryLedgers.js';
 
 const { Pool } = pg;
 
@@ -62,6 +64,7 @@ function sanitizeMeta(mode, rawMeta) {
       out.forfeitedScore = Math.round(Number(rawMeta.forfeitedScore) * 10) / 10;
     }
     if (typeof rawMeta.made === 'boolean') out.made = rawMeta.made;
+    if (['win', 'loss', 'ot-win', 'ot-loss'].includes(rawMeta.outcome)) out.outcome = rawMeta.outcome;
     if (Number.isFinite(Number(rawMeta.clockLeft))) out.clockLeft = Math.round(Number(rawMeta.clockLeft) * 10) / 10;
     return out;
   }
@@ -160,6 +163,9 @@ export class LeaderboardStore {
              AND to_regclass('public.user_streaks') IS NOT NULL
              AND to_regclass('public.user_milestones') IS NOT NULL
              AND to_regclass('public.share_compare_tokens') IS NOT NULL
+             AND to_regclass('public.draft_challenges') IS NOT NULL
+             AND to_regclass('public.draft_challenge_results') IS NOT NULL
+             AND to_regclass('public.match_participants') IS NOT NULL
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'preferences')
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'handle')
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ranked_final24_attempts' AND column_name = 'superseded_by_merge')
@@ -340,6 +346,53 @@ export class LeaderboardStore {
             );
             CREATE UNIQUE INDEX IF NOT EXISTS uq_share_compare_user_mode_date
               ON share_compare_tokens (user_id, mode, date_key);
+            CREATE TABLE IF NOT EXISTS draft_challenges (
+              id TEXT PRIMARY KEY,
+              match_id TEXT NOT NULL,
+              manager_id TEXT NOT NULL,
+              owner_name TEXT NOT NULL,
+              client_id TEXT,
+              user_id TEXT,
+              payload JSONB NOT NULL,
+              created_at BIGINT NOT NULL,
+              UNIQUE (match_id, manager_id)
+            );
+            CREATE TABLE IF NOT EXISTS draft_challenge_results (
+              challenge_id TEXT NOT NULL REFERENCES draft_challenges(id) ON DELETE CASCADE,
+              client_id TEXT NOT NULL,
+              user_id TEXT,
+              display_name TEXT NOT NULL,
+              won BOOLEAN NOT NULL,
+              wins INTEGER NOT NULL,
+              losses INTEGER NOT NULL,
+              attempts INTEGER NOT NULL DEFAULT 1,
+              match_id TEXT NOT NULL,
+              last_match_id TEXT NOT NULL,
+              created_at BIGINT NOT NULL,
+              PRIMARY KEY (challenge_id, client_id)
+            );
+            CREATE TABLE IF NOT EXISTS match_participants (
+              match_id TEXT NOT NULL,
+              client_id TEXT NOT NULL,
+              user_id TEXT,
+              display_name TEXT NOT NULL,
+              mode TEXT NOT NULL,
+              league_code TEXT NOT NULL DEFAULT '',
+              teams INTEGER NOT NULL,
+              place INTEGER NOT NULL,
+              won BOOLEAN NOT NULL,
+              wins INTEGER NOT NULL DEFAULT 0,
+              losses INTEGER NOT NULL DEFAULT 0,
+              ovr DOUBLE PRECISION NOT NULL DEFAULT 0,
+              date_key TEXT NOT NULL,
+              created_at BIGINT NOT NULL,
+              PRIMARY KEY (match_id, client_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_match_participants_user
+              ON match_participants (user_id, created_at DESC) WHERE user_id IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS idx_match_participants_client ON match_participants (client_id);
+            CREATE INDEX IF NOT EXISTS idx_match_participants_league
+              ON match_participants (league_code, created_at DESC) WHERE league_code <> '';
           `);
         }
         this.pool = pool;
@@ -1773,6 +1826,8 @@ export class LeaderboardStore {
     const patch = {};
     if (rawPatch.theme === 'dark' || rawPatch.theme === 'light') patch.theme = rawPatch.theme;
     if (rawPatch.avatarMode === 'caricatures' || rawPatch.avatarMode === 'jerseys') patch.avatarMode = rawPatch.avatarMode;
+    const lobbyPresets = sanitizeLobbyPresets(rawPatch.lobbyPresets);
+    if (lobbyPresets) patch.lobbyPresets = lobbyPresets;
     const now = Date.now();
 
     if (this.pool) {
@@ -1821,6 +1876,14 @@ export class LeaderboardStore {
     if (!userId) return false;
 
     if (this.pool) {
+      // Before the profile goes, because its client links cascade with it.
+      for (const table of ['draft_challenge_results', 'draft_challenges', 'match_participants']) {
+        await this.pool.query(
+          `DELETE FROM ${table} WHERE user_id = $1
+             OR client_id IN (SELECT client_id FROM user_client_links WHERE user_id = $1)`,
+          [userId]
+        );
+      }
       const res = await this.pool.query(`DELETE FROM profiles WHERE user_id = $1`, [userId]);
       await this.pool.query(`DELETE FROM user_daily_activity WHERE user_id = $1`, [userId]).catch(() => {});
       await this.pool.query(`DELETE FROM user_streaks WHERE user_id = $1`, [userId]).catch(() => {});
@@ -1831,6 +1894,12 @@ export class LeaderboardStore {
 
     if (!this.data.__profiles || !this.data.__profiles[userId]) return false;
     const snapshot = structuredClone(this.data);
+    const isOwn = (row) => row.userId === userId || this.data.__userClientLinks?.[row.clientId]?.userId === userId;
+    for (const [id, challenge] of Object.entries(this.data.__draftChallenges || {})) {
+      if (isOwn(challenge)) delete this.data.__draftChallenges[id];
+      else challenge.results = challenge.results.filter((row) => !isOwn(row));
+    }
+    if (this.data.__matchParticipants) this.data.__matchParticipants = this.data.__matchParticipants.filter((row) => !isOwn(row));
     delete this.data.__profiles[userId];
     if (this.data.__userClientLinks) {
       for (const [cid, link] of Object.entries(this.data.__userClientLinks)) {
@@ -2163,6 +2232,8 @@ export class LeaderboardStore {
           }
         }
 
+        await connection.query('UPDATE match_participants SET user_id = $2 WHERE client_id = $1 AND user_id IS NULL', [clientId, userId]);
+
         // 3. ranked_daily_runs
         const runGuest = await connection.query(
           `SELECT mode, date_key FROM ranked_daily_runs
@@ -2375,6 +2446,8 @@ export class LeaderboardStore {
       supersededModesByDate.get(dk).add(modeName);
     };
     const backfilledActivity = [];
+
+    for (const row of this.data.__matchParticipants || []) if (row.clientId === clientId) row.userId ??= userId;
 
     // 1. _final24Attempts
     this.data._final24Attempts ??= {};
@@ -2598,6 +2671,8 @@ export class LeaderboardStore {
     lineup = [],
     houseRule = '',
     boardLayout = '',
+    houseRuleId = '',
+    boardLayoutId = '',
     challengeNumber = 0,
   }) {
     await this.ensureReady();
@@ -2634,6 +2709,8 @@ export class LeaderboardStore {
       record: `${Math.max(0, Math.round(Number(totalWins) || 0))}-${Math.max(0, Math.round(Number(totalLosses) || 0))}`,
       houseRule: String(houseRule || '').slice(0, 64),
       boardLayout: String(boardLayout || '').slice(0, 64),
+      houseRuleId: String(houseRuleId || '').slice(0, 16),
+      boardLayoutId: String(boardLayoutId || '').slice(0, 16),
       challengeNumber: Number(challengeNumber) || getDailyChallengeNumber(cleanDate),
       lineup: safeLineup,
     };
@@ -2708,6 +2785,65 @@ export class LeaderboardStore {
     return this.listMilestones({ userId: cleanUid, clientId: cleanCid });
   }
 
+  // Everything a player has earned toward the three Mastery Ledgers, from their saved official runs.
+  async getMasteryLedgers({ userId = null, clientId = null } = {}) {
+    await this.ensureReady();
+    this.requireStorage();
+    const uid = userId ? String(userId).trim() : '';
+    const cid = !uid && clientId ? sanitizeClientId(clientId) : '';
+    if (!uid && !cid) return buildMasteryLedgers();
+
+    if (this.pool) {
+      const owner = uid ? 'user_id = $1' : 'client_id = $1 AND user_id IS NULL';
+      const [rings, dynasty, final24] = await Promise.all([
+        this.pool.query(
+          `SELECT date_key, meta FROM user_milestones WHERE ${owner} AND kind = 'dynasty_ring_1'`,
+          [uid || cid]
+        ),
+        this.pool.query(
+          `SELECT date_key FROM ranked_dynasty_attempts
+           WHERE ${owner} AND superseded_by_merge = FALSE AND COALESCE((state->>'rings')::numeric, 0) >= 1`,
+          [uid || cid]
+        ),
+        this.pool.query(
+          `SELECT date_key, state->'officialResult' AS result FROM ranked_final24_attempts
+           WHERE ${owner} AND superseded_by_merge = FALSE AND state->>'status' = 'complete'`,
+          [uid || cid]
+        ),
+      ]);
+      return buildMasteryLedgers({
+        ringMilestones: rings.rows.map((r) => ({ dateKey: r.date_key, meta: r.meta })),
+        ringDates: dynasty.rows.map((r) => r.date_key),
+        final24Runs: final24.rows.map((r) => this._masteryFinal24Run(r.date_key, r.result)),
+      });
+    }
+
+    const isOwn = (row) => (uid ? row?.userId === uid : !row?.userId);
+    const ownAttempts = (attempts = {}, metaByKey = {}) => Object.entries(attempts)
+      .map(([key, state]) => ({ dateKey: key.slice(0, key.indexOf(':')), owner: key.slice(key.indexOf(':') + 1), state, meta: metaByKey[key] }))
+      .filter((a) => a.state && !a.meta?.supersededByMerge && isOwn(a.meta) && (uid || a.owner === cid));
+    return buildMasteryLedgers({
+      ringMilestones: Object.values(this.data.__userMilestones || {})
+        .filter((m) => m?.kind === 'dynasty_ring_1' && isOwn(m) && (uid || m.clientId === cid)),
+      ringDates: ownAttempts(this.data._dynastyAttempts, this.data._dynastyMeta)
+        .filter((a) => Number(a.state.rings) >= 1)
+        .map((a) => a.dateKey),
+      final24Runs: ownAttempts(this.data._final24Attempts, this.data._final24Meta)
+        .filter((a) => a.state.status === 'complete')
+        .map((a) => this._masteryFinal24Run(a.dateKey, a.state.officialResult)),
+    });
+  }
+
+  _masteryFinal24Run(dateKey, result) {
+    return {
+      dateKey,
+      winProb: Number(result?.winProb) || 0,
+      targetWinProb: result?.targetWinProb,
+      defenseId: result?.defenseId || null,
+      strongClear: Boolean(result?.strongClear),
+    };
+  }
+
   _extractFinal24OfficialTry(state) {
     if (!state || state.status !== 'complete') return null;
     const bestNum = state.officialResult?.bestTryNumber;
@@ -2728,9 +2864,11 @@ export class LeaderboardStore {
     const uid = profile.userId;
     const todayDate = getTodayDateKey();
     const graceDate = getEasternGraceDate();
-    const [streak, milestones] = await Promise.all([
+    const [streak, milestones, mastery, career] = await Promise.all([
       this.getDailyStreak({ userId: uid, todayDate, graceDate }),
       this.listMilestones({ userId: uid }),
+      this.getMasteryLedgers({ userId: uid }),
+      this.getDraftCareer(uid),
     ]);
 
     let f24States = [];
@@ -2943,9 +3081,11 @@ export class LeaderboardStore {
           record: `${dynWins}-${dynLosses}`,
         },
         liveDrafts: {
-          draftsPlayed: Math.max(leagueDrafts, liveDraftDays),
-          titles: leagueTitles,
-          bestOvr: Math.round(leagueBestOvr * 10) / 10,
+          // Crew totals predate career records, so crew drafts take whichever count is higher.
+          draftsPlayed: Math.max(Math.max(leagueDrafts, career.crewDrafts) + career.otherDrafts, liveDraftDays),
+          titles: Math.max(leagueTitles, career.crewTitles) + career.otherTitles,
+          bestOvr: Math.round(Math.max(leagueBestOvr, career.bestOvr) * 10) / 10,
+          recent: career.recent,
         },
       },
       signaturePlayers: {
@@ -2956,6 +3096,7 @@ export class LeaderboardStore {
         pinned,
         all: milestones,
       },
+      mastery,
     };
   }
 
@@ -2997,6 +3138,8 @@ export class LeaderboardStore {
         }
       }
       if (!state || state.status !== 'complete' || !state.officialResult) return null;
+      // Compare links show picks, so a run with tries left can neither send nor unlock one
+      if (state.finished === false) return null;
       const puzzle = getFinal24DailyPuzzle(cleanDate);
       const off = state.officialResult;
       const tryEntry = this._extractFinal24OfficialTry(state);
@@ -3020,6 +3163,7 @@ export class LeaderboardStore {
         made: Boolean(off.made),
         clockLeft: Number(off.clockLeft ?? 0.4),
         defenseName: puzzle.defense?.name || 'Classic Defense',
+        scenarioLabel: puzzle.scenario.label,
         challengeNumber: puzzle.challengeNumber,
       };
       const full = {
@@ -3250,6 +3394,261 @@ export class LeaderboardStore {
         jerseyConfig: p?.jerseyConfig && typeof p.jerseyConfig === 'object' ? p.jerseyConfig : {},
         isPublic: Boolean(p?.isPublic),
       },
+    };
+  }
+
+  // One link per finished team: sharing the same draft again returns the same challenge.
+  async createOrGetDraftChallenge({ matchId, managerId, ownerName, clientId = null, userId = null, payload }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const row = {
+      id: this._mintCompareToken(),
+      matchId: String(matchId),
+      managerId: String(managerId),
+      ownerName: sanitizeName(ownerName),
+      clientId: clientId ? sanitizeClientId(clientId) : null,
+      userId: userId || null,
+      payload,
+      createdAt: Date.now(),
+    };
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO draft_challenges (id, match_id, manager_id, owner_name, client_id, user_id, payload, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8) ON CONFLICT (match_id, manager_id) DO NOTHING`,
+        [row.id, row.matchId, row.managerId, row.ownerName, row.clientId, row.userId, JSON.stringify(payload), row.createdAt]
+      );
+      const saved = await this.pool.query(
+        `SELECT id FROM draft_challenges WHERE match_id = $1 AND manager_id = $2`,
+        [row.matchId, row.managerId]
+      );
+      return saved.rows[0].id;
+    }
+    this.data.__draftChallenges ??= {};
+    const existing = Object.values(this.data.__draftChallenges)
+      .find((item) => item.matchId === row.matchId && item.managerId === row.managerId);
+    if (existing) return existing.id;
+    const snapshot = structuredClone(this.data);
+    this.data.__draftChallenges[row.id] = structuredClone({ ...row, results: [] });
+    const stale = Object.values(this.data.__draftChallenges).sort((a, b) => b.createdAt - a.createdAt).slice(200);
+    for (const item of stale) delete this.data.__draftChallenges[item.id];
+    try { this._save(); } catch (error) { this.data = snapshot; throw error; }
+    return row.id;
+  }
+
+  async getDraftChallenge(rawId) {
+    await this.ensureReady();
+    this.requireStorage();
+    const id = String(rawId || '');
+    if (!/^[a-zA-Z0-9]{10}$/.test(id)) return null;
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT id, owner_name, client_id, user_id, payload, created_at FROM draft_challenges WHERE id = $1`,
+        [id]
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        ownerName: row.owner_name,
+        clientId: row.client_id,
+        userId: row.user_id,
+        payload: row.payload,
+        createdAt: Number(row.created_at),
+      };
+    }
+    const row = this.data.__draftChallenges?.[id];
+    if (!row) return null;
+    const { results: _results, ...challenge } = structuredClone(row);
+    return challenge;
+  }
+
+  // Everyone's first try, best first, plus the viewer's own row.
+  async getDraftChallengeResults(id, { clientIds = [], userId = null } = {}) {
+    await this.ensureReady();
+    this.requireStorage();
+    const toPublic = (row) => row && {
+      name: row.name, won: row.won, wins: row.wins, losses: row.losses, attempts: row.attempts, matchId: row.matchId,
+    };
+    if (this.pool) {
+      const columns = 'display_name AS name, won, wins, losses, attempts, match_id AS "matchId"';
+      const [board, tally, mine] = await Promise.all([
+        this.pool.query(
+          `SELECT ${columns} FROM draft_challenge_results WHERE challenge_id = $1
+           ORDER BY won DESC, wins - losses DESC, created_at ASC LIMIT 25`,
+          [id]
+        ),
+        this.pool.query(
+          `SELECT COUNT(*)::int AS played, COUNT(*) FILTER (WHERE won)::int AS beaten
+           FROM draft_challenge_results WHERE challenge_id = $1`,
+          [id]
+        ),
+        this.pool.query(
+          `SELECT ${columns} FROM draft_challenge_results
+           WHERE challenge_id = $1 AND (client_id = ANY($2::text[]) OR user_id = $3)
+           ORDER BY created_at ASC LIMIT 1`,
+          [id, clientIds, userId]
+        ),
+      ]);
+      return { results: board.rows.map(toPublic), tally: tally.rows[0], mine: toPublic(mine.rows[0]) || null };
+    }
+    const rows = [...(this.data.__draftChallenges?.[id]?.results || [])].sort((a, b) =>
+      Number(b.won) - Number(a.won) || (b.wins - b.losses) - (a.wins - a.losses) || a.createdAt - b.createdAt);
+    return {
+      results: rows.slice(0, 25).map(toPublic),
+      tally: { played: rows.length, beaten: rows.filter((row) => row.won).length },
+      mine: toPublic(rows.find((row) => clientIds.includes(row.clientId) || (userId && row.userId === userId))) || null,
+    };
+  }
+
+  // The first try stands. Later tries on the same board only raise the attempt count.
+  async recordDraftChallengeResult({ challengeId, matchId, clientId, userId = null, name, won, wins, losses }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const cleanClient = sanitizeClientId(clientId);
+    const cleanName = sanitizeName(name);
+    const now = Date.now();
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO draft_challenge_results
+           (challenge_id, client_id, user_id, display_name, won, wins, losses, attempts, match_id, last_match_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $8, $9)
+         ON CONFLICT (challenge_id, client_id) DO UPDATE
+           SET attempts = draft_challenge_results.attempts + 1,
+               user_id = COALESCE(draft_challenge_results.user_id, EXCLUDED.user_id),
+               last_match_id = EXCLUDED.last_match_id
+           WHERE draft_challenge_results.last_match_id <> EXCLUDED.last_match_id`,
+        [challengeId, cleanClient, userId, cleanName, Boolean(won), wins, losses, matchId, now]
+      );
+      return;
+    }
+    const challenge = this.data.__draftChallenges?.[challengeId];
+    if (!challenge) throw new Error('Challenge not found.');
+    const previous = challenge.results.find((row) => row.clientId === cleanClient);
+    if (previous?.lastMatchId === matchId) return;
+    const snapshot = structuredClone(this.data);
+    if (previous) {
+      previous.attempts += 1;
+      previous.userId ??= userId;
+      previous.lastMatchId = matchId;
+    } else {
+      challenge.results.push({
+        clientId: cleanClient, userId, name: cleanName, won: Boolean(won), wins, losses,
+        attempts: 1, matchId, lastMatchId: matchId, createdAt: now,
+      });
+    }
+    try { this._save(); } catch (error) { this.data = snapshot; throw error; }
+  }
+
+  // One row per person per finished live draft. Saving the same match twice changes nothing.
+  async recordMatchParticipants({ matchId, mode, leagueCode = '', teams, dateKey }, seats) {
+    await this.ensureReady();
+    this.requireStorage();
+    const now = Date.now();
+    const rows = seats.map((seat) => ({
+      matchId: String(matchId), clientId: sanitizeClientId(seat.clientId), userId: seat.userId || null, name: sanitizeName(seat.name),
+      mode, leagueCode: sanitizeGroupCode(leagueCode), teams, place: seat.place, won: Boolean(seat.won),
+      wins: seat.wins, losses: seat.losses, ovr: Number(seat.ovr) || 0, dateKey: sanitizeDateKey(dateKey), createdAt: now,
+    }));
+    if (!rows.length) return;
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO match_participants
+           (match_id, client_id, user_id, display_name, mode, league_code, teams, place, won, wins, losses, ovr, date_key, created_at)
+         SELECT "matchId", "clientId", "userId", name, mode, "leagueCode", teams, place, won, wins, losses, ovr, "dateKey", "createdAt"
+         FROM jsonb_to_recordset($1::jsonb) AS r("matchId" text, "clientId" text, "userId" text, name text, mode text,
+           "leagueCode" text, teams int, place int, won boolean, wins int, losses int, ovr float8, "dateKey" text, "createdAt" bigint)
+         ON CONFLICT (match_id, client_id) DO NOTHING`,
+        [JSON.stringify(rows)]
+      );
+      return;
+    }
+    const snapshot = structuredClone(this.data);
+    const list = (this.data.__matchParticipants ??= []);
+    for (const row of rows) {
+      if (!list.some((item) => item.matchId === row.matchId && item.clientId === row.clientId)) list.push(row);
+    }
+    if (list.length > 5000) list.splice(0, list.length - 5000);
+    try { this._save(); } catch (error) { this.data = snapshot; throw error; }
+  }
+
+  // Live draft totals and the latest results for one account.
+  async getDraftCareer(userId) {
+    if (this.pool) {
+      const [totals, recent] = await Promise.all([
+        this.pool.query(
+          `SELECT COUNT(DISTINCT match_id) FILTER (WHERE league_code <> '')::int AS "crewDrafts",
+                  COUNT(DISTINCT match_id) FILTER (WHERE league_code = '')::int AS "otherDrafts",
+                  COUNT(DISTINCT match_id) FILTER (WHERE won AND league_code <> '')::int AS "crewTitles",
+                  COUNT(DISTINCT match_id) FILTER (WHERE won AND league_code = '')::int AS "otherTitles",
+                  COALESCE(MAX(ovr), 0)::float8 AS "bestOvr"
+           FROM match_participants WHERE user_id = $1`,
+          [userId]
+        ),
+        this.pool.query(
+          `SELECT p.mode, p.teams, p.place, p.won, p.wins, p.losses, p.date_key AS "dateKey", r.id AS "recapId"
+           FROM match_participants p LEFT JOIN match_recaps r ON r.id = p.match_id
+           WHERE p.user_id = $1 ORDER BY p.created_at DESC LIMIT 5`,
+          [userId]
+        ),
+      ]);
+      return { ...totals.rows[0], recent: recent.rows };
+    }
+    const rows = (this.data.__matchParticipants || []).filter((row) => row.userId === userId).sort((a, b) => b.createdAt - a.createdAt);
+    const count = (test) => new Set(rows.filter(test).map((row) => row.matchId)).size;
+    return {
+      crewDrafts: count((row) => row.leagueCode),
+      otherDrafts: count((row) => !row.leagueCode),
+      crewTitles: count((row) => row.won && row.leagueCode),
+      otherTitles: count((row) => row.won && !row.leagueCode),
+      bestOvr: Math.max(0, ...rows.map((row) => row.ovr)),
+      recent: rows.slice(0, 5).map(({ mode, teams, place, won, wins, losses, dateKey, matchId }) => ({
+        mode, teams, place, won, wins, losses, dateKey, recapId: this.data.__matchRecaps?.[matchId] ? matchId : null,
+      })),
+    };
+  }
+
+  // Everything a crew's cup and head-to-head records are built from. Holds browser identities, so never send it to a client.
+  async getCrewActivity(rawCode) {
+    await this.ensureReady();
+    this.requireStorage();
+    const code = sanitizeGroupCode(rawCode);
+    const rowLimit = 5000; // per source, newest first: years of results for a friend crew
+    if (this.pool) {
+      const person = `date_key AS "dateKey", client_id AS "clientId", user_id AS "userId"`;
+      const [final24, dynasty, drafts] = (await Promise.all([
+        this.pool.query(
+          `SELECT ${person}, name, score, win_prob AS tiebreaker, updated_at::float8 AS at FROM final24_leaderboard_entries
+           WHERE scope_key = $1 AND superseded_by_merge = FALSE ORDER BY date_key DESC LIMIT ${rowLimit}`,
+          [code]
+        ),
+        this.pool.query(
+          `SELECT ${person}, name, score, tiebreaker, updated_at::float8 AS at FROM daily_leaderboard_entries
+           WHERE scope_key = $1 AND mode = 'dynasty' AND superseded_by_merge = FALSE ORDER BY date_key DESC LIMIT ${rowLimit}`,
+          [code]
+        ),
+        this.pool.query(
+          `SELECT ${person}, display_name AS name, match_id AS "matchId", place, created_at::float8 AS at FROM match_participants
+           WHERE league_code = $1 ORDER BY created_at DESC LIMIT ${rowLimit}`,
+          [code]
+        ),
+      ])).map((result) => result.rows);
+      const clientIds = [...new Set([...final24, ...dynasty, ...drafts].map((row) => row.clientId))];
+      const links = await this.pool.query(
+        `SELECT client_id AS "clientId", user_id AS "userId" FROM user_client_links WHERE client_id = ANY($1::text[])`,
+        [clientIds]
+      );
+      return { final24, dynasty, drafts, links: links.rows };
+    }
+    const daily = (mode) => Object.entries(this.data[mode] || {}).flatMap(([dateKey, scopes]) =>
+      (scopes?.[code] || []).filter((row) => !row.seeded && !row.supersededByMerge).map((row) => ({
+        dateKey, clientId: row.clientId, userId: row.userId || null, name: row.name,
+        score: row.score, tiebreaker: row.tiebreaker || 0, at: row.updatedAt || 0,
+      })));
+    return {
+      final24: daily('final24'),
+      dynasty: daily('dynasty'),
+      drafts: (this.data.__matchParticipants || []).filter((row) => row.leagueCode === code).map((row) => ({ ...row, at: row.createdAt })),
+      links: Object.entries(this.data.__userClientLinks || {}).map(([clientId, link]) => ({ clientId, userId: link.userId })),
     };
   }
 }

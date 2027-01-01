@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Info, X } from 'lucide-react';
 import { canCompleteDynastyRoster, dynastyIdentity, DYNASTY_POSITIONS, dynastyV3RosterAllowed, slotDynastyPlayers } from '../../../shared/dynastyLineup.js';
+import { capChangeNote } from '../../../shared/dynastyV3Catalog.js';
 import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import type { Attempt, Board, Boss, BracketPreviewItem, DynastyPlayer } from './types';
+import { formatPositions } from '../../utils/positions';
+import { lastNameOf } from '../../utils/playerName';
 
 function shortSeason(label?: string) {
   if (!label) return '';
@@ -45,7 +48,7 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
               <div key={item.round} className="dv-peek-chip">
                 <strong>{item.stage}</strong>
                 <span>{item.styleLabel}</span>
-                <small>{item.keyPlayers.map((k) => k.name.split(' ').at(-1)).join(' · ')}</small>
+                <small>{item.keyPlayers.map((k) => lastNameOf(k.name)).join(' · ')}</small>
               </div>
             ))}
           </div>
@@ -84,7 +87,7 @@ export function DynastyDraftBoard({
   onSelectSixth: (player: DynastyPlayer | null) => void;
   busy: boolean;
   syncPending?: boolean;
-  onSubmit: (starters: DynastyPlayer[], sixth: DynastyPlayer | null) => void;
+  onSubmit: (starters: DynastyPlayer[], sixth: DynastyPlayer | null, simSeries: boolean) => void;
 }) {
   const [position, setPosition] = useState<string>('PG');
   const [inspect, setInspect] = useState<DynastyPlayer | null>(null);
@@ -265,6 +268,11 @@ export function DynastyDraftBoard({
         const assignedSlot = nextSlots.findIndex((s) => s?.player.id === player.id);
         const slotName = assignedSlot >= 0 ? board.rule.slots[assignedSlot] : (player.boardPos || player.primaryPos);
         setSelectionStatus(`${player.name} placed at ${slotName}. $${nextRem} left · ${openCount} open.`);
+        // Phones show one position at a time, so move on to the next one without a pick.
+        const covered = new Set<string>(next.map((p) => p.boardPos || p.primaryPos));
+        const start = DYNASTY_POSITIONS.findIndex((pos) => pos === position);
+        const open = [1, 2, 3, 4].map((step) => DYNASTY_POSITIONS[(start + step) % 5]).find((pos) => !covered.has(pos));
+        if (open && next.length < 5) setPosition(open);
       }
     } else {
       triggerPriceShake(player.id);
@@ -278,7 +286,7 @@ export function DynastyDraftBoard({
     const isPicked = chosen || isSixth;
     const unavailable = isPlayerUnavailable(player);
     const cont = continuity[dynastyIdentity(player)] || 0;
-    const dual = player.eligiblePos && player.eligiblePos.length > 1 ? `${player.eligiblePos[0]}/${player.eligiblePos[1]}` : null;
+    const dual = player.eligiblePos && player.eligiblePos.length > 1 ? formatPositions({ eligiblePos: player.eligiblePos.slice(0, 2) }) : null;
     const seasonDisplay = shortSeason(player.seasonLabel || normalizeTeamCode(player.team));
     const isPopping = popId === player.id;
     const isShaking = shakeId === player.id;
@@ -330,6 +338,10 @@ export function DynastyDraftBoard({
     );
   }
 
+  const prepRound = attempt?.locker?.nextRound ?? attempt?.round ?? 1;
+  const capNote = isRetool ? capChangeNote(prepRound, board.rule).note : '';
+  const canSubmit = selected.length === 5 && !busy && !syncPending;
+
   const headingText = isRetool
     ? `${stageLabel || `Round ${attempt?.round || 1}`} Lineup`
     : 'Build your five';
@@ -354,7 +366,9 @@ export function DynastyDraftBoard({
       <div className="dv-section-head">
         <h2 data-phase-heading tabIndex={-1}>{headingText}</h2>
         <p>{subtitleText}</p>
-        <span className="dv-fit-pill" role="note">Ratings stay hidden · fit beats raw stars</span>
+        <span className="dv-fit-pill" role="note" data-cap={Boolean(capNote)}>
+          {capNote ? `Cap $${cap} · ${capNote}` : 'Player ratings stay hidden · Team OVR shows after each round'}
+        </span>
       </div>
       {(systemNotice || selectionStatus) && (
         <p className="dv-notice" role="status" aria-live="polite">{systemNotice || selectionStatus}</p>
@@ -368,7 +382,9 @@ export function DynastyDraftBoard({
       </p>
       <div className="dv-position-tabs" aria-label="Board positions">
         {DYNASTY_POSITIONS.map((pos) => (
-          <button key={pos} type="button" aria-pressed={position === pos} onClick={() => setPosition(pos)}>{pos}</button>
+          <button key={pos} type="button" aria-pressed={position === pos} onClick={() => setPosition(pos)}>
+            {pos}{selected.some((p) => (p.boardPos || p.primaryPos) === pos) && <Check size={12} aria-label="picked" />}
+          </button>
         ))}
       </div>
 
@@ -389,7 +405,7 @@ export function DynastyDraftBoard({
           <ul aria-label="Selected lineup" data-has-sixth={sixthUnlocked}>
             {board.rule.slots.map((slot, index) => {
               const assigned = slotted[index];
-              const lastName = assigned ? assigned.player.name.split(' ').at(-1) : '';
+              const lastName = assigned ? lastNameOf(assigned.player.name) : '';
               return (
                 <li key={index} data-filled={Boolean(assigned)}>
                   <span>{slot}</span>
@@ -413,7 +429,7 @@ export function DynastyDraftBoard({
                 <span>6TH</span>
                 {effectiveSixth ? (
                   <button type="button" onClick={() => onSelectSixth(null)} title={effectiveSixth.name}>
-                    <span className="truncate">{effectiveSixth.name.split(' ').at(-1)}</span>
+                    <span className="truncate">{lastNameOf(effectiveSixth.name)}</span>
                     <X size={11} aria-hidden="true" />
                   </button>
                 ) : (
@@ -432,19 +448,34 @@ export function DynastyDraftBoard({
             >
               ${remaining} LEFT <small>{selected.length}/5{effectiveSixth ? '+1' : ''}</small>
             </strong>
-            <button
-              type="button"
-              className={`dv-primary hd-tactile-btn${selected.length === 5 && !busy && !syncPending ? ' hd-cta-sheen' : ''}`}
-              disabled={busy || syncPending || selected.length !== 5}
-              aria-busy={busy || syncPending || undefined}
-              onClick={() => {
-                onClearMoveError?.();
-                onSubmit(selected, effectiveSixth);
-              }}
-            >
-              {busy ? 'Locking…' : syncPending ? 'Syncing run…' : 'Lock five'}
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
+            <div className="dv-dock-buttons">
+              <button
+                type="button"
+                className="dv-secondary hd-tactile-btn"
+                disabled={!canSubmit}
+                title="Set roles and coverage before tip-off"
+                onClick={() => {
+                  onClearMoveError?.();
+                  onSubmit(selected, effectiveSixth, false);
+                }}
+              >
+                Lock five
+              </button>
+              <button
+                type="button"
+                className={`dv-primary hd-tactile-btn${canSubmit ? ' hd-cta-sheen' : ''}`}
+                disabled={!canSubmit}
+                aria-busy={busy || syncPending || undefined}
+                title="Play the whole series now with suggested roles and coverage"
+                onClick={() => {
+                  onClearMoveError?.();
+                  onSubmit(selected, effectiveSixth, true);
+                }}
+              >
+                {busy ? 'Simulating…' : syncPending ? 'Syncing run…' : 'Sim Series'}
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
         <p
@@ -464,7 +495,7 @@ export function DynastyDraftBoard({
           <>
             <button type="button" className="dv-dialog-close" aria-label="Close card" onClick={() => dialog.current?.close()}><X size={20} /></button>
             <PlayerAvatar player={inspect} size="lg" />
-            <p className="dv-meta">{shortSeason(inspect.seasonLabel || normalizeTeamCode(inspect.team))} · {inspect.eligiblePos?.join('/') || inspect.primaryPos}</p>
+            <p className="dv-meta">{shortSeason(inspect.seasonLabel || normalizeTeamCode(inspect.team))} · {formatPositions(inspect)}</p>
             <h2 id="dv-player-dialog-title">{inspect.name}</h2>
             <p><span className="dv-price">${inspect.capCost}</span></p>
             {!!inspect.traits?.length && <p className="dv-dialog-traits">{inspect.traits.join(' · ')}</p>}

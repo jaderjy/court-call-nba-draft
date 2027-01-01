@@ -4,10 +4,14 @@ import { DraftMode, GameplanId, QuickMatchQueueKey, ReactionEvent, RoomSettings,
 import { classifySpoilerVisibility } from '../shared/spoilerCursor.js';
 import { emitAck, getSocket, waitForConnection } from './utils/socket';
 import { LeagueSaveNotice } from './components/LeagueSaveNotice';
+import { ChallengeBanner } from './components/DraftChallengeActions';
 import { local, session as sessionStore } from './utils/browserStorage';
 import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
+import { getAuctionTurn } from './utils/draftTurn';
+import { isTurnChimeOn } from './utils/turnChime';
 import { TopBar } from './components/TopBar';
 import { HomeScreen, PresenceInfo } from './components/HomeScreen';
+import { GameDayScene } from './components/Scenes';
 import { ReactionOverlay } from './components/ReactionOverlay';
 import { RoomChatDock, ChatSendResult } from './components/RoomChatDock';
 import { LegalFooter, LegalPage } from './components/LegalFooter';
@@ -21,6 +25,8 @@ import {
   loadAuctionStage,
   loadAuthPages,
   loadComparePage,
+  loadChallengePage,
+  loadCrewPage,
   loadDailyCap,
   loadDeepCutDuel,
   loadFinal24,
@@ -43,6 +49,7 @@ const RosterBoard = lazy(loadRosterBoard);
 const RevealCeremony = lazy(loadRevealCeremony);
 const PrepScreen = lazy(loadPrepScreen);
 const ShowdownScreen = lazy(loadShowdown);
+const SeasonStage = lazy(() => import('./components/SeasonStage').then((m) => ({ default: m.SeasonStage })));
 const LiveShowdown = lazy(loadLiveShowdown);
 const DeepCutDuelStage = lazy(loadDeepCutDuel);
 const Final24Game = lazy(loadFinal24);
@@ -58,6 +65,8 @@ const ResetPasswordPage = lazy(() => loadAuthPages().then((m) => ({ default: m.R
 const AccountSettingsPage = lazy(loadAccountSettings);
 const GmProfilePage = lazy(loadGmProfile);
 const ComparePage = lazy(loadComparePage);
+const ChallengePage = lazy(loadChallengePage);
+const CrewPage = lazy(loadCrewPage);
 
 function LazyFallback() {
   return (
@@ -89,6 +98,8 @@ type SoloView =
   | 'account'
   | 'gm-profile'
   | 'compare'
+  | 'challenge'
+  | 'crew'
   | 'missing';
 
 const CANONICAL_ORIGIN = 'https://hoopduel.app';
@@ -106,12 +117,12 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
   },
   'final-24': {
     title: 'Final 24 — Daily NBA Clutch Play & 5v5 Simulation | HoopDuel',
-    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
+    description: 'Down 2 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, go for the 3 to win or the 2 for overtime, and run 5v5 live across 100 deterministic simulations.',
     canonicalPath: '/final-24',
   },
   'deep-cut': {
     title: 'Final 24 — Daily NBA Clutch Play & 5v5 Simulation | HoopDuel',
-    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
+    description: 'Down 2 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, go for the 3 to win or the 2 for overtime, and run 5v5 live across 100 deterministic simulations.',
     canonicalPath: '/final-24',
     robots: 'noindex, follow',
   },
@@ -184,6 +195,18 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
     title: 'GM Profile | HoopDuel',
     description: 'Career resume, Arena Rafters, and Signature Players on HoopDuel.',
     canonicalPath: '/',
+  },
+  challenge: {
+    title: 'Beat My Draft | HoopDuel',
+    description: 'Draft from a friend’s board, then play your team against theirs.',
+    canonicalPath: '/',
+    robots: 'noindex, follow',
+  },
+  crew: {
+    title: 'Friend Crew | HoopDuel',
+    description: 'Live draft standings and daily scores for your HoopDuel crew.',
+    canonicalPath: '/',
+    robots: 'noindex, follow',
   },
   compare: {
     title: 'Spoiler-Free Compare | HoopDuel',
@@ -265,6 +288,16 @@ function getInitialCompareToken(): string | null {
   return m ? m[1] : null;
 }
 
+function getInitialChallengeId(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.location.pathname.match(/^\/challenge\/([A-Za-z0-9]+)\/?$/)?.[1] ?? null;
+}
+
+function getInitialCrewCode(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.location.pathname.match(/^\/league\/([A-Za-z0-9]{1,10})\/?$/)?.[1].toUpperCase() ?? null;
+}
+
 function getInitialSoloView(): SoloView {
   if (typeof window === 'undefined') return 'home';
   const p = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -289,6 +322,8 @@ function getInitialSoloView(): SoloView {
   if (/^\/match\/[A-Za-z0-9]+$/.test(p)) return 'match-recap';
   if (/^\/gm\/[^/]+$/.test(p)) return 'gm-profile';
   if (/^\/c\/[A-Za-z0-9_-]+$/.test(p)) return 'compare';
+  if (getInitialChallengeId()) return 'challenge';
+  if (getInitialCrewCode()) return 'crew';
   return p === '/' ? 'home' : 'missing';
 }
 
@@ -300,6 +335,8 @@ export default function App() {
   const [matchRecapId, setMatchRecapId] = useState<string | null>(() => getInitialMatchId());
   const [gmHandle, setGmHandle] = useState<string | null>(() => getInitialGmHandle());
   const [compareToken, setCompareToken] = useState<string | null>(() => getInitialCompareToken());
+  const [challengeId, setChallengeId] = useState<string | null>(() => getInitialChallengeId());
+  const [crewCode, setCrewCode] = useState<string | null>(() => getInitialCrewCode());
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'gold' | 'red' | 'emerald' } | null>(null);
@@ -367,6 +404,7 @@ export default function App() {
     soldId: string | null;
     revealId: string | null;
     phase: string | null;
+    myTurnKey: string | null;
     spinNonce: number;
   }>({
     highBid: 0,
@@ -374,6 +412,7 @@ export default function App() {
     soldId: null,
     revealId: null,
     phase: null,
+    myTurnKey: null,
     spinNonce: 0,
   });
 
@@ -404,6 +443,12 @@ export default function App() {
         ) {
           sfx.tick(next.auction.timeLeft === 1);
         }
+      }
+
+      const turn = getAuctionTurn(next);
+      const myTurnKey = turn?.isYours ? `${next.auction?.roundNumber}|${next.auction?.highBid}|${turn.managerId}` : null;
+      if (myTurnKey && myTurnKey !== prev.myTurnKey && isTurnChimeOn()) {
+        sfx.yourTurn();
       }
 
       if (next.lastSoldBanner && next.lastSoldBanner.id !== prev.soldId) {
@@ -441,6 +486,7 @@ export default function App() {
         soldId: next.lastSoldBanner?.id ?? null,
         revealId: next.currentReveal?.id ?? null,
         phase: next.phase,
+        myTurnKey,
         spinNonce: Math.max(next.snake?.spinNonce ?? 0, next.auction?.spinNonce ?? 0),
       };
 
@@ -610,16 +656,16 @@ export default function App() {
     setMuted(next);
   };
 
-  const createRoom = async (name: string, mode: DraftMode, playStyle: 'online' | 'local', cpu = false) => {
+  const createRoom = async (name: string, mode: DraftMode, playStyle: 'online' | 'local', cpu = false, leagueCode = '') => {
     setBusy(true);
     setError(null);
     if (queueWantedRef.current) await handleCancelMatch();
-    const key = [name, mode, playStyle, cpu].join('|');
+    const key = [name, mode, playStyle, cpu, leagueCode].join('|');
     if (creationIntentRef.current?.key !== key) {
       creationIntentRef.current = { key, id: crypto.randomUUID?.() || `room_${Date.now()}_${Math.random().toString(36).slice(2)}` };
     }
     const res = await emitAck<{ code: string; clientToken: string; state: RoomState }>('room:create', {
-      hostName: name, memberId: getOrCreateClientId(), playStyle, initialSettings: { mode },
+      hostName: name, memberId: getOrCreateClientId(), playStyle, initialSettings: { mode, leagueCode },
       cpu, requestId: creationIntentRef.current.id,
     });
     setBusy(false);
@@ -633,6 +679,31 @@ export default function App() {
   };
   const handleCreateOnline = (name: string, mode: DraftMode = 'open-auction', cpu = false) => createRoom(name, mode, 'online', cpu);
   const handleCreateLocal = (name: string, mode: DraftMode = 'open-auction') => createRoom(name, mode, 'local');
+
+  const handleStartChallenge = async (id: string, name: string) => {
+    setBusy(true);
+    setError(null);
+    if (queueWantedRef.current) await handleCancelMatch();
+    const res = await emitAck<{ code: string; clientToken: string; state: RoomState }>('challenge:start', {
+      challengeId: id, name, memberId: getOrCreateClientId(),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || 'Could not start this challenge.');
+      return;
+    }
+    saveActiveSession({ code: res.code, name, clientToken: res.clientToken, playStyle: 'online' });
+    setRoom(res.state);
+  };
+
+  const handleOpenChallenge = async (id: string) => {
+    clearActiveSession();
+    await emitAck('room:leave');
+    setRoom(null);
+    setError(null);
+    setMyVote(null);
+    navigatePath(`/challenge/${id}`);
+  };
 
   const handleJoinRoom = async (code: string, name: string) => {
     setBusy(true);
@@ -669,6 +740,8 @@ export default function App() {
       setMatchRecapId(getInitialMatchId());
       setGmHandle(getInitialGmHandle());
       setCompareToken(getInitialCompareToken());
+      setChallengeId(getInitialChallengeId());
+      setCrewCode(getInitialCrewCode());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -697,6 +770,8 @@ export default function App() {
       account: '/account',
       'gm-profile': gmHandle ? `/gm/${encodeURIComponent(gmHandle)}` : '/',
       compare: compareToken ? `/c/${encodeURIComponent(compareToken)}` : '/',
+      challenge: challengeId ? `/challenge/${challengeId}` : '/',
+      crew: crewCode ? `/league/${crewCode}` : '/',
       missing: window.location.pathname,
     };
     const nextPath = pathMap[view];
@@ -720,6 +795,8 @@ export default function App() {
     setMatchRecapId(getInitialMatchId());
     setGmHandle(getInitialGmHandle());
     setCompareToken(getInitialCompareToken());
+    setChallengeId(getInitialChallengeId());
+    setCrewCode(getInitialCrewCode());
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -794,6 +871,10 @@ export default function App() {
       ? `/gm/${encodeURIComponent(gmHandle)}`
       : soloView === 'compare' && compareToken
       ? `/c/${encodeURIComponent(compareToken)}`
+      : soloView === 'challenge' && challengeId
+      ? `/challenge/${challengeId}`
+      : soloView === 'crew' && crewCode
+      ? `/league/${crewCode}`
       : meta.canonicalPath;
     const robots = isStaging ? 'noindex, nofollow' : hasRoom ? 'noindex, follow' : meta.robots || null;
 
@@ -818,7 +899,7 @@ export default function App() {
     } else if (robotsEl) {
       robotsEl.remove();
     }
-  }, [soloView, room, matchRecapId]);
+  }, [soloView, room, matchRecapId, challengeId, crewCode]);
 
   useEffect(() => {
     if (room?.phase === 'showdown' && (room.showdownPlayback?.stage === 'final' || room.deepCut?.status === 'finished')) {
@@ -881,7 +962,7 @@ export default function App() {
         muted={muted}
         onToggleMute={toggleMute}
         onLeave={handleLeave}
-        onReturnToLobby={room && room.phase !== 'lobby' && room.isHost && (!room.showdownPlayback || room.showdownPlayback.stage === 'final') ? () => callAction('room:rematch') : undefined}
+        onReturnToLobby={room && !room.challenge && room.phase !== 'lobby' && room.isHost && (!room.showdownPlayback || room.showdownPlayback.stage === 'final') ? () => callAction('room:rematch') : undefined}
         onTogglePause={room && room.phase === 'drafting' && room.isHost ? () => callAction('room:togglePause') : undefined}
         inSoloView={!room && soloView !== 'home'}
         soloView={soloView}
@@ -897,9 +978,10 @@ export default function App() {
       )}
       {room && error && <div role="status" className="mx-auto w-full max-w-5xl border-b border-[#a34744] bg-[#2e1817] px-4 py-2.5 text-sm text-[#ff9590]">{error}</div>}
       {room && <LeagueSaveNotice room={room} onRetry={matchId => callAction('league:retry', { matchId })} />}
+      {room && <ChallengeBanner room={room} onOpen={handleOpenChallenge} />}
       {/* Live Toast (bottom on mobile so it never hides the Pool strip / shot clock) */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-16 left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16">
+        <div className={`pointer-events-none fixed left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16 ${room?.phase === 'prep' ? 'top-2' : 'bottom-16'}`}>
           <div
             className={`flex items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-center text-xs font-medium shadow-md ${
               toast.tone === 'red'
@@ -1069,6 +1151,8 @@ export default function App() {
                 setMatchRecapId(getInitialMatchId());
                 setGmHandle(getInitialGmHandle());
                 setCompareToken(getInitialCompareToken());
+                setChallengeId(getInitialChallengeId());
+                setCrewCode(getInitialCrewCode());
                 window.scrollTo({ top: 0, behavior: 'auto' });
               }}
             />
@@ -1130,6 +1214,37 @@ export default function App() {
         </>
       )}
 
+      {!room && soloView === 'challenge' && challengeId && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <ChallengePage
+              challengeId={challengeId}
+              busy={busy}
+              startError={error}
+              onStart={handleStartChallenge}
+              onBackHome={() => navigateSolo('home')}
+            />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'crew' && crewCode && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <CrewPage
+              code={crewCode}
+              busy={busy}
+              startError={error}
+              onStartDraft={(name, mode, leagueCode) => createRoom(name, mode, 'online', false, leagueCode)}
+              onNavigatePath={navigatePath}
+              onBackHome={() => navigateSolo('home')}
+            />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
       <div className="live-room" inert={Boolean(room && !connected)}>
       <Suspense fallback={<LazyFallback />}>
       {room?.phase === 'lobby' && (
@@ -1178,14 +1293,22 @@ export default function App() {
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (() => {
         const useFullStage = room.settings.mode !== 'salary-cap' && room.managers.length <= 2;
+        // On phones the auction keeps the log and rosters in drawers, so nothing stacks below it.
+        const onePhoneScreen = Boolean(room.auction) && room.auction?.status !== 'awaiting-host';
         return (
         <Suspense fallback={<LazyFallback />}>
-        <main className={`${CONTAINER} overflow-x-hidden py-4 pb-24 sm:py-5`}>
+        <div className="hd-draft-arena">
+        <div className="hd-draft-arena-bg" aria-hidden="true"><div /></div>
+        <main className={`${CONTAINER} overflow-x-clip py-4 sm:py-5 ${onePhoneScreen ? 'max-sm:px-3 max-sm:py-2' : 'pb-24'}`}>
           <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
             <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' || useFullStage ? 'lg:col-span-12' : 'lg:col-span-5'}`}>
               <AuctionStage
                 room={room}
+                onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
+                onSetMinutes={(managerId, minutesBySlot) =>
+                  callAction('roster:setMinutes', { managerId, minutesBySlot })
+                }
                 fullStageLayout={useFullStage}
                 onSendChat={(text) => {
                   void handleSendChat(text).then((res) => {
@@ -1236,7 +1359,7 @@ export default function App() {
 
               {/* Compact Collapsible Draft Log (non-fullStageLayout only; AuctionStage includes utility bar) */}
               {!useFullStage && (
-              <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5">
+              <div className={`${onePhoneScreen ? 'max-sm:hidden' : ''} rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5`}>
                 <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-primary)]">
                     <ScrollText className="h-3.5 w-3.5 text-[var(--accent-court)]" />
@@ -1278,7 +1401,7 @@ export default function App() {
 
             {/* Live Side-by-Side Rosters (3–6 manager rooms) */}
             {room.settings.mode !== 'salary-cap' && !useFullStage && (
-              <div className="min-w-0 lg:col-span-7">
+              <div className={`min-w-0 lg:col-span-7 ${onePhoneScreen ? 'max-sm:hidden' : ''}`}>
                 <RosterBoard
                   room={room}
                   onSwapSlots={(managerId, idxA, idxB) =>
@@ -1294,6 +1417,7 @@ export default function App() {
             )}
           </div>
         </main>
+        </div>
         </Suspense>
         );
       })()}
@@ -1320,7 +1444,7 @@ export default function App() {
           onSwapSlots={(managerId, idxA, idxB) =>
             callAction('roster:swap', { managerId, idxA, idxB })
           }
-          onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
+          onAutoOptimize={(managerId, scope, rotationSize) => callAction('roster:autoOptimize', { managerId, scope, rotationSize })}
           onSetMinutes={(managerId, minutesBySlot) =>
             callAction('roster:setMinutes', { managerId, minutesBySlot })
           }
@@ -1332,7 +1456,7 @@ export default function App() {
             callAction('team:setGameplan', { managerId, gameplan })
           }
           onProposeTrade={async (payload) => {
-            const res = await emitAck<{ accepted?: boolean }>('prep:proposeTrade', payload);
+            const res = await emitAck<{ accepted?: boolean }>('prep:proposeTrade', { ...payload });
             if (!res.ok && res.error) showToast(res.error, 'red');
             else if (res.accepted === false && res.error) showToast(res.error, 'gold');
             else if (res.accepted === true) showToast('Trade accepted!', 'emerald');
@@ -1345,7 +1469,14 @@ export default function App() {
         </Suspense>
       )}
 
-      {room?.phase === 'showdown' && room.showdownPlayback && room.showdownPlayback.stage !== 'final' && (
+      {room?.phase === 'showdown' && room.showdownPlayback?.season && (
+        <Suspense fallback={<LazyFallback />}>
+        <SeasonStage room={room} progress={room.showdownPlayback} season={room.showdownPlayback.season}
+          onContinue={() => callAction('season:continue', { matchId: room.showdownPlayback?.matchId, stage: room.showdownPlayback?.stage })}
+          onCursorChange={handleShowdownCursor} />
+        </Suspense>
+      )}
+      {room?.phase === 'showdown' && room.showdownPlayback && !room.showdownPlayback.season && room.showdownPlayback.stage !== 'final' && (
         <Suspense fallback={<LazyFallback />}>
         <LiveShowdown room={room} progress={room.showdownPlayback}
           onPlan={(managerId, gameplan, completedGames) => callAction('team:setGameplan', { managerId, gameplan, completedGames })}
@@ -1356,6 +1487,7 @@ export default function App() {
       {room?.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel' &&
         (!room.showdownPlayback || room.showdownPlayback.stage === 'final') && (
         <Suspense fallback={<LazyFallback />}>
+        <GameDayScene>
         <ShowdownScreen
           room={room}
           myVote={myVote}
@@ -1380,6 +1512,7 @@ export default function App() {
           onReturnToLobby={() => callAction('room:rematch')}
           onCursorChange={handleShowdownCursor}
         />
+        </GameDayScene>
         </Suspense>
       )}
 

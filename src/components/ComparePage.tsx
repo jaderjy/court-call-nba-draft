@@ -179,7 +179,7 @@ export function ComparePage({
               <div className="mt-1 font-mono-num text-xs text-[var(--text-secondary)]">
                 {isDynasty
                   ? `${data.senderSummary.rings ?? 0} ${(data.senderSummary.rings ?? 0) === 1 ? 'Ring' : 'Rings'} · ${data.senderSummary.totalWins ?? 0}–${data.senderSummary.totalLosses ?? 0}`
-                  : `${Number(data.senderSummary.score || 0).toFixed(1)} pts · ${data.senderSummary.winProb ?? 0}% win chance · ${data.senderSummary.multiplierDisplay || '1.00'}×`}
+                  : `${Number(data.senderSummary.score || 0).toFixed(1)} pts · ${data.senderSummary.winProb ?? 0}% win chance${data.senderSummary.scenarioLabel ? ` (${data.senderSummary.scenarioLabel})` : ''} · ${data.senderSummary.multiplierDisplay || '1.00'}×`}
               </div>
             </div>
           </div>

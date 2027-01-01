@@ -1,4 +1,5 @@
 import { RoomState } from '../types';
+import { formatTeamOvr } from './formatOvr';
 
 export function downloadMatchupCard(room: RoomState) {
   const sim = room.simulation;
@@ -100,7 +101,7 @@ export function downloadMatchupCard(room: RoomState) {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#FFB65F';
       ctx.font = 'bold 20px "IBM Plex Mono", monospace';
-      ctx.fillText(`${ovr} OVR`, x + w - 69, y + 40);
+      ctx.fillText(`${formatTeamOvr(ovr)} OVR`, x + w - 69, y + 40);
     }
 
     // Players list (dynamically sized for 5–10 player rosters)

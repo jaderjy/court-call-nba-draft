@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "node server/index.js",
     "share": "node server/index.js --share",
+    "test": "node scripts/run-checks.mjs",
     "test:engine": "node scripts/verify-engine.mjs"
   },
   "dependencies": {

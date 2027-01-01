@@ -89,7 +89,7 @@ export function DynastyRoleStrip({
                 disabled={primaryDisabled}
                 onClick={() => onSelectPrimary(player.id)}
               >
-                #1 {last}
+                #1 <span>{last}</span>
               </button>
               <button
                 type="button"
@@ -97,7 +97,7 @@ export function DynastyRoleStrip({
                 aria-label={`Set ${player.name} as defensive stopper`}
                 onClick={() => onSelectStopper(player.id)}
               >
-                Stopper {last}
+                Stopper <span>{last}</span>
               </button>
               {onSelectSecondary && (
                 <button
@@ -107,7 +107,7 @@ export function DynastyRoleStrip({
                   disabled={isPrimary}
                   onClick={() => onSelectSecondary(player.id)}
                 >
-                  2nd Option {last}
+                  2nd <span>Option {last}</span>
                 </button>
               )}
             </div>

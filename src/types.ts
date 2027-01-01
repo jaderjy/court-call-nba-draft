@@ -54,18 +54,23 @@ export interface PlayerRatings {
 
 export type GameplanId = 'balanced' | 'pace-and-space' | 'lockdown' | 'paint-bully' | 'feed-star';
 
+export interface TradePlayer {
+  pickId: string;
+  slotIndex: number;
+  slotType: string;
+  playerName: string;
+}
+
 export interface PendingTrade {
   id: string;
   fromManagerId: string;
   fromManagerName: string;
-  fromSlotIndex: number;
+  fromPlayers: TradePlayer[];
   fromPlayerName: string;
-  fromSlotType: string;
   toManagerId: string;
   toManagerName: string;
-  toSlotIndex: number;
+  toPlayers: TradePlayer[];
   toPlayerName: string;
-  toSlotType: string;
   createdAt: number;
 }
 
@@ -213,6 +218,7 @@ export interface ManagerState {
   isBot: boolean;
   botPersonality: string | null;
   isHostOnly: boolean;
+  isChallengeTeam?: boolean;
   isYou: boolean;
   isHostSeat: boolean;
   connected: boolean;
@@ -220,6 +226,7 @@ export interface ManagerState {
   maxLegalBid: number;
   openSlots: number;
   passedCurrent: boolean;
+  autoPassStatus?: 'auto-passed' | 'waiting-free' | null;
   wildcardUsed: boolean;
   powerUpUsed: boolean;
   frozenUntil: number;
@@ -714,8 +721,45 @@ export interface CatalogItem {
   clue: string;
 }
 
+export interface SeasonPlayback {
+  over: boolean;
+  games: {
+    teamAId: string;
+    teamAName: string;
+    teamBId: string;
+    teamBName: string;
+    scoreA?: number;
+    scoreB?: number;
+    winnerId?: string;
+    overtime?: boolean;
+    top?: { name: string; pts: number; reb: number; ast: number } | null;
+  }[];
+  standings: { id: string; name: string; wins: number; losses: number; pointDiff: number }[];
+  finalists:
+    | {
+        id: string;
+        leader: {
+          playerId: string;
+          name: string;
+          nbaId?: number | null;
+          teamColor?: string;
+          jersey?: string;
+          pts: number;
+          reb: number;
+          ast: number;
+        } | null;
+      }[]
+    | null;
+  waitingOn: string[];
+  voters: { id: string; name: string }[];
+  canContinue: boolean;
+  continueRequested: boolean;
+}
+
 export interface ShowdownPlayback {
-  stage: 'tip' | 'coach' | 'final';
+  stage: 'season' | 'standings' | 'tip' | 'coach' | 'final';
+  /** Only while a 3+ team regular season is on screen. */
+  season?: SeasonPlayback;
   matchId: string;
   completed: number;
   bestOf: number;
@@ -782,6 +826,7 @@ export interface RoomState {
   sessionLeaderboard: SessionLeaderEntry[];
   leagueStandings?: LeagueStandingEntry[];
   showdownPlayback?: ShowdownPlayback | null;
+  challenge?: { id: string; senderName: string; save: 'pending' | 'saved' | 'failed' | null } | null;
   leagueSave?: 'pending' | 'saved' | 'failed' | null;
   leagueReceipts?: {
     matchId: string;

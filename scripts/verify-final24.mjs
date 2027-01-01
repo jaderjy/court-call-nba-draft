@@ -18,11 +18,10 @@ import {
   resolveFinal24Player,
   searchFinal24Players,
   validateFinal24PartialPick,
-  validateFinal24Submission,
 } from '../shared/final24Engine.js';
 import { COMPILED_SIM_PROFILES_BY_NBA_ID } from '../shared/simProfiles.js';
-import { ALL_NBA_DIRECTORY } from '../shared/soloEngine.js';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
+import { findLegalTrios } from './lib/final24Trios.mjs';
 import { LeaderboardStore } from '../server/leaderboardStore.js';
 
 // 1. Exact Locked Scoring Math Vectors (against targetWinProb = 50)
@@ -104,32 +103,7 @@ const todayPuz = getFinal24DailyPuzzle(todayKey);
 const layout = getLineupSlotLayout(todayPuz.lockedPair);
 const lockedSet = new Set(todayPuz.lockedPair.map((p) => p.id));
 
-// Find a guaranteed valid trio for today's puzzle (using non-star role players)
-function findLegalTrio(puz, blocked = new Set()) {
-  const lIds = new Set(puz.lockedPair.map((p) => p.id));
-  const cands = ALL_NBA_DIRECTORY.filter((p) => !lIds.has(p.id) && !blocked.has(p.id) && p.toYear >= 2005 && p.ppg >= 6).slice(0, 600);
-  const lay = getLineupSlotLayout(puz.lockedPair);
-  for (let i = 0; i < cands.length; i++) {
-    const p1 = cands[i];
-    const r1 = placePlayerInLineup(puz.lockedPair, [null, null, null], 0, p1.id);
-    if (!r1.ok) continue;
-    for (let j = i + 1; j < Math.min(cands.length, i + 40); j++) {
-      const p2 = cands[j];
-      const r2 = placePlayerInLineup(puz.lockedPair, r1.recalledIds, 1, p2.id);
-      if (!r2.ok) continue;
-      for (let k = j + 1; k < Math.min(cands.length, j + 40); k++) {
-        const p3 = cands[k];
-        const r3 = placePlayerInLineup(puz.lockedPair, r2.recalledIds, 2, p3.id);
-        if (!r3.ok) continue;
-        const ids = r3.recalledIds.filter(Boolean);
-        if (validateFinal24Submission(puz, ids, [...blocked]).ok) return ids;
-      }
-    }
-  }
-  return null;
-}
-
-const legalTrio = findLegalTrio(todayPuz);
+const [legalTrio] = findLegalTrios(todayPuz);
 assert.ok(legalTrio && legalTrio.length === 3, 'Could not find a legal trio for today');
 const duplicateCheck = placePlayerInLineup(todayPuz.lockedPair, [legalTrio[0], null, null], 1, legalTrio[0]);
 assert.equal(duplicateCheck.ok, false, 'Duplicate player must be rejected');
@@ -225,7 +199,7 @@ try {
   await rm(unitDir, { recursive: true, force: true });
 }
 
-// 8. Isolated HTTP Server API + Bank/Forfeit Persistence + Redirect Check
+// 8. Isolated HTTP Server API + Best-Try Persistence + Redirect Check
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-srv-'));
 const port = 41951;
 const origin = `http://127.0.0.1:${port}`;
@@ -267,32 +241,24 @@ try {
   assert.equal(sub1.ok, true);
   assert.equal(sub1.attempt.triesUsed, 1);
 
-  if (sub1.latestTry.status === 'CLEARED') {
-    // Test Forfeit & Replay permanence!
-    const forf = await (await fetch(`${origin}/api/final24/attempt`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'forfeit', dateKey: todayKey, clientId: 'f24clientA1' }),
-    })).json();
-    assert.equal(forf.ok, true);
-    assert.equal(forf.attempt.status, 'active');
-    assert.equal(forf.attempt.pendingTry, null);
-    assert.equal(forf.attempt.blockedPlayerIds.length, 3);
-    assert.equal(forf.attempt.forfeitedScores.length, 1);
+  assert.equal(sub1.attempt.status, 'complete', 'The first try already counts');
+  assert.equal(sub1.attempt.finished, false);
+  const act = (body) => fetch(`${origin}/api/final24/attempt`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dateKey: todayKey, clientId: 'f24clientA1', ...body }),
+  });
+  const repeat = await act({ type: 'submit', recalledIds: legalTrio.slice().reverse(), playId: 'flare' });
+  assert.equal(repeat.status, 409, 'Repeating a lineup and call must not use a try');
+  const sub2 = await (await act({ type: 'submit', recalledIds: legalTrio, playId: 'pnr' })).json();
+  assert.equal(sub2.ok, true);
+  assert.equal(sub2.attempt.officialResult.score, Math.max(sub1.latestTry.score, sub2.latestTry.score), 'The best try counts');
+  const reload = await (await fetch(`${origin}/api/final24/daily?clientId=f24clientA1`)).json();
+  assert.equal(reload.attempt.triesUsed, 2);
+  const done = await (await act({ type: 'finish' })).json();
+  assert.equal(done.attempt.finished, true);
+  assert.equal((await act({ type: 'submit', recalledIds: legalTrio, playId: 'iso' })).status, 409, 'No tries after finishing');
 
-    // Verify reload cannot restore forfeited win!
-    const reload = await (await fetch(`${origin}/api/final24/daily?clientId=f24clientA1`)).json();
-    assert.equal(reload.attempt.officialResult, null);
-    assert.equal(reload.attempt.blockedPlayerIds.length, 3);
-
-    // Verify reusing any forfeited player is rejected!
-    const reuse = await fetch(`${origin}/api/final24/attempt`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'submit', dateKey: todayKey, clientId: 'f24clientA1', recalledIds: legalTrio, playId: 'pnr' }),
-    });
-    assert.equal(reuse.status, 409);
-  }
-
-  console.log('✓ HTTP API, /shotclock & /deep-cut redirects, and forfeit permanence checks passed.');
+  console.log('✓ HTTP API, /shotclock & /deep-cut redirects, and best-try-counts checks passed.');
   console.log('ALL FINAL 24 VERIFICATION SUITES PASSED!');
 } finally {
   server.kill();

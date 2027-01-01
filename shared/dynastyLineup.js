@@ -1,6 +1,16 @@
 export const DYNASTY_POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
 export const DYNASTY_FLEX_SLOTS = ['G', 'G', 'F', 'F', 'FLEX'];
 
+// Display order only: strict PG, SG, SF, PF, C by the position shown on the card.
+// Slot order (G, G, F, F, FLEX) can put a guard after a center, so never show it raw.
+export function sortByCourtPosition(players) {
+  const rank = player => {
+    const index = DYNASTY_POSITIONS.indexOf(player.boardPos || player.primaryPos);
+    return index < 0 ? DYNASTY_POSITIONS.length : index;
+  };
+  return [...players].sort((a, b) => rank(a) - rank(b));
+}
+
 export function dynastyIdentity(player) {
   return player.basePlayerKey || player.id;
 }

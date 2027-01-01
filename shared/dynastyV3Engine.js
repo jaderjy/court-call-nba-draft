@@ -250,6 +250,8 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
     coverage: ['drop', 'switch', 'blitz'].includes(config.coverage) ? config.coverage : 'switch',
     powerOffset: Number(config.powerOffset || 0),
     continuityStacks: Number(config.continuityStacks || 0),
+    teamOvr: config.teamOvr != null && Number.isFinite(Number(config.teamOvr)) ? Number(config.teamOvr) : null,
+    oopPenalty: Number(config.oopPenalty || 0),
     hotMult: Number(config.hotMult || 1),
     sameEraBonus,
     filmRoom: Boolean(config.filmRoom),
@@ -258,6 +260,12 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
   };
 }
 
+const TEAM_OVR_LOGIT = 0.055;
+const OOP_LOGIT = 0.012;
+const COVERAGE_BONUS = Object.freeze({ blitz: 0.31, drop: 0.05, edge: 0.05 });
+const CONTINUITY_LOGIT = 0.012;
+const CONTINUITY_CAP = 0.05;
+
 // Compute team-level log-odds bonus passed to compileLineupContext
 function computeTeamOffBonus(team, { rule, offPowerShift, isClutch, gameNum }) {
   const hasSpurs = team.systems.has('spurs-motion');
@@ -265,8 +273,11 @@ function computeTeamOffBonus(team, { rule, offPowerShift, isClutch, gameNum }) {
     .filter(it => it.label !== 'No Rim Anchor')
     .reduce((s, it) => s + finite(it.penalty, 0), 0);
   const fitLogit = -fitPenalty * 0.068;
-  const contBonus = Math.min(0.18, team.continuityStacks * (hasSpurs ? 0.048 : 0.028));
+  const contBonus = Math.min(CONTINUITY_CAP * (hasSpurs ? 1.4 : 1), team.continuityStacks * CONTINUITY_LOGIT * (hasSpurs ? 2 : 1));
   const powerLogit = offPowerShift * 0.056;
+  // Team OVR (ratings plus fit tags, the number shown after each round) and Dynasty's slot
+  // penalties (1 = stretch spot, 5 = wrong spot) both move the sim, so the breakdown is honest.
+  const lineupLogit = (team.teamOvr == null ? 0 : clamp(team.teamOvr - 86, -12, 12) * TEAM_OVR_LOGIT) - team.oopPenalty * OOP_LOGIT;
   const ruleLogit =
     (rule?.id === 'R02' ? 0.04 : 0) +
     (rule?.id === 'R12' && team.fit.counts.shooter >= 4 ? 0.065 : 0) +
@@ -275,11 +286,21 @@ function computeTeamOffBonus(team, { rule, offPowerShift, isClutch, gameNum }) {
     (gameNum >= 4 && team.systems.has('seven-seconds') ? 0.045 : 0);
   // Subtle baseline offset (+0.04 logit) paired with symmetric rim/mid parity below
   // keeps Dynasty games inside ~106-114 modern PPG while holding 3PT% realistic (~36-38%).
-  return 0.04 + contBonus + powerLogit + fitLogit + ruleLogit;
+  return 0.04 + contBonus + powerLogit + fitLogit + lineupLogit + ruleLogit;
 }
 
-function computeTeamDefBonus(defTeam, defLineup, { rule, isClutch, gameNum }) {
-  let bonus = 0;
+// Left alone, the shared kernel's Blitz loses 8-9 points a game to every opponent, so it is never a
+// real choice and an opponent "adjusting" into it handed the player the series. This levels the three
+// coverages for Dynasty and makes the matchup decide which one is best.
+function coverageMatchup(coverage, offFit) {
+  const { shooter, usage, creator, big } = offFit.counts;
+  if (coverage === 'blitz') return COVERAGE_BONUS.blitz + (usage >= 2 ? COVERAGE_BONUS.edge : 0) - (creator >= 3 ? COVERAGE_BONUS.edge : 0);
+  if (coverage === 'drop') return COVERAGE_BONUS.drop + (big >= 2 ? COVERAGE_BONUS.edge : 0) - (shooter >= 4 ? COVERAGE_BONUS.edge : 0);
+  return (shooter >= 4 ? COVERAGE_BONUS.edge : 0) - (big >= 2 ? COVERAGE_BONUS.edge : 0);
+}
+
+function computeTeamDefBonus(defTeam, defLineup, { rule, isClutch, gameNum, offTeam }) {
+  let bonus = coverageMatchup(defTeam.coverage, offTeam.fit);
   // Missing rim anchor hurts team interior defense
   if (defTeam.fit.issues.some(i => i.label === 'No Rim Anchor')) bonus -= 0.032;
   if (defTeam.coaches.has('grit-and-grind')) bonus += 0.028;
@@ -376,9 +397,9 @@ function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, de
 
       // Coach & System offensive boosts
       if (hasPaceSpace && zone === 'three') bonus += 0.055;
-      if (hasMotion && offTeam.fit.counts.creator >= 2 && zone === 'three') bonus += 0.11;
-      if (hasHelioCoach && isPrimary && offTeam.fit.counts.shooter >= 3 && defTeam.coverage !== 'blitz') bonus += 0.13;
-      if (hasSpurs && zone !== 'mid') bonus += 0.10;
+      if (hasMotion && offTeam.fit.counts.creator >= 2 && zone === 'three') bonus += 0.08;
+      if (hasHelioCoach && isPrimary && offTeam.fit.counts.shooter >= 3 && defTeam.coverage !== 'blitz') bonus += 0.09;
+      if (hasSpurs && zone !== 'mid') bonus += 0.06;
       if (defTeam.systems.has('no-threes') && zone === 'three' && (isClutch || gameNum >= 4)) {
         bonus -= Math.min(0.18, defTeam.fit.counts.nonshooter * 0.06);
       }
@@ -457,14 +478,14 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
   const homeA = rule?.id === 'R16' ? 0 : isUserHome ? 0.35 : (teamB.signatureId === 'crowd' ? -0.75 : -0.35);
 
   // Compile stint contexts once per game for maximum soak speed!
-  const makeContexts = (team, offPowerShift, isClutch) => {
+  const makeContexts = (team, offTeam, offPowerShift, isClutch) => {
     const offBonus = computeTeamOffBonus(team, { rule, offPowerShift, isClutch, gameNum: game });
     const compile = lineup => compileLineupContext(lineup, {
       coverage: team.coverage,
       primaryId: team.systems.has('spurs-motion') ? null : team.primaryId,
       secondaryId: team.systems.has('spurs-motion') ? null : team.secondaryId,
       offBonus,
-      defBonus: computeTeamDefBonus(team, lineup, { rule, isClutch, gameNum: game }),
+      defBonus: computeTeamDefBonus(team, lineup, { rule, isClutch, gameNum: game, offTeam }),
     });
     return {
       starters: compile(team.starters),
@@ -473,10 +494,10 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
     };
   };
 
-  const ctxAReg = makeContexts(teamA, homeA - targetPowerShift, false);
-  const ctxAClutch = makeContexts(teamA, homeA - targetPowerShift, true);
-  const ctxBReg = makeContexts(teamB, -homeA + targetPowerShift, false);
-  const ctxBClutch = makeContexts(teamB, -homeA + targetPowerShift, true);
+  const ctxAReg = makeContexts(teamA, teamB, homeA - targetPowerShift, false);
+  const ctxAClutch = makeContexts(teamA, teamB, homeA - targetPowerShift, true);
+  const ctxBReg = makeContexts(teamB, teamA, -homeA + targetPowerShift, false);
+  const ctxBClutch = makeContexts(teamB, teamA, -homeA + targetPowerShift, true);
 
   // Exact 48-minute rotation schedule:
   //   Starters: 23 min | Bench A/B/C/D: 5 min each (20 min) | Closing 5: 5 min => 48 min total!
@@ -744,14 +765,13 @@ export function analyzePostG2(games, yourRoster, bossRoster, wearA = {}, wearB =
   };
 }
 
-// Fast deterministic Board-Par calibration anchored off opening-cap builds.
-// Returns per-round opponent power shift so:
-//   Naive <= 12%, Smart 22%-40%, Elite 50%-72%, R14+ = 0%
+// Per-round opponent power shift, on top of opponents built to a target Team OVR (server/dynastyDraft.js).
+// Calibrated with scripts/soak-dynasty-difficulty.mjs, which plays the real draft, card, and free agent flow.
 export const DEFAULT_CALIBRATION_OFFSETS = Object.freeze({
-  act1: [-2.00, -1.20, -0.60, -1.40],
-  act2Base: -1.10,
-  act2Step: 0.62,
-  act2Quad: 0.24,
+  act1: [-2.80, -2.40, -2.00, -2.40],
+  act2Base: -0.40,
+  act2Step: 0.45,
+  act2Quad: 0.12,
 });
 
 export function bossPowerShiftForRound(round, boardDifficulty = 0, ruleDifficulty = 0, curveId = DEFAULT_CAP_CURVE, offsets = DEFAULT_CALIBRATION_OFFSETS) {

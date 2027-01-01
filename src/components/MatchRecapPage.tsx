@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Copy, ThumbsUp, Trophy } from 'lucide-react';
 import { BoxScoreRow } from '../types';
 import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { PlayerAvatar } from './PlayerCard';
+import { formatTeamOvr } from '../utils/formatOvr';
 
 interface RecapRosterSlot {
   slotType: string;
@@ -391,7 +392,7 @@ export function MatchRecapPage({
                     {t.name} {isChamp ? '🏆' : ''}
                   </h3>
                   <div className="font-mono-num text-[11px] font-bold text-[#27272A]">
-                    {t.metrics ? `${t.metrics.teamOvr} OVR • ${t.metrics.synergy?.label || 'Balanced'}` : 'Squad'}
+                    {t.metrics ? `${formatTeamOvr(t.metrics.teamOvr)} OVR • ${t.metrics.synergy?.label || 'Balanced'}` : 'Squad'}
                     {' '}• ${t.budget} left
                   </div>
                 </div>

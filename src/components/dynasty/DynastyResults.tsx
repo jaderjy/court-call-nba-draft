@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Download, Share2, Trophy } from 'lucide-react';
+import { Copy, Download, RotateCcw, Share2, Trophy } from 'lucide-react';
 import { useAuth } from '../../utils/authContext';
 import { session } from '../../utils/browserStorage';
 import { copyText } from '../../utils/copyText';
@@ -8,6 +8,7 @@ import { DYNASTY_BAND_LABELS, buildDynastyShareRounds, buildDynastyShareText, or
 import { normalizeSeasonLabel } from '../../utils/teamCode';
 import { AccountSoftPrompt } from '../AccountSoftPrompt';
 import { COMPARE_RETURN_KEY } from '../ComparePage';
+import { DynastyTeamBreakdown } from './DynastyTeamBreakdown';
 import { DynastyRoundStrip } from './DynastySeries';
 import type { Attempt, Board, DynastyPlayer, Mode } from './types';
 
@@ -23,7 +24,7 @@ function Distribution({ report }: { report: NonNullable<Result['report']> }) {
     <section className="dv-distribution" aria-labelledby="dv-performance">
       <div className="dv-section-head">
         <h2 id="dv-performance">{ordinal(percent(report.percentile))} percentile</h2>
-        <p>{report.source}{report.measured ? ` · ${report.measured} posted finishes` : ` · ${report.sample} sampled opening builds`}</p>
+        <p>{report.source}{report.measured ? ` · ${report.measured} posted finishes` : ` · ${report.sample} simulated runs`}</p>
       </div>
       <ol
         className="dv-band-bars"
@@ -69,7 +70,7 @@ export function DynastyResults({
   shareLink: string;
   countdown: string;
   onPractice: (players?: DynastyPlayer[]) => void;
-  onNewBoard?: () => void;
+  onNewBoard: () => void;
   onNavigatePath?: (path: string) => void;
 }) {
   const { user, streak: unifiedStreak } = useAuth();
@@ -151,8 +152,17 @@ export function DynastyResults({
           <strong>{record} overall</strong>
           {lastRound ? ` · Last series: ${lastRound.stage} ${lastRound.wins}–${lastRound.losses}` : ''}
         </p>
+        <div className="dv-play-again">
+          <button type="button" className="dv-primary" onClick={() => (mode === 'random' ? onNewBoard() : onPractice())}>
+            <RotateCcw size={18} aria-hidden="true" /> Play Again
+          </button>
+          <button type="button" className="dv-secondary" onClick={() => (mode === 'random' ? onPractice() : onNewBoard())}>
+            {mode === 'random' ? 'Replay this board' : 'New board in Free Play'}
+          </button>
+          <small>{mode === 'random' ? 'Play Again deals a new board.' : 'Play Again reruns this board, unranked.'}</small>
+        </div>
         <div className="dv-actions">
-          <button type="button" className="dv-primary min-w-[130px] justify-center" onClick={() => void copy(text, 'Score copied.')}>
+          <button type="button" className="dv-secondary min-w-[130px] justify-center" onClick={() => void copy(text, 'Score copied.')}>
             <Copy size={16} aria-hidden="true" /> Copy score
           </button>
           <button type="button" className="dv-secondary" onClick={() => downloadDynastyV22Card(share)}>
@@ -205,26 +215,15 @@ export function DynastyResults({
             className="mt-3 text-left"
           />
         )}
-        <div className="dv-result-replay-row">
-          <button type="button" className="dv-secondary" onClick={() => onPractice()}>
-            Replay this board
-          </button>
-          {mode === 'random' && onNewBoard && (
-            <button type="button" className="dv-secondary" onClick={onNewBoard}>
-              New board
-            </button>
-          )}
-        </div>
         <p className="dv-results-notice" role="status" aria-live="polite">{notice || '\u00A0'}</p>
       </header>
 
+      {lastRound?.breakdown && <DynastyTeamBreakdown breakdown={lastRound.breakdown} />}
+
       {/* 2. Review Summary directly below header (#40) */}
       {report && (
-        <section className="dv-lab dv-lab-open" aria-label="Review summary">
-          <div className="dv-lab-head">
-            <h3>Review Summary</h3>
-            <span>Draft IQ, fit and roster reveal</span>
-          </div>
+        <details className="dv-lab dv-more" aria-label="Review summary">
+          <summary>Player ratings and draft review</summary>
           <div className="dv-lab-grid">
             <section>
               <h4>Draft IQ vs. series luck</h4>
@@ -268,7 +267,7 @@ export function DynastyResults({
           >
             Copy full debrief
           </button>
-        </section>
+        </details>
       )}
 
       {/* 3. Discrete 6-bucket Percentile Bar Chart (#56) */}

@@ -1,28 +1,30 @@
 // Server-authoritative Final 24 daily attempt state machine
-// Enforces: 3 tries/day, Bank vs Forfeit & Replay on every Try 1 & Try 2 (permanent discard + blocked trio IDs),
-// Try 3 auto-lock (best un-forfeited try by score DESC, winProb DESC), and pure score-first leaderboard verification.
+// Enforces: 3 tries/day. The best try (score DESC, winProb DESC) is the official result after every try, so the
+// run is 'complete' from Try 1 on; `finished` means no tries are left or the player stopped early.
 
 import {
   evaluateFinal24,
   getFinal24DailyPuzzle,
   validateFinal24Submission,
 } from '../shared/final24Engine.js';
+import { isFinal24StrongClear } from './masteryLedgers.js';
 
 export const MAX_FINAL24_TRIES = 3;
 
 export function newFinal24Attempt(dateKey, now = Date.now()) {
   return {
-    version: 'f24-attempt-v1',
+    version: 'f24-attempt-v2',
     dateKey,
     startedAt: now,
     updatedAt: now,
-    status: 'active', // 'active' | 'pending_decision' | 'complete'
+    status: 'active', // 'active' | 'complete'
+    finished: false,
     triesUsed: 0,
     tries: [], // array of { tryNumber, recalledIds, playId, playName, winProb, avgUnderdog, multiplier, score, status, takeaway, made, clockLeft, replay, roleList, recalledBreakdown, formulaText, targetWinProb, multiplierDisplay }
-    pendingTry: null,
+    // Only runs started under the old bank-or-forfeit rules fill these in
     blockedPlayerIds: [],
     forfeitedScores: [],
-    lastForfeitTryIndex: 0, // Try 3 auto-lock considers only tries[lastForfeitTryIndex..]
+    lastForfeitTryIndex: 0,
     lastTry: null,
     officialResult: null,
   };
@@ -30,7 +32,6 @@ export function newFinal24Attempt(dateKey, now = Date.now()) {
 
 function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
   state.status = 'complete';
-  state.pendingTry = null;
   const effectiveLastTry = lastTryEntry || resultEntry;
   state.lastTry = effectiveLastTry;
   const lastForfeit = state.forfeitedScores.length > 0
@@ -41,6 +42,10 @@ function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
     cleared: true,
     score: resultEntry.score,
     winProb: resultEntry.winProb,
+    // Saved with the run so later changes to the rotation or the bar never move a mastery stamp
+    defenseId: getFinal24DailyPuzzle(state.dateKey).defenseId,
+    // Any counted (not forfeited) try earns it, even when a riskier try scores higher
+    strongClear: state.tries.slice(state.lastForfeitTryIndex || 0).some(isFinal24StrongClear),
     avgUnderdog: resultEntry.avgUnderdog,
     multiplier: resultEntry.multiplier,
     multiplierDisplay: resultEntry.multiplierDisplay,
@@ -51,8 +56,11 @@ function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
     bestTryNumber: resultEntry.tryNumber ?? state.triesUsed,
     forfeitedScore: lastForfeit,
     made: Boolean(resultEntry.made),
+    outcome: resultEntry.replay?.outcome,
     clockLeft: resultEntry.clockLeft ?? 0.4,
     takeaway: resultEntry.takeaway,
+    makeChance: resultEntry.makeChance,
+    overtimeChance: resultEntry.overtimeChance,
     targetWinProb: resultEntry.targetWinProb,
     ...(effectiveLastTry && effectiveLastTry.tryNumber !== resultEntry.tryNumber
       ? {
@@ -70,8 +78,27 @@ function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
   };
 }
 
+function bestTry(state) {
+  return state.tries.slice(state.lastForfeitTryIndex || 0).reduce(
+    (acc, cur) =>
+      !acc || cur.score > acc.score || (cur.score === acc.score && cur.winProb > acc.winProb) ? cur : acc,
+    null
+  );
+}
+
+// Runs started under the old rules: an undecided try now counts, and a banked run stays final.
+export function upgradeFinal24Attempt(state) {
+  if (!state || state.version === 'f24-attempt-v2') return state || null;
+  state.version = 'f24-attempt-v2';
+  state.finished = state.status === 'complete';
+  if (state.status === 'pending_decision') finalizeAttempt(state, bestTry(state), state.tries[state.tries.length - 1]);
+  delete state.pendingTry;
+  return state;
+}
+
 export function applyFinal24Action(state, action, { dateKey, now = Date.now() }) {
   if (!state) return null;
+  upgradeFinal24Attempt(state);
   const type = action?.type;
 
   if (type === 'start' || type === 'sync') {
@@ -79,49 +106,23 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
     return { ok: true, attempt: state };
   }
 
-  if (state.status === 'complete') {
+  // 'bank' is what tabs opened before this version send
+  if (type === 'finish' || type === 'bank') {
+    if (state.status !== 'complete') return { ok: false, error: 'Run a play first.', attempt: state };
+    state.finished = true;
+    state.updatedAt = now;
+    return { ok: true, attempt: state };
+  }
+
+  if (state.finished) {
     return { ok: false, error: 'Your official Final 24 run for today is already locked.', attempt: state };
   }
 
-  if (type === 'bank') {
-    if (state.status !== 'pending_decision' || !state.pendingTry) {
-      return { ok: false, error: 'No try waiting to bank.', attempt: state };
-    }
-    finalizeAttempt(state, state.pendingTry);
-    state.updatedAt = now;
-    return { ok: true, attempt: state };
-  }
-
-  if (type === 'forfeit') {
-    if (state.status !== 'pending_decision' || !state.pendingTry) {
-      return { ok: false, error: 'No try waiting to forfeit.', attempt: state };
-    }
-    if (state.triesUsed >= MAX_FINAL24_TRIES) {
-      return { ok: false, error: 'No tries left — Try 3 locks automatically.', attempt: state };
-    }
-    // Permanently discard this win & score and block all 3 recalled players for remaining tries!
-    const dropped = state.pendingTry;
-    state.forfeitedScores.push(dropped.score);
-    const blockedSet = new Set(state.blockedPlayerIds || []);
-    for (const id of dropped.recalledIds || []) blockedSet.add(id);
-    state.blockedPlayerIds = [...blockedSet];
-    state.lastForfeitTryIndex = state.tries.length;
-    state.pendingTry = null;
-    state.officialResult = null;
-    state.status = 'active';
-    state.updatedAt = now;
-    return { ok: true, attempt: state };
-  }
-
   if (type === 'submit') {
-    if (state.status === 'pending_decision') {
-      return { ok: false, error: 'Bank or forfeit your current try before running again.', attempt: state };
-    }
     if (state.triesUsed >= MAX_FINAL24_TRIES) {
       return { ok: false, error: 'All 3 tries are already used for today.', attempt: state };
     }
     const recalledIds = action.recalledIds;
-    const playId = ['flare', 'pnr', 'iso'].includes(action.playId) ? action.playId : 'flare';
     const puzzle = getFinal24DailyPuzzle(dateKey);
 
     const check = validateFinal24Submission(puzzle, recalledIds, state.blockedPlayerIds);
@@ -129,7 +130,11 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
       return { ok: false, error: check.error, attempt: state };
     }
 
-    const evalRes = evaluateFinal24(puzzle, recalledIds, playId);
+    const evalRes = evaluateFinal24(puzzle, recalledIds, action.playId);
+    const sameFive = (ids) => ids.length === 3 && ids.every((id) => recalledIds.includes(id));
+    if (state.tries.some((t) => t.playId === evalRes.playId && sameFive(t.recalledIds))) {
+      return { ok: false, error: 'You already ran that lineup and call. Change a player or switch the call.', attempt: state };
+    }
     const tryNumber = state.triesUsed + 1;
     const entry = {
       tryNumber,
@@ -143,6 +148,8 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
       multiplierDisplay: evalRes.multiplierDisplay,
       formulaText: evalRes.formulaText,
       score: evalRes.score,
+      makeChance: evalRes.makeChance,
+      overtimeChance: evalRes.overtimeChance,
       status: evalRes.status,
       targetWinProb: evalRes.targetWinProb,
       takeaway: evalRes.takeaway,
@@ -157,22 +164,8 @@ export function applyFinal24Action(state, action, { dateKey, now = Date.now() })
     state.triesUsed = tryNumber;
     state.updatedAt = now;
 
-    if (tryNumber === MAX_FINAL24_TRIES) {
-      // Try 3 auto-locks the highest-scoring un-forfeited try since lastForfeitTryIndex (score DESC, winProb DESC).
-      const eligible = state.tries.slice(state.lastForfeitTryIndex || 0);
-      const best = eligible.reduce(
-        (acc, cur) =>
-          !acc || cur.score > acc.score || (cur.score === acc.score && cur.winProb > acc.winProb)
-            ? cur
-            : acc,
-        entry
-      );
-      finalizeAttempt(state, best, entry);
-    } else {
-      // Try 1 & Try 2: EVERY submitted try enters pending_decision (Bank vs Forfeit & Replay).
-      state.pendingTry = entry;
-      state.status = 'pending_decision';
-    }
+    finalizeAttempt(state, bestTry(state), entry);
+    state.finished = tryNumber >= MAX_FINAL24_TRIES;
 
     return { ok: true, attempt: state, latestTry: entry };
   }
@@ -199,6 +192,7 @@ export function verifyFinal24Leaderboard(dateKey, attemptState) {
       triesUsed: Math.max(1, Math.min(3, Math.round(Number(r.triesUsed || 1)))),
       forfeitedScore: r.forfeitedScore != null ? Math.round(Number(r.forfeitedScore) * 10) / 10 : null,
       made: Boolean(r.made),
+      outcome: r.outcome,
       clockLeft: Number(r.clockLeft ?? 0.4),
     },
   };

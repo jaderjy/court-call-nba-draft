@@ -233,6 +233,29 @@
   box-shadow: inset 0 2px 0 #EF4444;
 }
 
+/* Feeds sit under the bidding dock instead (rooms of 3+) */
+.hd-stage-grid.hd-stage-grid--solo {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "main";
+}
+
+.hd-stage-feeds-below {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.hd-stage-feeds-below .hd-stage-feed {
+  grid-area: auto;
+}
+
+@media (max-width: 520px) {
+  .hd-stage-feeds-below {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- Glass Feed Rails ---------- */
 .hd-stage-feed {
   display: flex;
@@ -411,9 +434,7 @@
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: rgba(245, 241, 234, 0.84);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
 }
 
 .hd-jumbotron-ovr {
@@ -619,6 +640,12 @@
   transition: stroke-dashoffset 260ms linear, stroke 180ms ease;
 }
 
+/* A live clock is redrawn every frame, so easing between values would only lag it. */
+.hd-stage-ring-fg.is-live,
+.hd-stage-lip-fill.is-live {
+  transition: none;
+}
+
 .hd-stage-medallion-mark {
   position: relative;
   z-index: 1;
@@ -654,6 +681,47 @@
 
 .hd-stage-scorebug.is-urgent .hd-stage-lip-fill {
   background: var(--accent-led-red);
+}
+
+/* Standing force bid: static red tint */
+.hd-stage-scorebug.is-forced {
+  border-color: rgba(239, 68, 68, 0.6);
+  background: linear-gradient(180deg, #2C1424 0%, #160B18 100%);
+}
+
+.hd-force-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.hd-desk-sub.hd-desk-sub--force {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: #FECACA;
+  overflow-wrap: anywhere;
+}
+
+.hd-desk-lbl {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hd-desk-lbl.hd-desk-lbl--you {
+  font-size: 13px;
+  color: var(--accent-gold);
 }
 
 .hd-stage-footer {
@@ -901,6 +969,44 @@
   text-transform: uppercase;
 }
 
+/* ==================== DRAFT ROOM ARENA BACKDROP ==================== */
+.hd-draft-arena {
+  position: relative;
+  min-height: calc(100vh - 60px);
+  background: #070B14;
+}
+
+.hd-draft-arena > main {
+  position: relative;
+  z-index: 1;
+}
+
+/* The arena is the backdrop here, so the stage turns to glass instead of painting its own */
+.hd-draft-arena .hd-stage-shell {
+  background: rgba(7, 11, 20, 0.58);
+}
+
+.hd-draft-arena .hd-stage-backdrop {
+  display: none;
+}
+
+.hd-draft-arena-bg {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* Sticky instead of background-attachment: fixed, which iOS Safari ignores */
+.hd-draft-arena-bg > div {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background:
+    linear-gradient(180deg, rgba(5, 9, 20, 0.12) 0%, rgba(5, 9, 20, 0.25) 60%, rgba(5, 9, 20, 0.45) 100%),
+    url('/night-court/draft-day-stage.jpg') center / cover no-repeat;
+}
+
 /* ==================== COMPACT 3-COLUMN BOTTOM STAGE GRID ==================== */
 .hd-stage-lower-grid {
   max-width: min(100%, 1120px);
@@ -928,6 +1034,26 @@
 
 .hd-mgr-panel--leading {
   border-color: var(--accent-success);
+}
+
+/* Fade the contents, not the panel, so the arena photo does not show through */
+.hd-mgr-panel--waiting > * {
+  opacity: 0.5;
+}
+
+.hd-turn-pill {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--accent-gold);
+  color: #161310;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .hd-mgr-panel--forcing {
@@ -1022,6 +1148,66 @@
   border: 1px solid var(--border-subtle);
   background: var(--surface-card);
   overflow: hidden;
+}
+
+/* Static on purpose: no pulse or flash when the turn arrives */
+.hd-dock-card--your-turn {
+  border-color: var(--accent-gold);
+  background: color-mix(in srgb, var(--accent-gold) 7%, var(--surface-card));
+  box-shadow: 0 0 0 1px var(--accent-gold);
+}
+
+.hd-num-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.hd-num-input::-webkit-inner-spin-button,
+.hd-num-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* "$" and the digits share one size and centre as a unit; the box fits three digits */
+.hd-bid-amount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-inline: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-primary);
+  cursor: text;
+}
+
+.hd-bid-amount > span {
+  margin-right: 2px;
+  color: var(--text-tertiary);
+}
+
+.hd-bid-amount .hd-bid-amount-input {
+  box-sizing: content-box;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  /* Beats the site-wide 12px input padding, which squeezed the digits out of view */
+  padding: 0 !important;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  outline: none;
+}
+
+.hd-bid-amount:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent-gold);
 }
 
 .hd-intent-switch {
@@ -1220,4 +1406,329 @@
   .hd-slot-chip {
     transition: none;
   }
+}
+
+/* ==================== ONE-SCREEN PHONE DRAFT ==================== */
+.hd-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hd-rail {
+  display: grid;
+  gap: 6px;
+}
+
+.hd-rail-chip {
+  min-width: 0;
+  min-height: 46px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  text-align: left;
+}
+
+.hd-rail-chip.is-clock { border-color: var(--accent-gold); box-shadow: 0 0 0 1px var(--accent-gold); }
+.hd-rail-chip.is-leading { border-color: var(--accent-success); }
+.hd-rail-chip.is-forcing { border-color: var(--accent-crimson); }
+.hd-rail-chip.is-passed > * { opacity: 0.5; }
+
+.hd-rail-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hd-rail-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.hd-rail-chip.is-clock .hd-rail-name { color: var(--accent-gold); }
+
+.hd-rail-cash {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--accent-success);
+}
+
+.hd-rail-pips { display: flex; gap: 3px; }
+
+.hd-rail-pips i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.hd-rail-pips i.is-filled { background: var(--accent-success); }
+
+.hd-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  text-align: left;
+}
+
+.hd-ticker-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.hd-ticker-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-primary);
+}
+
+.hd-ticker-chat b {
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--accent-court);
+  color: #FFFFFF;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* Bidding stays in thumb reach even when a tall clue or team list scrolls above it */
+.hd-phone-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+.hd-phone-dock .hd-dock-card {
+  box-shadow: 0 -10px 24px rgba(3, 6, 14, 0.55);
+}
+
+.hd-phone-dock .hd-dock-card--your-turn {
+  box-shadow: 0 0 0 1px var(--accent-gold), 0 -10px 24px rgba(3, 6, 14, 0.55);
+}
+
+.hd-slide {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hd-slide button {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-input);
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.hd-slide button:disabled { opacity: 0.35; }
+
+.hd-slide .hd-slide-max {
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hd-slide input[type='range'] {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--accent-court) var(--fill), var(--border-strong) var(--fill)) center / 100% 8px no-repeat;
+  /* Lets a sideways drag move the thumb while an up or down swipe still scrolls */
+  touch-action: pan-y;
+}
+
+.hd-slide input[type='range']::-webkit-slider-thumb {
+  width: 30px;
+  height: 30px;
+  background: #FFFFFF;
+  border: 4px solid var(--accent-court);
+}
+
+.hd-slide input[type='range']::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  background: #FFFFFF;
+  border: 4px solid var(--accent-court);
+}
+
+.hd-sheet-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+}
+
+.hd-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 6, 14, 0.66);
+}
+
+.hd-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 78dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px 18px 0 0;
+  border-top: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.hd-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 6px 16px;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.hd-sheet-head button {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+}
+
+.hd-sheet-turn {
+  margin: 0 14px 10px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--accent-gold);
+  color: #161310;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hd-sheet-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 14px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hd-sheet-body > * { flex: none; }
+
+.hd-sheet-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 24dvh;
+  overflow-y: auto;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.hd-sheet-feed > :first-child { color: var(--text-primary); }
+
+.hd-sheet-chatbar {
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  background: var(--surface-card);
+}
+
+@media (max-width: 639.98px) {
+  .hd-phone { gap: 7px; }
+  /* The arena board behind already says draft night, so the space goes to the player */
+  .hd-phone .hd-stage-header { display: none; }
+  .hd-phone .hd-jumbotron-stats span { padding: 2px 5px; }
+  .hd-phone-dock .hd-dock-card form { gap: 9px; }
+  .hd-draft-arena-bg > div {
+    background-image: linear-gradient(180deg, rgba(5, 9, 20, 0.35), rgba(5, 9, 20, 0.5)), url('/night-court/draft-day-stage.jpg');
+  }
+}
+
+/* Short phones, or a browser bar eating the height: the clock leads and the dock slims down,
+   so a tall clue card can scroll without ever hiding the clock */
+@media (max-width: 639.98px) and (max-height: 760px) {
+  .hd-phone { gap: 6px; }
+  .hd-phone .hd-stage-scorebug { order: -1; }
+  .hd-phone .hd-bid-helper,
+  .hd-phone .hd-jumbotron-stats span:nth-child(n + 4) { display: none; }
+  .hd-phone .hd-dock-waiting { padding-top: 4px; padding-bottom: 4px; }
+  .hd-phone .hd-stage-inner { padding-top: 6px; padding-bottom: 6px; }
+  .hd-phone-dock .hd-dock-card > div { padding-top: 10px; padding-bottom: 10px; gap: 8px; }
+}
+
+/* The smallest phones also give up season averages */
+@media (max-width: 639.98px) and (max-height: 600px) {
+  .hd-phone .hd-jumbotron-stats { display: none; }
+}
+
+@media (max-width: 340px) {
+  .hd-phone .hd-stage-medallion { display: none; }
+  .hd-phone .hd-stage-bug-seg--right { max-width: 58%; }
+}
+
+/* First-draft tips */
+.hd-first-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 1px 4px 1px 14px;
+  border-bottom: 1px solid rgba(96, 165, 250, 0.3);
+  background: rgba(37, 99, 235, 0.16);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.hd-first-tip--card {
+  margin-bottom: 12px;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-radius: 10px;
+}
+.hd-first-tip svg { width: 17px; height: 17px; flex: none; color: #93c5fd; }
+.hd-first-tip p { flex: 1; min-width: 0; margin: 0; }
+.hd-first-tip button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  color: #bfdbfe;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

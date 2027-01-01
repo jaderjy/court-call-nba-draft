@@ -172,7 +172,7 @@ export function HowToPlayPage({
                   Final 24
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Down 1 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G / G / F / F / FLEX, call the play, and chase the highest composite score across 3 tries with multiplicative underdog upside.
+                  Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G / G / F / F / FLEX, then choose: shoot a 3 to win, or a 2 to reach overtime, where stronger all-round lineups do better. Your score is win chance × underdog bonus, plus 10 points if you win. You get 3 tries and your best one counts.
                 </p>
               </div>
               <div className="hd-guide-box p-4">
@@ -183,7 +183,7 @@ export function HowToPlayPage({
                   $15 Dynasty
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Draft five under $15 with Team OVR hidden. Set pre-tip roles and defensive coverage, adjust after Game 2, and between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run.
+                  Draft five under $15 with player ratings hidden. Team OVR shows after each round. Sim Series plays the round in one click, or Lock five to set roles and coverage and adjust after Game 2. Between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run.
                 </p>
               </div>
             </div>

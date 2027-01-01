@@ -373,6 +373,48 @@ function getFaceDimensions(shape: FaceShape) {
   }
 }
 
+type FaceDims = ReturnType<typeof getFaceDimensions>;
+const SQUARE_CORNER = 14;
+
+/** Half the head's width at height y. */
+function headHalfWidth(face: FaceShape, dims: FaceDims, y: number) {
+  const fromCenter = Math.abs(y - dims.cy);
+  if (face === 'square') {
+    const intoCorner = Math.max(0, fromCenter - (dims.ry - SQUARE_CORNER));
+    return dims.rx - SQUARE_CORNER + Math.sqrt(Math.max(0, SQUARE_CORNER ** 2 - intoCorner ** 2));
+  }
+  return dims.rx * Math.sqrt(Math.max(0, 1 - (fromCenter / dims.ry) ** 2));
+}
+
+/** The jawline from left to right ear. Positive inset moves it inside the face, `drop` lowers the chin. */
+function jawPath(face: FaceShape, dims: FaceDims, inset: number, drop = 0) {
+  const top = dims.cy + 5;
+  const half = headHalfWidth(face, dims, top) - inset;
+  const jaw = dims.cy + dims.ry - inset + drop;
+  if (face === 'square') {
+    const r = SQUARE_CORNER - inset;
+    return `M${50 - half} ${top} L${50 - half} ${jaw - r} Q${50 - half} ${jaw} ${50 - half + r} ${jaw} L${50 + half - r} ${jaw} Q${50 + half} ${jaw} ${50 + half} ${jaw - r} L${50 + half} ${top}`;
+  }
+  return `M${50 - half} ${top} C${50 - half} ${top + (jaw - top) * 0.72} ${50 - half * 0.55} ${jaw} 50 ${jaw} C${50 + half * 0.55} ${jaw} ${50 + half} ${top + (jaw - top) * 0.72} ${50 + half} ${top}`;
+}
+
+/** A jaw-hugging beard whose upper edge dips below the mouth, so the mouth stays on bare skin. */
+function beardPath(face: FaceShape, dims: FaceDims, drop: number) {
+  const top = dims.cy + 5;
+  const innerHalf = headHalfWidth(face, dims, top) - 3;
+  const innerMid = Math.min(18.5, dims.ry - 4);
+  const control = dims.cy + 2 * innerMid - 5;
+  return `${jawPath(face, dims, 0, drop)} L${50 + innerHalf} ${top} Q50 ${control} ${50 - innerHalf} ${top} Z`;
+}
+
+function headbandPath(face: FaceShape, dims: FaceDims) {
+  const y0 = dims.cy - dims.ry + 5.5;
+  const y1 = y0 + 5.5;
+  const w0 = headHalfWidth(face, dims, y0) + 1;
+  const w1 = headHalfWidth(face, dims, y1) + 1;
+  return `M${50 - w0} ${y0} Q50 ${y0 - 2.4} ${50 + w0} ${y0} L${50 + w1} ${y1} Q50 ${y1 - 2.4} ${50 - w1} ${y1} Z`;
+}
+
 export function PlayerCaricature({
   player,
   size = 'md',
@@ -658,17 +700,14 @@ export function PlayerCaricature({
             <ellipse cx="44" cy={headTop + 8} rx="5.5" ry="2.2" fill="#FFFFFF" opacity="0.35" transform="rotate(-16 44 34)" />
           )}
 
-          {/* Optional Headband */}
+          {/* Optional Headband: sits on the forehead, clear of the brows, and follows the head outline */}
           {acc.has('headband') && (
-            <rect
-              x={50 - dims.rx + 0.5}
-              y={headTop + 12}
-              width={dims.rx * 2 - 1}
-              height="6"
-              rx="1.5"
+            <path
+              d={headbandPath(spec.face, dims)}
               fill={accent}
               stroke="#1C1917"
               strokeWidth={inkW * 0.75}
+              strokeLinejoin="round"
             />
           )}
 
@@ -750,28 +789,23 @@ export function PlayerCaricature({
           )}
           {spec.beard === 'chinstrap' && (
             <path
-              d={`M${50 - dims.rx + 2} ${dims.cy + 6} Q50 ${jawY + 3} ${50 + dims.rx - 2} ${dims.cy + 6}`}
+              d={jawPath(spec.face, dims, 1.4)}
               fill="none"
               stroke={hairCol}
-              strokeWidth="4.2"
+              strokeWidth="3"
               strokeLinecap="round"
             />
           )}
-          {spec.beard === 'full-beard' && (
-            <path
-              d={`M${50 - dims.rx + 1} ${dims.cy + 6} Q${50 - dims.rx} ${jawY + 4} 50 ${jawY + 6} Q${50 + dims.rx} ${jawY + 4} ${50 + dims.rx - 1} ${dims.cy + 6} Q56 ${dims.cy + 14} 50 ${dims.cy + 12} Q44 ${dims.cy + 14} ${50 - dims.rx + 1} ${dims.cy + 6} Z`}
-              fill={hairCol}
-              stroke="#1C1917"
-              strokeWidth={inkW * 0.7}
-            />
-          )}
-          {spec.beard === 'mega-beard' && (
-            <path
-              d={`M${50 - dims.rx - 1} ${dims.cy + 5} Q${50 - dims.rx - 3} ${jawY + 13} 50 ${jawY + 16} Q${50 + dims.rx + 3} ${jawY + 13} ${50 + dims.rx + 1} ${dims.cy + 5} Q56 ${dims.cy + 14} 50 ${dims.cy + 12} Q44 ${dims.cy + 14} ${50 - dims.rx - 1} ${dims.cy + 5} Z`}
-              fill={hairCol}
-              stroke="#1C1917"
-              strokeWidth={inkW * 0.85}
-            />
+          {(spec.beard === 'full-beard' || spec.beard === 'mega-beard') && (
+            <g fill={hairCol}>
+              <path
+                d={beardPath(spec.face, dims, spec.beard === 'mega-beard' ? 12 : 2)}
+                stroke="#1C1917"
+                strokeWidth={inkW * 0.6}
+                strokeLinejoin="round"
+              />
+              <path d={`M42.5 ${dims.cy + 11} Q46 ${dims.cy + 8.4} 50 ${dims.cy + 9.4} Q54 ${dims.cy + 8.4} 57.5 ${dims.cy + 11} Q50 ${dims.cy + 11.2} 42.5 ${dims.cy + 11} Z`} />
+            </g>
           )}
 
           {/* Mouth */}
@@ -827,7 +861,7 @@ export function PlayerCaricature({
             <path
               d={`M43 ${dims.cy + 15.5} Q50 ${dims.cy + 11.5} 57 ${dims.cy + 15.5}`}
               fill="none"
-              stroke="#FFFFFF"
+              stroke={spec.beard === 'goatee' ? '#FFFFFF' : '#1C1917'}
               strokeWidth="2.4"
               strokeLinecap="round"
             />
@@ -836,7 +870,7 @@ export function PlayerCaricature({
             <path
               d={`M44 ${dims.cy + 14} Q51 ${dims.cy + 15.5} 57 ${dims.cy + 11.8}`}
               fill="none"
-              stroke={spec.beard === 'full-beard' || spec.beard === 'mega-beard' || spec.beard === 'goatee' ? '#FFFFFF' : '#1C1917'}
+              stroke={spec.beard === 'goatee' ? '#FFFFFF' : '#1C1917'}
               strokeWidth="1.9"
               strokeLinecap="round"
             />
@@ -847,7 +881,7 @@ export function PlayerCaricature({
               y1={dims.cy + 13.5}
               x2="56"
               y2={dims.cy + 13.5}
-              stroke={spec.beard === 'full-beard' || spec.beard === 'mega-beard' || spec.beard === 'goatee' ? '#FFFFFF' : '#1C1917'}
+              stroke={spec.beard === 'goatee' ? '#FFFFFF' : '#1C1917'}
               strokeWidth="1.9"
               strokeLinecap="round"
             />

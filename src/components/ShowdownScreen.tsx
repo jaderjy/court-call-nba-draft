@@ -17,10 +17,12 @@ import { AutoSetScope, BoxScoreRow, GameplanId, RoomState, SeriesLength, Showdow
 import { FINAL_GAME_IDX, GAME_END_PLAY_IDX } from '../../shared/spoilerCursor.js';
 import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
+import { SeasonSteps } from './SeasonStage';
 import { RosterBoard } from './RosterBoard';
 import { AdSlot } from './AdSlot';
 import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { RematchControls } from './RematchControls';
+import { ShareChallengeButton } from './DraftChallengeActions';
 
 const COACHING_PLANS: { id: GameplanId; label: string }[] = [
   { id: 'balanced', label: 'Balanced' },
@@ -33,6 +35,7 @@ const COACHING_PLANS: { id: GameplanId; label: string }[] = [
 import { shouldIgnoreGlobalShortcut } from '../../shared/keyboardGuards.js';
 import { copyText } from '../utils/copyText';
 import { local } from '../utils/browserStorage';
+import { formatTeamOvr } from '../utils/formatOvr';
 
 interface ShowdownScreenProps {
   room: RoomState;
@@ -470,9 +473,15 @@ export function ShowdownScreen({
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 pb-24">
+      {official && seriesFinished && sim && (
+        <div className="prep-ready-dock result-dock">
+          {room.rematch?.canAct ? <RematchControls room={room} onRematch={onRematch} /> : <p>{sim.championName} wins</p>}
+        </div>
+      )}
       {shareError && <p role="alert" className="text-sm text-[#991B1B]">{shareError}</p>}
       {official && seriesFinished && sim && (
         <header className="result-ledger">
+          {isTournament && <div className="result-steps"><SeasonSteps current="champion" /></div>}
           <div className="result-outcome">
             <p className="ledger-eyebrow">Final · {sim.formatLabel}</p>
             <h1>{sim.championName} wins</h1>
@@ -490,7 +499,7 @@ export function ShowdownScreen({
             </div>
           )}
           <div className="result-actions">
-            <RematchControls room={room} onRematch={onRematch} />
+            <ShareChallengeButton room={room} />
             <details>
               <summary className="ledger-link cursor-pointer">Share result</summary>
               <div className="flex flex-wrap gap-x-4">
@@ -670,7 +679,7 @@ export function ShowdownScreen({
                     {activeTeamA.name}
                   </div>
                   <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#D6D3CB]">
-                    {showRatings && activeTeamA.ovr > 0 ? `${activeTeamA.ovr} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
+                    {showRatings && activeTeamA.ovr > 0 ? `${formatTeamOvr(activeTeamA.ovr)} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
                     {stage === 'finals' && sim.seriesLength > 1 ? ` • ${liveWinsA}W` : ''}
                   </div>
                 </div>
@@ -713,7 +722,7 @@ export function ShowdownScreen({
                     {activeTeamB.name}
                   </div>
                   <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#D6D3CB]">
-                    {showRatings && activeTeamB.ovr > 0 ? `${activeTeamB.ovr} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
+                    {showRatings && activeTeamB.ovr > 0 ? `${formatTeamOvr(activeTeamB.ovr)} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
                     {stage === 'finals' && sim.seriesLength > 1 ? ` • ${liveWinsB}W` : ''}
                   </div>
                 </div>
@@ -1258,7 +1267,7 @@ export function ShowdownScreen({
                       </td>
                       {showRatings && (
                         <td className="px-3 py-2.5 text-right font-mono-num font-semibold text-[#141413]">
-                          {st.ovr}
+                          {formatTeamOvr(st.ovr)}
                         </td>
                       )}
                     </tr>
@@ -1357,8 +1366,8 @@ export function ShowdownScreen({
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
                       {showRatings ? (
                         <>
-                          Starters {met.starterOvr}
-                          {met.hasBench ? ` • Bench ${met.benchOvr}` : ''}
+                          Starters {formatTeamOvr(met.starterOvr)}
+                          {met.hasBench ? ` • Bench ${formatTeamOvr(met.benchOvr)}` : ''}
                         </>
                       ) : (
                         <span>{met.hasBench ? 'Starting 5 + Bench' : 'Starting 5'}</span>
@@ -1369,7 +1378,7 @@ export function ShowdownScreen({
                   {showRatings && (
                     <div className="rounded-md border border-[#D97706]/50 bg-[#FEF3C7] px-3 py-1 text-center">
                       <div className="font-mono-num text-2xl font-semibold leading-none text-[#141413]">
-                        {met.teamOvr}
+                        {formatTeamOvr(met.teamOvr)}
                       </div>
                       <div className="text-[8px] font-bold uppercase text-[#141413]">Team OVR</div>
                     </div>
@@ -1547,7 +1556,7 @@ export function ShowdownScreen({
                         {gm.managerName}
                       </div>
                       <div className="font-mono-num text-[10px] text-[#57534E]">
-                        Avg {gm.avgOvr} OVR · {room.draftReview?.usesPriceLadder === false
+                        Avg {formatTeamOvr(gm.avgOvr)} OVR · {room.draftReview?.usesPriceLadder === false
                           ? room.settings.mode === 'random-team-snake' ? 'Team draw picks' : `$${gm.spent} spent · $${Math.max(0, room.settings.startingBudget - gm.spent)} left`
                           : `$${gm.spent} spent · Fair $${gm.expectedTotal}`} {room.draftReview?.usesPriceLadder !== false && (
                         <span className={gm.netValue >= 0 ? 'font-semibold text-[#15803D]' : 'font-semibold text-[#B91C1C]'}>
@@ -1698,6 +1707,7 @@ export function ShowdownScreen({
               <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
                 All-Time League: {room.settings.leagueCode}
               </h2>
+              <a className="ledger-link" href={`/league/${room.settings.leagueCode}`} target="_blank" rel="noreferrer">Open crew page</a>
             </div>
             <span className="border border-[#141413] bg-[#DCFCE7] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#15803D]">
               {room.leagueSave === 'saved' ? 'Match saved' : 'Prior results'}
@@ -1716,7 +1726,7 @@ export function ShowdownScreen({
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
                     {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'}
-                    {showRatings && entry.bestOvr > 0 ? ` • Best ${entry.bestOvr} OVR` : ''}
+                    {showRatings && entry.bestOvr > 0 ? ` • Best ${formatTeamOvr(entry.bestOvr)} OVR` : ''}
                   </div>
                 </div>
                 <div className="font-mono-num text-xl font-semibold text-[#141413]">
@@ -1750,7 +1760,7 @@ export function ShowdownScreen({
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
                     {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'}
-                    {showRatings ? ` • Best ${entry.bestTeamOvr} OVR` : ''}
+                    {showRatings ? ` • Best ${formatTeamOvr(entry.bestTeamOvr)} OVR` : ''}
                   </div>
                 </div>
                 <div className="font-mono-num text-xl font-semibold text-[#141413]">

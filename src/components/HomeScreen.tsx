@@ -10,8 +10,11 @@ import { useDailyStatus } from '../utils/dailyStatus';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
+import { useMastery } from '../utils/mastery';
 import { Final24BuzzerIcon, FormatDuotoneIcon } from './EditorialGraphics';
+import { HomeArena } from './HomeArena';
 import { HeroPreviewCard, type HeroPreviewTab } from './HeroPreviewCard';
+import { MasteryCallout, MasteryLedgers } from './MasteryLedgers';
 import { PlayerAvatar } from './PlayerCard';
 import {
   loadDailyCap,
@@ -62,6 +65,7 @@ type DailyBrief = {
 
 type Final24Teaser = {
   ruleSummary?: string;
+  scenarioLabel?: string;
   defenseName?: string;
   defenseHeadline?: string;
 };
@@ -109,7 +113,7 @@ function BannerBasketballGlyph() {
 
 function EditorialDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); return () => ref.current?.close(); }, []);
+  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus(); return () => ref.current?.close(); }, []);
   return (
     <dialog
       ref={ref}
@@ -155,7 +159,6 @@ export function HomeScreen({
   const [f24Teaser, setF24Teaser] = useState<Final24Teaser | null>(null);
   const [storageAvailable] = useState(hasLocalStorage);
   const [copied, setCopied] = useState('');
-  const [formatsOpen, setFormatsOpen] = useState(true);
 
   const {
     today,
@@ -172,6 +175,7 @@ export function HomeScreen({
     unifiedStreak,
     milestones,
   } = useDailyStatus();
+  const mastery = useMastery();
   const [inspectedBanner, setInspectedBanner] = useState<{
     dateKey: string;
     challengeNum: number;
@@ -319,6 +323,7 @@ export function HomeScreen({
         value={name}
         placeholder="Guest"
         autoComplete="nickname"
+        data-dialog-focus
         onChange={e => { setName(e.target.value); local.setItem('cc_name', e.target.value); }}
       />
     </label>
@@ -386,11 +391,12 @@ export function HomeScreen({
   const f24DefenseText = rawDefense
     ? rawDefense.replace(/^vs\.?\s*/i, '').toUpperCase()
     : 'CLASSIC PLAYOFF DEFENSE';
+  const f24Situation = f24Teaser?.scenarioLabel || '';
   const f24RuleText = f24Teaser?.ruleSummary
     || '2 locked teammates · name 3 players · 1 possession to win.';
 
   return (
-    <main className={`eb-home ${CONTAINER}`}>
+    <main className={`eb-home eb-home--arena ${CONTAINER}`}>
       {/* 0. Today's Dailies Top Banner (directly beneath navbar, above Draft hero) */}
       <section className="hd-dailies-strip" aria-label={`Today's Dailies #${number}`}>
         <div className="hd-dailies-strip-head">
@@ -443,10 +449,10 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* 1. Draft-First Hero + Interactive Broadcast Draft Stage Preview */}
-      <section className="eb-hero" aria-labelledby="draft-heading">
+      {/* 1. Draft-First Hero over the draft night arena */}
+      <HomeArena>
         <div className="eb-hero-copy">
-          <div className="eb-eyebrow">8 DRAFT MODES · 2 DAILY GAMES</div>
+          <div className="eb-eyebrow">LIVE WITH FRIENDS OR VS CPU</div>
           <h1 className="eb-display" id="draft-heading">
             {isDraftRoute ? '1V1 NBA AUCTION DRAFT' : 'THE $20 NBA DRAFT'}
           </h1>
@@ -543,29 +549,10 @@ export function HomeScreen({
           </aside>
         </div>
 
-        <div className="eb-hero-right">
-          <HeroPreviewCard
-            activeTab={heroPreviewTab}
-            onTabChange={setHeroPreviewTab}
-            onScrollToFormats={() => smoothScrollTo('formats-section')}
-          />
-        </div>
-      </section>
-
-      {/* 2. 8 Draft Formats — Warm-paper 2×4 grid */}
-      <section id="formats-section" className="hd-formats-section" aria-labelledby="formats-heading">
-        <details className="eb-formats-disclosure" open={formatsOpen}>
-          <summary
-            className="eb-sec-head eb-formats-summary"
-            onClick={(e) => {
-              e.preventDefault();
-              setFormatsOpen(v => !v);
-            }}
-          >
-            <h2 id="formats-heading">8 Draft Formats</h2>
-            <span className="eb-sec-meta">Pick a format to start a lobby · 2–6 players or vs CPU</span>
-            <span className="eb-format-toggle">{formatsOpen ? 'Hide formats' : 'Show formats'}</span>
-          </summary>
+        <section id="formats-section" className="hd-modes" aria-labelledby="formats-heading">
+          <div className="eb-eyebrow">Choose a format</div>
+          <h2 id="formats-heading" className="eb-display"><b>8</b> ways to draft</h2>
+          <p>Pick one to see how it works and start a draft.</p>
           <div className="eb-formats">
             {FORMATS.map(f => (
               <button
@@ -588,7 +575,20 @@ export function HomeScreen({
               </button>
             ))}
           </div>
-        </details>
+        </section>
+      </HomeArena>
+
+      {/* Interactive draft stage preview */}
+      <section className="hd-tryout" aria-labelledby="tryout-heading">
+        <div className="eb-sec-head">
+          <h2 id="tryout-heading">Try a Round</h2>
+          <span className="eb-sec-meta">Bid on a sample lot before you start a room</span>
+        </div>
+        <HeroPreviewCard
+          activeTab={heroPreviewTab}
+          onTabChange={setHeroPreviewTab}
+          onScrollToFormats={() => smoothScrollTo('formats-section')}
+        />
       </section>
 
       {/* 3. Daily Games / #N — Equal-Height Pair ($15 Dynasty + Final 24) */}
@@ -600,15 +600,15 @@ export function HomeScreen({
           </div>
           {unifiedStreak && (
             <div className="hd-streak-strip font-mono-num" aria-label="Daily streak status">
-              <span className="hd-streak-count">{displayStreak}-day streak</span>
+              <span className="hd-streak-count">{displayStreak > 0 ? `${displayStreak}-day streak` : 'Start a streak today'}</span>
               <span className={`hd-streak-pip${f24Done ? ' is-done' : ''}`}>Final 24 {f24Done ? '✓' : '○'}</span>
               <span className={`hd-streak-pip${dynastyDone ? ' is-done' : ''}`}>$15 Dynasty {dynastyDone ? '✓' : '○'}</span>
               {unifiedStreak.todayStatus.dailyDouble && (
                 <span className="hd-dd-inline-stamp">DAILY DOUBLE</span>
               )}
               <span className="hd-timeout-pill" title="Coach's Timeouts automatically protect your streak for 1 missed day">
-                {unifiedStreak.timeoutsAvailable}/2 Timeouts
-                {unifiedStreak.timeoutsAvailable < 2 ? ` · ${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold}` : ''}
+                {unifiedStreak.timeoutsAvailable} {unifiedStreak.timeoutsAvailable === 1 ? 'timeout' : 'timeouts'} left
+                {unifiedStreak.timeoutsAvailable < 2 ? ` · ${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold} to next` : ''}
               </span>
             </div>
           )}
@@ -625,6 +625,8 @@ export function HomeScreen({
 
         <div className="eb-daily-row items-stretch">
           {/* $15 Dynasty — Arena rafters with steel truss & real earned banners */}
+          <div className="hd-daily-slot is-dynasty">
+          <div className="hd-daily-bg" aria-hidden="true" />
           <article id="daily-card-dynasty" className="hd-daily-card hd-dynasty-card h-full flex flex-col justify-between">
             <div className="hd-rafters-truss" aria-hidden="true" />
             <div className="hd-rafters-spots" aria-hidden="true">
@@ -752,6 +754,12 @@ export function HomeScreen({
                   })()}
                 </div>
               </a>
+              {mastery && (
+                <MasteryCallout lines={[
+                  { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: mastery.today.houseRuleId },
+                  { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: mastery.today.boardLayoutId },
+                ]} />
+              )}
             </div>
 
             <div className="hd-daily-card-foot">
@@ -791,8 +799,11 @@ export function HomeScreen({
               )}
             </div>
           </article>
+          </div>
 
           {/* Final 24 — Physical warm walnut coach's clipboard with clamped paper sheet */}
+          <div className="hd-daily-slot is-f24">
+          <div className="hd-daily-bg" aria-hidden="true" />
           <article id="daily-card-final24" className="hd-daily-card hd-f24-card h-full flex flex-col justify-between">
             <div className="hd-f24-clip" aria-hidden="true">
               <span className="hd-f24-clip-arch" />
@@ -803,7 +814,7 @@ export function HomeScreen({
             <div className="hd-daily-card-top">
               <div className="hd-f24-eyebrow-row">
                 <span className="hd-f24-eyebrow">DAILY #{number} · CLUTCH SITUATION</span>
-                <span className="hd-f24-badge">DOWN 1 · 24.0S · CLUTCH</span>
+                <span className="hd-f24-badge">{f24Situation ? `${f24Situation.toUpperCase()} · ` : ''}24.0S · CLUTCH</span>
               </div>
 
               <div className="hd-f24-title-row">
@@ -827,7 +838,7 @@ export function HomeScreen({
               </div>
 
               <p className="hd-f24-desc">
-                Down 1 · 24.0s left · Name 3 players and run the last possession.
+                {f24Situation ? `${f24Situation} · ` : ''}24.0s left · Name 3 players and run the last possession.
               </p>
 
               <div className="hd-f24-rule-strip">
@@ -893,6 +904,11 @@ export function HomeScreen({
               <div className="hd-f24-defense-strip">
                 TODAY&apos;S DEFENSE: VS. {f24DefenseText}
               </div>
+              {mastery && (
+                <MasteryCallout lines={[
+                  { label: 'Defense', ledger: mastery.ledgers.defenses, id: mastery.today.defenseId },
+                ]} />
+              )}
             </div>
 
             <div className="hd-daily-card-foot">
@@ -931,8 +947,11 @@ export function HomeScreen({
             </div>
             </div>
           </article>
+          </div>
         </div>
       </section>
+
+      {mastery && <MasteryLedgers ledgers={mastery.ledgers} />}
 
       {/* Compact, collapsed crawlable accordion just above footer */}
       <section className="eb-guide-accordion-wrap" aria-label="How to Play HoopDuel">
@@ -948,7 +967,7 @@ export function HomeScreen({
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
+              <p>Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>

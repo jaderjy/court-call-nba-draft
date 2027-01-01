@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
+import { DynastyTeamBreakdown } from './DynastyTeamBreakdown';
 import { DynastyScout } from './DynastyDraftBoard';
 import type { Attempt, BoxRow, Game, Round } from './types';
 
@@ -39,13 +40,13 @@ function Score({ game }: { game: Game }) {
 function aggregateSeriesRows(games: Game[], key: 'yourBox' | 'theirBox') {
   const map = new Map<string, {
     playerId: string; name: string; gp: number; min: number; pts: number; reb: number; ast: number;
-    stl: number; blk: number; tov: number; fgm: number; fga: number; tpm: number; tpa: number;
+    stl: number; blk: number; tov: number; fgm: number; fga: number; tpm: number; tpa: number; fta: number;
   }>();
   for (const g of games) {
     for (const r of g[key] || []) {
       const prev = map.get(r.playerId) || {
         playerId: r.playerId, name: r.name, gp: 0, min: 0, pts: 0, reb: 0, ast: 0,
-        stl: 0, blk: 0, tov: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0,
+        stl: 0, blk: 0, tov: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, fta: 0,
       };
       prev.gp += 1;
       prev.min += r.min || 0;
@@ -59,6 +60,7 @@ function aggregateSeriesRows(games: Game[], key: 'yourBox' | 'theirBox') {
       prev.fga += r.fga || 0;
       prev.tpm += r.tpm || 0;
       prev.tpa += r.tpa || 0;
+      prev.fta += r.fta || 0;
       map.set(r.playerId, prev);
     }
   }
@@ -74,6 +76,8 @@ export function SeriesTeamBox({ games, oppName }: { games: Game[]; oppName?: str
     ? `Opponent (${oppName})`
     : 'Opponent';
   const rows = aggregateSeriesRows(games, side);
+  const plays = (r: (typeof rows)[number]) => r.fga + 0.44 * r.fta + r.tov;
+  const teamPlays = rows.reduce((sum, r) => sum + plays(r), 0) || 1;
   return (
     <div className="dv-series-team-box">
       <div className="dv-series-box-head">
@@ -95,7 +99,7 @@ export function SeriesTeamBox({ games, oppName }: { games: Game[]; oppName?: str
       >
         <table className="dv-box">
           <thead>
-            <tr>{['Player', 'PPG', 'RPG', 'APG', 'FG%', '3PT%', 'MIN', 'STL', 'BLK', 'TOV'].map((k) => <th key={k} scope="col">{k}</th>)}</tr>
+            <tr>{['Player', 'PPG', 'USG%', 'RPG', 'APG', 'FG%', '3PT%', 'MIN', 'STL', 'BLK', 'TOV'].map((k) => <th key={k} scope="col">{k}</th>)}</tr>
           </thead>
           <tbody>
             {rows.map((r) => {
@@ -104,6 +108,7 @@ export function SeriesTeamBox({ games, oppName }: { games: Game[]; oppName?: str
                 <tr key={r.playerId}>
                   <th scope="row">{r.name}</th>
                   <td>{(r.pts / gp).toFixed(1)}</td>
+                  <td>{Math.round((100 * plays(r)) / teamPlays)}%</td>
                   <td>{(r.reb / gp).toFixed(1)}</td>
                   <td>{(r.ast / gp).toFixed(1)}</td>
                   <td>{fmtPct(r.fgm, r.fga)}</td>
@@ -134,9 +139,11 @@ export function DynastyRoundStrip({
   const isOpen = defaultOpen ?? (typeof window === 'undefined' ? true : window.innerWidth >= 640);
   return (
     <div className="dv-round-strip" aria-label="Round results">
-      {rounds.map((round) => (
+      {rounds.map((round, index) => (
         <details key={round.round} open={isOpen || undefined}>
           <summary><span>{round.stage || `Round ${round.round}`}</span><strong data-win={round.won}>{round.wins}–{round.losses}</strong></summary>
+          {/* The latest round's breakdown already sits at the top of the results page */}
+          {details && index < rounds.length - 1 && round.breakdown && <DynastyTeamBreakdown breakdown={round.breakdown} />}
           {details && <SeriesTeamBox games={round.games} />}
           {details && round.games.map((game) => <Score key={game.game} game={game} />)}
         </details>

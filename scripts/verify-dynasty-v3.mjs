@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
-import { dynastyIdentity, dynastyV3RosterAllowed } from '../shared/dynastyLineup.js';
-import { EVOLUTION_PAIRS, isKeysEligibleId } from '../shared/dynastyV3Catalog.js';
+import { dynastyIdentity, dynastyV3RosterAllowed, sortByCourtPosition } from '../shared/dynastyLineup.js';
+import { EVOLUTION_PAIRS, capChangeNote, isKeysEligibleId } from '../shared/dynastyV3Catalog.js';
 import { computePublicDefaults } from '../shared/dynastyV3Profile.js';
 import { analyzePostG2, simulateV3Game } from '../shared/dynastyV3Engine.js';
 import { DYNASTY_CATALOG, DYNASTY_CATALOG_BY_ID } from '../server/dynastyChapters.js';
@@ -147,6 +147,63 @@ const r1 = runFull('K7P9X2');
 const r2 = runFull('K7P9X2');
 assert.deepEqual(r1, r2, 'Seeded v3 runs must be bit-for-bit deterministic!');
 console.log(`✓ Determinism, HOT/COLD chip hygiene, and full v3 state-machine replay passed (round ${r1.view.round}).`);
+
+// 4b. Sim Series, free locker order, post-round breakdown, cap note, and lineup order
+{
+  const seeds = ['K7P9X2', 'K7PBH2', 'K7PAA2', 'AB3DE4', 'HJ5KM6', 'QR7ST8', 'VW9XY2', 'ZA2BC3', 'DE4FG5', 'NP6QR7'];
+  const play = (seed, oneClick) => {
+    const env = { mode: 'random', dateKey: null, seed, clientId: 'v3-sim-series' };
+    const b = getDynastyV22Board('random', seed);
+    const pick = b.rows[2].players.map(p => p.id);
+    const s = newDynastyV3Attempt(env);
+    let v = applyDynastyV3Action(s, { type: 'start' }, env);
+    const send = fields => {
+      v = applyDynastyV3Action(s, { ...fields, revision: v.revision }, env);
+      assert.ok(v, JSON.stringify(fields));
+      if (v.status !== 'complete') assertZeroOvr(v, `sim-series:${v.status}`);
+      return v;
+    };
+    send({ type: 'submit-lineup', lineupIds: pick, simSeries: oneClick });
+    if (!oneClick) {
+      assert.equal(v.status, 'pretip');
+      send({ type: 'tip-off', ...v.hierarchy });
+      while (v.status === 'coach') send({ type: 'sim-rest', ...v.hierarchy });
+    }
+    return { v, send };
+  };
+  let wins = 0, losses = 0;
+  for (const seed of seeds) {
+    const fast = play(seed, true), slow = play(seed, false);
+    const a = fast.v.roundResults[0], c = slow.v.roundResults[0];
+    assert.ok(['locker', 'complete'].includes(fast.v.status), `Sim Series must finish the round, got ${fast.v.status}`);
+    assert.deepEqual(a.games.map(g => [g.scoreFor, g.scoreAgainst]), c.games.map(g => [g.scoreFor, g.scoreAgainst]), `Sim Series must match clicking through (${seed})`);
+    for (const side of [a.breakdown.you, a.breakdown.opponent]) {
+      assert.ok(Number.isFinite(side.teamOvr));
+      assert.deepEqual(Object.keys(side.bars).sort(), ['clutch', 'defense', 'offense', 'playmaking', 'rebounding']);
+    }
+    assert.ok(a.breakdown.takeaway.length > 20);
+    for (const side of [a.breakdown.you, a.breakdown.opponent]) {
+      const share = side.usage.reduce((sum, p) => sum + p.usage, 0);
+      assert.ok(Math.abs(share - 100) < 0.5, `Usage shares must add up to 100, got ${share}`);
+    }
+    if (a.won) {
+      wins++;
+      const pickId = fast.v.locker.suggestedCard?.id;
+      assert.ok(!pickId || (pickId !== 'hand-him-the-keys' && fast.v.locker.cardOffers.some(c => c.id === pickId)), 'Suggested card must be a real, non-gamble offer');
+      const fa = fast.send({ type: 'locker-pick', faId: fast.v.locker.freeAgents[0].id });
+      assert.equal(fa.locker.faPicked, true, 'Free agent can be picked before the card');
+      assert.equal(Boolean(fa.locker.cardPicked), false);
+      const skipped = slow.send({ type: 'locker-pick', skipFa: true });
+      assert.equal(skipped.locker.faPicked, true, 'Free agents can be skipped before the card');
+    } else losses++;
+  }
+  assert.ok(wins > 0 && losses > 0, `Need both outcomes covered, got ${wins}W ${losses}L`);
+  assert.equal(capChangeNote(2).raise, 1);
+  assert.match(capChangeNote(20).note, /max cap/);
+  const mixed = ['C', 'SF', 'PG', 'PF', 'SG'].map(primaryPos => ({ primaryPos }));
+  assert.deepEqual(sortByCourtPosition(mixed).map(p => p.primaryPos), ['PG', 'SG', 'SF', 'PF', 'C']);
+  console.log(`✓ Sim Series parity, free locker order, breakdowns, cap note and lineup order passed (${wins}W ${losses}L).`);
+}
 
 // 5. HTTP Ranked Integrity & Lifecycle Test (isolated temp file, loopback only)
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-v3-'));

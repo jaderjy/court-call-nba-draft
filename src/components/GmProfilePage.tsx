@@ -5,6 +5,9 @@ import type { JerseyConfig } from '../../shared/authValidation.js';
 import type { ArenaMilestone } from '../utils/authContext';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
+import type { MasteryLedgerSet } from '../utils/mastery';
+import { MasteryLedgers } from './MasteryLedgers';
+import { MODE_META, type DraftMode } from '../types';
 import { PlayerAvatar } from './PlayerCard';
 
 interface SignatureFinal24 {
@@ -46,7 +49,7 @@ interface GmProfilePayload {
   stats: {
     final24: { runsCompleted: number; bestScore: number; avgScore: number };
     dynasty: { totalRings: number; bestRunRings: number; runsCompleted: number; record: string };
-    liveDrafts: { draftsPlayed: number; titles: number; bestOvr: number };
+    liveDrafts: { draftsPlayed: number; titles: number; bestOvr: number; recent: { mode: DraftMode; teams: number; place: number; won: boolean; wins: number; losses: number; dateKey: string; recapId: string | null }[] };
   };
   signaturePlayers: {
     final24: SignatureFinal24 | null;
@@ -56,6 +59,7 @@ interface GmProfilePayload {
     pinned: ArenaMilestone[];
     all: ArenaMilestone[];
   };
+  mastery: MasteryLedgerSet;
 }
 
 const MILESTONE_TITLE: Record<string, { top: string; bot: string }> = {
@@ -344,6 +348,8 @@ export function GmProfilePage({
         )}
       </section>
 
+      <MasteryLedgers ledgers={data.mastery} />
+
       {/* Career Ledger — Strictly 3 numbers per mode */}
       <section className="grid gap-4 md:grid-cols-3" aria-label="Career numbers">
         <article className="hd-gm-card">
@@ -373,6 +379,26 @@ export function GmProfilePage({
           </dl>
         </article>
       </section>
+
+      {stats.liveDrafts.recent.length > 0 && (
+        <section className="hd-gm-card">
+          <h2 className="hd-gm-mode-label">Recent live drafts</h2>
+          <ul className="mt-2 divide-y divide-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+            {stats.liveDrafts.recent.map((draft, index) => (
+              <li key={index} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                <span>
+                  <strong>{draft.won ? 'Won' : `Finished ${draft.place} of ${draft.teams}`}</strong>{' · '}{MODE_META[draft.mode].title}
+                  {draft.wins + draft.losses > 0 && <span className="font-mono-num text-[var(--text-secondary)]"> {draft.wins}–{draft.losses}</span>}
+                </span>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  {new Date(`${draft.dateKey}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  {draft.recapId && <>{' · '}<a className="ledger-link" href={`/match/${draft.recapId}`}>Match page</a></>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Signature Players */}
       <section className="grid gap-4 md:grid-cols-2" aria-label="Signature players">

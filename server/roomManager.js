@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { canCompleteExclusiveBoard, chooseCapSquad } from './capDraft.js';
 import { selectShowdownHighlights } from './showdownHighlights.js';
+import { capTierIds, createBoardLog, pickBoardSpin, replayCapTiers, replayDeck, replayPackage } from './draftChallenge.js';
 import { PLAYERS, getPoolPlayers, getPlayerBaseKey, buildSalaryCapBoard, getPlayerById, getTeamInfo, getPlayerInjuryRisk, shuffle } from '../shared/players.js';
 import {
   ALL_NBA_DIRECTORY,
@@ -42,6 +43,12 @@ import {
   resimRemainingSeriesGames,
   simulateShowdown,
 } from '../shared/gameEngine.js';
+import {
+  MAX_TRADE_ROSTER,
+  MIN_TRADE_ROSTER,
+  buildTradedRoster,
+  reconcileClosingSlots,
+} from '../shared/rosterTrade.js';
 import {
   getMaxRosterSizeForRoom,
   getMinBudgetForSettings,
@@ -121,6 +128,10 @@ function generateRoomCode(existing) {
     if (!existing.has(code)) return code;
   }
   return `NB${Math.floor(10 + Math.random() * 89)}`;
+}
+
+function listNames(names) {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 function clamp(n, lo, hi) {
@@ -417,6 +428,25 @@ function remainingSeconds(clock) {
   return Math.max(0, Math.ceil((clock.deadlineAt - Date.now()) / 1000));
 }
 
+// A team's top scorer across the regular season, as per-game averages.
+function seasonLeader(matchups, teamId) {
+  const totals = new Map();
+  for (const game of matchups) {
+    const rows = game.teamAId === teamId ? game.boxScoreA : game.teamBId === teamId ? game.boxScoreB : [];
+    for (const row of rows || []) {
+      const sum = totals.get(row.playerId) || { playerId: row.playerId, name: row.name, nbaId: row.nbaId, teamColor: row.teamColor, jersey: row.jersey, games: 0, pts: 0, reb: 0, ast: 0 };
+      sum.games++;
+      for (const stat of ['pts', 'reb', 'ast']) sum[stat] += row[stat] || 0;
+      totals.set(row.playerId, sum);
+    }
+  }
+  const best = [...totals.values()].sort((a, b) => b.pts - a.pts || b.ast - a.ast)[0];
+  if (!best) return null;
+  const { games, ...leader } = best;
+  for (const stat of ['pts', 'reb', 'ast']) leader[stat] = Math.round((leader[stat] / games) * 10) / 10;
+  return leader;
+}
+
 export class RoomManager {
   constructor(onStateChange, options = {}) {
     this.rooms = new Map();
@@ -425,9 +455,12 @@ export class RoomManager {
     this.onLeagueRecord = typeof options.onLeagueRecord === 'function' ? options.onLeagueRecord : null;
     this.onLeagueFetch = typeof options.onLeagueFetch === 'function' ? options.onLeagueFetch : null;
     this.onDraftComplete = typeof options.onDraftComplete === 'function' ? options.onDraftComplete : null;
+    this.onMatchParticipants = typeof options.onMatchParticipants === 'function' ? options.onMatchParticipants : null;
+    this.onChallengeResult = typeof options.onChallengeResult === 'function' ? options.onChallengeResult : null;
     this.managedShowdown = Boolean(options.managedShowdown);
     this.coachingMs = options.coachingMs ?? 18_000;
     this.highlightMs = options.highlightMs ?? 6_000;
+    this.seasonContinueMs = options.seasonContinueMs ?? 60_000;
     this.leagueRetryDelays = options.leagueRetryDelays ?? [5_000, 30_000, 120_000, 600_000];
     this.cleanupInterval = setInterval(() => {
       this.pruneIdleRooms(IDLE_ROOM_TTL_MS);
@@ -666,6 +699,9 @@ export class RoomManager {
       revealedHistory: [], // revealed cards during Grand Reveal
       currentReveal: null,
       simulation: null,
+      boardLog: null, // random choices of the current draft, saved with a challenge link
+      challenge: null, // { id, senderName, drafters, team, board } when playing a friend's challenge
+      challengeSave: null, // 'pending' | 'saved' | 'failed'
       votes: {}, // voterKey -> managerId
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -698,6 +734,47 @@ export class RoomManager {
     this.addFeed(room, `Room ${code} opened by ${room.hostName}.`);
     this.emit(room);
     return room;
+  }
+
+  // A solo draft on a friend's saved board. CPUs fill the other seats, then the friend's team takes the floor.
+  createChallengeRoom({ hostSocketId, hostName, memberId, challenge }) {
+    const { settings, drafters, team, board } = challenge.payload;
+    const room = this.createRoom({ hostSocketId, hostName, memberId, playStyle: 'online', initialSettings: settings });
+    room.challenge = { id: challenge.id, senderName: challenge.ownerName, drafters, team, board };
+    this.seatChallengeBots(room);
+    return room;
+  }
+
+  seatChallengeBots(room) {
+    room.managers = room.managers.filter((manager) => !manager.isBot);
+    while (room.managers.length < room.challenge.drafters) {
+      const { name, personality } = BOT_ROSTER[room.managers.length - 1];
+      room.managers.push(this.makeManager({
+        name: this.uniqueManagerName(room, name), isBot: true, botPersonality: personality,
+      }));
+    }
+  }
+
+  seatChallengeTeam(room) {
+    const { senderName, team } = room.challenge;
+    room.managers = room.managers.filter((manager) => !manager.isBot);
+    const rival = this.makeManager({ name: this.uniqueManagerName(room, senderName), isBot: true, botPersonality: 'balanced' });
+    Object.assign(rival, {
+      isChallengeTeam: true, // keeps the saved lineup instead of the CPU optimizer
+      budget: team.budget,
+      gameplan: team.gameplan,
+      closingSlots: [...team.closingSlots],
+      roster: structuredClone(team.roster),
+    });
+    for (const slot of rival.roster) Object.assign(slot.pick, { pickId: makeId('pk'), revealed: true });
+    room.managers.push(rival);
+    this.addFeed(room, `${rival.name}'s team is in the building. Beat their draft!`, 'gold');
+  }
+
+  setChallengeSave(room, matchId, status) {
+    if (this.rooms.get(room.code) !== room || room.matchId !== matchId) return;
+    room.challengeSave = status;
+    this.emit(room);
   }
 
   makeManager({ name, socketId = null, isBot = false, botPersonality = null, clientToken = null }) {
@@ -931,6 +1008,14 @@ export class RoomManager {
   getServerShowdownCursor(room) {
     if (!room || room.phase !== 'showdown' || !room.showdownPlayback) return null;
     const progress = room.showdownPlayback;
+    if (progress.stage === 'season' || progress.stage === 'standings') {
+      return {
+        matchId: room.matchId ?? null,
+        stage: 'regular',
+        gameIdx: Math.max(0, progress.seasonShown - 1),
+        playIdx: progress.seasonShown > 0 ? GAME_END_PLAY_IDX : 0,
+      };
+    }
     if (progress.stage === 'final') {
       return {
         matchId: room.matchId ?? null,
@@ -1140,7 +1225,7 @@ export class RoomManager {
     }
 
     // Allow joining as manager in lobby if room has space (<6)
-    if (room.phase === 'lobby' && room.playStyle === 'online' && room.managers.length < 6) {
+    if (room.phase === 'lobby' && room.playStyle === 'online' && !room.challenge && room.managers.length < 6) {
       const mgr = this.makeManager({ name: this.uniqueManagerName(room, cleanName), socketId, isBot: false });
       mgr.memberId = /^[a-zA-Z0-9_-]{8,64}$/.test(memberId || '') ? memberId : null;
       room.managers.push(mgr);
@@ -1235,8 +1320,12 @@ export class RoomManager {
       if (manager.connected || manager.disconnectedAt !== disconnectedAt || this.getRoom(room.code) !== room) return;
       if (room.snake && !room.clockPaused) this.scheduleSnakeBotIfNeeded(room);
       if (room.phase === 'prep') this.readyAbsentManager(room, manager);
-      if (room.phase === 'showdown') this.emit(room);
-    }, SEAT_GRACE_MS);
+      if (room.phase === 'showdown') {
+        this.checkSeasonVotes(room);
+        this.emit(room);
+      }
+    // Node timers can fire 1ms early, and hasAbsentSeat would then say no with nothing left to retry.
+    }, SEAT_GRACE_MS + 50);
     grace.unref?.();
   }
 
@@ -1562,7 +1651,7 @@ export class RoomManager {
     if (room.settings.mode === 'salary-cap' && room.settings.salaryCapExclusive) {
       const { rosterSize, startingBudget, poolPreset, seasonVariantsEnabled } = room.settings;
       const perTier = Math.max(5, Math.ceil((activeDrafters.length * rosterSize + 5) / 5));
-      exclusiveBoard = buildSalaryCapBoard(poolPreset, perTier, { seasonVariantsEnabled: Boolean(seasonVariantsEnabled) });
+      exclusiveBoard = replayCapTiers(room.challenge?.board, room.settings) || buildSalaryCapBoard(poolPreset, perTier, { seasonVariantsEnabled: Boolean(seasonVariantsEnabled) });
       const emptySeats = activeDrafters.map(manager => ({ id: manager.id, budget: startingBudget, capPicks: [] }));
       const cheapest = [...exclusiveBoard].sort((a, b) => a.cost - b.cost).find(tier => tier.players.length);
       if (!cheapest || !canCompleteExclusiveBoard(exclusiveBoard, {}, emptySeats, rosterSize, emptySeats[0].id, cheapest.players[0].id)) {
@@ -1585,12 +1674,16 @@ export class RoomManager {
     room.poolPlayers = getPoolPlayers(room.settings.poolPreset, {
       seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
     });
-    room.deck = buildBalancedDraftDeck(
-      room.poolPlayers,
-      activeDrafters.length,
-      room.settings.rosterSize,
-      room.settings.poolPreset
-    );
+    room.deck = room.challenge
+      ? replayDeck(room.challenge.board, room.poolPlayers)
+      : buildBalancedDraftDeck(
+          room.poolPlayers,
+          activeDrafters.length,
+          room.settings.rosterSize,
+          room.settings.poolPreset
+        );
+    room.boardLog = createBoardLog(room.deck);
+    room.challengeSave = null;
     room.auction = null;
     room.snake = null;
     room.salaryCap = null;
@@ -1927,6 +2020,7 @@ export class RoomManager {
       const tiers = preparedBoard || buildSalaryCapBoard(room.settings.poolPreset, perTier, {
         seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
       });
+      if (room.boardLog) room.boardLog.capTiers = capTierIds(tiers);
       const turnOrder = [];
       for (let r = 0; r < room.settings.rosterSize; r++) {
         const roundList = r % 2 === 0 ? activeDrafters : [...activeDrafters].reverse();
@@ -1983,9 +2077,10 @@ export class RoomManager {
       return;
     }
 
-    const tiers = buildSalaryCapBoard(room.settings.poolPreset, 5, {
+    const tiers = replayCapTiers(room.challenge?.board, room.settings) || buildSalaryCapBoard(room.settings.poolPreset, 5, {
       seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
     });
+    if (room.boardLog) room.boardLog.capTiers = capTierIds(tiers);
     room.salaryCap = {
       cap,
       tiers,
@@ -2318,7 +2413,7 @@ export class RoomManager {
     return { error: 'Unknown power-up.' };
   }
 
-  autoOptimizeRoster(room, socketId, managerId, scope = 'lineup') {
+  autoOptimizeRoster(room, socketId, managerId, scope = 'lineup', rotationSize = null) {
     if (room.showdownPlayback) return { error: 'This match uses the starting lineups from tip-off.' };
     const mgr = room.managers.find((m) => m.id === managerId);
     if (!mgr) return { error: 'Manager not found.' };
@@ -2328,6 +2423,14 @@ export class RoomManager {
     const cleanScope = ['lineup', 'minutes', 'both'].includes(scope) ? scope : 'lineup';
     if (cleanScope === 'minutes' && room.settings.minutesAllocationEnabled === false) {
       return { error: 'Minutes allocation is disabled in this room.' };
+    }
+    const sized = rotationSize !== null && rotationSize !== undefined;
+    if (sized) {
+      const largest = Math.min(10, mgr.roster.length);
+      if (cleanScope === 'lineup') return { error: 'A rotation size only applies to minutes.' };
+      if (!Number.isInteger(rotationSize) || rotationSize < 5 || rotationSize > largest) {
+        return { error: largest > 5 ? `Pick a rotation of 5 to ${largest} players.` : 'Your team only has 5 players.' };
+      }
     }
     const doLineup = cleanScope === 'lineup' || cleanScope === 'both';
     const doMinutes =
@@ -2341,10 +2444,14 @@ export class RoomManager {
     if (doMinutes) {
       const autoMins = optimizeRosterMinutes(mgr.roster, {
         injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+        rotationSize: sized ? rotationSize : null,
+        fullGame: room.settings.rosterSize > 5,
       });
       mgr.roster.forEach((slot, idx) => {
         slot.minutes = autoMins[idx];
       });
+      // Nobody sitting at 0m can stay in the Closing 5.
+      if (mgr.roster.length > 5) mgr.closingSlots = reconcileClosingSlots(mgr.roster, normalizeClosingSlots(mgr.closingSlots, mgr.roster.length));
     }
 
     if (room.phase === 'prep') {
@@ -2358,7 +2465,9 @@ export class RoomManager {
     }
 
     const msg =
-      doLineup && doMinutes
+      sized
+        ? `${mgr.name} set a ${rotationSize}-man rotation.`
+        : doLineup && doMinutes
         ? `${mgr.name} auto-set their lineup & rotation minutes!`
         : doMinutes
         ? `${mgr.name} auto-set their rotation minutes!`
@@ -2385,7 +2494,9 @@ export class RoomManager {
     if (!Array.isArray(mgr.roster) || mgr.roster.length === 0) {
       return { error: 'Roster is empty.' };
     }
-    const normalized = normalizeMinutesArray(minutesBySlot, mgr.roster.length);
+    const normalized = normalizeMinutesArray(minutesBySlot, mgr.roster.length, {
+      fullGame: room.settings.rosterSize > 5,
+    });
     mgr.roster.forEach((slot, idx) => {
       slot.minutes = normalized[idx];
     });
@@ -2443,6 +2554,23 @@ export class RoomManager {
           if (humans.length > 0) this.onDraftComplete(humans);
         } catch {}
       }
+      // Champion first, then the standings order.
+      const standings = room.simulation.standings;
+      const order = [...active].sort((a, b) =>
+        Number(b.id === room.simulation.championId) - Number(a.id === room.simulation.championId) ||
+        standings.findIndex((team) => team.id === a.id) - standings.findIndex((team) => team.id === b.id));
+      this.reportParticipants(room, order.map((manager, index) => {
+        const standing = standings.find((team) => team.id === manager.id);
+        return {
+          manager,
+          place: index + 1,
+          won: manager.id === room.simulation.championId,
+          wins: standing?.wins ?? 0,
+          losses: standing?.losses ?? 0,
+          ovr: calculateTeamMetrics(manager.roster, room.settings.oopPenaltyEnabled).teamOvr,
+        };
+      }));
+      this.reportChallengeResult(room);
     } else {
       for (const m of active) {
         const key = m.name.toLowerCase();
@@ -2469,7 +2597,7 @@ export class RoomManager {
 
     const isDraftClass = room.settings.mode === 'draft-class-auction';
     const validOptions = isDraftClass ? this.getValidDraftClassesInPool(room) : this.getValidTeamsInPool(room);
-    const spunTeam = validOptions[Math.floor(Math.random() * validOptions.length)];
+    const spunTeam = pickBoardSpin(room, validOptions, (option) => (isDraftClass ? option.year : option.code));
     const teamPlayers = isDraftClass
       ? this.getAvailableDraftClassPlayers(room, spunTeam.year)
       : this.getAvailableTeamPlayers(room, spunTeam.code);
@@ -2540,7 +2668,7 @@ export class RoomManager {
 
     const isDraftClass = room.settings.mode === 'draft-class-auction';
     const validOptions = isDraftClass ? this.getValidDraftClassesInPool(room) : this.getValidTeamsInPool(room);
-    const spunTeam = validOptions[Math.floor(Math.random() * validOptions.length)];
+    const spunTeam = pickBoardSpin(room, validOptions, (option) => (isDraftClass ? option.year : option.code));
     const teamPlayers = isDraftClass
       ? this.getAvailableDraftClassPlayers(room, spunTeam.year)
       : this.getAvailableTeamPlayers(room, spunTeam.code);
@@ -2732,6 +2860,36 @@ export class RoomManager {
     return { ok: true };
   }
 
+  /** Hands every human seat's finish to the career record. */
+  reportParticipants(room, finishes) {
+    if (!this.onMatchParticipants || !room.matchId) return;
+    const humans = finishes.filter(({ manager }) => manager && !manager.isBot).map(({ manager, ...finish }) => ({
+      ...finish, name: manager.name, socketId: manager.socketId, memberId: manager.memberId || null,
+    }));
+    if (!humans.length) return;
+    this.onMatchParticipants({
+      matchId: room.matchId, mode: room.settings.mode, leagueCode: room.settings.leagueCode || '', teams: finishes.length,
+    }, humans);
+  }
+
+  reportChallengeResult(room) {
+    if (!room.challenge || !this.onChallengeResult) return;
+    const challenger = room.managers.find((manager) => !manager.isBot);
+    const standing = room.simulation.standings.find((team) => team.id === challenger?.id);
+    if (!challenger || !standing) return;
+    room.challengeSave = 'pending';
+    this.onChallengeResult(room, {
+      challengeId: room.challenge.id,
+      matchId: room.matchId,
+      socketId: challenger.socketId,
+      memberId: challenger.memberId || null,
+      name: challenger.name,
+      won: room.simulation.championId === challenger.id,
+      wins: standing.wins,
+      losses: standing.losses,
+    });
+  }
+
   finishDraftingPhase(room) {
     this.clearTimers(room);
     room.auction = null;
@@ -2754,9 +2912,10 @@ export class RoomManager {
     room.snake = null;
     room.salaryCap = null;
     room.currentReveal = null;
+    if (room.challenge) this.seatChallengeTeam(room);
     const active = room.managers.filter((m) => !m.isHostOnly);
     for (const m of active) {
-      if (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge)) {
+      if (!m.isChallengeTeam && (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge))) {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
       m.prepReady = Boolean(m.isBot);
@@ -2802,7 +2961,7 @@ export class RoomManager {
     // Auto-optimize bots and untouched human lineups; respect manual slot choices!
     const active = room.managers.filter((m) => !m.isHostOnly);
     for (const m of active) {
-      if (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge)) {
+      if (!m.isChallengeTeam && (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge))) {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
     }
@@ -2812,13 +2971,121 @@ export class RoomManager {
     });
     if (this.managedShowdown) this.beginManagedShowdown(room);
     else this.recordSessionResult(room);
-    this.addFeed(room, `Playoffs live (${room.simulation.formatLabel}).`, 'gold');
+    this.addFeed(room, `${room.simulation.matchups?.length && this.managedShowdown ? 'Regular season' : 'Playoffs'} live (${room.simulation.formatLabel}).`, 'gold');
     this.emit(room);
   }
 
   beginManagedShowdown(room) {
     room.showdownPlayback = { stage: 'tip', completed: 0, plans: new Map(), skipVotes: new Set(), skipAllVotes: new Set(), deadlineAt: 0 };
+    if (room.simulation.matchups?.length) this.beginRegularSeason(room);
+    else this.beginHighlightReel(room);
+  }
+
+  // 3+ teams: results come in one at a time, then everyone continues to the Finals together.
+  beginRegularSeason(room) {
+    const progress = room.showdownPlayback;
+    progress.stage = 'season';
+    progress.seasonShown = 0;
+    progress.continueVotes = new Set();
+    const total = room.simulation.matchups.length;
+    const step = Math.min(2200, Math.max(900, 12_000 / total)) * (this.highlightMs / 6000);
+    const showNext = () => {
+      if (room.showdownPlayback !== progress || progress.stage !== 'season') return;
+      progress.seasonShown++;
+      if (progress.seasonShown >= total) this.finishRegularSeason(room);
+      else room.timers.highlightTimeout = setTimeout(showNext, step);
+      this.emit(room);
+    };
+    room.timers.highlightTimeout = setTimeout(showNext, step);
+  }
+
+  finishRegularSeason(room) {
+    const progress = room.showdownPlayback;
+    clearTimeout(room.timers.highlightTimeout);
+    room.timers.highlightTimeout = null;
+    progress.seasonShown = room.simulation.matchups.length;
+    progress.stage = 'standings';
+    progress.continueVotes.clear();
+    // The timer only keeps one idle player from holding up the others.
+    const voters = this.seasonVoters(room).length;
+    if (room.playStyle === 'online' && voters !== 1) this.scheduleShowdownStep(room, this.seasonContinueMs);
+  }
+
+  // A player who just dropped keeps their say until the seat grace period ends, so a page reload isn't a skip.
+  seasonVoters(room) {
+    return room.managers.filter(manager => !manager.isBot &&
+      (manager.connected || (room.playStyle === 'online' && manager.disconnectedAt != null && !this.hasAbsentSeat(room, manager))));
+  }
+
+  voteSeasonContinue(room, socketId, { matchId, stage } = {}) {
+    const progress = room.showdownPlayback;
+    if (!progress || !['season', 'standings'].includes(progress.stage) || room.matchId !== matchId || progress.stage !== stage) {
+      return { error: 'The season has already moved on.' };
+    }
+    const mine = this.seasonVoters(room).filter(manager => this.canControlManager(room, socketId, manager));
+    if (!mine.length) return { error: 'Only players in this draft can continue.' };
+    for (const manager of mine) progress.continueVotes.add(manager.id);
+    this.checkSeasonVotes(room);
+    this.emit(room);
+    return { ok: true };
+  }
+
+  checkSeasonVotes(room) {
+    const progress = room.showdownPlayback;
+    if (!['season', 'standings'].includes(progress?.stage)) return;
+    const voters = this.seasonVoters(room);
+    if (!voters.length || !voters.every(manager => progress.continueVotes.has(manager.id))) return;
+    if (progress.stage === 'season') this.finishRegularSeason(room);
+    else this.beginFinals(room);
+  }
+
+  beginFinals(room) {
+    clearTimeout(room.timers.phaseTimeout);
+    room.timers.phaseTimeout = null;
+    this.addFeed(room, 'The Finals are underway.', 'gold');
     this.beginHighlightReel(room);
+  }
+
+  getSeasonPlayback(room, viewerSocketId) {
+    const progress = room.showdownPlayback;
+    const { matchups, standings, series } = room.simulation;
+    const over = progress.stage === 'standings';
+    const shown = matchups.slice(0, progress.seasonShown);
+    const table = standings.map(({ id, name }) => {
+      const row = { id, name, wins: 0, losses: 0, pointDiff: 0 };
+      for (const game of shown) {
+        if (game.teamAId !== id && game.teamBId !== id) continue;
+        if (game.winnerId === id) row.wins++;
+        else row.losses++;
+        row.pointDiff += (game.scoreA - game.scoreB) * (game.teamAId === id ? 1 : -1);
+      }
+      return row;
+    });
+    // The final order is a spoiler, so start from seat order until every game is in.
+    if (!over) {
+      const seat = id => room.managers.findIndex(manager => manager.id === id);
+      table.sort((a, b) => b.wins - a.wins || a.losses - b.losses || b.pointDiff - a.pointDiff || seat(a.id) - seat(b.id));
+    }
+    const voters = this.seasonVoters(room);
+    const mine = voters.filter(manager => this.canControlManager(room, viewerSocketId, manager));
+    return {
+      over,
+      games: matchups.map((game, index) => {
+        const base = { teamAId: game.teamAId, teamAName: game.teamAName, teamBId: game.teamBId, teamBName: game.teamBName };
+        if (index >= progress.seasonShown) return base;
+        const top = game.gameMvp;
+        return {
+          ...base, scoreA: game.scoreA, scoreB: game.scoreB, winnerId: game.winnerId, overtime: Boolean(game.overtime),
+          top: top ? { name: top.name, pts: top.pts, reb: top.reb, ast: top.ast } : null,
+        };
+      }),
+      standings: table,
+      finalists: over ? [series.teamA.id, series.teamB.id].map(id => ({ id, leader: seasonLeader(matchups, id) })) : null,
+      waitingOn: voters.filter(manager => !progress.continueVotes.has(manager.id)).map(manager => manager.id),
+      voters: voters.map(({ id, name }) => ({ id, name })),
+      canContinue: mine.length > 0,
+      continueRequested: mine.length > 0 && mine.every(manager => progress.continueVotes.has(manager.id)),
+    };
   }
 
   beginHighlightReel(room) {
@@ -2891,7 +3158,12 @@ export class RoomManager {
   advanceShowdown(room) {
     const progress = room.showdownPlayback;
     const series = room.simulation?.series;
-    if (!progress || !series || progress.stage === 'final') return;
+    if (!progress || !series || progress.stage === 'final' || progress.stage === 'season') return;
+    if (progress.stage === 'standings') {
+      this.beginFinals(room);
+      this.emit(room);
+      return;
+    }
     if (progress.stage === 'tip') {
       clearTimeout(room.timers.highlightTimeout);
       room.timers.highlightTimeout = null;
@@ -2947,6 +3219,16 @@ export class RoomManager {
     const progress = room.showdownPlayback;
     if (!progress) return null;
     const { series, matchups, standings, awards } = room.simulation;
+    if (progress.stage === 'season' || progress.stage === 'standings') {
+      const unknown = { id: '', name: '' };
+      return {
+        stage: progress.stage, matchId: room.matchId, completed: 0, bestOf: series.bestOf,
+        timeLeft: Math.max(0, progress.deadlineAt - Date.now()),
+        teamA: unknown, teamB: unknown, winsA: 0, winsB: 0, opening: [], highlights: [],
+        lastGame: null, qualifying: null, lockedTeams: [],
+        season: this.getSeasonPlayback(room, viewerSocketId),
+      };
+    }
     const played = series.games.slice(0, progress.completed);
     const last = played.at(-1);
     const highlights = progress.stage === 'tip' ? progress.reel.slice(0, progress.visibleCuts) : [];
@@ -3165,13 +3447,17 @@ export class RoomManager {
       (room.settings.mode === 'open-auction' || room.settings.mode === 'blind-clue') &&
       room.roundNumber >= 1 &&
       eligibleForPackage &&
-      Math.random() < 0.22;
+      (room.challenge ? Boolean(replayPackage(room, room.roundNumber + 1)) : Math.random() < 0.22);
 
     let player = overridePlayer || null;
     let packagePlayers = null;
     let isPackageDeal = false;
 
-    if (shouldPackage) {
+    if (shouldPackage && room.challenge) {
+      packagePlayers = replayPackage(room, room.roundNumber + 1);
+      player = packagePlayers[0];
+      isPackageDeal = true;
+    } else if (shouldPackage) {
       const poolUndrafted = (room.poolPlayers || PLAYERS).filter(
         (p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p))
       );
@@ -3193,6 +3479,8 @@ export class RoomManager {
     }
 
     room.roundNumber += 1;
+    if (isPackageDeal && room.boardLog) room.boardLog.packages[room.roundNumber] = packagePlayers.map((p) => p.id);
+    if (overridePlayer && room.boardLog) room.boardLog.hostLots.push(player.id);
 
     for (const m of room.managers) {
       const needsTwo = isPackageDeal && countOpenSlots(m.roster) < 2;
@@ -3256,30 +3544,54 @@ export class RoomManager {
     if (!room.auction || room.auction.status !== 'open') return false;
     if (room.auction.isPackageDeal && countOpenSlots(m.roster) < 2) return false;
     if (room.auction.highBidderId === m.id) return false;
-    if (room.auction.highBid > 0) {
-      const nextBid = room.auction.highBid + 1;
-      const canTake = getMaxLegalBid(m, room.settings.budgetRule) >= nextBid;
-      const maxForce =
-        room.settings.budgetRule === 'reserve-one'
-          ? Math.max(0, m.budget - countOpenSlots(m.roster))
-          : Math.max(0, m.budget);
-      const hasForceOpp =
-        room.settings.allowForceDump &&
-        maxForce >= nextBid &&
-        room.managers.some(
-          (o) =>
-            o.id !== m.id &&
-            !o.isHostOnly &&
-            countOpenSlots(o.roster) >= (room.auction.isPackageDeal ? 2 : 1)
-        );
-      const bailoutCost = this.getForceBailoutCost(room.auction.highBid);
-      const canBlockForce =
-        room.auction.bidIntent === 'force' &&
-        room.auction.forceTargetId === m.id &&
-        maxForce >= bailoutCost;
-      return canTake || hasForceOpp || canBlockForce;
-    }
-    return true;
+    if (room.auction.highBid > 0) return this.canAffordNextBid(room, m);
+    // Nobody has bid yet. A manager who can't open the bidding is skipped (not passed) until
+    // every manager who can has passed, then gets the chance to claim the player for $0.
+    return this.canAffordNextBid(room, m) || this.canClaimForFree(room, m);
+  }
+
+  // Can this manager still do anything that costs money on the current lot (raise, force or block)?
+  canAffordNextBid(room, m) {
+    const nextBid = room.auction.highBid + 1;
+    const canTake = getMaxLegalBid(m, room.settings.budgetRule) >= nextBid;
+    const maxForce =
+      room.settings.budgetRule === 'reserve-one'
+        ? Math.max(0, m.budget - countOpenSlots(m.roster))
+        : Math.max(0, m.budget);
+    const hasForceOpp =
+      room.settings.allowForceDump &&
+      maxForce >= nextBid &&
+      room.managers.some(
+        (o) =>
+          o.id !== m.id &&
+          !o.isHostOnly &&
+          countOpenSlots(o.roster) >= (room.auction.isPackageDeal ? 2 : 1)
+      );
+    const bailoutCost = this.getForceBailoutCost(room.auction.highBid);
+    const canBlockForce =
+      room.auction.bidIntent === 'force' &&
+      room.auction.forceTargetId === m.id &&
+      maxForce >= bailoutCost;
+    return canTake || hasForceOpp || canBlockForce;
+  }
+
+  // A $0 claim is open when nobody has bid and no other manager still in the lot could start the
+  // bidding. A manager who can afford $1 only gets it free once everyone else has passed.
+  canClaimForFree(room, m) {
+    if (!room.auction || room.auction.status !== 'open') return false;
+    if (room.auction.highBid > 0 || room.auction.highBidderId) return false;
+    const unpassed = this.getUnpassedEligibleDrafters(room);
+    if (!unpassed.some((other) => other.id === m.id)) return false;
+    if (unpassed.length === 1) return true;
+    return !unpassed.some((other) => this.canAffordNextBid(room, other));
+  }
+
+  // Why the turn order is skipping a manager who has not passed themselves.
+  getAutoPassStatus(room, m) {
+    if (!room.auction || room.auction.status !== 'open' || m.isHostOnly) return null;
+    if (m.passedCurrent || isRosterFull(m.roster) || room.auction.highBidderId === m.id) return null;
+    if (this.canManagerActInAuction(room, m)) return null;
+    return room.auction.highBid > 0 ? 'auto-passed' : 'waiting-free';
   }
 
   setInitialAuctionTurn(room) {
@@ -3346,7 +3658,7 @@ export class RoomManager {
     if (room.phase !== 'drafting' || room.auction?.status !== 'open') return;
     const bot = room.managers.find((m) => m.id === room.auction.activeTurnManagerId && m.isBot);
     if (!bot) return;
-    if (!room.auction.highBidderId && this.getUnpassedEligibleDrafters(room).length === 1) {
+    if (this.canClaimForFree(room, bot)) {
       this.scheduleBot(room, () => {
         if (
           room.phase !== 'drafting' ||
@@ -3724,8 +4036,7 @@ export class RoomManager {
     if (room.playStyle === 'online' && !mgr.isBot && mgr.socketId !== socketId) {
       return { error: 'You can only accept for your own team.' };
     }
-    const unpassed = this.getUnpassedEligibleDrafters(room);
-    if (unpassed.length !== 1 || unpassed[0].id !== mgr.id) {
+    if (!this.canClaimForFree(room, mgr)) {
       return { error: 'Opponents have not all passed yet.' };
     }
     if (room.auction.activeTurnManagerId && room.auction.activeTurnManagerId !== mgr.id) {
@@ -4108,7 +4419,7 @@ export class RoomManager {
       this.finishDraftingPhase(room);
       return { ok: true, exhausted: true };
     }
-    const chosen = validTeams[Math.floor(Math.random() * validTeams.length)];
+    const chosen = pickBoardSpin(room, validTeams, (team) => team.code);
     const teamPlayers = this.getAvailableTeamPlayers(room, chosen.code);
 
     room.snake.spinning = true;
@@ -4846,6 +5157,10 @@ export class RoomManager {
         standings.map((st) => ({ id: st.managerId, name: st.name, ovr: 0, memberId: room.managers.find(manager => manager.id === st.managerId)?.memberId })),
         champId
       );
+      this.reportParticipants(room, standings.map((st) => ({
+        manager: room.managers.find((manager) => manager.id === st.managerId),
+        place: st.rank, won: st.managerId === champId, wins: 0, losses: 0, ovr: 0,
+      })));
     }
 
     const winner = standings.find(team => team.managerId === champion);
@@ -5096,71 +5411,163 @@ export class RoomManager {
 
   expireMovedTrades(room) {
     if (!room.pendingTrades?.length) return;
+    const unmoved = (manager, players) =>
+      players.every((p) => manager?.roster[p.slotIndex]?.pick?.pickId === p.pickId);
     room.pendingTrades = room.pendingTrades.filter(trade => {
       const from = room.managers.find(manager => manager.id === trade.fromManagerId);
       const to = room.managers.find(manager => manager.id === trade.toManagerId);
-      if (from?.roster[trade.fromSlotIndex]?.pick?.pickId === trade.fromPickId &&
-          to?.roster[trade.toSlotIndex]?.pick?.pickId === trade.toPickId) return true;
+      if (unmoved(from, trade.fromPlayers) && unmoved(to, trade.toPlayers)) return true;
       this.addFeed(room, `Trade expired: ${trade.fromPlayerName} ↔ ${trade.toPlayerName}.`, 'neutral');
       return false;
     });
   }
 
-  proposeTrade(room, socketId, { fromManagerId, fromSlotIndex, toManagerId, toSlotIndex, fromPickId, toPickId } = {}) {
+  // Resolve one side of an offer to its roster slots. Accepts pick ids, or a single slot index.
+  getTradeSlots(mgr, pickIds, slotIndex, pickId) {
+    if (pickIds === undefined) {
+      const slot = mgr.roster[Number(slotIndex)];
+      if (!slot?.pick?.player) return { error: 'Both slots must have players.' };
+      if (pickId && pickId !== slot.pick.pickId) {
+        return { error: 'A player moved. Review both lineups before sending the offer again.' };
+      }
+      pickIds = [slot.pick.pickId];
+    }
+    if (!Array.isArray(pickIds) || pickIds.length === 0) return { error: 'Pick at least one player from each team.' };
+    if (new Set(pickIds).size !== pickIds.length) return { error: 'Each player can only be in an offer once.' };
+    const slots = pickIds.map((id) => mgr.roster.find((slot) => slot.pick?.player && slot.pick.pickId === id));
+    if (slots.some((slot) => !slot)) {
+      return { error: 'A player moved. Review both lineups before sending the offer again.' };
+    }
+    if (slots.some((slot) => slot.pick.revealed === false)) {
+      return { error: 'Cannot trade unrevealed mystery players.' };
+    }
+    return { slots: slots.sort((a, b) => a.slotIndex - b.slotIndex) };
+  }
+
+  getTradeSizeError(mgr, outCount, inCount) {
+    const size = mgr.roster.length - outCount + inCount;
+    if (size < MIN_TRADE_ROSTER) return `${mgr.name} would be left with ${size} players. Every team needs at least ${MIN_TRADE_ROSTER}.`;
+    if (size > MAX_TRADE_ROSTER) return `${mgr.name} would have ${size} players. Teams can hold up to ${MAX_TRADE_ROSTER}.`;
+    return null;
+  }
+
+  // Shared salary cap boards let two teams own the same player, but one team can't hold both copies.
+  getTradeDuplicateError(mgr, outSlots, inSlots) {
+    const held = new Set(
+      mgr.roster.filter((slot) => slot.pick?.player && !outSlots.includes(slot)).map((slot) => getPlayerBaseKey(slot.pick.player))
+    );
+    for (const { pick } of inSlots) {
+      const key = getPlayerBaseKey(pick.player);
+      if (held.has(key)) return `${mgr.name} would have ${pick.player.name} twice.`;
+      held.add(key);
+    }
+    return null;
+  }
+
+  getTradeError(fromMgr, fromSlots, toMgr, toSlots) {
+    return (
+      this.getTradeSizeError(fromMgr, fromSlots.length, toSlots.length) ||
+      this.getTradeSizeError(toMgr, toSlots.length, fromSlots.length) ||
+      this.getTradeDuplicateError(fromMgr, fromSlots, toSlots) ||
+      this.getTradeDuplicateError(toMgr, toSlots, fromSlots)
+    );
+  }
+
+  previewTradedTeam(room, mgr, outSlots, inSlots) {
+    const { rosterSize, positionMode, oopPenaltyEnabled } = room.settings;
+    const injuriesEnabled = Boolean(room.settings.injuriesEnabled);
+    const team = buildTradedRoster({
+      roster: mgr.roster,
+      closingSlots: mgr.closingSlots,
+      outPickIds: outSlots.map((slot) => slot.pick.pickId),
+      incomingPicks: inSlots.map((slot) => slot.pick),
+      draftRosterSize: rosterSize,
+      positionMode,
+      oopPenaltyEnabled,
+      injuriesEnabled,
+    });
+    // CPU teams can't adjust their own rotation afterwards, so settle it for them now.
+    if (mgr.isBot && team.roster.length !== mgr.roster.length) {
+      team.roster = this.setBestRotation(room, team.roster);
+      team.closingSlots = reconcileClosingSlots(team.roster, team.closingSlots);
+    }
+    return team;
+  }
+
+  setBestRotation(room, roster) {
+    const next = optimizeRosterPositions(roster, room.settings.oopPenaltyEnabled);
+    const minutes = optimizeRosterMinutes(next, {
+      injuriesEnabled: Boolean(room.settings.injuriesEnabled),
+      fullGame: room.settings.rosterSize > 5,
+    });
+    return next.map((slot, idx) => ({ ...slot, minutes: minutes[idx] }));
+  }
+
+  completeTrade(room, fromMgr, fromSlots, toMgr, toSlots) {
+    const fromTeam = this.previewTradedTeam(room, fromMgr, fromSlots, toSlots);
+    const toTeam = this.previewTradedTeam(room, toMgr, toSlots, fromSlots);
+    for (const [mgr, team] of [[fromMgr, fromTeam], [toMgr, toTeam]]) {
+      mgr.roster = team.roster;
+      mgr.closingSlots = team.closingSlots;
+      // CPU teams and empty seats can't ready up again, so they stay ready.
+      mgr.prepReady = mgr.isBot || this.hasAbsentSeat(room, mgr);
+    }
+  }
+
+  proposeTrade(room, socketId, payload = {}) {
+    const { fromManagerId, toManagerId } = payload;
     if (room.phase !== 'prep') return { error: 'Trades are only open during Pre-Game prep.' };
     if (fromManagerId === toManagerId) return { error: 'Pick a different team to trade with.' };
     const fromMgr = room.managers.find((m) => m.id === fromManagerId && !m.isHostOnly);
     const toMgr = room.managers.find((m) => m.id === toManagerId && !m.isHostOnly);
     if (!fromMgr || !toMgr) return { error: 'Manager not found.' };
+    if (toMgr.isChallengeTeam) return { error: 'A challenge team cannot trade.' };
     if (!this.canControlManager(room, socketId, fromMgr)) {
       return { error: 'You can only propose trades from your own team.' };
     }
-    const fSlot = fromMgr.roster[Number(fromSlotIndex)];
-    const tSlot = toMgr.roster[Number(toSlotIndex)];
-    if (!fSlot?.pick?.player || !tSlot?.pick?.player) {
-      return { error: 'Both slots must have players.' };
-    }
-    if ((fromPickId && fromPickId !== fSlot.pick.pickId) || (toPickId && toPickId !== tSlot.pick.pickId)) {
-      return { error: 'A player moved. Review both lineups before sending the offer again.' };
-    }
-    if (fSlot.pick.revealed === false || tSlot.pick.revealed === false) {
-      return { error: 'Cannot trade unrevealed mystery players.' };
-    }
+    const from = this.getTradeSlots(fromMgr, payload.fromPickIds, payload.fromSlotIndex, payload.fromPickId);
+    if (from.error) return from;
+    const to = this.getTradeSlots(toMgr, payload.toPickIds, payload.toSlotIndex, payload.toPickId);
+    if (to.error) return to;
+    const problem = this.getTradeError(fromMgr, from.slots, toMgr, to.slots);
+    if (problem) return { error: problem };
 
-    // Auto-evaluate CPU bot trade acceptance using Team OVR + archetype synergy!
+    const describe = (slots) =>
+      slots.map((slot) => ({
+        pickId: slot.pick.pickId,
+        slotIndex: slot.slotIndex,
+        slotType: slot.slotType,
+        playerName: slot.pick.player.name,
+      }));
+    const names = (slots) => listNames(slots.map((slot) => slot.pick.player.name));
+    const fromPlayerName = names(from.slots);
+    const toPlayerName = names(to.slots);
+
+    // CPU teams compare their best rotation before and after the deal.
     if (toMgr.isBot) {
-      const before = calculateTeamMetrics(toMgr.roster, room.settings.oopPenaltyEnabled).teamOvr;
-      const testRoster = toMgr.roster.map((s) => ({ ...s }));
-      testRoster[tSlot.slotIndex] = { ...testRoster[tSlot.slotIndex], pick: fSlot.pick };
-      const after = calculateTeamMetrics(testRoster, room.settings.oopPenaltyEnabled).teamOvr;
-      if (after >= before) {
-        const tmp = fSlot.pick;
-        fSlot.pick = tSlot.pick;
-        tSlot.pick = tmp;
-        fromMgr.prepReady = false;
-        this.addFeed(
-          room,
-          `TRADE! ${fromMgr.name} swapped ${tmp.player.name} for ${toMgr.name}'s ${fSlot.pick.player.name}.`,
-          'emerald'
-        );
+      const rate = (roster) =>
+        calculateTeamMetrics(this.setBestRotation(room, roster), room.settings.oopPenaltyEnabled).teamOvr;
+      const after = this.previewTradedTeam(room, toMgr, to.slots, from.slots).roster;
+      if (rate(after) >= rate(toMgr.roster)) {
+        this.completeTrade(room, fromMgr, from.slots, toMgr, to.slots);
+        this.addFeed(room, `TRADE! ${fromMgr.name} sent ${fromPlayerName} to ${toMgr.name} for ${toPlayerName}.`, 'emerald');
         this.emit(room);
         return { ok: true, accepted: true };
       }
-      this.addFeed(
-        room,
-        `${toMgr.name} declined ${fromMgr.name}'s offer (${fSlot.pick.player.name} for ${tSlot.pick.player.name}).`,
-        'amber'
-      );
+      this.addFeed(room, `${toMgr.name} declined ${fromMgr.name}'s offer (${fromPlayerName} for ${toPlayerName}).`, 'amber');
       this.emit(room);
       return { ok: true, accepted: false, error: `${toMgr.name} declined — wants better value or fit.` };
     }
 
+    const offerKey = (players) => players.map((p) => p.pickId).sort().join('|');
+    const fromPlayers = describe(from.slots);
+    const toPlayers = describe(to.slots);
     const dup = (room.pendingTrades || []).some(
       (tr) =>
         tr.fromManagerId === fromMgr.id &&
-        tr.fromSlotIndex === fSlot.slotIndex &&
         tr.toManagerId === toMgr.id &&
-        tr.toSlotIndex === tSlot.slotIndex
+        offerKey(tr.fromPlayers) === offerKey(fromPlayers) &&
+        offerKey(tr.toPlayers) === offerKey(toPlayers)
     );
     if (dup) return { error: 'That trade offer is already pending.' };
 
@@ -5168,24 +5575,16 @@ export class RoomManager {
       id: makeId('trd'),
       fromManagerId: fromMgr.id,
       fromManagerName: fromMgr.name,
-      fromSlotIndex: fSlot.slotIndex,
-      fromPlayerName: fSlot.pick.player.name,
-      fromPickId: fSlot.pick.pickId,
-      fromSlotType: fSlot.slotType,
+      fromPlayers,
+      fromPlayerName,
       toManagerId: toMgr.id,
       toManagerName: toMgr.name,
-      toSlotIndex: tSlot.slotIndex,
-      toPlayerName: tSlot.pick.player.name,
-      toPickId: tSlot.pick.pickId,
-      toSlotType: tSlot.slotType,
+      toPlayers,
+      toPlayerName,
       createdAt: Date.now(),
     };
     room.pendingTrades.push(trade);
-    this.addFeed(
-      room,
-      `${fromMgr.name} offered ${trade.fromPlayerName} to ${toMgr.name} for ${trade.toPlayerName}.`,
-      'blue'
-    );
+    this.addFeed(room, `${fromMgr.name} offered ${fromPlayerName} to ${toMgr.name} for ${toPlayerName}.`, 'blue');
     this.emit(room);
     return { ok: true, trade };
   }
@@ -5211,22 +5610,27 @@ export class RoomManager {
       return { ok: true, accepted: false };
     }
 
-    const fSlot = fromMgr?.roster[tr.fromSlotIndex];
-    const tSlot = toMgr?.roster[tr.toSlotIndex];
-    if (fSlot?.pick?.pickId !== tr.fromPickId || tSlot?.pick?.pickId !== tr.toPickId) {
+    const slotsFor = (mgr, players) => {
+      const slots = players.map((p) => mgr?.roster[p.slotIndex]);
+      return slots.every((slot, i) => slot?.pick?.pickId === players[i].pickId) ? slots : null;
+    };
+    const fromSlots = slotsFor(fromMgr, tr.fromPlayers);
+    const toSlots = slotsFor(toMgr, tr.toPlayers);
+    if (!fromSlots || !toSlots) {
       this.emit(room);
       return { error: 'This trade expired because a player moved.' };
     }
+    // Another trade may have changed either team since this offer was sent.
+    const problem = this.getTradeError(fromMgr, fromSlots, toMgr, toSlots);
+    if (problem) {
+      this.emit(room);
+      return { error: problem };
+    }
 
-    const tmp = fSlot.pick;
-    fSlot.pick = tSlot.pick;
-    tSlot.pick = tmp;
-    fromMgr.prepReady = false;
-    toMgr.prepReady = false;
-
+    this.completeTrade(room, fromMgr, fromSlots, toMgr, toSlots);
     this.addFeed(
       room,
-      `TRADE ACCEPTED! ${fromMgr.name} got ${fSlot.pick.player.name}; ${toMgr.name} got ${tSlot.pick.player.name}.`,
+      `TRADE ACCEPTED! ${fromMgr.name} got ${tr.toPlayerName}; ${toMgr.name} got ${tr.fromPlayerName}.`,
       'emerald'
     );
     this.emit(room);
@@ -5337,6 +5741,7 @@ export class RoomManager {
     room.pendingTrades = [];
     room.leagueRecordedForDraft = false;
     room.sessionRecordedForDraft = false;
+    if (room.challenge) this.seatChallengeBots(room);
     for (const m of room.managers) {
       m.budget = room.settings.startingBudget;
       m.roster = [];
@@ -5360,6 +5765,7 @@ export class RoomManager {
 
   rematch(room, socketId) {
     if (room.showdownPlayback && room.showdownPlayback.stage !== 'final') return { error: 'Finish this match before returning to the lobby.' };
+    if (room.challenge) return { error: 'This challenge keeps its original rules. Use Rematch to try again.' };
     if (socketId !== room.hostSocketId) return { error: 'Only the host can return to the lobby.' };
     this.resetRoomToLobby(room, { silent: false });
     return { ok: true };
@@ -5481,6 +5887,7 @@ export class RoomManager {
         isBot: m.isBot,
         botPersonality: m.botPersonality,
         isHostOnly: Boolean(m.isHostOnly),
+        isChallengeTeam: Boolean(m.isChallengeTeam),
         isYou: room.playStyle === 'online' ? m.socketId === viewerSocketId : true,
         isHostSeat: (room.playStyle === 'online' ? m.socketId === room.hostSocketId : idx === 0) && !m.isBot,
         connected: m.connected,
@@ -5488,6 +5895,7 @@ export class RoomManager {
         maxLegalBid: getMaxLegalBid(m, room.settings.budgetRule),
         openSlots: countOpenSlots(m.roster),
         passedCurrent: m.passedCurrent,
+        autoPassStatus: this.getAutoPassStatus(room, m),
         wildcardUsed: m.wildcardUsed,
         powerUpUsed: Boolean(m.powerUpUsed),
         frozenUntil: m.frozenUntil || 0,
@@ -5582,8 +5990,9 @@ export class RoomManager {
           if (room.auction.status !== 'open' || room.auction.highBid > 0 || room.auction.highBidderId) {
             return null;
           }
-          const unpassed = this.getUnpassedEligibleDrafters(room);
-          return unpassed.length === 1 ? unpassed[0].id : null;
+          const claimants = this.getUnpassedEligibleDrafters(room).filter((m) => this.canClaimForFree(room, m));
+          const onClock = claimants.find((m) => m.id === room.auction.activeTurnManagerId);
+          return (onClock || (claimants.length === 1 ? claimants[0] : null))?.id || null;
         })(),
         mySealedBid:
           isSealed && room.playStyle === 'online' && myManager && room.auction.sealedBids?.[myManager.id] !== undefined
@@ -5789,6 +6198,9 @@ export class RoomManager {
       })),
       simulation: room.showdownPlayback && room.showdownPlayback.stage !== 'final' ? null : room.simulation,
       showdownPlayback: this.getShowdownPlayback(room, viewerSocketId),
+      challenge: room.challenge
+        ? { id: room.challenge.id, senderName: room.challenge.senderName, save: room.challengeSave }
+        : null,
       leagueSave: room.leagueSave ?? null,
       leagueReceipts: [...(room.leagueReceiptIds || [])].map(id => this.leagueReceipts.get(id))
         .filter(receipt => receipt && (receipt.status !== 'saved' || receipt.matchId === room.matchId || Date.now() - receipt.completedAt < 30_000))

@@ -17,8 +17,8 @@ import {
 import { LeaderboardStore } from '../server/leaderboardStore.js';
 import { getOgCacheStats, ogPngCache, renderCompareOgPng, renderDefaultOgPng } from '../server/ogRenderer.js';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
-import { getFinal24DailyPuzzle, validateFinal24PartialPick } from '../shared/final24Engine.js';
-import { PLAYERS } from '../shared/players.js';
+import { getFinal24DailyPuzzle } from '../shared/final24Engine.js';
+import { findLegalTrios } from './lib/final24Trios.mjs';
 import { getDynastyV22Board } from '../server/dynastyDraft.js';
 
 // 1. Unit tests: handle, jersey config, pinned banners, soft prompt cooldown
@@ -84,26 +84,6 @@ console.log('1/6 Validation & soft-prompt cooldown unit checks passed.');
 }
 console.log('2/6 Satori PNG OG rendering & LRU cache checks passed.');
 
-// Helper to find a valid Final 24 trio for today
-function findValidTrio(dateKey) {
-  const puzzle = getFinal24DailyPuzzle(dateKey);
-  const lockedSet = new Set(puzzle.lockedPair.map((p) => p.id));
-  const pool = PLAYERS.filter((p) => p?.id && !lockedSet.has(p.id)).map((p) => p.id);
-  const picks = [];
-  for (const id of pool) {
-    if (picks.length === 0) {
-      if (validateFinal24PartialPick(puzzle, [null, null, null], 0, id, []).ok) picks.push(id);
-    } else if (picks.length === 1) {
-      if (validateFinal24PartialPick(puzzle, [picks[0], null, null], 1, id, []).ok) picks.push(id);
-    } else if (picks.length === 2) {
-      if (validateFinal24PartialPick(puzzle, [picks[0], picks[1], null], 2, id, []).ok) {
-        picks.push(id);
-        return picks;
-      }
-    }
-  }
-  throw new Error('Could not find valid Final 24 trio for test');
-}
 
 function makeCookieJar() {
   const map = new Map();
@@ -340,7 +320,7 @@ try {
   });
   assert.equal(preRunCmp.status, 409);
 
-  const trio = findValidTrio(today);
+  const trio = findLegalTrios(getFinal24DailyPuzzle(today))[0];
   const subA = await (await req(origin, jarA, '/api/final24/attempt', {
     method: 'POST',
     body: { type: 'submit', dateKey: today, recalledIds: trio, playId: 'flare' },

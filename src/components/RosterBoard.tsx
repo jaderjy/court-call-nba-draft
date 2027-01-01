@@ -3,6 +3,9 @@ import { ArrowLeftRight, Bot, Clock, Flame, HelpCircle, AlertTriangle, Snowflake
 import { AutoSetScope, ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
 import { AutoSetMenu } from './AutoSetMenu';
+import { formatPositions } from '../utils/positions';
+import { getAuctionTurn, isWaitingOpponent } from '../utils/draftTurn';
+import { formatTeamOvr } from '../utils/formatOvr';
 
 interface RosterBoardProps {
   room: RoomState;
@@ -104,7 +107,12 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
     setDraftMinutes((prev) => ({ ...prev, [m.id]: next }));
   };
 
+  const turn = getAuctionTurn(room);
+  const isMine = (m: ManagerState) => room.playStyle === 'online' && Boolean(m.isYou);
   const drafters = room.managers.filter((m) => !m.isHostOnly);
+  // During the live draft your own roster leads, however many managers there are.
+  if (compact) drafters.sort((a, b) => Number(isMine(b)) - Number(isMine(a)));
+  const leadCardSpans = compact && drafters.length % 2 === 1 && drafters.length > 1;
   const gridCols = compact
     ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2'
     : drafters.length <= 2
@@ -129,7 +137,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
 
   return (
     <div className={`grid min-w-0 ${compact ? 'gap-3' : 'gap-4'} ${gridCols}`}>
-      {drafters.map((m) => {
+      {drafters.map((m, cardIdx) => {
         const starterSlots = m.roster.filter((s) => !s.isBench);
         const benchSlots = m.roster.filter((s) => s.isBench);
         const canSwap = Boolean(onSwapSlots) && (room.playStyle === 'local' || m.isYou) && !m.isBot;
@@ -249,7 +257,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                       )}
                     </div>
                     <div className="truncate text-[10px] text-[var(--text-secondary)]">
-                      {slot.pick!.player.team} • {(slot.pick!.player.eligiblePos || [slot.pick!.player.primaryPos]).join('/')}
+                      {slot.pick!.player.team} • {formatPositions(slot.pick!.player)}
                       {slot.pick!.player.archetype ? ` • ${slot.pick!.player.archetype}` : ''}
                       {slot.pick!.source === 'leftover' && (
                         <span className="font-semibold text-[var(--text-primary)]"> • Leftover</span>
@@ -285,18 +293,23 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
         const isOnClock = room.auction?.status === 'open' && room.auction.activeTurnManagerId === m.id;
         const isLeading = room.auction?.highBidderId === m.id && room.auction.status === 'open';
         const isForcing = isLeading && room.auction?.bidIntent === 'force';
+        const isWaitingOpp = isWaitingOpponent(room, m);
 
         return (
           <div
             key={m.id}
             className={`hd-mgr-panel flex min-w-0 flex-col transition ${
+              leadCardSpans && cardIdx === 0 ? 'sm:col-span-2 lg:col-span-1 xl:col-span-2' : ''
+            } ${
               isOnClock
                 ? 'hd-mgr-panel--active'
                 : isForcing
                 ? 'hd-mgr-panel--forcing'
+                : isWaitingOpp
+                ? `hd-mgr-panel--waiting ${isLeading ? 'hd-mgr-panel--leading' : ''}`
                 : isLeading
                 ? 'hd-mgr-panel--leading'
-                : m.passedCurrent && room.auction?.status === 'open'
+                : (m.passedCurrent || m.autoPassStatus) && room.auction?.status === 'open'
                 ? 'opacity-75'
                 : ''
             }`}
@@ -315,15 +328,15 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     </span>
                   )}
                   {isOnClock && (
-                    <span className="shrink-0 whitespace-nowrap rounded border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[var(--accent-gold)]">
-                      On Clock
+                    <span className="hd-turn-pill">
+                      {turn?.isYours ? 'Your Turn' : 'On Clock'}
                     </span>
                   )}
                 </div>
                 <div className="flex min-h-[16px] flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   <span>{m.roster.length - m.openSlots}/{m.roster.length} Filled</span>
                   {showRatings && m.metrics && m.metrics.teamOvr > 0 && (
-                    <span className="text-[var(--text-primary)]">• {m.metrics.teamOvr} Team OVR</span>
+                    <span className="text-[var(--text-primary)]">• {formatTeamOvr(m.metrics.teamOvr)} Team OVR</span>
                   )}
                   {m.metrics?.synergy && m.metrics.synergy.label !== 'Incomplete' && (
                     <span
@@ -365,6 +378,11 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   )}
                   {m.passedCurrent && room.auction?.status === 'open' && (
                     <span className="whitespace-nowrap text-[var(--accent-crimson)]">• Passed</span>
+                  )}
+                  {m.autoPassStatus && (
+                    <span className="whitespace-nowrap text-[var(--text-tertiary)]">
+                      • {m.autoPassStatus === 'auto-passed' ? 'Auto-passed' : 'Can claim for $0 if unsold'}
+                    </span>
                   )}
                   {m.frozenUntil > Date.now() && (
                     <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[var(--text-primary)]">

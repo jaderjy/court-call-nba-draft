@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, X } from 'lucide-react';
+import { sortByCourtPosition } from '../../../shared/dynastyLineup.js';
 import { PlayerAvatar } from '../PlayerCard';
 import { DynastyCoverageSelector, buildGameReadCoverageNote } from './DynastyCoverageSelector';
 import { DynastyRoleStrip } from './DynastyRoleStrip';
 import type { Attempt, BoxRow, Zones } from './types';
+import { firstNameOf, lastNameOf } from '../../utils/playerName';
 
 function pctOrNull(m: number, a: number): number | null {
   return a > 0 ? Math.round((m / a) * 100) : null;
@@ -151,7 +153,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
   attempt: Attempt;
   busy: boolean;
   moveError?: string;
-  onSimRest: (payload: { primaryId: string; stopperId: string; secondaryId: string; coverage: 'drop' | 'switch' | 'blitz'; closingSwapOutId: string | null }) => void;
+  onSimRest: (payload: { primaryId: string; stopperId: string; secondaryId: string; coverage: 'drop' | 'switch' | 'blitz'; closingSwapOutId: string | null; simSeries: boolean }) => void;
 }) {
   const series = attempt.series;
   const analysis = series?.analysis;
@@ -202,6 +204,8 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
     closingOutId !== (attempt.closingSwapOutId || null);
 
   const pausePill = series.pauseReason?.pill || `GAME ${series.games.length + 1} PIVOT`;
+  // Another turning point can still stop the series, so offer to play it out in one click.
+  const mayPauseAgain = (series.pausesUsed || 1) < 2 && series.target >= 4;
   const ctaLabel = series.wins === 3 && series.losses === 3
     ? 'SIMULATE GAME 7'
     : ((series.pausesUsed || 1) >= 2 || series.target < 4)
@@ -209,6 +213,8 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
       : `SIMULATE FROM GAME ${series.games.length + 1}`;
   const gameReadTradeoff = buildGameReadCoverageNote(analysis);
   const oppLabel = attempt.boss.styleLabel || attempt.boss.name || 'Opponent';
+
+  const calls = { primaryId, stopperId, secondaryId: effectiveSecondaryId, coverage, closingSwapOutId: closingOutId };
 
   const handleCloseBox = () => {
     setShowBox(false);
@@ -242,7 +248,9 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
         </button>
       </div>
 
-      {/* 2. Scoring Evidence Card */}
+      {/* 2. Scoring Evidence Card (folded on phones so the choices come first) */}
+      <details className="dv-more dv-evidence" open={typeof window === 'undefined' || window.innerWidth >= 768 || undefined}>
+        <summary>Shot chart and margins</summary>
       <div className="dv-cause-card">
         <div className="dv-cause-tabs" role="tablist" aria-label="Cause chart view">
           <button type="button" role="tab" aria-selected={causeTab === 'bars'} onClick={() => setCauseTab('bars')}>Scoring &amp; Factors</button>
@@ -259,6 +267,8 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
           </div>
         </div>
       </div>
+
+      </details>
 
       {/* 3. Scout Adaptation Chyron with Coverage Trade-Off */}
       <div className="dv-chyron" role="status">
@@ -287,7 +297,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
                   <PlayerAvatar player={p} size="xs" />
                   <div className="dv-g2-opp-copy">
                     <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
-                    <strong title={p.name}>{p.name}</strong>
+                    <strong title={p.name}><span>{firstNameOf(p.name)} </span>{lastNameOf(p.name)}</strong>
                     {chip?.statLine && <small>{chip.statLine}</small>}
                     {(chip?.label || chip?.wearBadge) && (
                       <div className="dv-g2-opp-badges">
@@ -306,7 +316,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
       {/* 5. Shared Text-Labelled Role Strip */}
       <div className="dv-g2-roster-wrap">
         <DynastyRoleStrip
-          starters={starters}
+          starters={sortByCourtPosition(starters)}
           primaryId={primaryId}
           stopperId={stopperId}
           secondaryId={effectiveSecondaryId}
@@ -326,7 +336,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
         {sixth && (
           <div className="dv-closer-pill">
             <span className="dv-meta">Closing 5</span>
-            <label htmlFor="dv-g2-closer">Swap for {sixth.name.split(' ').at(-1)}:</label>
+            <label htmlFor="dv-g2-closer">Swap for {lastNameOf(sixth.name)}:</label>
             <select id="dv-g2-closer" value={closingOutId || ''} onChange={(e) => setClosingOutId(e.target.value || null)}>
               <option value="">Keep starters</option>
               {starters.map((p) => <option key={p.id} value={p.id}>Swap out {p.name}</option>)}
@@ -349,15 +359,22 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
         <p className="dv-inline-alert" role={moveError ? 'alert' : undefined} aria-live="polite">
           {moveError || '\u00A0'}
         </p>
-        <button
-          type="button"
-          className="dv-primary dv-cta-full"
-          disabled={busy}
-          onClick={() => onSimRest({ primaryId, stopperId, secondaryId: effectiveSecondaryId, coverage, closingSwapOutId: closingOutId })}
-        >
-          {busy ? 'Simulating…' : ctaLabel}
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>
+        <div className="dv-action-bar">
+          {mayPauseAgain && (
+            <button
+              type="button"
+              className="dv-secondary"
+              disabled={busy}
+              onClick={() => onSimRest({ ...calls, simSeries: true })}
+            >
+              Sim to the end
+            </button>
+          )}
+          <button type="button" className="dv-primary" disabled={busy} onClick={() => onSimRest({ ...calls, simSeries: false })}>
+            {busy ? 'Simulating…' : ctaLabel}
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
         <span className="dv-g2-adjusted" aria-live="polite">
           {busy ? 'Simulating pivot…' : changed ? 'Pivot ready — simulate to confirm' : '\u00A0'}
         </span>

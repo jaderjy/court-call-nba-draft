@@ -9,7 +9,7 @@
 // 7. #36 inline role="alert" above Lock and moveError vs transportError separation
 // 8. #35 CSS overflow guards (minmax(0, 1fr), min-width: 0, stacked 320px layouts)
 // 9. #06 Final 24 builder DOM order, 44px suggestions, upward flip, Wave 2 default placeholder
-// 10. #10 upfront forfeit preview + double-cap primary-rule-first error behavior
+// 10. #10 no forfeit rule + double-cap primary-rule-first error behavior
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -195,12 +195,13 @@ const read = (p) => readFileSync(p, 'utf8');
   assert.match(post, /No attempts/, '#47 Must render No attempts when attempts === 0');
 
   const roleStrip = read('src/components/dynasty/DynastyRoleStrip.tsx');
-  assert.match(roleStrip, /Stopper \{last\}/, '#37 Role buttons must include player name');
+  assert.match(roleStrip, /Stopper <span>\{last\}<\/span>/, '#37 Role buttons must include player name (hidden on phones, where the name sits in the same row)');
+  assert.match(roleStrip, /aria-label=\{`Set \$\{player\.name\} as defensive stopper`\}/, '#37 Role buttons must name the player for screen readers');
   assert.ok(!/[👑🛡️②]/.test(roleStrip), '#30 Shared role strip must not use emoji role markers');
 
   const locker = read('src/components/dynasty/DynastyLockerRoom.tsx');
   assert.match(locker, /useState\(''\);/, '#30 Keys target must not silently preselect');
-  assert.ok(locker.indexOf('<DynastyScout') < locker.indexOf('Pick 1 Coach or System card'), '#30 Opponent must appear before Locker Room choices');
+  assert.ok(locker.indexOf('locker.boss.styleLabel') < locker.indexOf('Pick 1 Coach or System card') && /<DynastyMatchup/.test(locker), '#30 Opponent must appear before Locker Room choices');
   assert.match(locker, /Removes 6th Man/, '#38 Must preview 6th Man removal + cap refund');
 
   const board = read('src/components/dynasty/DynastyDraftBoard.tsx');
@@ -245,13 +246,12 @@ const read = (p) => readFileSync(p, 'utf8');
 }
 
 // =========================================================================
-// 10. #10 Upfront forfeit preview & double-cap primary-rule-first errors
+// 10. #10 No forfeit rule & double-cap primary-rule-first errors
 // =========================================================================
 {
   const f24 = read('src/components/Final24Game.tsx');
-  assert.match(f24, /f24-forfeit-preview/, '#10 Must render upfront forfeit preview before tapping Forfeit');
-  assert.match(f24, /If you forfeit:/, '#10 Forfeit preview must state score/tries/players at stake');
-  assert.match(f24, /Blocks these 3 players/, '#10 Forfeit preview must list the 3 players to be blocked');
+  assert.ok(!/handleForfeit|If you forfeit:/.test(f24), '#10 The best try counts automatically, so there is nothing to forfeit');
+  assert.match(f24, /Try again · \{triesLeft\} left/, '#10 Result must offer the remaining tries');
 
   // Verify double-cap primary-rule-first error order on max-1-allstar
   const basePuz = buildFinal24Puzzle({ dateKey: '2026-12-30' });
@@ -265,7 +265,7 @@ const read = (p) => readFileSync(p, 'utf8');
   const subRes = validateFinal24Submission(forcedAllStarCap, ['michael-jordan', 'derek-fisher', 'karl-malone'], []);
   assert.equal(subRes.ok, false);
   assert.match(subRes.error, /All-Star/i, `Expected primary named cap error on submit, got: ${subRes.error}`);
-  console.log('✓ #10 Upfront forfeit preview & double-cap primary-rule-first errors passed.');
+  console.log('✓ #10 Best try counts automatically & double-cap primary-rule-first errors passed.');
 }
 
 console.log('WAVE 4 VERIFICATION PASSED');

@@ -49,7 +49,7 @@ export function HowToPlayPage({
               One bid, two roster spots
             </h2>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              You have $6 and two spots to fill. With the $1 reserve rule, you can bid up to $5 and still have $1 for your last pick. If you win at $5, you pay $5. If you pass, you sit out that player and keep your cash.
+              You have $6 and two spots to fill. You can bid all $6 on one player. If you win, you pay your bid, and a free bench player rated 84 or lower fills your last spot. Bid $5 instead and you keep $1 to bid on someone better. Hosts can turn on a $1 reserve, which always holds back $1 for each empty spot.
             </p>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               Send your friend the room link, or give them the code to enter on the home page.
@@ -76,31 +76,31 @@ export function HowToPlayPage({
                   desc: 'Take turns bidding on a player everyone can see. The winner pays their own bid.',
                 },
                 {
-                  name: 'Blind Clue Auction',
+                  name: 'Blind Auction',
                   desc: 'Only wordplay clues appear during bidding — no names, photos, or ratings. Identities flip one by one after the draft.',
                 },
                 {
-                  name: 'Mystery Stat Sheet',
+                  name: 'Mystery Stats',
                   desc: 'Names stay hidden while you bid off PPG, RPG, APG, rings, draft year, and height.',
                 },
                 {
-                  name: 'Secret Sealed-Bid',
+                  name: 'Sealed Bid',
                   desc: 'Everyone locks in one hidden bid at the same time. Bids reveal together and the highest offer wins.',
                 },
                 {
-                  name: 'Team Spin Auction',
+                  name: 'Team Spin',
                   desc: 'Each round spins a franchise. Bid for the right to pick any available player from that team.',
                 },
                 {
-                  name: 'Draft Class Auction',
+                  name: 'Draft Class',
                   desc: 'Each round spins a draft year. Bid for rights to draft from that class.',
                 },
                 {
-                  name: 'Salary Cap Board',
+                  name: 'Salary Cap',
                   desc: 'Pick a 5–7 man squad off a tiered $1–$5 board under a fixed cap. Supports shared or exclusive drafting.',
                 },
                 {
-                  name: 'Random Team Snake',
+                  name: 'Snake Draft',
                   desc: 'Snake draft order where each pick spins a franchise draw. Includes one wildcard re-spin.',
                 },
               ].map((m, idx) => (
@@ -186,7 +186,7 @@ export function HowToPlayPage({
                   $15 Dynasty
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Draft five under $15 with player ratings hidden. Team OVR shows after each round. Sim Series plays the round in one click, or Lock five to set roles and coverage and adjust after Game 2. Between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run. Two or more ball-dominant stars slow your offense unless you hold Spurs Motion. After your first ring the cap is $22, and returning $3+ players cost more.
+                  Draft five under $15 with player ratings hidden. Team OVR shows after each round. Sim Series plays the round in one click, or Set Roles to choose them and coverage and adjust after Game 2. Between rounds add a Head Coach, System cards, Free Agents, or an optional 6th Man for your playoff run. Two or more ball-dominant stars slow your offense unless you hold Spurs Motion. After your first ring the cap is $22, and returning $3+ players cost more.
                 </p>
               </div>
             </div>

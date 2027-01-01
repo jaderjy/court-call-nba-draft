@@ -1,6 +1,6 @@
 import { HelpCircle, Star, Trophy, Award, ShieldQuestion } from 'lucide-react';
 import { PublicPlayer } from '../types';
-import { PlayerCaricature } from './PlayerCaricature';
+import { hasOwnPortrait, PlayerCaricature } from './PlayerCaricature';
 import { useAvatarMode } from '../utils/avatarPrefs';
 import { formatPositions } from '../utils/positions';
 
@@ -44,7 +44,9 @@ export function PlayerAvatar({
   const bg = player.teamColor || '#334155';
   const accent = player.secondaryColor || '#F59E0B';
 
-  if (avatarMode === 'caricatures') {
+  // Final 24 is frozen until its redesign, so it keeps its current faces
+  const frozen = typeof window !== 'undefined' && window.location.pathname.startsWith('/final-24');
+  if (avatarMode === 'caricatures' && (frozen || hasOwnPortrait(player))) {
     return <PlayerCaricature player={player} size={size} />;
   }
 
@@ -139,7 +141,7 @@ export function PlayerCard({
     return (
       <div className={`relative overflow-hidden rounded-md border border-[#D6D3CB] bg-[#FFFFFF] ${isCompact ? 'p-3' : 'hd-clue-card p-5'}`}>
         <div className="relative flex flex-col items-center text-center">
-          <div className={`flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] font-bold uppercase tracking-[0.2em] text-[#141413] ${isCompact ? 'mb-2 px-2 py-0.5 text-[9px]' : 'hd-clue-pill mb-3 px-3 py-1 text-[11px]'}`}>
+          <div className={`flex items-center gap-1.5 rounded-full border border-[#D97706]/50 bg-[#FEF3C7] font-bold uppercase tracking-[0.2em] text-[#141413] ${isCompact ? 'mb-2 px-2 py-0.5 text-[11px]' : 'hd-clue-pill mb-3 px-3 py-1 text-[11px]'}`}>
             <HelpCircle className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
             Blind Auction
           </div>
@@ -158,7 +160,7 @@ export function PlayerCard({
                     : 'border-[#D97706]/40 bg-[#FEF3C7] text-[#141413]'
                 }`}
               >
-                <div className={`mb-0.5 font-bold uppercase tracking-[0.18em] text-[#141413] ${isCompact ? 'text-[9px]' : 'text-[10px]'}`}>
+                <div className={`mb-0.5 font-bold uppercase tracking-[0.18em] text-[#141413] ${isCompact ? 'text-[11px]' : 'text-[11px]'}`}>
                   {idx === 0 ? 'Primary Clue' : `Bonus Clue #${idx}`}
                 </div>
                 <p className={`font-semibold leading-snug ${isCompact ? 'text-xs sm:text-sm' : 'text-base sm:text-lg'}`}>
@@ -211,7 +213,7 @@ export function PlayerCard({
             ].map((item) => (
               <div key={item.label} className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2.5 text-center">
                 <div className="font-mono-num text-2xl font-semibold text-[#141413]">{item.val}</div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">{item.label}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">{item.label}</div>
               </div>
             ))}
           </div>
@@ -278,33 +280,33 @@ export function PlayerCard({
         <div className="min-w-0 flex-1 text-left">
           <div className={`mb-1 flex flex-wrap items-center gap-1 ${variant === 'stage' ? 'auction-player-meta' : ''}`}>
             <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+              className={`rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                 isLightHex(accent) ? 'border border-[#D6D3CB] text-[#141413]' : 'text-white'
               }`}
               style={{ backgroundColor: accent }}
             >
               {player.team} #{player.jersey}
             </span>
-            <span className="rounded border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#141413]">
+            <span className="rounded border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 py-0.5 text-[11px] font-semibold uppercase text-[#141413]">
               {formatPositions(player, ' / ')}
             </span>
             {player.seasonLabel && (
-              <span className="border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#141413]">
+              <span className="border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#141413]">
                 {player.seasonLabel}
               </span>
             )}
             {!hideRatings && player.tier && (
-              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${tierColor}`}>
+              <span className={`rounded border px-1.5 py-0.5 text-[11px] font-bold uppercase ${tierColor}`}>
                 Tier {player.tier}
               </span>
             )}
             {player.archetype && (
-              <span className="border border-[#141413] bg-[#141413] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wide text-[#FDE68A]">
+              <span className="border border-[#141413] bg-[#141413] px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase tracking-wide text-[#FDE68A]">
                 {player.archetype}
               </span>
             )}
             {gradeTag && (
-              <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${gradeClass}`}>
+              <span className={`rounded border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${gradeClass}`}>
                 {gradeTag}
               </span>
             )}
@@ -322,7 +324,7 @@ export function PlayerCard({
                     <span>{player.nickname ? '• ' : ''}{player.stats.height}</span>
                   )}
                   {!hideStats && player.statsSeason && (
-                    <span className="rounded border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0 text-[10px] font-semibold text-[#141413]">
+                    <span className="rounded border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0 text-[11px] font-semibold text-[#141413]">
                       {player.statsSeason}{player.stats?.gp ? ` • ${player.stats.gp} GP` : ''}
                     </span>
                   )}
@@ -334,7 +336,7 @@ export function PlayerCard({
                 <span className="font-mono-num text-xl font-semibold leading-none text-[#141413]">
                   {player.ovr}
                 </span>
-                <span className="text-[8px] font-bold uppercase tracking-widest text-[#52525B]">OVR</span>
+                <span className="text-[11px] font-bold uppercase tracking-widest text-[#52525B]">OVR</span>
               </div>
             )}
           </div>
@@ -350,12 +352,12 @@ export function PlayerCard({
                 ].map((stat) => (
                   <div key={stat.label} className="min-w-0 rounded-md border border-[#D6D3CB] bg-[#F4F3EE] px-1 py-1 text-center sm:px-1.5">
                     <div className="font-mono-num text-xs font-bold text-[#141413] sm:text-sm">{stat.val}</div>
-                    <div className="text-[8px] font-semibold uppercase tracking-wide text-[#52525B] sm:text-[9px] sm:tracking-wider">{stat.label}</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-[#52525B] sm:text-[11px] sm:tracking-wider">{stat.label}</div>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-medium text-[#52525B]">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-[#52525B]">
                 <span>{player.stats.allStars}x AS</span>
                 {player.stats.mvps > 0 && <span className="text-[#141413]">• {player.stats.mvps}x MVP</span>}
                 {player.stats.dpoys > 0 && <span className="text-[#141413]">• {player.stats.dpoys}x DPOY</span>}

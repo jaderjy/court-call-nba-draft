@@ -8,7 +8,7 @@ interface CalloutLine {
 }
 
 /** One quiet line per ledger, e.g. "Today's House Rule: Dead Legs · 1 of 7 left to clear". */
-export function MasteryCallout({ lines, className = '' }: { lines: CalloutLine[]; className?: string }) {
+export function MasteryCallout({ lines, className = '', plain = false }: { lines: CalloutLine[]; className?: string; /** $15 Dynasty wording. Final 24 keeps its own until its redesign. */ plain?: boolean }) {
   return (
     <ul className={`hd-mastery-callout ${className}`} aria-label="Mastery progress">
       {lines.map(({ label, ledger, id }) => {
@@ -20,7 +20,7 @@ export function MasteryCallout({ lines, className = '' }: { lines: CalloutLine[]
             <span>Today&apos;s {label}: <strong>{item.name}</strong></span>
             {item.stampedOn
               ? <span className="is-stamped"><Check size={12} aria-hidden="true" /> Cleared</span>
-              : <span>{left === 1 ? 'the last one left to clear' : `1 of ${left} left to clear`}</span>}
+              : <span>{left === 1 ? 'the last one left to clear' : plain ? `Not cleared yet, ${left} to go` : `1 of ${left} left to clear`}</span>}
           </li>
         );
       })}

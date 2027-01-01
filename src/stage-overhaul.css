@@ -161,7 +161,7 @@
   background: #DC2626;
   color: #FFFFFF;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.14em;
@@ -571,7 +571,7 @@
 
 .hd-desk-lbl {
   font-family: var(--font-sans), sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: 0.12em;
@@ -600,7 +600,7 @@
 }
 
 .hd-desk-sub {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
   color: #CBD5E1;
   max-width: 100%;
@@ -698,7 +698,7 @@
   background: #DC2626;
   color: #FFFFFF;
   font-family: var(--font-sans), sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.1em;
@@ -781,7 +781,7 @@
   }
 
   .hd-jumbotron-meta {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .hd-jumbotron-ovr-num {
@@ -789,11 +789,11 @@
   }
 
   .hd-jumbotron-ovr-lbl {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .hd-jumbotron-stats {
-    font-size: 10px;
+    font-size: 11px;
     gap: 4px;
   }
 
@@ -940,7 +940,7 @@
 
 .hd-chat-wing-sender {
   font-family: var(--font-sans), sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -962,7 +962,7 @@
   background: var(--accent-court);
   color: #FFFFFF;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
   padding: 1px 5px;
   letter-spacing: 0.06em;
@@ -1114,7 +1114,7 @@
 }
 
 .hd-mgr-slot-open {
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   opacity: 0.85;
@@ -1130,7 +1130,7 @@
 }
 
 .hd-mgr-slot-name {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.1;
   max-width: 100%;
@@ -1141,7 +1141,7 @@
 }
 
 .hd-mgr-slot-price {
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--accent-success);
 }
@@ -1787,4 +1787,24 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Foldable results sections */
+.hd-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.hd-fold > summary::-webkit-details-marker { display: none; }
+.hd-fold > summary svg { transition: transform 160ms ease; }
+.hd-fold[open] > summary svg { transform: rotate(180deg); }
+.hd-fold-body { padding: 4px 20px 20px; }
+@media (max-width: 639.98px) {
+  .hd-fold > summary { padding: 8px 14px; }
+  .hd-fold-body { padding: 4px 12px 14px; }
 }

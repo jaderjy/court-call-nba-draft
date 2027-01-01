@@ -1103,11 +1103,16 @@ export default function App() {
       )}
 
       {!room && soloView === 'missing' && (
-        <main className="home-ledger">
-          <h1 className="nc-display text-5xl text-[#fff6e7]">Page not found</h1>
-          <p className="mt-2 text-sm text-[#b7bdbb]">That court link does not exist or may have moved.</p>
-          <button type="button" className="ledger-link mt-4" onClick={() => navigateSolo('home')}>Back to HoopDuel</button>
-        </main>
+        <>
+          <main className="mx-auto w-full max-w-3xl px-4 py-12">
+            <div className="hd-guide-article space-y-4 p-8 text-center">
+              <h1 className="eb-display text-3xl font-bold uppercase">Page not found</h1>
+              <p className="text-sm text-[var(--text-secondary)]">That link doesn't exist, or it may have moved.</p>
+              <button type="button" className="eb-btn-primary min-h-11 rounded-[10px] px-5 text-sm font-semibold" onClick={() => navigateSolo('home')}>Back to HoopDuel</button>
+            </div>
+          </main>
+          <LegalFooter {...footerProps} />
+        </>
       )}
       {!room && (soloView === 'final-24' || soloView === 'deep-cut') && (
         <>

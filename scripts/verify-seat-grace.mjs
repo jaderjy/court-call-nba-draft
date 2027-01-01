@@ -4,7 +4,7 @@ import { RoomManager } from '../server/roomManager.js';
 
 const rooms = new RoomManager(() => {});
 const manager = { id: 'gone', connected: true };
-const room = { code: 'TEST', playStyle: 'online', phase: 'drafting', snake: {}, managers: [manager] };
+const room = { code: 'TEST', playStyle: 'online', phase: 'drafting', feed: [], snake: {}, managers: [manager] };
 rooms.getRoom = () => room;
 let takenOver = false;
 rooms.scheduleSnakeBotIfNeeded = () => { takenOver = rooms.hasAbsentSeat(room, manager); };

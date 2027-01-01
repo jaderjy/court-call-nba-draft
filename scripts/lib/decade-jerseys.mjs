@@ -132,4 +132,7 @@ export const DECADE_JERSEYS = {
   'spencer-dinwiddie:BKN': '8',
   'gerald-green:BOS': '5',
   'peja-stojakovic:DAL': '16',
+  'mario-chalmers:MIA:2000s': '6',
+  'bismack-biyombo:CHA': '8',
+  'corey-brewer:MIN:2000s': '22',
 };

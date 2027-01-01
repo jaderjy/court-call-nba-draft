@@ -1781,11 +1781,11 @@ export class RoomManager {
         return candidate;
       }
     }
-    // Safety fallback: pull an undrafted player from global pool
-    const extras = shuffle(
-      PLAYERS.filter((p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p)))
-    );
-    return extras[0] || PLAYERS[0];
+    // Deck ran dry after passes: bring back an undrafted player from this draft's pool, then from everyone
+    const undrafted = (list) => shuffle(
+      (list || []).filter((p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p)))
+    )[0];
+    return undrafted(room.poolPlayers) || undrafted(PLAYERS) || PLAYERS[0];
   }
 
   awardPlayerToManager(
@@ -3689,7 +3689,7 @@ export class RoomManager {
     if (playerId === 'AUTO') {
       player = this.drawNextDeckPlayer(room);
     } else if (playerId) {
-      player = getPlayerById(playerId);
+      player = room.poolPlayers?.find((p) => p.id === playerId) || getPlayerById(playerId);
       if (!player) return { error: 'Player not found.' };
       if (room.draftedIds.has(player.id)) return { error: 'Player was already drafted!' };
     } else if (customName && customName.trim()) {
@@ -6223,7 +6223,7 @@ export class RoomManager {
           : null,
       poolCounts: room.phase === 'lobby' ? POOL_COUNTS : undefined,
       availableCatalog: isCustomHostViewer
-        ? PLAYERS.filter((p) => !room.draftedIds.has(p.id)).map((p) => ({
+        ? hostCatalog(room).map((p) => ({
             id: p.id,
             name: p.name,
             primaryPos: p.primaryPos,
@@ -6234,6 +6234,12 @@ export class RoomManager {
         : undefined,
     };
   }
+}
+
+// Every player a human auctioneer can put up. Players in the draft's pool use that pool's version.
+function hostCatalog(room) {
+  const byId = new Map((room.poolPlayers || []).map((p) => [p.id, p]));
+  return PLAYERS.filter((p) => !room.draftedIds.has(p.id)).map((p) => byId.get(p.id) || p);
 }
 
 function isAuctionFamily(mode) {

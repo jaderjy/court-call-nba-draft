@@ -1,8 +1,8 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, rafters, wording, phone install, direct Google sign-in, first-draft tips) is combined on `claude/project-thread-sh9yjq` (PR 10) and **NOT live yet**. The owner wants one release once everything is done. Live code is `af2b68ab`.
-- **Before releasing:** go live before 2027-01-09 US Eastern (that day's old Final 24 puzzle is nearly impossible). Pick a day whose Final 24 puzzle the player-data fix does not change.
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured.
+- **Final 24 start dates:** fair rules 2027-01-09, down 2 on 2027-01-11, more defenses 2027-01-18 (US Eastern).
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
 - **Account System:** Option A — Supabase Auth (`vsfmeirhnivfhmzscwwa`, Auth-only behind Express `HttpOnly` cookie adapter) + `profiles` table in Neon Postgres. **Fully LIVE** on Cloud Run (`https://hoopduel.app`, `authConfigured: true`, Email instant signup with `mailer_autoconfirm: true`, **Google OAuth**, **Discord OAuth**, and **Resend Custom SMTP** enabled).
@@ -18,7 +18,7 @@
 - **Blitz fix (`shared/possessionKernel.js`):** beating a blitz used to send every shot to the tallest opponent, giving 60 to 130 point games. Escapes now spread to teammates. Affects live drafts and `$15 Dynasty`, not `Final 24`.
 - **Checks:** `verify-sim-balance.mjs`, `soak-dynasty-difficulty.mjs`.
 
-### Regular season and Finals split, tactics board and game day backdrops (built on the Update 1 branch, NOT live)
+### Regular season and Finals split, tactics board and game day backdrops (live 2027-01-01)
 - **Flow (`server/roomManager.js`, `SeasonStage.tsx`):** Live drafts with 3+ teams play `season` (results come in one at a time), then `standings`, then the Finals (`tip`/`coach`/`final`). Everyone presses Continue (`season:continue`). Online rooms with more than one player start the Finals after 60s anyway, and players gone past the 15s seat grace are not waited for. Finalists and unplayed scores are never sent early.
 - **Backdrops (`Scenes.tsx`, `scenes.css`):** SVG only, no image files. The tactics board draws a different play per game plan. The game day floor is behind the season, live games and results.
 - **Checks:** `node scripts/verify-season.mjs`.

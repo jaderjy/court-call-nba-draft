@@ -809,7 +809,8 @@ main.eb-home {
 .eb-home .eb-daily-row {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 26px;
+  padding-top: 16px;
   align-items: stretch;
 }
 

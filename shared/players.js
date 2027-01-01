@@ -2,6 +2,7 @@
 // Role Players, and sneaky Trap/Cult Hero picks for Blind & Open Auction Drafts & Solo Challenges.
 import { ALL_PLAYERS_RAW } from './allPlayers.js';
 import { CURRENT_SEASON_LABEL, CURRENT_SEASON_STATS_BY_ID } from './currentSeasonStats.js';
+import { DECADE_PROFILES } from './decadeProfiles.js';
 
 export const PLAYERS = [
   // ======================== TIER S (94–99 OVR) ========================
@@ -3770,6 +3771,42 @@ export function getPlayerBaseKey(player) {
   return player.basePlayerKey || player.id || '';
 }
 
+// Decade-themed pools. Years are season-ending years, so 2011-2020 covers 2010-11 to 2019-20.
+// The 80s/90s pool also holds older legends, so it prefers 1980 onward and allows earlier.
+export const DECADE_POOLS = {
+  'legends-90s': { era: 'legends', from: 0, to: 2000, preferFrom: 1980 },
+  '2000s': { era: '2000s', from: 2001, to: 2010 },
+  '2010s': { era: '2010s', from: 2011, to: 2020 },
+};
+
+export const inDecadePool = (seasonEndYear, pool) => seasonEndYear >= pool.from && seasonEndYear <= pool.to;
+
+// The player as they were in that decade: team, number, season stats, trophies won then, and a rating
+// lowered from their career best when that decade was not their peak.
+export function applyDecadeProfile(player, poolPreset) {
+  const row = DECADE_PROFILES[poolPreset]?.[player.id];
+  if (!row) return null;
+  const [season, team, teamNickname, jersey, drop, gp, ppg, rpg, apg, honors] = row;
+  const info = getTeamInfo(team);
+  const sameTeam = team === player.team;
+  const ovr = clampRating(player.ovr - drop, Math.min(player.ovr, 72), 99);
+  const scale = (val) => clampRating((val ?? 75) - (player.ovr - ovr), Math.min(val ?? 75, 50), 99);
+  const [rings, allStars, mvps, dpoys] = honors || [];
+  return {
+    ...player,
+    seasonLabel: `${season - 1}-${String(season % 100).padStart(2, '0')} ${team}`,
+    ovr,
+    tier: ovr === player.ovr ? player.tier : ovr >= 93 ? 'S' : ovr >= 86 ? 'A' : ovr >= 79 ? 'B' : 'C',
+    team,
+    teamName: teamNickname || (sameTeam ? player.teamName : info.name),
+    teamColor: sameTeam ? player.teamColor : info.color,
+    secondaryColor: sameTeam ? player.secondaryColor : info.accent,
+    jersey: jersey ?? player.jersey,
+    stats: { ...player.stats, gp, ppg, rpg, apg, ...(honors ? { rings, allStars, mvps, dpoys } : {}) },
+    ratings: Object.fromEntries(Object.entries(player.ratings).map(([name, val]) => [name, scale(val)])),
+  };
+}
+
 export function getPoolPlayers(poolPreset = 'all-time', options = {}) {
   const seasonVariantsEnabled = Boolean(options?.seasonVariantsEnabled);
   let base;
@@ -3780,13 +3817,9 @@ export function getPoolPlayers(poolPreset = 'all-time', options = {}) {
         .filter(Boolean);
       break;
     case 'legends-90s':
-      base = PLAYERS.filter((p) => p.eras.includes('legends'));
-      break;
     case '2000s':
-      base = PLAYERS.filter((p) => p.eras.includes('2000s'));
-      break;
     case '2010s':
-      base = PLAYERS.filter((p) => p.eras.includes('2010s'));
+      base = PLAYERS.filter((p) => p.eras.includes(DECADE_POOLS[poolPreset].era)).map((p) => applyDecadeProfile(p, poolPreset) || p);
       break;
     case 'chaos': {
       // Heavy dose of Tier S stars + ALL Tier C traps & cult heroes for maximum blind drama
@@ -3821,10 +3854,8 @@ export function getPoolPlayers(poolPreset = 'all-time', options = {}) {
       const variantsForPool = SEASON_VARIANT_PLAYERS.filter((v) => {
         if (poolPreset === 'all-time' || poolPreset === 'chaos') return true;
         if (poolPreset === 'all-defense') return (v.ratings?.defense ?? 0) >= 85;
-        if (poolPreset === '2000s') return v.eras.includes('2000s');
-        if (poolPreset === '2010s') return v.eras.includes('2010s');
-        if (poolPreset === 'legends-90s') return v.eras.includes('legends');
-        return false;
+        const decade = DECADE_POOLS[poolPreset];
+        return Boolean(decade) && inDecadePool(Number(v.seasonLabel.slice(0, 4)) + 1, decade);
       });
       // Replace base card of the same person with ONE random pick from its variants+base so duplicates never flood the pool
       const variantGroups = new Map();
@@ -3933,7 +3964,7 @@ function buildPositionBalancedCapBoard(sourcePool, shuffleFn, allowGlobalFallbac
 // Build a position-balanced 5xN ($5/$4/$3/$2/$1 × PG/SG/SF/PF/C...) Salary Cap Builder board.
 export function buildSalaryCapBoard(poolPreset = 'all-time', perTier = 5, options = {}) {
   const pool = getPoolPlayers(poolPreset, options);
-  return buildPositionBalancedCapBoard(pool, shuffle, poolPreset !== 'current', perTier);
+  return buildPositionBalancedCapBoard(pool, shuffle, poolPreset !== 'current' && !DECADE_POOLS[poolPreset], perTier);
 }
 
 export function hashDateSeed(str) {

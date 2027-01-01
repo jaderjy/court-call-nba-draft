@@ -135,6 +135,11 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
+### Decade drafts use decade players (built, not live, next round of updates)
+- **80s/90s, 2000s and 2010s pools (`getPoolPlayers`, `shared/decadeProfiles.js`):** each player is one real season from that decade: team, number, stats, trophies won then, and a lower rating if it was not their peak. A 2010s Towns is the 2018-19 Timberwolf. `PLAYERS` is unchanged, so `Final 24` and `$15 Dynasty` dailies are too.
+- **Rebuild:** `node scripts/build-decade-profiles.mjs`. Jersey numbers are typed by hand in `scripts/lib/decade-jerseys.mjs`. **Check:** `verify-decade-pools.mjs`.
+- **Known gap:** painted portraits have one fixed jersey color, so a few stars (2013 LeBron) keep it.
+
 ### Playtest Batch 2: Draft Flow, Prep Screen & Trades
 - **$0 managers (`server/roomManager.js`, `AuctionStage.tsx`, `RosterBoard.tsx`):** Turn order skips anyone who can't afford the next bid, including before the first bid. If every manager with cash passes, $0 managers get `Claim for $0` in turn order. Public managers carry `autoPassStatus` (`auto-passed` | `waiting-free`).
 - **Rotation size (`optimizeRosterMinutes({ rotationSize })`):** 5 to 10 man rotations at exactly 240 minutes, everyone else at 0m. Starters always stay in the rotation.

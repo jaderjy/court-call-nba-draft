@@ -13,7 +13,7 @@ import { CONTAINER } from '../utils/layout';
 import { useMastery } from '../utils/mastery';
 import { Final24BuzzerIcon, FormatDuotoneIcon } from './EditorialGraphics';
 import { HomeArena } from './HomeArena';
-import { HeroPreviewCard, type HeroPreviewTab } from './HeroPreviewCard';
+import { HowDraftWorks } from './HowDraftWorks';
 import { MasteryCallout, MasteryLedgers } from './MasteryLedgers';
 import { PlayerAvatar } from './PlayerCard';
 import {
@@ -152,7 +152,6 @@ export function HomeScreen({
   const [dialog, setDialog] = useState<'host' | 'cpu' | 'local' | 'quick' | 'format' | 'join' | null>(incoming ? 'join' : null);
   const [format, setFormat] = useState<DraftMode>('open-auction');
   const [previewMode, setPreviewMode] = useState<DraftMode>('open-auction');
-  const [heroPreviewTab, setHeroPreviewTab] = useState<HeroPreviewTab>('open-auction');
   const [queueMode, setQueueMode] = useState<'open-auction' | 'blind-clue'>('open-auction');
   const [queueRuleset, setQueueRuleset] = useState<'standard' | 'ball-knower'>('standard');
   const [brief, setBrief] = useState<DailyBrief | null>(null);
@@ -578,18 +577,7 @@ export function HomeScreen({
         </section>
       </HomeArena>
 
-      {/* Interactive draft stage preview */}
-      <section className="hd-tryout" aria-labelledby="tryout-heading">
-        <div className="eb-sec-head">
-          <h2 id="tryout-heading">Try a Round</h2>
-          <span className="eb-sec-meta">Bid on a sample lot before you start a room</span>
-        </div>
-        <HeroPreviewCard
-          activeTab={heroPreviewTab}
-          onTabChange={setHeroPreviewTab}
-          onScrollToFormats={() => smoothScrollTo('formats-section')}
-        />
-      </section>
+      <HowDraftWorks onPlay={() => open('cpu')} onWarm={warmLobby} />
 
       {/* 3. Daily Games / #N — Equal-Height Pair ($15 Dynasty + Final 24) */}
       <section id="daily-games" className="eb-daily-section" aria-labelledby="daily-games-heading">

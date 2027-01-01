@@ -289,6 +289,93 @@ main.eb-home.eb-home--arena {
   .eb-home .hd-modes .eb-formats { gap: 8px; }
 }
 
+/* ==================== HOW A DRAFT WORKS ==================== */
+/* No panel: it sits on the page between the arena's fade and the daily games stands */
+.hd-how { padding: 64px 0 72px; }
+.hd-how-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.hd-how h2 { margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; }
+.hd-how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 30px 0 0; padding: 0; list-style: none; }
+.hd-how-steps li { padding: 0 32px; border-left: 1px solid #22304A; }
+.hd-how-steps li:first-child { padding-left: 0; border-left: 0; }
+.hd-how-steps li:last-child { padding-right: 0; }
+.hd-how h3 { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 6px; color: #F4F6FB; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.hd-how h3 b { color: #FF5A1F; font-family: 'Barlow Condensed', sans-serif; font-size: 26px; font-weight: 800; line-height: 0.8; }
+.hd-how p { margin: 0; color: #A9B6CC; font-size: 14.5px; line-height: 1.5; }
+
+.hd-how-art { height: 132px; color: #F4F6FB; font-family: 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.hd-how-art i { color: #94A3B8; font-style: normal; font-weight: 600; }
+
+.hd-how-bid { display: flex; align-items: stretch; gap: 20px; }
+.hd-how-bid img { width: 132px; height: 132px; border-radius: 6px; object-fit: cover; }
+.hd-how-bid > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.hd-how-bid strong { font-size: 25px; font-weight: 800; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.hd-how-bid span { display: flex; align-items: baseline; justify-content: space-between; font-size: 19px; line-height: 1; }
+.hd-how-bid span b { color: #94A3B8; font-weight: 600; }
+.hd-how-bid span:first-of-type { font-size: 30px; }
+.hd-how-bid span:first-of-type i { color: #F4F6FB; }
+.hd-how-bid span:first-of-type b { color: #FFC24B; font-weight: 800; }
+
+.hd-how-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.hd-how-five > div { display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; line-height: 1; }
+.hd-how-five i { font-size: 14px; }
+.hd-how-five strong { align-self: stretch; padding: 10px 0; background: var(--team); font-size: 36px; font-weight: 800; line-height: 1; }
+.hd-how-five span { font-size: 15px; font-weight: 600; }
+.hd-how-five b { color: #FFC24B; font-size: 21px; font-weight: 800; }
+
+.hd-how-series { display: grid; grid-template-columns: 1.3fr repeat(5, 1fr) 1.1fr; }
+.hd-how-series > div { display: grid; grid-template-rows: 24px 1fr 1fr; align-items: center; text-align: center; line-height: 1; }
+.hd-how-series > div:first-child { text-align: left; font-size: 18px; }
+.hd-how-series i { font-size: 15px; }
+.hd-how-series > div:first-child i { color: #F4F6FB; font-size: 18px; }
+.hd-how-series span { align-self: stretch; display: grid; place-items: center; border-top: 1px solid #22304A; color: #7F8EA8; font-size: 21px; font-weight: 600; }
+.hd-how-series > div:first-child i + i { align-self: stretch; display: grid; align-items: center; border-top: 1px solid #22304A; }
+.hd-how-series .is-win { color: #F4F6FB; font-weight: 800; }
+.hd-how-total span { color: #7F8EA8; font-size: 34px; font-weight: 800; }
+.hd-how-total i + span { color: #FFC24B; }
+
+@media (max-width: 1099px) {
+  .hd-how-steps li { padding: 0 18px; }
+  .hd-how-bid { gap: 14px; }
+  .hd-how-bid img { width: 96px; height: 96px; align-self: center; }
+}
+@media (max-width: 899px) {
+  .hd-how { padding: 44px 0 40px; }
+  .hd-how-steps li { padding: 0 14px; }
+  .hd-how-bid { gap: 10px; }
+  .hd-how-bid img { width: 68px; height: 68px; }
+  .hd-how-bid strong { font-size: 20px; }
+  .hd-how-five { gap: 4px; }
+  .hd-how-five strong { font-size: 27px; }
+  .hd-how-five span { font-size: 12.5px; }
+  .hd-how-series span { font-size: 17px; }
+  .hd-how-total span { font-size: 26px; }
+  .hd-how h3 { gap: 7px; font-size: 16px; }
+}
+/* Phones: the titles and pictures say it, so the sentences go */
+@media (max-width: 719px) {
+  .hd-how { display: flex; flex-direction: column; padding: 28px 0 8px; }
+  .hd-how-head { display: contents; }
+  .hd-how .eb-btn { order: 1; margin-top: 20px; }
+  .hd-how-steps { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
+  .hd-how-steps li,
+  .hd-how-steps li:first-child { display: flex; flex-direction: column-reverse; padding: 14px 0; border-left: 0; }
+  .hd-how-steps li:first-child { padding-top: 0; }
+  .hd-how-steps li + li { border-top: 1px solid #22304A; }
+  .hd-how-steps li:last-child { padding-bottom: 0; }
+  .hd-how p { display: none; }
+  .hd-how h3 { margin: 0 0 11px; gap: 9px; font-size: 17px; }
+  .hd-how-art { height: 84px; }
+  .hd-how-bid { gap: 16px; }
+  .hd-how-bid img { width: 84px; height: 84px; }
+  .hd-how-bid span { font-size: 16px; }
+  .hd-how-bid span:first-of-type { font-size: 23px; }
+  .hd-how-five i, .hd-how-five span { font-size: 13.5px; }
+  .hd-how-five strong { padding: 3px 0; font-size: 26px; }
+  .hd-how-five b { font-size: 18px; }
+  .hd-how-series { height: 78px; }
+  .hd-how-series > div { grid-template-rows: 20px 1fr 1fr; }
+}
+
 /* ==================== DAILY GAMES BACKDROP ==================== */
 /* Full width, with the cards held to the page column. Each game sits in its own arena: the
    championship rafters for $15 Dynasty, the Final 24 floor for Final 24. */

@@ -135,14 +135,14 @@ export function LobbyScreen({
     MODE_META[s.mode].short,
     s.mode === 'deep-cut-duel'
       ? `7 Prompts · ${s.shotClockSeconds}s`
-      : `${s.rosterSize}P ${s.positionMode === 'flex' ? 'Flex' : 'PG–C'}`,
+      : `${s.rosterSize} players · ${s.positionMode === 'flex' ? 'G/G/F/F/C' : 'PG–C'}`,
   ];
   if (s.mode !== 'deep-cut-duel') {
     if (s.mode !== 'random-team-snake') {
       summaryItems.push(`$${s.startingBudget} ${s.mode === 'salary-cap' ? 'Cap' : 'Budget'}`);
     }
     summaryItems.push(POOL_LABELS[s.poolPreset].label);
-    summaryItems.push(s.seriesLength === 1 ? '1 Game' : `Bo${s.seriesLength}`);
+    summaryItems.push(s.seriesLength === 1 ? '1 Game' : `Best of ${s.seriesLength}`);
     if (s.mode !== 'random-team-snake' && s.mode !== 'salary-cap') {
       summaryItems.push(s.budgetRule === 'reserve-one' ? '$1 Reserve' : 'Spend to $0');
     }
@@ -194,7 +194,7 @@ export function LobbyScreen({
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left: Mode & Rules Configurator */}
-        <div className="space-y-5 lg:col-span-8">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
           <section className="lobby-format">
             <p className="ledger-eyebrow">Draft format</p>
             <h2
@@ -384,9 +384,9 @@ export function LobbyScreen({
                       >
                         {s.mode === 'salary-cap'
                           ? s.salaryCapExclusive
-                            ? `Exclusive Salary Cap supports 5–${maxRosterSize}P for ${effDrafters} managers`
+                            ? `Exclusive Salary Cap supports 5–${maxRosterSize} players for ${effDrafters} managers`
                             : `Salary Cap supports 5–${maxRosterSize} players`
-                          : `Capped at ${maxRosterSize}P for ${effDrafters} managers so pools stay balanced`}
+                          : `Capped at ${maxRosterSize} players for ${effDrafters} managers so pools stay balanced`}
                       </p>
                     )}
                     <div className={`grid grid-cols-3 gap-2 ${maxRosterSize < 10 ? '' : 'mt-2.5'}`}>
@@ -412,7 +412,7 @@ export function LobbyScreen({
                             className="hd-option-btn p-2.5 text-left"
                           >
                             <div
-                              className={`font-display text-lg font-bold uppercase leading-tight ${
+                              className={`whitespace-nowrap font-display text-base font-bold uppercase leading-tight sm:text-lg ${
                                 blocked ? 'line-through' : ''
                               }`}
                             >
@@ -501,7 +501,7 @@ export function LobbyScreen({
                             </div>
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                               <span style={{ color: 'var(--text-secondary)' }}>
-                                Recommended for {s.rosterSize}P:{' '}
+                                Recommended for {s.rosterSize} players:{' '}
                                 <strong className="hd-accent-text font-mono-num">
                                   ${recBudget}
                                 </strong>
@@ -655,7 +655,7 @@ export function LobbyScreen({
                           data-active={active && !poolTooSmall}
                           title={
                             poolTooSmall
-                              ? `Need ${minPoolNeeded}+ players for ${effDrafters} teams × ${s.rosterSize}P (${count} available)`
+                              ? `Need ${minPoolNeeded}+ players for ${effDrafters} teams × ${s.rosterSize} spots (${count} available)`
                               : undefined
                           }
                           onClick={() => onUpdateSettings({ poolPreset: key })}
@@ -663,7 +663,7 @@ export function LobbyScreen({
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span
-                              className="truncate text-xs font-bold"
+                              className="min-w-0 text-xs leading-tight font-bold"
                             >
                               {info.label}
                             </span>
@@ -684,7 +684,7 @@ export function LobbyScreen({
                                       }
                                 }
                               >
-                                {count}P
+                                {count}<span className="sr-only"> players</span>
                               </span>
                             )}
                           </div>
@@ -1193,7 +1193,7 @@ export function LobbyScreen({
                           className="mt-1 text-[11px]"
                           style={{ color: 'var(--text-secondary)' }}
                         >
-                          ON lets you edit rotation minutes (heavy load &gt;38m adds
+                          ON lets you edit rotation minutes (more than 38 a game adds
                           fatigue). OFF uses balanced auto-rotations.
                         </p>
                       </div>
@@ -1235,7 +1235,7 @@ export function LobbyScreen({
                           style={{ color: 'var(--text-secondary)' }}
                         >
                           Players can suffer mid-game or series injuries based on durability
-                          &amp; heavy minutes (&gt;42m).
+                          &amp; heavy minutes (more than 42 a game).
                         </p>
                       </div>
                       <span
@@ -1691,13 +1691,13 @@ export function LobbyScreen({
             {activeDrafterCount}/6 GMs •{' '}
             {s.mode === 'deep-cut-duel'
               ? '7 Prompts'
-              : `${s.rosterSize}P • $${s.startingBudget}`}
+              : `${s.rosterSize} players${s.mode === 'random-team-snake' ? '' : ` • $${s.startingBudget}`}`}
           </div>
           <div
             className="truncate text-[10px] font-medium"
             style={{ color: 'var(--text-secondary)' }}
           >
-            {MODE_META[s.mode].short}
+            {isHost && !canStart ? 'Invite a friend or add a CPU bot' : MODE_META[s.mode].short}
           </div>
         </div>
         {isHost ? (

@@ -412,7 +412,7 @@ export function DailyLeaderboardPanel({
           </div>
           <p className="max-w-sm text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
             {scope === 'global'
-              ? "The top spot is open — finish today's puzzle to claim #1"
+              ? `The top spot is open. Finish today's ${mode === 'dynasty' ? 'run' : 'puzzle'} to claim #1`
               : (
                 <>
                   No scores in <span className="font-mono-num">{groupCode}</span> yet today.

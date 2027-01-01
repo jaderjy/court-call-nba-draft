@@ -1703,3 +1703,32 @@
   .hd-phone .hd-stage-medallion { display: none; }
   .hd-phone .hd-stage-bug-seg--right { max-width: 58%; }
 }
+
+/* First-draft tips */
+.hd-first-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 1px 4px 1px 14px;
+  border-bottom: 1px solid rgba(96, 165, 250, 0.3);
+  background: rgba(37, 99, 235, 0.16);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.hd-first-tip--card {
+  margin-bottom: 12px;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-radius: 10px;
+}
+.hd-first-tip svg { width: 17px; height: 17px; flex: none; color: #93c5fd; }
+.hd-first-tip p { flex: 1; min-width: 0; margin: 0; }
+.hd-first-tip button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  color: #bfdbfe;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

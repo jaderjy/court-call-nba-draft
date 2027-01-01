@@ -12,6 +12,8 @@ import { AutoSetMenu } from './AutoSetMenu';
 import { SegmentedToggle } from './SegmentedToggle';
 import { OpponentPanel } from './prep/OpponentPanel';
 import { TradeOffer, TradePicker } from './prep/TradePicker';
+import { FirstDraftTip } from './FirstDraftTip';
+import { useLineupTip } from '../utils/firstDraftTips';
 import { formatPositions } from '../utils/positions';
 import { formatTeamOvr } from '../utils/formatOvr';
 import { preloadShowdown, scheduleIdlePreload } from '../utils/preloadRoutes';
@@ -225,6 +227,7 @@ export function PrepScreen({
         return next;
       });
     }
+    lineupTip?.skip();
     onToggleReady(m.id);
   };
 
@@ -234,6 +237,7 @@ export function PrepScreen({
 
   const controlled = drafters.filter((m) => (room.playStyle === 'local' || m.isYou) && !m.isBot);
   const m = controlled.find((t) => t.id === openTeamId) || controlled[0];
+  const lineupTip = useLineupTip(Boolean(m), Boolean(m?.prepReady));
   const opponents = drafters.filter((t) => t.id !== m?.id);
   const planFor = (team: ManagerState) =>
     GAMEPLAN_OPTIONS.find((plan) => plan.id === (team.gameplan || 'balanced')) || GAMEPLAN_OPTIONS[0];
@@ -660,6 +664,8 @@ export function PrepScreen({
           )}
         </section>
       )}
+
+      <FirstDraftTip tip={lineupTip} action="Got it" card />
 
       <div className="prep-layout" data-solo={!m || opponents.length === 0}>
         {m && renderTeam(m)}

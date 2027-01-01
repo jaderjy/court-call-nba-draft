@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, rafters, wording, phone install, direct Google sign-in) is combined on `claude/project-thread-sh9yjq` (PR 10) and **NOT live yet**. The owner wants one release once everything is done. Live code is `af2b68ab`.
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, rafters, wording, phone install, direct Google sign-in, first-draft tips) is combined on `claude/project-thread-sh9yjq` (PR 10) and **NOT live yet**. The owner wants one release once everything is done. Live code is `af2b68ab`.
 - **Before releasing:** go live before 2027-01-09 US Eastern (that day's old Final 24 puzzle is nearly impossible). Pick a day whose Final 24 puzzle the player-data fix does not change.
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)

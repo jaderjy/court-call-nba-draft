@@ -2,6 +2,7 @@ import { HelpCircle, Star, Trophy, Award, ShieldQuestion } from 'lucide-react';
 import { PublicPlayer } from '../types';
 import { PlayerCaricature } from './PlayerCaricature';
 import { useAvatarMode } from '../utils/avatarPrefs';
+import { formatPositions } from '../utils/positions';
 
 function getInitials(name = 'NBA') {
   return name
@@ -285,7 +286,7 @@ export function PlayerCard({
               {player.team} #{player.jersey}
             </span>
             <span className="rounded border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#141413]">
-              {(player.eligiblePos || [player.primaryPos]).join(' / ')}
+              {formatPositions(player, ' / ')}
             </span>
             {player.seasonLabel && (
               <span className="border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#141413]">

@@ -204,6 +204,11 @@ export const sfx = {
   wheelTick() {
     tone(420, 0.03, 'triangle', 0.04, 300);
   },
+  yourTurn() {
+    // Starts after the bid sound that usually hands over the turn.
+    tone(659.25, 0.16, 'sine', 0.06, undefined, 0.16);
+    tone(987.77, 0.26, 'sine', 0.05, undefined, 0.28);
+  },
   pass() {
     tone(280, 0.1, 'sine', 0.045, 200);
   },

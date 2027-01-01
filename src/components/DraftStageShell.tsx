@@ -1,5 +1,14 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { HoopBrandMark } from './EditorialGraphics';
+
+export interface StageCountdown {
+  /** Whole seconds left, as last sent by the server. */
+  timeLeft: number;
+  maxTime: number;
+  running: boolean;
+  /** Changes whenever the server restarts the clock. */
+  resetKey: string;
+}
 
 export interface DraftStageShellProps {
   marqueeTitle: string;
@@ -14,13 +23,77 @@ export interface DraftStageShellProps {
   leftDesk: ReactNode;
   rightDesk: ReactNode;
   progressPct?: number;
+  /** Live clock. When set, the bar and ring animate every frame instead of stepping with progressPct. */
+  countdown?: StageCountdown;
   urgent?: boolean;
+  /** A force bid is standing: tints the scorebug red. */
+  forced?: boolean;
+  /** Leaves out both side feeds so the caller can place them elsewhere with StageFeed. */
+  hideFeeds?: boolean;
   footerBar?: ReactNode;
   className?: string;
 }
 
 const RING_RADIUS = 28;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+const JITTER_MS = 300;
+
+/**
+ * Draws the clock straight to the DOM so the stage does not re-render every frame.
+ * The server sends the time left rounded up to a whole second, so an update of 14 means anywhere
+ * from 13 to 14 seconds. The local estimate starts when the clock restarts and is corrected only
+ * when it falls outside that range.
+ */
+function useSmoothCountdown(countdown: StageCountdown | undefined) {
+  const ringRef = useRef<SVGCircleElement>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const clockRef = useRef<{ key: string; endsAt: number; frozenMs?: number } | null>(null);
+  const { timeLeft = 0, maxTime = 0, running = false, resetKey = '' } = countdown ?? {};
+  const active = Boolean(countdown);
+
+  const paint = (remainingMs: number) => {
+    const frac = maxTime > 0 ? Math.max(0, Math.min(1, remainingMs / (maxTime * 1000))) : 0;
+    if (ringRef.current) ringRef.current.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - frac));
+    if (fillRef.current) fillRef.current.style.width = `${frac * 100}%`;
+  };
+
+  useLayoutEffect(() => {
+    if (!active) return;
+    const now = performance.now();
+    const high = timeLeft * 1000;
+    const low = Math.max(0, high - 1000);
+    const cur = clockRef.current?.key === resetKey ? clockRef.current : null;
+    let left = cur ? cur.frozenMs ?? cur.endsAt - now : high;
+    if (left > high + JITTER_MS) left = high;
+    else if (left < low - JITTER_MS) left = low;
+    clockRef.current = { key: resetKey, endsAt: now + left, frozenMs: running ? undefined : left };
+    paint(left);
+  }, [active, running, resetKey, timeLeft, maxTime]);
+
+  useEffect(() => {
+    if (!active || !running) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    const loop = () => {
+      if (clockRef.current) paint(clockRef.current.endsAt - performance.now());
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [active, running, maxTime]);
+
+  return { ringRef, fillRef };
+}
+
+export function StageFeed({ side, title, children }: { side: 'left' | 'right'; title: string; children: ReactNode }) {
+  return (
+    <aside className={`hd-stage-feed hd-stage-feed--${side}`}>
+      <div className="hd-stage-feed-title">{title}</div>
+      <div className="hd-stage-feed-body">{children}</div>
+    </aside>
+  );
+}
 
 export function DraftStageShell({
   marqueeTitle,
@@ -35,10 +108,14 @@ export function DraftStageShell({
   leftDesk,
   rightDesk,
   progressPct,
+  countdown,
   urgent = false,
+  forced = false,
+  hideFeeds = false,
   footerBar,
   className = '',
 }: DraftStageShellProps) {
+  const { ringRef, fillRef } = useSmoothCountdown(countdown);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const ringGradId = `hd-ring-grad-${uid}`;
   const clampedPct =
@@ -80,11 +157,10 @@ export function DraftStageShell({
           {lotLabel && <span className="hd-stage-lot font-mono-num">{lotLabel}</span>}
         </header>
 
-        <div className="hd-stage-grid">
-          <aside className="hd-stage-feed hd-stage-feed--left">
-            <div className="hd-stage-feed-title">{leftWingTitle}</div>
-            <div className="hd-stage-feed-body">{leftWingContent}</div>
-          </aside>
+        <div className={`hd-stage-grid ${hideFeeds ? 'hd-stage-grid--solo' : ''}`}>
+          {!hideFeeds && (
+            <StageFeed side="left" title={leftWingTitle}>{leftWingContent}</StageFeed>
+          )}
 
           <div className="hd-stage-main">
             <div className="hd-stage-screen">
@@ -93,7 +169,7 @@ export function DraftStageShell({
               <div className="hd-stage-center-body">{centerContent}</div>
             </div>
 
-            <div className={`hd-stage-scorebug ${urgent ? 'is-urgent' : ''}`}>
+            <div className={`hd-stage-scorebug ${urgent ? 'is-urgent' : ''} ${forced ? 'is-forced' : ''}`}>
               <div className="hd-stage-bug-seg hd-stage-bug-seg--left">{leftDesk}</div>
 
               <div
@@ -116,6 +192,7 @@ export function DraftStageShell({
                     strokeWidth="4"
                   />
                   <circle
+                    ref={ringRef}
                     cx="32"
                     cy="32"
                     r={RING_RADIUS}
@@ -126,7 +203,7 @@ export function DraftStageShell({
                     strokeDasharray={RING_CIRCUMFERENCE}
                     strokeDashoffset={ringOffset}
                     transform="rotate(-90 32 32)"
-                    className="hd-stage-ring-fg"
+                    className={`hd-stage-ring-fg ${countdown ? 'is-live' : ''}`}
                   />
                 </svg>
                 <HoopBrandMark className="hd-stage-medallion-mark" />
@@ -143,16 +220,19 @@ export function DraftStageShell({
                   aria-valuenow={Math.round(clampedPct)}
                   aria-label="Stage countdown progress"
                 >
-                  <div className="hd-stage-lip-fill" style={{ width: `${clampedPct}%` }} />
+                  <div
+                    ref={fillRef}
+                    className={`hd-stage-lip-fill ${countdown ? 'is-live' : ''}`}
+                    style={countdown ? undefined : { width: `${clampedPct}%` }}
+                  />
                 </div>
               )}
             </div>
           </div>
 
-          <aside className="hd-stage-feed hd-stage-feed--right">
-            <div className="hd-stage-feed-title">{rightWingTitle}</div>
-            <div className="hd-stage-feed-body">{rightWingContent}</div>
-          </aside>
+          {!hideFeeds && (
+            <StageFeed side="right" title={rightWingTitle}>{rightWingContent}</StageFeed>
+          )}
         </div>
       </div>
 

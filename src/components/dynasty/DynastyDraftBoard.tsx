@@ -4,6 +4,7 @@ import { canCompleteDynastyRoster, dynastyIdentity, DYNASTY_POSITIONS, dynastyV3
 import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import type { Attempt, Board, Boss, BracketPreviewItem, DynastyPlayer } from './types';
+import { formatPositions } from '../../utils/positions';
 
 function shortSeason(label?: string) {
   if (!label) return '';
@@ -278,7 +279,7 @@ export function DynastyDraftBoard({
     const isPicked = chosen || isSixth;
     const unavailable = isPlayerUnavailable(player);
     const cont = continuity[dynastyIdentity(player)] || 0;
-    const dual = player.eligiblePos && player.eligiblePos.length > 1 ? `${player.eligiblePos[0]}/${player.eligiblePos[1]}` : null;
+    const dual = player.eligiblePos && player.eligiblePos.length > 1 ? formatPositions({ eligiblePos: player.eligiblePos.slice(0, 2) }) : null;
     const seasonDisplay = shortSeason(player.seasonLabel || normalizeTeamCode(player.team));
     const isPopping = popId === player.id;
     const isShaking = shakeId === player.id;
@@ -464,7 +465,7 @@ export function DynastyDraftBoard({
           <>
             <button type="button" className="dv-dialog-close" aria-label="Close card" onClick={() => dialog.current?.close()}><X size={20} /></button>
             <PlayerAvatar player={inspect} size="lg" />
-            <p className="dv-meta">{shortSeason(inspect.seasonLabel || normalizeTeamCode(inspect.team))} · {inspect.eligiblePos?.join('/') || inspect.primaryPos}</p>
+            <p className="dv-meta">{shortSeason(inspect.seasonLabel || normalizeTeamCode(inspect.team))} · {formatPositions(inspect)}</p>
             <h2 id="dv-player-dialog-title">{inspect.name}</h2>
             <p><span className="dv-price">${inspect.capCost}</span></p>
             {!!inspect.traits?.length && <p className="dv-dialog-traits">{inspect.traits.join(' · ')}</p>}

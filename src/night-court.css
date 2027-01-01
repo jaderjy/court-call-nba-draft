@@ -1,7 +1,8 @@
 /* Night Court Dark (Default) + Warm Paper Light (Toggle), 3-role sports typography. */
 :root,
 :root[data-theme="dark"] {
-  color-scheme: dark;
+  /* "only" stops Chromium browsers from recoloring the page; plain "dark" does not. */
+  color-scheme: only dark;
   --hd-container-max: 1360px;
   --bg-canvas: #090D16;
   --surface-card: #111827;
@@ -43,7 +44,7 @@
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
+  color-scheme: only light;
   --hd-container-max: 1360px;
   --bg-canvas: #F6F3EC;
   --surface-card: #FFFFFF;
@@ -67,6 +68,12 @@
   --accent-crimson: #821D24;
   --accent-led-red: #EF4444;
   --accent-success: #059669;
+}
+
+/* Samsung documents the color-scheme meta tag (index.html) plus a dark media query as the way
+   for a site to say it has its own dark design. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: only dark; }
 }
 
 html, body {

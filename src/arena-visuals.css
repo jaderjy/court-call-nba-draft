@@ -282,33 +282,38 @@ main.eb-home.eb-home--arena {
 }
 .eb-home--arena .hd-daily-sec-head h2 { color: #F4F6FB; font-size: 15px; }
 .eb-home--arena .hd-daily-sec-head .eb-sec-meta { color: #C3CEE2; }
-.eb-home--arena .eb-daily-row { padding-top: 124px; }
 .hd-daily-slot { min-width: 0; }
-.hd-daily-bg { position: absolute; z-index: -1; top: 0; bottom: 0; width: 56%; pointer-events: none; }
+.hd-daily-bg { position: absolute; z-index: -1; pointer-events: none; }
 .is-dynasty > .hd-daily-bg {
-  left: 0;
   background:
-    linear-gradient(var(--bg-canvas), transparent 90px, transparent 45%, var(--bg-canvas) 96%),
-    url('/night-court/dynasty-arena.webp') 4% 52px / auto 720px no-repeat;
-  -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent);
-  mask-image: linear-gradient(90deg, #000 78%, transparent);
+    linear-gradient(transparent 45%, var(--bg-canvas) 97%),
+    url('/night-court/dynasty-arena.webp') 7% -10px / auto 720px no-repeat;
 }
 .is-f24 > .hd-daily-bg {
-  right: 0;
   background:
-    linear-gradient(var(--bg-canvas), rgba(9, 13, 22, 0.15) 84px, rgba(9, 13, 22, 0.3) 230px, var(--bg-canvas) var(--floor-end, 410px)),
-    url('/night-court/f24-arena-sideline.jpg') 100% calc(82px - 0.1716 * max(56vw, 889px)) / max(56vw, 889px) auto no-repeat;
-  -webkit-mask-image: linear-gradient(270deg, #000 78%, transparent);
-  mask-image: linear-gradient(270deg, #000 78%, transparent);
+    linear-gradient(rgba(9, 13, 22, 0.12), rgba(9, 13, 22, 0.25) 190px, var(--bg-canvas) var(--floor-end, 350px)),
+    url('/night-court/f24-arena-sideline.jpg') 100% calc(20px - 0.1716 * max(50vw, 889px)) / max(50vw, 889px) auto no-repeat;
+}
+
+/* Side by side, the two arenas don't blend, so they are separate panels with a solid gap between */
+@media (min-width: 1024px) {
+  .eb-home--arena .eb-daily-row { padding-top: 148px; gap: 48px; }
+  .hd-daily-bg { top: 78px; bottom: 0; }
+  .is-dynasty > .hd-daily-bg { left: 0; right: calc(50% + 7px); }
+  .is-f24 > .hd-daily-bg { left: calc(50% + 7px); right: 0; }
+  .hd-daily-bg::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; }
+  .is-dynasty > .hd-daily-bg::after { right: 0; background: linear-gradient(#F5C451 60%, transparent); }
+  .is-f24 > .hd-daily-bg::after { left: 0; background: linear-gradient(#FF5A1F 60%, transparent); }
 }
 
 /* Cards stack here, so each backdrop follows its own card */
 @media (max-width: 1023px) {
   .eb-home--arena .eb-daily-row { padding-top: 104px; gap: 128px; }
   .hd-daily-slot { position: relative; }
-  .eb-home--arena .hd-daily-bg { top: -128px; bottom: -44px; left: -20px; right: -20px; width: auto; -webkit-mask-image: none; mask-image: none; }
-  .is-dynasty > .hd-daily-bg { background-size: auto, auto 640px; background-position: 0 0, 50% 8px; }
-  .is-f24 > .hd-daily-bg { --floor-end: 370px; background-size: auto, max(100%, 853px) auto; background-position: 0 0, 88% -100px; }
+  .eb-home--arena .hd-daily-bg { top: -128px; bottom: -44px; left: -20px; right: -20px; }
+  /* Fades in under the heading, which sits on the picture here */
+  .is-dynasty > .hd-daily-bg { background-image: linear-gradient(var(--bg-canvas), transparent 90px, transparent 45%, var(--bg-canvas) 96%), url('/night-court/dynasty-arena.webp'); background-size: auto, auto 640px; background-position: 0 0, 50% 8px; }
+  .is-f24 > .hd-daily-bg { --floor-end: 370px; background-image: linear-gradient(var(--bg-canvas), rgba(9, 13, 22, 0.15) 84px, rgba(9, 13, 22, 0.3) 230px, var(--bg-canvas) var(--floor-end)), url('/night-court/f24-arena-sideline.jpg'); background-size: auto, max(100%, 853px) auto; background-position: 0 0, 88% -100px; }
 }
 
 /* Today's games banner */

@@ -205,9 +205,9 @@ export function PlayerCard({
 
           <div className="grid w-full grid-cols-3 gap-2">
             {[
-              { label: 'Career PPG', val: s?.ppg.toFixed(1) },
-              { label: 'Career RPG', val: s?.rpg.toFixed(1) },
-              { label: 'Career APG', val: s?.apg.toFixed(1) },
+              { label: 'PPG', val: s?.ppg.toFixed(1) },
+              { label: 'RPG', val: s?.rpg.toFixed(1) },
+              { label: 'APG', val: s?.apg.toFixed(1) },
             ].map((item) => (
               <div key={item.label} className="rounded-md border border-[#D6D3CB] bg-[#F4F3EE] p-2.5 text-center">
                 <div className="font-mono-num text-2xl font-semibold text-[#141413]">{item.val}</div>

@@ -2,7 +2,7 @@
 // Stamps are worked out from runs already saved, so wins from before this feature count too.
 // Totals always come from the game catalogs, so new rules, boards or defenses extend a ledger by themselves.
 
-import { getDailyChallengeNumber } from '../shared/dailyCalendar.js';
+import { getDailyChallengeNumber, getTodayDateKey } from '../shared/dailyCalendar.js';
 import {
   FINAL24_STRONG_CLEAR_WIN_PROB,
   HISTORICAL_DEFENSES,
@@ -19,8 +19,12 @@ const ORIGINAL_DEFENSE_ROTATION = [
 const DOWN_1_TARGET_WIN_PROB = 50;
 const DOWN_1_STRONG_CLEAR_WIN_PROB = 70;
 
-export function isFinal24StrongClear({ winProb, targetWinProb = DOWN_1_TARGET_WIN_PROB }) {
-  return winProb >= (targetWinProb < DOWN_1_TARGET_WIN_PROB ? FINAL24_STRONG_CLEAR_WIN_PROB : DOWN_1_STRONG_CLEAR_WIN_PROB);
+function strongClearBar(targetWinProb = DOWN_1_TARGET_WIN_PROB) {
+  return targetWinProb < DOWN_1_TARGET_WIN_PROB ? FINAL24_STRONG_CLEAR_WIN_PROB : DOWN_1_STRONG_CLEAR_WIN_PROB;
+}
+
+export function isFinal24StrongClear({ winProb, targetWinProb }) {
+  return winProb >= strongClearBar(targetWinProb);
 }
 
 // Rings saved before milestones carried ids only have the display name.
@@ -55,8 +59,11 @@ function buildLedger(catalog, stamps) {
  * @param ringMilestones [{ dateKey, meta }] Ring #1 milestones
  * @param ringDates      [dateKey] daily Dynasty runs with at least one ring
  * @param final24Runs    [{ dateKey, winProb, targetWinProb, defenseId, strongClear }] completed daily Final 24 runs
+ * @param dateKey        the daily whose strong-clear bar is shown to the player
  */
-export function buildMasteryLedgers({ ringMilestones = [], ringDates = [], final24Runs = [] } = {}) {
+export function buildMasteryLedgers({
+  ringMilestones = [], ringDates = [], final24Runs = [], dateKey: todayKey = getTodayDateKey(),
+} = {}) {
   const ringMetaByDate = new Map(ringDates.map((dateKey) => [dateKey, null]));
   for (const { dateKey, meta } of ringMilestones) ringMetaByDate.set(dateKey, meta);
   const dynastyStamps = [...ringMetaByDate].map(([dateKey, meta]) => ({ dateKey, ...dynastyStampFor(dateKey, meta) }));
@@ -68,7 +75,7 @@ export function buildMasteryLedgers({ ringMilestones = [], ringDates = [], final
       HISTORICAL_DEFENSES,
       final24Runs.map((run) => ({ id: final24StampFor(run), dateKey: run.dateKey })).filter((s) => s.id)
     ),
-    strongClearWinProb: FINAL24_STRONG_CLEAR_WIN_PROB,
+    strongClearWinProb: strongClearBar(getFinal24DailyPuzzle(todayKey).targetWinProb),
   };
 }
 

@@ -373,9 +373,9 @@ export function DynastyRafterHeader({
       {/* House Rule banner (the only place the rule is shown) + Playoff Ladder + Opponent Pill */}
       {board && (
         <div className="dv-rafter-strip">
-          <div className="dv-rafter-rule" role="note" aria-label="House rule">
+          <div className="dv-rafter-rule" role="note" aria-label={mode === 'daily' ? "Today's House Rule" : 'House Rule'}>
             <div>
-              <span className="dv-rafter-rule-kicker">House rule</span>
+              <span className="dv-rafter-rule-kicker">{mode === 'daily' ? "Today's House Rule" : 'House Rule'}</span>
               <strong>{board.rule.name}</strong>
               <p>{board.rule.desc}</p>
             </div>

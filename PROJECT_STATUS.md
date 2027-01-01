@@ -135,6 +135,11 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
+### Decade drafts use decade players (built, not live, next round of updates)
+- **80s/90s, 2000s and 2010s pools (`getPoolPlayers`, `shared/decadeProfiles.js`):** each player is one real season from that decade: team, number, stats, trophies won then, and a lower rating if it was not their peak. A 2010s Towns is the 2018-19 Timberwolf. `PLAYERS` is unchanged, so `Final 24` and `$15 Dynasty` dailies are too.
+- **Rebuild:** `node scripts/build-decade-profiles.mjs`. Jersey numbers are typed by hand in `scripts/lib/decade-jerseys.mjs`. **Check:** `verify-decade-pools.mjs`.
+- **Known gap:** painted portraits have one fixed jersey color, so a few stars (2013 LeBron) keep it.
+
 ### Playtest Batch 2: Draft Flow, Prep Screen & Trades
 - **$0 managers (`server/roomManager.js`, `AuctionStage.tsx`, `RosterBoard.tsx`):** Turn order skips anyone who can't afford the next bid, including before the first bid. If every manager with cash passes, $0 managers get `Claim for $0` in turn order. Public managers carry `autoPassStatus` (`auto-passed` | `waiting-free`).
 - **Rotation size (`optimizeRosterMinutes({ rotationSize })`):** 5 to 10 man rotations at exactly 240 minutes, everyone else at 0m. Starters always stay in the rotation.
@@ -148,7 +153,8 @@
 - **Stage 3 — Mastery, Expansion & Friend Crews:** `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
 - **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers and `Final 24` scenario expansion. Challenge links, careers and crews are in Stage 3a above; crew membership, ownership and private crews are not built.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
-  - *In review (not live):* a separate Home/Lobby/Rankings wording and usability pass. It does **not** close the numbered Wave 5 items: the text of that audit is not in this repo, so those items stay open until the list is found.
+  - The numbered Wave 5 items are dropped: the audit text is lost (confirmed by the owner, 2027-01-01). A Home/Lobby/Rankings wording and usability pass replaces them.
+  - *Follow-up in review:* `/how-to-play` and `/about` search-engine text describes Final 24 instead of Shotclock and generic trivia, Team Breakdown Defense and Rebounding bars are visible, and the Salary Cap and Snake draft pages leave room for the chat buttons on computers.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`; code is built but stays off until the owner completes the switch-on steps in `DEPLOY_CLOUD_RUN.md` section 5).
 
 ---

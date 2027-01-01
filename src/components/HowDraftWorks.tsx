@@ -60,7 +60,7 @@ export function HowDraftWorks({ onPlay, onWarm }: { onPlay: () => void; onWarm: 
               </div>
             ))}
           </div>
-          <h3><b>2</b> Fill five spots with $20</h3>
+          <h3><b>2</b> Fill your roster spots using your budget</h3>
           <p>Pay up for a star, then find bargains that fit.</p>
         </li>
         <li>
@@ -75,8 +75,8 @@ export function HowDraftWorks({ onPlay, onWarm }: { onPlay: () => void; onWarm: 
             ))}
             <div className="hd-how-total"><i>Wins</i><span>4</span><span>1</span></div>
           </div>
-          <h3><b>3</b> Win the series</h3>
-          <p>Your five plays a Best-of-7, and team fit counts.</p>
+          <h3><b>3</b> Best team wins</h3>
+          <ul><li>Team fit matters</li></ul>
         </li>
       </ol>
     </section>

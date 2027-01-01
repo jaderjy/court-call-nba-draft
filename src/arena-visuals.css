@@ -295,12 +295,15 @@ main.eb-home.eb-home--arena {
 .hd-how-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .hd-how h2 { margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; }
 .hd-how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 30px 0 0; padding: 0; list-style: none; }
-.hd-how-steps li { padding: 0 32px; border-left: 1px solid #22304A; }
-.hd-how-steps li:first-child { padding-left: 0; border-left: 0; }
-.hd-how-steps li:last-child { padding-right: 0; }
+.hd-how-steps > li { padding: 0 32px; border-left: 1px solid #22304A; }
+.hd-how-steps > li:first-child { padding-left: 0; border-left: 0; }
+.hd-how-steps > li:last-child { padding-right: 0; }
 .hd-how h3 { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 6px; color: #F4F6FB; font-size: 18px; font-weight: 700; line-height: 1.2; }
 .hd-how h3 b { color: #FF5A1F; font-family: 'Barlow Condensed', sans-serif; font-size: 26px; font-weight: 800; line-height: 0.8; }
-.hd-how p { margin: 0; color: #A9B6CC; font-size: 14.5px; line-height: 1.5; }
+.hd-how p,
+.hd-how ul { margin: 0; color: #A9B6CC; font-size: 14.5px; line-height: 1.5; }
+.hd-how ul { padding-left: 18px; list-style: disc; }
+.hd-how ul li::marker { color: #FF5A1F; }
 
 .hd-how-art { height: 132px; color: #F4F6FB; font-family: 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
 .hd-how-art i { color: #94A3B8; font-style: normal; font-weight: 600; }
@@ -334,13 +337,13 @@ main.eb-home.eb-home--arena {
 .hd-how-total i + span { color: #FFC24B; }
 
 @media (max-width: 1099px) {
-  .hd-how-steps li { padding: 0 18px; }
+  .hd-how-steps > li { padding: 0 18px; }
   .hd-how-bid { gap: 14px; }
   .hd-how-bid img { width: 96px; height: 96px; align-self: center; }
 }
 @media (max-width: 899px) {
   .hd-how { padding: 44px 0 40px; }
-  .hd-how-steps li { padding: 0 14px; }
+  .hd-how-steps > li { padding: 0 14px; }
   .hd-how-bid { gap: 10px; }
   .hd-how-bid img { width: 68px; height: 68px; }
   .hd-how-bid strong { font-size: 20px; }
@@ -357,14 +360,15 @@ main.eb-home.eb-home--arena {
   .hd-how-head { display: contents; }
   .hd-how .eb-btn { order: 1; margin-top: 20px; }
   .hd-how-steps { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
-  .hd-how-steps li,
-  .hd-how-steps li:first-child { display: flex; flex-direction: column-reverse; padding: 14px 0; border-left: 0; }
-  .hd-how-steps li:first-child { padding-top: 0; }
-  .hd-how-steps li + li { border-top: 1px solid #22304A; }
-  .hd-how-steps li:last-child { padding-bottom: 0; }
+  .hd-how-steps > li,
+  .hd-how-steps > li:first-child { display: flex; flex-direction: column; padding: 14px 0; border-left: 0; }
+  .hd-how-steps > li:first-child { padding-top: 0; }
+  .hd-how-steps > li + li { border-top: 1px solid #22304A; }
+  .hd-how-steps > li:last-child { padding-bottom: 0; }
   .hd-how p { display: none; }
   .hd-how h3 { margin: 0 0 11px; gap: 9px; font-size: 17px; }
-  .hd-how-art { height: 84px; }
+  .hd-how ul { margin: -6px 0 9px; }
+  .hd-how-art { order: 1; height: 84px; }
   .hd-how-bid { gap: 16px; }
   .hd-how-bid img { width: 84px; height: 84px; }
   .hd-how-bid span { font-size: 16px; }

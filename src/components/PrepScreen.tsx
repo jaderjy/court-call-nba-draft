@@ -9,6 +9,8 @@ import {
 import { AutoSetScope, GameplanId, ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
 import { TacticsScene } from './Scenes';
+import { roleCandidates, type TeamRole } from '../../shared/teamRoles.js';
+import { RoleSlots } from './RoleSlots';
 import { AutoSetMenu } from './AutoSetMenu';
 import { SegmentedToggle } from './SegmentedToggle';
 import { OpponentPanel } from './prep/OpponentPanel';
@@ -35,6 +37,7 @@ interface PrepScreenProps {
   onSetClosingFive: (managerId: string, slotIndices: number[]) => void;
   onToggleReady: (managerId: string) => void;
   onSetGameplan: (managerId: string, gameplan: GameplanId) => void;
+  onSetRole: (managerId: string, role: TeamRole, playerId: string) => void;
   onProposeTrade: (offer: TradeOffer) => void | Promise<unknown>;
   onRespondTrade: (tradeId: string, accept: boolean) => void;
 }
@@ -51,6 +54,18 @@ function getRiskBadge(risk?: number) {
   return RISK_BADGES[Math.max(1, Math.min(5, Math.round(Number(risk) || 2))) - 1];
 }
 
+function PrepClock({ timeLeft }: { timeLeft: number }) {
+  const [seconds, setSeconds] = useState(() => Math.ceil(timeLeft / 1000));
+  useEffect(() => {
+    const deadline = performance.now() + timeLeft;
+    const tick = () => setSeconds(Math.max(0, Math.ceil((deadline - performance.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [timeLeft]);
+  return <span className="prep-clock" data-low={seconds <= 10}>Tip-off in {seconds}s</span>;
+}
+
 export function PrepScreen({
   room,
   onSwapSlots,
@@ -59,6 +74,7 @@ export function PrepScreen({
   onSetClosingFive,
   onToggleReady,
   onSetGameplan,
+  onSetRole,
   onProposeTrade,
   onRespondTrade,
 }: PrepScreenProps) {
@@ -346,6 +362,16 @@ export function PrepScreen({
           <span className="prep-muted">{planFor(m).tip}</span>
         </div>
 
+        {m.roles && (
+          <RoleSlots
+            players={roleCandidates(m.roster, { minutesEnabled })}
+            roles={m.roles}
+            disabled={!canEdit}
+            twoWayNote="Doing both jobs costs him 1.5 points of shooting percentage and 15% of his defense."
+            onSetRole={(role, playerId) => onSetRole(m.id, role, playerId)}
+          />
+        )}
+
         {minutesEnabled && !noSubs && (
           <div className="prep-bar prep-bar-minutes">
             {hasBench && (
@@ -604,7 +630,10 @@ export function PrepScreen({
             </p>
           </div>
 
-          <p role="status" className="shrink-0 font-mono-num text-sm font-semibold max-sm:text-xs">{readyCount}/{drafters.length}<span className="max-sm:hidden"> teams</span> ready</p>
+          <div className="shrink-0 text-right font-mono-num text-sm font-semibold max-sm:text-xs">
+            {room.prepTimeLeft != null && <PrepClock timeLeft={room.prepTimeLeft} />}
+            <p role="status">{readyCount}/{drafters.length}<span className="max-sm:hidden"> teams</span> ready</p>
+          </div>
         </div>
       </div>
 

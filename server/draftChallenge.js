@@ -64,6 +64,7 @@ export function buildDraftSnapshot(room, manager) {
       roster: structuredClone(manager.roster),
       closingSlots: [...manager.closingSlots],
       gameplan: manager.gameplan,
+      roles: manager.roles,
       budget: manager.budget,
     },
     result: {

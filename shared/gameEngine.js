@@ -3,6 +3,7 @@
 
 import { getPlayerInjuryRisk, SNIPER_IDS, DUNKER_IDS } from './players.js';
 import { getSimProfile } from './simProfiles.js';
+import { resolveRoles, roleCandidates, rolePlan, SHADOW_LOGIT, TWO_WAY } from './teamRoles.js';
 import {
   clamp as kClamp,
   compileLineupContext,
@@ -3429,6 +3430,11 @@ const MARGIN_PER_LOGIT = 84; // points of margin per 1.0 of symmetric log-odds s
 const PILOT_GAMES = 40;
 const REPLACEMENT_OVR = 72;
 
+function draftRolePlan(team, roles, opponent, oppRoles) {
+  return rolePlan(roleCandidates(team.roster, team), roles, roleCandidates(opponent.roster, opponent), oppRoles,
+    (p) => getPlayerArchetype(p).tags.isWingStopper || (p.ratings?.defense ?? 0) >= 86);
+}
+
 // Average margin (team A minus team B) the possession kernel gives these exact rotations.
 // Seeded from the lineups, so a matchup always gets the same answer and never touches the game's RNG.
 function estimateKernelMargin(stints, hooksA, hooksB, seed) {
@@ -3533,6 +3539,12 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   const gpA = mapGameplanToKernel(effA.gameplan, planA.players);
   const gpB = mapGameplanToKernel(effB.gameplan, planB.players);
 
+  // #1 Option, #2 Option and Main Stopper. Only the live drafts carry roles.
+  const rolesA = effA.hasRoles ? resolveRoles(roleCandidates(effA.roster, effA), effA.roles) : null;
+  const rolesB = effB.hasRoles ? resolveRoles(roleCandidates(effB.roster, effB), effB.roles) : null;
+  const roleA = rolesA && rolesB ? draftRolePlan(effA, rolesA, effB, rolesB) : null;
+  const roleB = rolesA && rolesB ? draftRolePlan(effB, rolesB, effA, rolesA) : null;
+
   // Translate matchup edges, residual synergy, bench synergy, playoff pedigree & bounded offsets into log-odds
   const offBonusA = kClamp(
     gpA.offDelta + (matchup.deltaA - matchup.deltaB) * 0.036 + (synA - synB) * 0.012 + (benchSynA - benchSynB) * 0.016 + pedA * 0.02 + scoreOffsetA * 0.045 - (ftA?.penalty || 0) * 0.018,
@@ -3559,10 +3571,12 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   const collapseB = bigB.hasTrueBig && bigA.noBig;
 
   // Symmetric rim/mid parity baseline for all-star/legend Draft Showdown defenses (~109-113 PPG)
-  const makeShotHook = (collapse) => (_shooter, _def, zone) =>
-    (zone === 'rim' ? 0.22 + (collapse ? 0.18 : 0) : zone === 'mid' ? 0.16 : 0.03);
-  const hooksA = { tovDelta: gpA.tovDelta, zoneBias: gpA.zoneBias, orbDelta: gpA.orbDelta + (collapseA ? 0.22 : 0), shooterLogitDelta: makeShotHook(collapseA) };
-  const hooksB = { tovDelta: gpB.tovDelta, zoneBias: gpB.zoneBias, orbDelta: gpB.orbDelta + (collapseB ? 0.22 : 0), shooterLogitDelta: makeShotHook(collapseB) };
+  const makeShotHook = (collapse, own, opp) => (shooter, _def, zone) =>
+    (zone === 'rim' ? 0.22 + (collapse ? 0.18 : 0) : zone === 'mid' ? 0.16 : 0.03)
+    + (own?.twoWayId === shooter.id ? TWO_WAY.shotLogit : 0)
+    + (opp?.targetId === shooter.id ? SHADOW_LOGIT[opp.specialist ? 'specialist' : 'ordinary'] * opp.strength : 0);
+  const hooksA = { tovDelta: gpA.tovDelta, zoneBias: gpA.zoneBias, orbDelta: gpA.orbDelta + (collapseA ? 0.22 : 0), shooterLogitDelta: makeShotHook(collapseA, roleA, roleB) };
+  const hooksB = { tovDelta: gpB.tovDelta, zoneBias: gpB.zoneBias, orbDelta: gpB.orbDelta + (collapseB ? 0.22 : 0), shooterLogitDelta: makeShotHook(collapseB, roleB, roleA) };
 
   // Initialize box-score maps for every player on both rosters
   const initBoxMap = (plan) => {
@@ -3605,13 +3619,14 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     return map;
   };
   // Merge minute-by-minute lineups into contiguous stints within each quarter
-  const getCtx = (cache, plan, indices, gp, offBonus, defBonus) => {
+  const getCtx = (cache, plan, indices, gp, offBonus, defBonus, roles = plan === planA ? rolesA : rolesB) => {
     const key = indices.join(',');
     let ctx = cache.get(key);
     if (!ctx) {
       ctx = compileLineupContext(indices.map((i) => plan.players[i]), {
         coverage: gp.coverage,
-        primaryId: gp.primaryId || null,
+        primaryId: roles?.primaryId || gp.primaryId || null,
+        secondaryId: roles?.secondaryId || null,
         offBonus,
         defBonus,
       });
@@ -3641,10 +3656,12 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
     if (!ovrAnchorCache.has(seed)) {
       const pilotStints = rawStints.map((st) => ({
         mins: st.mins,
-        cA: getCtx(new Map(), planA, st.idxA, gpA, offBonusA, gpB.defDelta),
-        cB: getCtx(new Map(), planB, st.idxB, gpB, offBonusB, gpA.defDelta),
+        cA: getCtx(new Map(), planA, st.idxA, gpA, offBonusA, gpB.defDelta, null),
+        cB: getCtx(new Map(), planB, st.idxB, gpB, offBonusB, gpA.defDelta, null),
       }));
-      ovrAnchorCache.set(seed, estimateKernelMargin(pilotStints, hooksA, hooksB, seed));
+      // Measured without roles, so changing one never moves the estimate itself.
+      ovrAnchorCache.set(seed, estimateKernelMargin(pilotStints,
+        { ...hooksA, shooterLogitDelta: makeShotHook(collapseA) }, { ...hooksB, shooterLogitDelta: makeShotHook(collapseB) }, seed));
     }
     const kernelMargin = ovrAnchorCache.get(seed);
     // Short-handed teams: minutes covered by replacement players pull the rating down.
@@ -3656,7 +3673,8 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
       + (matchup.deltaA - matchup.deltaB) * 0.6
       + (pedA - pedB) * 0.6
       - ((ftA?.penalty || 0) - (ftB?.penalty || 0)) * 0.6;
-    const target = ovrMargin + (kClamp(kernelMargin, -40, 40) - ovrMargin) * LINEUP_STYLE_SHARE;
+    const target = ovrMargin + (kClamp(kernelMargin, -40, 40) - ovrMargin) * LINEUP_STYLE_SHARE
+      + (roleA?.points || 0) - (roleB?.points || 0);
     anchorShift = kClamp((target - kernelMargin) / MARGIN_PER_LOGIT, -0.6, 0.6);
   }
 
@@ -3812,9 +3830,28 @@ function simulateSingleGame(teamA, teamB, gameNum, { oopPenaltyEnabled = true, i
   };
 }
 
+const roleFields = (m) => ({ hasRoles: true, roles: m.roles || null, minutesEnabled: m.benchRoles === true });
+
 function getSeriesFormatLabel(bestOf) {
   if (bestOf === 1) return 'Single Game';
   return `Best of ${bestOf}`;
+}
+
+function describeStopper(team, opponent, series) {
+  if (!team.hasRoles || !opponent.hasRoles) return null;
+  const players = roleCandidates(team.roster, team);
+  const others = roleCandidates(opponent.roster, opponent);
+  const roles = resolveRoles(players, team.roles);
+  const { targetId, strength } = draftRolePlan(team, roles, opponent, resolveRoles(others, opponent.roles));
+  const stopper = players.find((p) => p.id === roles.stopperId);
+  const target = others.find((p) => p.id === targetId);
+  const key = series.teamA?.id === opponent.id ? 'boxScoreA' : 'boxScoreB';
+  const lines = (series.games || []).map((g) => g[key]?.find((r) => r.playerId === targetId)).filter(Boolean);
+  const fga = lines.reduce((sum, r) => sum + r.fga, 0);
+  if (!stopper || !target || !fga || strength < 0.5) return null;
+  const pct = Math.round((100 * lines.reduce((sum, r) => sum + r.fgm, 0)) / fga);
+  const ppg = (lines.reduce((sum, r) => sum + r.pts, 0) / lines.length).toFixed(1);
+  return `Main Stopper: ${stopper.name} guarded ${target.name}, who averaged ${ppg} points on ${pct}% shooting.`;
 }
 
 export function buildSeriesTakeaways(teamA, teamB, seriesResult, oopPenaltyEnabled = true) {
@@ -3852,6 +3889,9 @@ export function buildSeriesTakeaways(teamA, teamB, seriesResult, oopPenaltyEnabl
   if (edges.length > 0) {
     notes.push(edges[0]);
   }
+
+  const stopperNote = describeStopper(winner, loser, seriesResult);
+  if (stopperNote) notes.push(stopperNote);
 
   // 4. Bench & Closing 5 impact
   const wBench = wMet.benchSynergy;
@@ -3950,6 +3990,7 @@ export function resimRemainingSeriesGames(
     roster: managerA.roster,
     closingSlots: managerA.closingSlots,
     gameplan: managerA.gameplan || 'balanced',
+    ...roleFields(managerA),
     metrics: calculateTeamMetrics(managerA.roster, oopPenaltyEnabled),
   };
   const teamB = {
@@ -3958,6 +3999,7 @@ export function resimRemainingSeriesGames(
     roster: managerB.roster,
     closingSlots: managerB.closingSlots,
     gameplan: managerB.gameplan || 'balanced',
+    ...roleFields(managerB),
     metrics: calculateTeamMetrics(managerB.roster, oopPenaltyEnabled),
   };
 
@@ -4056,6 +4098,7 @@ export function simulateShowdown(managers, oopPenaltyEnabled = true, seriesLengt
     roster: m.roster,
     closingSlots: m.closingSlots,
     gameplan: m.gameplan || 'balanced',
+    ...roleFields(m),
     metrics: calculateTeamMetrics(m.roster, oopPenaltyEnabled),
   }));
 

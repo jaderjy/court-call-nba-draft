@@ -1455,6 +1455,7 @@ export default function App() {
           onSetGameplan={(managerId, gameplan: GameplanId) =>
             callAction('team:setGameplan', { managerId, gameplan })
           }
+          onSetRole={(managerId, role, playerId) => callAction('team:setRole', { managerId, role, playerId })}
           onProposeTrade={async (payload) => {
             const res = await emitAck<{ accepted?: boolean }>('prep:proposeTrade', { ...payload });
             if (!res.ok && res.error) showToast(res.error, 'red');

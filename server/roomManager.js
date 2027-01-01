@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { canCompleteExclusiveBoard, chooseCapSquad } from './capDraft.js';
 import { selectShowdownHighlights } from './showdownHighlights.js';
 import { capTierIds, createBoardLog, pickBoardSpin, replayCapTiers, replayDeck, replayPackage } from './draftChallenge.js';
+import { assignRole, resolveRoles, roleCandidates } from '../shared/teamRoles.js';
 import { PLAYERS, getPoolPlayers, getPlayerBaseKey, buildSalaryCapBoard, getPlayerById, getTeamInfo, getPlayerInjuryRisk, shuffle } from '../shared/players.js';
 import {
   ALL_NBA_DIRECTORY,
@@ -460,6 +461,7 @@ export class RoomManager {
     this.managedShowdown = Boolean(options.managedShowdown);
     this.coachingMs = options.coachingMs ?? 18_000;
     this.highlightMs = options.highlightMs ?? 6_000;
+    this.prepSetupMs = options.prepSetupMs ?? 45_000;
     this.seasonContinueMs = options.seasonContinueMs ?? 60_000;
     this.leagueRetryDelays = options.leagueRetryDelays ?? [5_000, 30_000, 120_000, 600_000];
     this.cleanupInterval = setInterval(() => {
@@ -763,6 +765,7 @@ export class RoomManager {
       isChallengeTeam: true, // keeps the saved lineup instead of the CPU optimizer
       budget: team.budget,
       gameplan: team.gameplan,
+      roles: team.roles || null,
       closingSlots: [...team.closingSlots],
       roster: structuredClone(team.roster),
     });
@@ -797,6 +800,7 @@ export class RoomManager {
       capLocked: false,
       prepReady: false,
       gameplan: 'balanced',
+      roles: null, // the player's own role picks; anything missing or no longer legal is filled in automatically
       closingSlots: [0, 1, 2, 3, 4],
     };
   }
@@ -2457,8 +2461,7 @@ export class RoomManager {
     if (room.phase === 'prep') {
       mgr.prepReady = false;
     } else if (room.phase === 'showdown') {
-      const active = room.managers.filter((m) => !m.isHostOnly);
-      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+      room.simulation = simulateShowdown(this.simTeams(room), room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
         injuriesEnabled: Boolean(room.settings.injuriesEnabled),
       });
       this.recordSessionResult(room);
@@ -2505,8 +2508,7 @@ export class RoomManager {
     }
 
     if (room.phase === 'showdown') {
-      const active = room.managers.filter((m) => !m.isHostOnly);
-      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+      room.simulation = simulateShowdown(this.simTeams(room), room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
         injuriesEnabled: Boolean(room.settings.injuriesEnabled),
       });
       this.recordSessionResult(room);
@@ -2928,8 +2930,56 @@ export class RoomManager {
       this.enterShowdownPhase(room);
       return;
     }
-    this.addFeed(room, 'Draft complete! Set your lineup & minutes, then Ready Up for Tip-Off.', 'gold');
+    this.addFeed(room, 'Draft complete! Set your lineup and roles, then Ready Up for Tip-Off.', 'gold');
+    // One idle player shouldn't hold up the others. Solo and same-screen games have nobody to wait for.
+    const waiting = active.filter((m) => !m.isBot && !this.hasAbsentSeat(room, m));
+    if (room.playStyle === 'online' && waiting.length >= 2) {
+      room.prepLatestAt = Date.now() + this.prepSetupMs * 3;
+      this.schedulePrepDeadline(room, this.prepSetupMs);
+    }
     this.emit(room);
+  }
+
+  schedulePrepDeadline(room, ms) {
+    clearTimeout(room.timers.phaseTimeout);
+    room.prepDeadlineAt = Math.min(Date.now() + ms, room.prepLatestAt);
+    room.timers.phaseTimeout = setTimeout(() => {
+      if (room.phase !== 'prep' || this.getRoom(room.code) !== room) return;
+      for (const m of room.managers) if (!m.isHostOnly) m.prepReady = true;
+      this.addFeed(room, 'Setup time is up. Tip-off with the lineups as set.', 'gold');
+      this.enterShowdownPhase(room);
+    }, Math.max(0, room.prepDeadlineAt - Date.now()));
+  }
+
+  // A new or accepted trade leaves at least 20 seconds to react, up to three times the normal limit.
+  allowTradeTime(room) {
+    const least = Math.min(20_000, this.prepSetupMs);
+    if (room.prepDeadlineAt && room.prepDeadlineAt - Date.now() < least) this.schedulePrepDeadline(room, least);
+  }
+
+  // Minutes only count toward a role when the room lets players set them.
+  benchRoles(room) {
+    return room.settings.minutesAllocationEnabled !== false;
+  }
+
+  simTeams(room, managers = room.managers) {
+    const benchRoles = this.benchRoles(room);
+    return managers.filter((m) => !m.isHostOnly).map((m) => ({ ...m, benchRoles }));
+  }
+
+  setRole(room, socketId, { managerId, role, playerId } = {}) {
+    if (room.phase !== 'prep') return { error: 'Roles are set before tip-off.' };
+    const mgr = room.managers.find((m) => m.id === managerId && !m.isHostOnly);
+    if (!mgr) return { error: 'Manager not found.' };
+    if (!this.canControlManager(room, socketId, mgr)) return { error: 'You can only set roles for your own team.' };
+    if (!['primary', 'secondary', 'stopper'].includes(role)) return { error: 'Invalid role.' };
+    const players = roleCandidates(mgr.roster, { minutesEnabled: this.benchRoles(room) });
+    if (!players.some((p) => p.id === playerId)) return { error: 'Pick a starter or a bench player with 24+ minutes.' };
+    mgr.manualLineup = true; // tip-off must not reshuffle the five these roles were picked from
+    mgr.roles = assignRole(resolveRoles(players, mgr.roles), role, playerId);
+    mgr.prepReady = false;
+    this.emit(room);
+    return { ok: true, roles: mgr.roles };
   }
 
   togglePrepReady(room, socketId, managerId) {
@@ -2956,6 +3006,7 @@ export class RoomManager {
 
   enterShowdownPhase(room) {
     this.clearTimers(room);
+    room.prepDeadlineAt = null;
     room.phase = 'showdown';
     room.currentReveal = null;
     // Auto-optimize bots and untouched human lineups; respect manual slot choices!
@@ -2965,7 +3016,7 @@ export class RoomManager {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
     }
-    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+    room.simulation = simulateShowdown(this.simTeams(room), room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
       injuriesEnabled: Boolean(room.settings.injuriesEnabled),
       mode: room.settings.mode,
     });
@@ -3187,7 +3238,7 @@ export class RoomManager {
         }
       }
       if (changed) {
-        room.simulation = resimRemainingSeriesGames(room.simulation, ...managers, progress.completed, {
+        room.simulation = resimRemainingSeriesGames(room.simulation, ...this.simTeams(room, managers), progress.completed, {
           oopPenaltyEnabled: room.settings.oopPenaltyEnabled,
           injuriesEnabled: room.settings.injuriesEnabled,
         });
@@ -5216,8 +5267,7 @@ export class RoomManager {
 
     // Re-run simulation if already in showdown so ratings update live
     if (room.phase === 'showdown') {
-      const active = room.managers.filter((m) => !m.isHostOnly);
-      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+      room.simulation = simulateShowdown(this.simTeams(room), room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
         injuriesEnabled: Boolean(room.settings.injuriesEnabled),
       });
       this.recordSessionResult(room);
@@ -5305,8 +5355,7 @@ export class RoomManager {
     if (overrideSeriesLength !== undefined && [1, 3, 5, 7].includes(Number(overrideSeriesLength))) {
       room.settings.seriesLength = Number(overrideSeriesLength);
     }
-    const active = room.managers.filter((m) => !m.isHostOnly);
-    room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+    room.simulation = simulateShowdown(this.simTeams(room), room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
       injuriesEnabled: Boolean(room.settings.injuriesEnabled),
       mode: room.settings.mode,
     });
@@ -5512,6 +5561,7 @@ export class RoomManager {
       // CPU teams and empty seats can't ready up again, so they stay ready.
       mgr.prepReady = mgr.isBot || this.hasAbsentSeat(room, mgr);
     }
+    this.allowTradeTime(room);
   }
 
   proposeTrade(room, socketId, payload = {}) {
@@ -5584,6 +5634,7 @@ export class RoomManager {
       createdAt: Date.now(),
     };
     room.pendingTrades.push(trade);
+    this.allowTradeTime(room);
     this.addFeed(room, `${fromMgr.name} offered ${fromPlayerName} to ${toMgr.name} for ${toPlayerName}.`, 'blue');
     this.emit(room);
     return { ok: true, trade };
@@ -5657,8 +5708,7 @@ export class RoomManager {
       mgr.prepReady = false;
       this.addFeed(room, `${mgr.name} updated their Closing 5 crunch-time lineup.`, 'blue');
     } else if (room.phase === 'showdown') {
-      const active = room.managers.filter((m) => !m.isHostOnly);
-      room.simulation = simulateShowdown(active, room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
+      room.simulation = simulateShowdown(this.simTeams(room), room.settings.oopPenaltyEnabled, room.settings.seriesLength, {
         injuriesEnabled: Boolean(room.settings.injuriesEnabled),
       });
       this.recordSessionResult(room);
@@ -5695,8 +5745,7 @@ export class RoomManager {
       if (mA && mB) {
         room.simulation = resimRemainingSeriesGames(
           room.simulation,
-          mA,
-          mB,
+          ...this.simTeams(room, [mA, mB]),
           Number(completedGames),
           {
             oopPenaltyEnabled: room.settings.oopPenaltyEnabled,
@@ -5754,6 +5803,7 @@ export class RoomManager {
       m.capLocked = false;
       m.prepReady = false;
       m.gameplan = 'balanced';
+      m.roles = null;
       m.closingSlots = [0, 1, 2, 3, 4];
       m.isHostOnly = false;
     }
@@ -5903,6 +5953,8 @@ export class RoomManager {
         hasLockedCap: Boolean(m.capLocked),
         prepReady: Boolean(m.prepReady),
         gameplan: m.gameplan || 'balanced',
+        roles: ['prep', 'showdown'].includes(room.phase) && m.roster.length && room.settings.mode !== 'deep-cut-duel'
+          ? resolveRoles(roleCandidates(m.roster, { minutesEnabled: this.benchRoles(room) }), m.roles) : null,
         closingSlots: normalizeClosingSlots(m.closingSlots, m.roster.length),
         roster,
         metrics,
@@ -6138,6 +6190,7 @@ export class RoomManager {
       ),
       leagueStandings: room.leagueStandings || [],
       pendingTrades: room.pendingTrades || [],
+      prepTimeLeft: room.phase === 'prep' && room.prepDeadlineAt ? Math.max(0, room.prepDeadlineAt - Date.now()) : null,
       feed: room.feed,
       ...(() => {
         const me = room.playStyle === 'online'

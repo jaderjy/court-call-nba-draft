@@ -11,6 +11,7 @@ import { getAuctionTurn } from './utils/draftTurn';
 import { isTurnChimeOn } from './utils/turnChime';
 import { TopBar } from './components/TopBar';
 import { HomeScreen, PresenceInfo } from './components/HomeScreen';
+import { GameDayScene } from './components/Scenes';
 import { ReactionOverlay } from './components/ReactionOverlay';
 import { RoomChatDock, ChatSendResult } from './components/RoomChatDock';
 import { LegalFooter, LegalPage } from './components/LegalFooter';
@@ -48,6 +49,7 @@ const RosterBoard = lazy(loadRosterBoard);
 const RevealCeremony = lazy(loadRevealCeremony);
 const PrepScreen = lazy(loadPrepScreen);
 const ShowdownScreen = lazy(loadShowdown);
+const SeasonStage = lazy(() => import('./components/SeasonStage').then((m) => ({ default: m.SeasonStage })));
 const LiveShowdown = lazy(loadLiveShowdown);
 const DeepCutDuelStage = lazy(loadDeepCutDuel);
 const Final24Game = lazy(loadFinal24);
@@ -1467,7 +1469,14 @@ export default function App() {
         </Suspense>
       )}
 
-      {room?.phase === 'showdown' && room.showdownPlayback && room.showdownPlayback.stage !== 'final' && (
+      {room?.phase === 'showdown' && room.showdownPlayback?.season && (
+        <Suspense fallback={<LazyFallback />}>
+        <SeasonStage room={room} progress={room.showdownPlayback} season={room.showdownPlayback.season}
+          onContinue={() => callAction('season:continue', { matchId: room.showdownPlayback?.matchId, stage: room.showdownPlayback?.stage })}
+          onCursorChange={handleShowdownCursor} />
+        </Suspense>
+      )}
+      {room?.phase === 'showdown' && room.showdownPlayback && !room.showdownPlayback.season && room.showdownPlayback.stage !== 'final' && (
         <Suspense fallback={<LazyFallback />}>
         <LiveShowdown room={room} progress={room.showdownPlayback}
           onPlan={(managerId, gameplan, completedGames) => callAction('team:setGameplan', { managerId, gameplan, completedGames })}
@@ -1478,6 +1487,7 @@ export default function App() {
       {room?.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel' &&
         (!room.showdownPlayback || room.showdownPlayback.stage === 'final') && (
         <Suspense fallback={<LazyFallback />}>
+        <GameDayScene>
         <ShowdownScreen
           room={room}
           myVote={myVote}
@@ -1502,6 +1512,7 @@ export default function App() {
           onReturnToLobby={() => callAction('room:rematch')}
           onCursorChange={handleShowdownCursor}
         />
+        </GameDayScene>
         </Suspense>
       )}
 

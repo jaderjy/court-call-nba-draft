@@ -721,8 +721,45 @@ export interface CatalogItem {
   clue: string;
 }
 
+export interface SeasonPlayback {
+  over: boolean;
+  games: {
+    teamAId: string;
+    teamAName: string;
+    teamBId: string;
+    teamBName: string;
+    scoreA?: number;
+    scoreB?: number;
+    winnerId?: string;
+    overtime?: boolean;
+    top?: { name: string; pts: number; reb: number; ast: number } | null;
+  }[];
+  standings: { id: string; name: string; wins: number; losses: number; pointDiff: number }[];
+  finalists:
+    | {
+        id: string;
+        leader: {
+          playerId: string;
+          name: string;
+          nbaId?: number | null;
+          teamColor?: string;
+          jersey?: string;
+          pts: number;
+          reb: number;
+          ast: number;
+        } | null;
+      }[]
+    | null;
+  waitingOn: string[];
+  voters: { id: string; name: string }[];
+  canContinue: boolean;
+  continueRequested: boolean;
+}
+
 export interface ShowdownPlayback {
-  stage: 'tip' | 'coach' | 'final';
+  stage: 'season' | 'standings' | 'tip' | 'coach' | 'final';
+  /** Only while a 3+ team regular season is on screen. */
+  season?: SeasonPlayback;
   matchId: string;
   completed: number;
   bestOf: number;

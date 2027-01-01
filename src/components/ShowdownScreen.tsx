@@ -17,6 +17,7 @@ import { AutoSetScope, BoxScoreRow, GameplanId, RoomState, SeriesLength, Showdow
 import { FINAL_GAME_IDX, GAME_END_PLAY_IDX } from '../../shared/spoilerCursor.js';
 import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
+import { SeasonSteps } from './SeasonStage';
 import { RosterBoard } from './RosterBoard';
 import { AdSlot } from './AdSlot';
 import { AccountSoftPrompt } from './AccountSoftPrompt';
@@ -472,9 +473,15 @@ export function ShowdownScreen({
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 pb-24">
+      {official && seriesFinished && sim && (
+        <div className="prep-ready-dock result-dock">
+          {room.rematch?.canAct ? <RematchControls room={room} onRematch={onRematch} /> : <p>{sim.championName} wins</p>}
+        </div>
+      )}
       {shareError && <p role="alert" className="text-sm text-[#991B1B]">{shareError}</p>}
       {official && seriesFinished && sim && (
         <header className="result-ledger">
+          {isTournament && <div className="result-steps"><SeasonSteps current="champion" /></div>}
           <div className="result-outcome">
             <p className="ledger-eyebrow">Final · {sim.formatLabel}</p>
             <h1>{sim.championName} wins</h1>
@@ -492,7 +499,6 @@ export function ShowdownScreen({
             </div>
           )}
           <div className="result-actions">
-            <RematchControls room={room} onRematch={onRematch} />
             <ShareChallengeButton room={room} />
             <details>
               <summary className="ledger-link cursor-pointer">Share result</summary>

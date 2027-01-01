@@ -18,6 +18,11 @@
 - **Blitz fix (`shared/possessionKernel.js`):** beating a blitz used to send every shot to the tallest opponent, giving 60 to 130 point games. Escapes now spread to teammates. Affects live drafts and `$15 Dynasty`, not `Final 24`.
 - **Checks:** `verify-sim-balance.mjs`, `soak-dynasty-difficulty.mjs`.
 
+### Regular season and Finals split, tactics board and game day backdrops (built on the Update 1 branch, NOT live)
+- **Flow (`server/roomManager.js`, `SeasonStage.tsx`):** Live drafts with 3+ teams play `season` (results come in one at a time), then `standings`, then the Finals (`tip`/`coach`/`final`). Everyone presses Continue (`season:continue`). Online rooms with more than one player start the Finals after 60s anyway, and players gone past the 15s seat grace are not waited for. Finalists and unplayed scores are never sent early.
+- **Backdrops (`Scenes.tsx`, `scenes.css`):** SVG only, no image files. The tactics board draws a different play per game plan. The game day floor is behind the season, live games and results.
+- **Checks:** `node scripts/verify-season.mjs`.
+
 ### `$15 Dynasty` playtest batch 4 (issues 17 to 21)
 - **Screens:** current opponent open by default; one House Rule banner; locker room shows cards and free agents side by side in either order, one click each; lineup sorted PG to C; round tracker follows the round being prepped; phone draft board shows names again.
 - **Series:** `Sim Series` plays the round in one click and gives the same result as clicking through on suggested calls. `Play Again` leads the results page.

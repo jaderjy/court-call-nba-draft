@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AutoSetScope, GameplanId, ManagerState, RoomState } from '../types';
 import { PlayerAvatar } from './PlayerCard';
+import { TacticsScene } from './Scenes';
 import { AutoSetMenu } from './AutoSetMenu';
 import { SegmentedToggle } from './SegmentedToggle';
 import { OpponentPanel } from './prep/OpponentPanel';
@@ -584,6 +585,7 @@ export function PrepScreen({
   };
 
   return (
+    <TacticsScene plan={m ? planFor(m).id : 'balanced'}>
     <main className="prep-ledger mx-auto w-full max-w-7xl space-y-4 px-4 py-6 pb-24 max-sm:py-4 max-sm:pb-24">
       {/* Coaching Header Bar */}
       <div className="prep-header border-b pb-3">
@@ -681,5 +683,6 @@ export function PrepScreen({
         )}
       </div>
     </main>
+    </TacticsScene>
   );
 }

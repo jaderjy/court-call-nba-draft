@@ -2446,6 +2446,14 @@ io.on('connection', (socket) => {
     replyOk(cb);
   });
 
+  socket.on('season:continue', (payload, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const result = roomManager.voteSeasonContinue(room, socket.id, payload || {});
+    if (result.error) return replyErr(cb, result.error);
+    replyOk(cb);
+  });
+
   socket.on('league:retry', (payload, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');

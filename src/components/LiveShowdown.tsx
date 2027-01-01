@@ -76,7 +76,7 @@ function TeamBreakdownCard({
     <article className="bc-team-card">
       <div className="bc-team-card-head">
         <div>
-          <span className="bc-eyebrow-sm">{manager.isBot ? 'CPU' : manager.isYou ? 'Your squad' : 'Opponent'}</span>
+          <span className="bc-eyebrow-sm">{manager.isChallengeTeam ? 'Challenge team' : manager.isBot ? 'CPU' : manager.isYou ? 'Your squad' : 'Opponent'}</span>
           <h3>{manager.name}</h3>
         </div>
         {showRatings && m && (

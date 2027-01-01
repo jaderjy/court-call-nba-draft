@@ -649,7 +649,7 @@ export function PrepScreen({
         </div>
       )}
 
-      {drafters.length >= 2 && controlled.length > 0 && (
+      {drafters.length >= 2 && controlled.length > 0 && !room.challenge && (
         <section className="prep-trades">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl font-bold">Trade players</h2>

@@ -11,6 +11,7 @@ import {
   validateHandle,
   validatePassword,
 } from '../shared/authValidation.js';
+import { MAX_LOBBY_PRESETS, sanitizeLobbyPresets } from '../shared/lobbyPresets.js';
 import {
   ACCESS_TOKEN_COOKIE,
   clearAuthCookies,
@@ -22,9 +23,13 @@ import {
   setAuthCookies,
   setOAuthPkceCookie,
 } from './authCookies.js';
+import { CANONICAL_ORIGIN } from './seoPrerender.js';
 import { getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
 
 const OAUTH_PROVIDERS = new Set(['google', 'discord']);
+const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const GOOGLE_CALLBACK_URL = `${CANONICAL_ORIGIN}/api/auth/google/callback`;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 
 function createSlidingLimiter(maxHits, windowMs = RATE_WINDOW_MS) {
@@ -58,6 +63,61 @@ function createPkcePair() {
   const verifier = base64Url(crypto.randomBytes(32));
   const challenge = base64Url(crypto.createHash('sha256').update(verifier).digest());
   return { verifier, challenge };
+}
+
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a || ''), 'utf8');
+  const right = Buffer.from(String(b || ''), 'utf8');
+  return left.length > 0 && left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+/**
+ * Direct Google sign-in: Google returns to hoopduel.app instead of <project>.supabase.co, so the
+ * consent screen names our domain. Supabase still owns the accounts. It matches the same Google
+ * identity (`sub`) whichever route the player used, so existing accounts carry over.
+ */
+function createGoogleDirectClient() {
+  const clientId = String(process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret) return null;
+  return {
+    // Credentials alone only enable the ?via=direct test link; this flag switches every player over.
+    enabledForAll: process.env.GOOGLE_OAUTH_DIRECT === '1',
+    buildUrl({ state, nonce, challenge }) {
+      const qs = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: GOOGLE_CALLBACK_URL,
+        response_type: 'code',
+        scope: 'openid email profile',
+        state,
+        // Supabase hashes the raw nonce (SHA-256 hex) and compares it with the ID token's claim.
+        nonce: crypto.createHash('sha256').update(nonce).digest('hex'),
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+      });
+      return `${GOOGLE_AUTHORIZE_URL}?${qs.toString()}`;
+    },
+    async exchangeCode({ code, verifier }) {
+      const resp = await fetch(GOOGLE_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: GOOGLE_CALLBACK_URL,
+          code_verifier: verifier,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok || !body?.id_token) {
+        return { error: `Google token exchange failed (${body?.error || resp.status})` };
+      }
+      return { idToken: body.id_token, accessToken: body.access_token };
+    },
+  };
 }
 
 function extractProviders(user) {
@@ -253,6 +313,19 @@ function createSupabaseAdapter() {
           expires_in: body.expires_in,
         },
       };
+    },
+    async signInWithGoogleIdToken({ idToken, accessToken, nonce }) {
+      const client = publicClient();
+      const { data, error } = await client.auth.signInWithIdToken({
+        provider: 'google',
+        token: idToken,
+        access_token: accessToken,
+        nonce,
+      });
+      if (error || !data?.session || !data?.user) {
+        return { error: error?.message || 'Could not complete social sign-in.' };
+      }
+      return { user: data.user, session: data.session };
     },
     async requestPasswordReset({ email, redirectTo }) {
       const client = publicClient();
@@ -609,6 +682,8 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
   const isTestMode = process.env.AUTH_TEST_MODE === '1' && process.env.NODE_ENV !== 'production' && !process.env.SUPABASE_URL;
   const adapter = createSupabaseAdapter() || (isTestMode ? createTestAuthAdapter() : null);
 
+  const googleDirect = adapter?.signInWithGoogleIdToken ? createGoogleDirectClient() : null;
+
   const router = express.Router();
   const limitSignup = createSlidingLimiter(10);
   const limitLogin = createSlidingLimiter(15);
@@ -717,6 +792,24 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     }
     clearAuthCookies(req, res);
     return null;
+  }
+
+  /**
+   * Identifies the account behind a Socket.IO handshake. A handshake cannot set cookies, so it never refreshes
+   * a session: an expired token reads as signed out until the page refreshes it and reconnects.
+   */
+  async function getHandshakeUser(cookieHeader) {
+    if (!adapter) return null;
+    const token = parseCookies({ headers: { cookie: cookieHeader || '' } })[ACCESS_TOKEN_COOKIE] || '';
+    if (!token) return null;
+    const known = readCachedUser(token);
+    if (known) return known;
+    try {
+      const user = tryVerifyLocalSupabaseJwt(token) || await adapter.getUserFromAccessToken(token);
+      return user ? cacheVerifiedUser(token, user) : null;
+    } catch {
+      return null;
+    }
   }
 
   async function attachAuthUser(req, res, next) {
@@ -927,6 +1020,21 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     return res.json({ ok: true });
   });
 
+  async function completeSocialSignIn(req, res, outcome) {
+    setAuthCookies(req, res, {
+      accessToken: outcome.session.access_token,
+      refreshToken: outcome.session.refresh_token,
+      expiresIn: outcome.session.expires_in,
+    });
+    const user = cacheVerifiedUser(outcome.session.access_token, outcome.user) || formatPublicUser(outcome.user);
+    const seed = extractSocialSeed(outcome.user);
+    await leaderboardStore.ensureProfile({
+      userId: user.id,
+      displayName: seed.displayName,
+      avatarUrl: seed.avatarUrl,
+    });
+  }
+
   router.get('/api/auth/oauth/callback', noStore, async (req, res) => {
     const pkce = readOAuthPkceCookie(req);
     clearOAuthPkceCookie(req, res);
@@ -947,22 +1055,38 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
       if (outcome.error || !outcome.user || !outcome.session) {
         return res.redirect(302, `/login?authError=${encodeURIComponent(outcome.error || 'Could not complete social sign-in.')}`);
       }
-      setAuthCookies(req, res, {
-        accessToken: outcome.session.access_token,
-        refreshToken: outcome.session.refresh_token,
-        expiresIn: outcome.session.expires_in,
-      });
-      const user = cacheVerifiedUser(outcome.session.access_token, outcome.user) || formatPublicUser(outcome.user);
-      const seed = extractSocialSeed(outcome.user);
-      await leaderboardStore.ensureProfile({
-        userId: user.id,
-        displayName: seed.displayName,
-        avatarUrl: seed.avatarUrl,
-      });
+      await completeSocialSignIn(req, res, outcome);
       return res.redirect(302, returnTo);
     } catch (err) {
       console.error('GET /api/auth/oauth/callback error:', err?.message || err);
       return res.redirect(302, '/login?authError=Social+sign-in+failed.+Please+try+again.');
+    }
+  });
+
+  router.get('/api/auth/google/callback', noStore, async (req, res) => {
+    const flow = readOAuthPkceCookie(req);
+    clearOAuthPkceCookie(req, res);
+    const returnTo = sanitizeReturnTo(flow?.returnTo);
+    const fail = (message) => res.redirect(302, `/login?authError=${encodeURIComponent(message)}`);
+    if (!googleDirect) return fail('Social sign-in is not configured yet.');
+    if (!flow?.nonce || !safeEqual(flow.state, req.query.state)) {
+      return fail('Sign-in session expired. Please try again.');
+    }
+    if (req.query.error === 'access_denied') return fail('Google sign-in was cancelled.');
+    try {
+      const code = typeof req.query.code === 'string' ? req.query.code : '';
+      if (!code) throw new Error(`Google returned no code (${String(req.query.error || 'unknown').slice(0, 60)})`);
+      const tokens = await googleDirect.exchangeCode({ code, verifier: flow.verifier });
+      if (tokens.error) throw new Error(tokens.error);
+      const outcome = await adapter.signInWithGoogleIdToken({ ...tokens, nonce: flow.nonce });
+      if (outcome.error) throw new Error(outcome.error);
+      await completeSocialSignIn(req, res, outcome);
+      return res.redirect(302, returnTo);
+    } catch (err) {
+      console.error('GET /api/auth/google/callback error:', err?.message || err);
+      // The owner's test link must show the failure; players are sent through the Supabase route instead.
+      if (flow.preview) return fail('Direct Google sign-in test failed. Check the server log.');
+      return res.redirect(302, `/api/auth/oauth/google?via=supabase&returnTo=${encodeURIComponent(returnTo)}`);
     }
   });
 
@@ -976,6 +1100,17 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     }
     const returnTo = sanitizeReturnTo(req.query.returnTo);
     const { verifier, challenge } = createPkcePair();
+    if (provider === 'google' && googleDirect && req.query.via !== 'supabase') {
+      const preview = req.query.via === 'direct';
+      // The flow cookie is per-host, so only start here on the host Google will return to.
+      const onCanonicalHost = req.get('host') === new URL(CANONICAL_ORIGIN).host;
+      if (onCanonicalHost && (preview || googleDirect.enabledForAll)) {
+        const state = base64Url(crypto.randomBytes(24));
+        const nonce = base64Url(crypto.randomBytes(24));
+        setOAuthPkceCookie(req, res, { verifier, returnTo, provider, state, nonce, preview });
+        return res.redirect(302, googleDirect.buildUrl({ state, nonce, challenge }));
+      }
+    }
     const origin = getSiteOrigin(req);
     const callbackUrl = `${origin}/api/auth/oauth/callback`;
     setOAuthPkceCookie(req, res, { verifier, returnTo, provider });
@@ -1244,6 +1379,13 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
       }
       patch.avatarMode = req.body.avatarMode;
     }
+    if (req.body?.lobbyPresets !== undefined) {
+      const lobbyPresets = sanitizeLobbyPresets(req.body.lobbyPresets);
+      if (!lobbyPresets) {
+        return res.status(400).json({ ok: false, error: `You can save up to ${MAX_LOBBY_PRESETS} named lobby presets.` });
+      }
+      patch.lobbyPresets = lobbyPresets;
+    }
     if (Object.keys(patch).length === 0) {
       return res.status(400).json({ ok: false, error: 'No valid preference fields provided.' });
     }
@@ -1273,6 +1415,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
   return {
     router,
     attachAuthUser,
+    getHandshakeUser,
     requireAuth,
     isAuthConfigured: () => Boolean(adapter),
   };

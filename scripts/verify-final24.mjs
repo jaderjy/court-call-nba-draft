@@ -199,7 +199,7 @@ try {
   await rm(unitDir, { recursive: true, force: true });
 }
 
-// 8. Isolated HTTP Server API + Bank/Forfeit Persistence + Redirect Check
+// 8. Isolated HTTP Server API + Best-Try Persistence + Redirect Check
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-srv-'));
 const port = 41951;
 const origin = `http://127.0.0.1:${port}`;
@@ -241,32 +241,24 @@ try {
   assert.equal(sub1.ok, true);
   assert.equal(sub1.attempt.triesUsed, 1);
 
-  if (sub1.latestTry.status === 'CLEARED') {
-    // Test Forfeit & Replay permanence!
-    const forf = await (await fetch(`${origin}/api/final24/attempt`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'forfeit', dateKey: todayKey, clientId: 'f24clientA1' }),
-    })).json();
-    assert.equal(forf.ok, true);
-    assert.equal(forf.attempt.status, 'active');
-    assert.equal(forf.attempt.pendingTry, null);
-    assert.equal(forf.attempt.blockedPlayerIds.length, 3);
-    assert.equal(forf.attempt.forfeitedScores.length, 1);
+  assert.equal(sub1.attempt.status, 'complete', 'The first try already counts');
+  assert.equal(sub1.attempt.finished, false);
+  const act = (body) => fetch(`${origin}/api/final24/attempt`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dateKey: todayKey, clientId: 'f24clientA1', ...body }),
+  });
+  const repeat = await act({ type: 'submit', recalledIds: legalTrio.slice().reverse(), playId: 'flare' });
+  assert.equal(repeat.status, 409, 'Repeating a lineup and call must not use a try');
+  const sub2 = await (await act({ type: 'submit', recalledIds: legalTrio, playId: 'pnr' })).json();
+  assert.equal(sub2.ok, true);
+  assert.equal(sub2.attempt.officialResult.score, Math.max(sub1.latestTry.score, sub2.latestTry.score), 'The best try counts');
+  const reload = await (await fetch(`${origin}/api/final24/daily?clientId=f24clientA1`)).json();
+  assert.equal(reload.attempt.triesUsed, 2);
+  const done = await (await act({ type: 'finish' })).json();
+  assert.equal(done.attempt.finished, true);
+  assert.equal((await act({ type: 'submit', recalledIds: legalTrio, playId: 'iso' })).status, 409, 'No tries after finishing');
 
-    // Verify reload cannot restore forfeited win!
-    const reload = await (await fetch(`${origin}/api/final24/daily?clientId=f24clientA1`)).json();
-    assert.equal(reload.attempt.officialResult, null);
-    assert.equal(reload.attempt.blockedPlayerIds.length, 3);
-
-    // Verify reusing any forfeited player is rejected!
-    const reuse = await fetch(`${origin}/api/final24/attempt`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'submit', dateKey: todayKey, clientId: 'f24clientA1', recalledIds: legalTrio, playId: 'pnr' }),
-    });
-    assert.equal(reuse.status, 409);
-  }
-
-  console.log('✓ HTTP API, /shotclock & /deep-cut redirects, and forfeit permanence checks passed.');
+  console.log('✓ HTTP API, /shotclock & /deep-cut redirects, and best-try-counts checks passed.');
   console.log('ALL FINAL 24 VERIFICATION SUITES PASSED!');
 } finally {
   server.kill();

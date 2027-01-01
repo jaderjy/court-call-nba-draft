@@ -1,0 +1,410 @@
+/* Draft night arena on the homepage, and the grand reveal after blind drafts. */
+
+/* ==================== HOMEPAGE ARENA ==================== */
+/* A grid rather than 100vw, which would overflow beside a visible scrollbar */
+main.eb-home.eb-home--arena {
+  display: grid;
+  grid-template-columns: minmax(20px, 1fr) minmax(0, 1296px) minmax(20px, 1fr);
+  column-gap: 0;
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+.eb-home--arena > * { grid-column: 2; min-width: 0; }
+.eb-home--arena > .hd-arena { grid-column: 1 / -1; }
+
+.hd-arena {
+  /* Uses the window height too, so the draft buttons stay on the first screen. The 74vw keeps the
+     mirrored sides narrow enough that they only ever show seats. */
+  --scene: min(100vw, max(1000px, 124vh, min(74vw, 1500px)));
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: #04060C;
+  color: #F4F6FB;
+}
+
+.hd-arena-scene {
+  position: relative;
+  width: min(100%, var(--scene));
+  margin: 0 auto;
+  aspect-ratio: 1920 / 1092;
+  container-type: inline-size;
+}
+
+.hd-arena-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Mirrored copies carry the seats out to the edges on wide windows, so nothing is stretched */
+.hd-arena-wing {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: url('/night-court/draft-day-stage.jpg') center / 100% 100% no-repeat;
+  transform: scaleX(-1);
+  /* 17.5% is where the draft board starts in the picture */
+  -webkit-mask-image: linear-gradient(var(--fade), #000 13%, transparent 17.5%);
+  mask-image: linear-gradient(var(--fade), #000 13%, transparent 17.5%);
+}
+.hd-arena-wing.is-left { --fade: 90deg; right: calc(100% - 1px); }
+.hd-arena-wing.is-right { --fade: 270deg; left: calc(100% - 1px); }
+
+/* Shades the crowd under the copy; the board and stage above stay clear */
+.hd-arena::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(transparent 46%, rgba(4, 6, 12, 0.82) 68%, #04060C 96%);
+}
+
+.hd-arena-board {
+  position: absolute;
+  z-index: 2;
+  left: 18.9%;
+  top: 11.3%;
+  width: 62.2%;
+  height: 26.6%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.55cqw;
+  padding: 2.3cqw 1.1cqw 1.1cqw;
+  background: #0A2157;
+  clip-path: polygon(0 17%, 12% 10.5%, 25% 5%, 38% 1.5%, 50% 0, 62% 1.5%, 75% 5%, 88% 10.5%, 100% 17%, 100% 100%, 0 100%);
+}
+.hd-arena-board > div { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.4cqw; }
+/* Each column tilts a little less toward the middle, following the curve of the sign */
+.hd-arena-board > div:nth-child(1) { transform: translateY(0.38cqw) skewY(-2.4deg); }
+.hd-arena-board > div:nth-child(2) { transform: translateY(0.02cqw) skewY(-1.2deg); }
+.hd-arena-board > div:nth-child(3) { transform: translateY(-0.1cqw); }
+.hd-arena-board > div:nth-child(4) { transform: translateY(0.02cqw) skewY(1.2deg); }
+.hd-arena-board > div:nth-child(5) { transform: translateY(0.38cqw) skewY(2.4deg); }
+
+.hd-arena-board button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #21428F;
+  background: #050D28;
+  color: #F4F6FB;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.hd-arena-board button { gap: 0.55cqw; font-size: max(12px, 1.36cqw); }
+.hd-arena-board i {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 2.2cqw;
+  background: #F3F5FA;
+  border-right: 0.4cqw solid var(--team);
+  color: #0B1A38;
+  font-style: normal;
+}
+.hd-arena-board button:hover { background: #1A49AB; }
+.hd-arena-board button[aria-pressed='true'] { background: #C93D0A; }
+.hd-arena button:focus-visible { outline: 3px solid #FFD27A; outline-offset: -3px; }
+
+.hd-arena-screens {
+  position: absolute;
+  z-index: 2;
+  left: 20%;
+  top: 43.7%;
+  width: 60.3%;
+  height: 21%;
+  pointer-events: none;
+}
+.hd-arena-face,
+.hd-arena-stats { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+.hd-arena-face { left: 0; width: 34%; background: linear-gradient(200deg, var(--team), #0A1122 130%); }
+.hd-arena-face > div { height: 100%; display: flex; }
+.hd-arena-face strong { flex: 1; display: grid; place-items: center; font-family: 'Barlow Condensed', sans-serif; font-size: 7.4cqw; font-weight: 800; line-height: 1; }
+/* Portraits are square, so they keep their shape and the number fills the rest of the screen */
+.hd-arena-face img,
+.hd-arena-face > div > div { flex: none; width: auto; height: 100%; aspect-ratio: 1; border: 0; border-radius: 0; background: #F4F2EC; }
+.hd-arena-stats {
+  right: 0;
+  width: 34.3%;
+  padding: 1cqw 1.2cqw;
+  background: linear-gradient(120deg, var(--team), #0A1122 130%);
+}
+.hd-arena-stats h2 {
+  margin: 0;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: min(2.8cqw, 36cqw / var(--len));
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.hd-arena-stats p { margin: 0.45cqw 0 0; font-size: max(12px, 1.08cqw); line-height: 1.3; }
+
+.hd-arena-in { animation: hd-arena-in 400ms ease-out; }
+@keyframes hd-arena-in { from { transform: translateY(30%); opacity: 0; } }
+
+.hd-arena-sign { display: none; }
+
+.hd-arena-front {
+  position: relative;
+  z-index: 5;
+  width: min(1296px, 100% - 40px);
+  /* The stage ends 65% down the picture, so the copy climbs over the crowd below it */
+  margin: calc(var(--scene) * -0.192) auto 0;
+  padding-bottom: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 34px;
+  align-items: start;
+}
+.eb-home .hd-arena .eb-hero-copy h1 { font-size: clamp(min(2.9rem, 11.4vw), 5vw, 4.5rem); text-shadow: 0 3px 18px #000; }
+.eb-home .hd-arena .eb-hero-copy p { max-width: 62ch; color: #E1E7F2; text-shadow: 0 1px 8px #000; }
+.eb-home .hd-arena .eb-join-strip { max-width: 620px; }
+
+.hd-modes { padding: 14px 16px; border: 1px solid #35507F; border-radius: 14px; background: rgba(10, 18, 36, 0.94); scroll-margin-top: 84px; }
+.hd-modes h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 30px; line-height: 1; text-transform: uppercase; }
+.hd-modes h2 b { color: #FF7B4A; font-size: 46px; font-weight: 800; line-height: 0.8; }
+.hd-modes > p { margin: 4px 0 10px; color: #C3CEE2; font-size: 14px; }
+.eb-home .hd-modes .eb-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.eb-home .hd-modes .eb-fmt { min-height: 50px; padding: 4px 10px; gap: 11px; }
+.eb-home .hd-modes .eb-icon-well { width: 38px; height: 38px; }
+
+.hd-arena-spot {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(340px 340px at var(--spot-x, 62%) var(--spot-y, 20%), #FFF3CF, rgba(255, 227, 168, 0.47) 45%, transparent 72%);
+}
+.hd-arena-confetti { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+
+@media (max-width: 1023px) {
+  .hd-arena-scene { width: 100%; }
+  .hd-arena-front { margin-top: -17vw; }
+}
+
+/* Zoomed in so the board still fills the width, with everything below in one column */
+@media (max-width: 899px) {
+  .hd-arena-scene { width: 160%; margin-left: -30%; }
+  .hd-arena::after { background: linear-gradient(transparent 58vw, rgba(4, 6, 12, 0.9) 68vw, #04060C 86vw); }
+  /* The modes sit right under the main buttons, ahead of the room code */
+  .hd-arena-front { margin-top: -28vw; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .eb-home .hd-arena .eb-hero-copy { display: contents; }
+  .hd-modes { margin-top: 20px; }
+  .hd-arena .hd-home-specs,
+  .hd-arena .eb-join-strip { order: 1; }
+}
+
+/* Phones: a wide picture leaves the board too small to read, so it is split into the sign, a board
+   with full-size rows, and the stage. Every slice is drawn at 160vw wide, so they line up. */
+@media (max-width: 639px) {
+  .hd-arena-scene { width: 100%; margin: 0; aspect-ratio: auto; }
+  .hd-arena-img,
+  .hd-arena-wing,
+  .hd-arena::after { display: none; }
+  .hd-arena-sign {
+    display: block;
+    height: 14.4vw;
+    background: url('/night-court/draft-day-stage.jpg') 50% 0 / 160vw auto no-repeat;
+  }
+  .hd-arena-board {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    /* Climbs over the team rows in the picture, up to the curved edge of the sign */
+    margin-top: -4.6vw;
+    padding: calc(4.6vw + 2px) 8px 9px;
+    clip-path: polygon(0 4.3vw, 12% 2.8vw, 25% 1.4vw, 38% 0.5vw, 50% 0.2vw, 62% 0.5vw, 75% 1.4vw, 88% 2.8vw, 100% 4.3vw, 100% 100%, 0 100%);
+  }
+  .hd-arena-board > div { gap: 5px; grid-auto-rows: 42px; }
+  .hd-arena-board > div:nth-child(n) { transform: none; }
+  .hd-arena-board > div:nth-child(n + 4) { display: none; }
+  .hd-arena-board button { gap: 7px; font-size: min(17px, 4vw); }
+  .hd-arena-board i { width: 25px; border-right-width: 4px; }
+
+  .hd-arena-screens {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 27vw;
+    background:
+      linear-gradient(transparent 82%, #04060C),
+      url('/night-court/draft-day-stage.jpg') 50% -35.8vw / 160vw auto no-repeat;
+  }
+  .hd-arena-face,
+  .hd-arena-stats { top: 4vw; bottom: auto; height: 19.1vw; }
+  .hd-arena-face { left: 2vw; width: 32.8vw; }
+  .hd-arena-face strong { font-size: 11cqw; }
+  .hd-arena-stats { right: 1.5vw; width: 33.1vw; padding: 2vw 2.4vw; }
+  .hd-arena-stats > div { height: 100%; display: grid; align-content: center; }
+  .hd-arena-stats h2 { font-size: min(5.6cqw, 57cqw / var(--len)); }
+  .hd-arena-stats p { display: none; }
+  .hd-arena-stats p:first-of-type { display: block; margin-top: 1vw; font-size: 12px; }
+  .hd-arena-front { margin-top: 12px; }
+  .eb-home .hd-arena .eb-eyebrow,
+  .eb-home .hd-arena .eb-hero-copy p strong { display: none; }
+}
+
+@media (max-width: 430px) {
+  .eb-home .hd-modes .eb-fmt { padding: 7px 8px; gap: 8px; }
+  .hd-modes { padding: 14px 10px; }
+}
+
+/* Today's games banner */
+.eb-home--arena .hd-dailies-strip { min-height: 68px; padding: 10px 14px 10px 20px; }
+.eb-home--arena .hd-dailies-strip-title { font-size: 14px; }
+.eb-home--arena .hd-dailies-counter { padding: 4px 10px; font-size: 12px; }
+.eb-home--arena .hd-daily-mini { min-height: 48px; padding-right: 14px; padding-left: 10px; }
+.eb-home--arena .hd-daily-mini-ico { width: 30px; height: 30px; }
+.eb-home--arena .hd-daily-mini-name { font-size: 18px; }
+.eb-home--arena .hd-daily-mini-badge { font-size: 12px; }
+.eb-home--arena .hd-daily-mini-cta { font-size: 13px; }
+@media (max-width: 820px) {
+  .eb-home--arena .hd-dailies-strip { padding: 11px 12px; }
+  .eb-home--arena .hd-daily-mini { min-height: 62px; padding: 8px 10px; }
+  .eb-home--arena .hd-daily-mini-name { font-size: 16px; }
+  .eb-home--arena .hd-daily-mini-meta { padding-left: 0; }
+}
+
+/* ==================== GRAND REVEAL ==================== */
+.hd-reveal {
+  margin-bottom: 24px;
+  padding: 26px 24px;
+  border: 1px solid #2B3A52;
+  border-radius: 16px;
+  /* Solid in the middle for the text, clear at the sides so the arena shows */
+  background: linear-gradient(90deg, rgba(27, 63, 149, 0.84) 0, rgba(11, 19, 38, 0.98) 32%, rgba(11, 19, 38, 0.98) 68%, rgba(141, 28, 45, 0.84) 100%);
+  color: #F4F6FB;
+  text-align: center;
+}
+.hd-reveal-count { margin: 0; color: #F7C65B; font-size: 13px; font-weight: 600; text-transform: uppercase; }
+.hd-reveal > h1 { margin: 6px 0 12px; font-size: clamp(2.1rem, 4vw, 3.15rem); line-height: 1; text-transform: uppercase; text-wrap: balance; }
+.hd-reveal-bar { width: min(420px, 100%); height: 5px; margin: 0 auto; border-radius: 9px; overflow: hidden; background: #26344D; }
+.hd-reveal-bar > div { height: 100%; background: #FF5A1F; transition: width 300ms ease-out; }
+
+.hd-reveal-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 170px) minmax(0, 480px) minmax(0, 170px);
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin: 22px 0;
+  perspective: 1400px;
+}
+.hd-reveal-clue {
+  min-height: 218px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid #41557C;
+  border-radius: 10px;
+  background: #111C31;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.hd-reveal-clue.is-left { grid-column: 1; }
+.hd-reveal-clue.is-right { grid-column: 3; }
+.hd-reveal-clue strong { font-size: 38px; line-height: 1; }
+.hd-reveal-clue span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.hd-reveal-clue em { color: #F7C65B; font-size: 13px; font-style: normal; font-weight: 600; }
+
+.hd-reveal-hero {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 304px;
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  overflow: hidden;
+  border: 2px solid #FFFFFF;
+  border-radius: 12px;
+  background: linear-gradient(120deg, var(--team), #0A1020 125%);
+  text-align: left;
+}
+.hd-reveal-hero.is-flipping { animation: hd-reveal-flip 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes hd-reveal-flip {
+  from { transform: rotateY(-90deg) scale(0.94); }
+  to { transform: none; }
+}
+.hd-reveal-hero.is-back { grid-template-columns: 1fr; place-content: center; gap: 8px; border-style: dashed; border-color: #5C77AA; background: #111C31; text-align: center; }
+.hd-reveal-hero.is-back strong { font-size: 110px; line-height: 0.9; color: #F7C65B; }
+.hd-reveal-hero.is-back p { margin: 0; padding: 0 20px; }
+
+/* The shared avatar tops out at 128px, so it is stretched to fill the card here */
+.hd-reveal-face { position: relative; background: #F4F2EC; overflow: hidden; }
+.hd-reveal .hd-reveal-face > * { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; }
+.hd-reveal-face img { object-fit: cover; }
+.hd-reveal-face svg { position: absolute; left: 50%; width: auto; max-width: none; height: 100%; transform: translateX(-50%); }
+
+.hd-reveal-info { container-type: inline-size; min-width: 0; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.hd-reveal-info p { margin: 0; }
+.hd-reveal-info h2 { margin: 5px 0 6px; /* --len is the longest word, so one long surname shrinks instead of splitting */ font-size: min(2.9rem, 100cqw / (var(--len) * 0.52)); line-height: 0.92; text-transform: uppercase; }
+.hd-reveal-meta { font-size: 12px; color: #DCE4F2; }
+.hd-reveal-quote { font-size: 15px; line-height: 1.4; }
+.hd-reveal-info .hd-reveal-forced { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 6px; padding: 3px 8px; border-radius: 5px; background: #B91C1C; font-size: 12px; font-weight: 700; }
+.hd-reveal-paid { color: #F7C65B; font-size: 14px; font-weight: 600; }
+.hd-reveal-paid span { white-space: nowrap; }
+.hd-reveal-info .hd-reveal-grade { margin-top: 3px; font-size: 13px; font-weight: 600; }
+
+.hd-reveal-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.hd-reveal-btn {
+  min-height: 46px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #41557C;
+  border-radius: 8px;
+  background: #111C31;
+  color: #F4F6FB;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hd-reveal-btn:hover { background: #1B2A47; }
+.hd-reveal-btn.is-on { border-color: #34D399; color: #6EE7B7; }
+.hd-reveal-btn.is-primary { min-height: 52px; padding: 0 26px; border-color: #FF5A1F; background: #FF5A1F; color: #1A0700; font-family: 'Barlow Condensed', sans-serif; font-size: 21px; font-weight: 800; text-transform: uppercase; }
+.hd-reveal-btn.is-primary:hover { background: #FF7542; }
+.hd-reveal-btn:focus-visible { outline: 3px solid #FFD27A; outline-offset: 2px; }
+.hd-reveal-wait { margin: 0; padding: 10px 16px; border: 1px solid #41557C; border-radius: 8px; background: #111C31; font-size: 14px; }
+
+@media (max-width: 767px) {
+  .hd-reveal { padding: 18px 12px; }
+  .hd-reveal-cards { grid-template-columns: minmax(0, 1fr); margin: 16px 0; }
+  /* The rosters below already list every hidden clue */
+  .hd-reveal-clue { display: none; }
+  .hd-reveal-hero { grid-column: 1; min-height: 270px; }
+  .hd-reveal-info { padding: 14px; }
+  .hd-reveal-btn.is-primary { flex: 1 1 100%; }
+  .hd-reveal-controls > .hd-reveal-btn:not(.is-primary) { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-arena-in,
+  .hd-reveal-hero.is-flipping { animation: none; }
+  .hd-reveal-bar > div { transition: none; }
+}
+
+/* The smallest phones have no room for this beside Log in, and the Daily tab goes to the same games */
+@media (max-width: 379px) {
+  .eb-daily-pill-wrap { display: none; }
+}

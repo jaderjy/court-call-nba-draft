@@ -313,7 +313,7 @@ export async function renderDefaultOgPng({ view = '', roomCode = '', dailyNumber
     badgeColor = C.red;
     accentColor = C.red;
     title = 'FINAL 24';
-    subtitle = 'Down 1 with 24.0 seconds left. Name 3 players to join 2 locked teammates and run the final play.';
+    subtitle = 'Down 2 with 24.0 seconds left. Name 3 players to join 2 locked teammates and run the final play.';
     footerLeft = '100 SIMULATIONS · 3 TRIES';
     footerRight = 'hoopduel.app/final-24';
     pills = ['2 Locked + Name 3', '5v5 Half-Court Sim', 'Daily + Free Play'];
@@ -457,6 +457,31 @@ export async function renderCompareOgPng({ token = '', mode = 'final24', challen
   });
 
   return renderCardPng(cacheKey, tree);
+}
+
+// Public link preview: names the sender and the rules, never the picks.
+export async function renderChallengeOgPng({ id = '', senderName = 'Hooper', settings = {} } = {}) {
+  const who = String(senderName).toUpperCase().slice(0, 20);
+  const series = settings.seriesLength === 1 ? '1 GAME' : `BEST OF ${settings.seriesLength || 7}`;
+  const tree = frameShell({
+    badge: 'DRAFT CHALLENGE',
+    badgeColor: C.gold,
+    accentColor: C.gold,
+    footerLeft: 'BEAT MY DRAFT',
+    footerRight: 'PLAY FREE IN BROWSER',
+    body: [
+      el('div', { display: 'flex', fontFamily: 'Barlow Condensed', fontSize: '92px', fontWeight: 700, lineHeight: 1.0, color: C.text, marginBottom: '28px' },
+        `BEAT ${who}'S DRAFT`),
+      el('div', { display: 'flex', gap: '20px', width: '100%' }, [
+        statTile('BUDGET', `$${settings.startingBudget}`, C.gold),
+        statTile('ROSTER', `${settings.rosterSize} PLAYERS`, C.text),
+        statTile('SERIES', series, C.text),
+      ]),
+      el('div', { display: 'flex', fontSize: '22px', color: C.dim, marginTop: '22px' },
+        'Draft from the same board, then play your team against theirs.'),
+    ],
+  });
+  return renderCardPng(`challenge:${id}`, tree);
 }
 
 export async function renderMatchOgPng({ id = '', recap = null } = {}) {

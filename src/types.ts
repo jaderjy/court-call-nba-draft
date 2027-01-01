@@ -218,6 +218,7 @@ export interface ManagerState {
   isBot: boolean;
   botPersonality: string | null;
   isHostOnly: boolean;
+  isChallengeTeam?: boolean;
   isYou: boolean;
   isHostSeat: boolean;
   connected: boolean;
@@ -825,6 +826,7 @@ export interface RoomState {
   sessionLeaderboard: SessionLeaderEntry[];
   leagueStandings?: LeagueStandingEntry[];
   showdownPlayback?: ShowdownPlayback | null;
+  challenge?: { id: string; senderName: string; save: 'pending' | 'saved' | 'failed' | null } | null;
   leagueSave?: 'pending' | 'saved' | 'failed' | null;
   leagueReceipts?: {
     matchId: string;

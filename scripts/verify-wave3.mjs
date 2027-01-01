@@ -74,7 +74,7 @@ const read = (p) => readFileSync(p, 'utf8');
 
   const f24 = read('src/components/Final24Game.tsx');
   assert.ok(!f24.includes('Loading today’s Final 24…'), 'Final24Game must not block behind full-screen loading gate');
-  assert.match(f24, /dailySyncing \? 'Syncing run…'/, 'Final24Game must show non-shifting Syncing run… label');
+  assert.match(f24, /dailySyncing \? 'SYNCING RUN…'/, 'Final24Game run button must show its syncing label');
   assert.match(f24, /aria-busy=/, 'Final24Game must set aria-busy while syncing/submitting');
 
   const dc = read('src/components/DailyCapGame.tsx');

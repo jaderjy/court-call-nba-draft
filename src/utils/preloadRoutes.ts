@@ -65,6 +65,12 @@ export const loadGmProfile = memoizeLoader(() =>
 export const loadComparePage = memoizeLoader(() =>
   import('../components/ComparePage').then((m) => ({ default: m.ComparePage }))
 );
+export const loadChallengePage = memoizeLoader(() =>
+  import('../components/ChallengePage').then((m) => ({ default: m.ChallengePage }))
+);
+export const loadCrewPage = memoizeLoader(() =>
+  import('../components/CrewPage').then((m) => ({ default: m.CrewPage }))
+);
 
 export function canIdlePreload(): boolean {
   if (typeof window === 'undefined') return false;

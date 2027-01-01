@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDailyChallengeNumber, getEasternGraceDate, nextEasternMidnight } from '../../shared/dailyCalendar.js';
 import type { UnifiedStreak } from '../../shared/streakEngine.js';
 import { canCompleteDynastyRoster } from '../../shared/dynastyLineup.js';
+import { useMastery } from '../utils/mastery';
 import { useAuth, type ArenaMilestone } from '../utils/authContext';
 import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { local, session } from '../utils/browserStorage';
@@ -10,11 +11,14 @@ import { copyText } from '../utils/copyText';
 import { getRecentArchiveDates } from '../utils/dailyArchive';
 import { trackPlay } from '../utils/playMetrics';
 import { useEasternDate } from '../utils/useEasternDate';
+import { DailyCrewStrip } from './DailyCrewStrip';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { DynastyDraftBoard } from './dynasty/DynastyDraftBoard';
+import { MasteryCallout } from './MasteryLedgers';
 import { DynastyLockerRoom } from './dynasty/DynastyLockerRoom';
 import { DynastyPostG2 } from './dynasty/DynastyPostG2';
 import { DynastyPreTip } from './dynasty/DynastyPreTip';
+import { DynastyRafters } from './dynasty/DynastyRafters';
 import { DynastyRafterHeader } from './dynasty/DynastyRafterHeader';
 import { DynastyResults, type Result } from './dynasty/DynastyResults';
 import { DynastyOffseason, DynastySeries } from './dynasty/DynastySeries';
@@ -213,6 +217,7 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
   void onBackHome;
   const today = useEasternDate();
   const { streak: unifiedStreak, updateStreak, updateMilestones } = useAuth();
+  const mastery = useMastery();
   const clientId = useMemo(getOrCreateClientId, []);
   const displayName = useMemo(() => (local.getItem('cc_name') || 'Hooper').trim().slice(0, 20) || 'Hooper', []);
   const incomingChallenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
@@ -584,6 +589,8 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
   const headerCopyVisible = context.mode === 'random' && !finished;
 
   return (
+    <div className="dv-arena">
+      <DynastyRafters />
     <main className="dv-page">
       <DynastyRafterHeader
         mode={context.mode}
@@ -634,6 +641,14 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
         onToggleEndRun={() => setConfirmEndRun((v) => !v)}
         onNewBoard={() => switchContext(makeContext('random', '', randomSeed(), true))}
       />
+
+      {/* Only the ranked daily board earns stamps */}
+      {context.mode === 'daily' && mastery && activeBoard && (
+        <MasteryCallout className="my-3" lines={[
+          { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: activeBoard.rule.id },
+          { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: activeBoard.archetype.id },
+        ]} />
+      )}
 
       {activeRings >= 1 && (
         <AccountSoftPrompt
@@ -710,6 +725,7 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
             />
             {context.mode === 'daily' && (
               <section className="dv-standings-open">
+                <DailyCrewStrip mode="dynasty" dateKey={context.dateKey} mySubmission={submission} />
                 <DailyLeaderboardPanel mode="dynasty" dateKey={context.dateKey} mySubmission={submission} />
               </section>
             )}
@@ -807,5 +823,6 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
         )
       )}
     </main>
+    </div>
   );
 }

@@ -2698,3 +2698,31 @@
 
 .dv-mod-card > .dv-meta, .dv-mod-card > strong { order: -1; }
 .dv-card-actions button { gap: .3rem; }
+
+/* ---- Arena rafters behind the page top. Scrolls away with the page so it never sits behind the board. ---- */
+.dv-arena { position: relative; isolation: isolate; overflow: clip; }
+.dv-rafters-bg { position: absolute; inset: 0 0 auto; z-index: -1; height: 640px; pointer-events: none; }
+.dv-rafters-bg svg { display: block; width: 100%; height: 100%; }
+.dv-rafters-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, var(--bg-canvas) 96%); }
+.dv-rafter-hero { background: transparent; border-color: transparent; box-shadow: none; }
+.dv-rafter-hero .dv-truss-rail { visibility: hidden; }
+.dv-rafter-strip, .dv-opp-accordion { background: #0D1322; }
+/* Keeps the title and the controls on plain dark, with banners in the gap and the side margins */
+.dv-rafters-bg::before {
+  content: ''; position: absolute; z-index: 1; inset: 36px 0 auto; height: 130px;
+  background: linear-gradient(90deg,
+    transparent calc(50% - 690px), #0B1120 calc(50% - 625px), #0B1120 calc(50% - 62px), transparent calc(50% - 42px),
+    transparent calc(50% + 345px), #0B1120 calc(50% + 375px), #0B1120 calc(50% + 625px), transparent calc(50% + 690px));
+  mask-image: linear-gradient(#000 82%, transparent);
+}
+.dv-rafter-empty-label { display: none; }
+.dv-rafter-link, .dv-rafter-run-btn { background: #0D1322 !important; }
+/* The player's own banners take over the middle once they are earned */
+.dv-arena:has(.dv-rafter-hero[data-has-banners]) .dv-rafters-near { opacity: .22; }
+@media (max-width: 1023px) {
+  .dv-rafters-bg { height: 320px; }
+  .dv-rafters-bg::before { inset: 18px 0 auto; height: 62px; background: linear-gradient(90deg, #0B1120 490px, transparent 530px); }
+}
+@media (max-width: 767px) {
+  .dv-rafters-bg::before { background: linear-gradient(90deg, #0B1120 190px, transparent 215px); }
+}

@@ -16,8 +16,10 @@ import {
   normalizeShowdownCursor,
 } from '../shared/spoilerCursor.js';
 import { RoomManager } from './roomManager.js';
+import { CHALLENGE_ID_RE, buildDraftSnapshot, publicChallengeView } from './draftChallenge.js';
+import { buildFrontOffice } from './frontOffice.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
-import { applyFinal24Action, newFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
+import { applyFinal24Action, newFinal24Attempt, upgradeFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
 import { createAuthRouter } from './auth.js';
 import {
   isValidGuestClientId,
@@ -29,9 +31,10 @@ import {
 import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
 import { validateHandle } from '../shared/authValidation.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
-import { renderCompareOgPng, renderDefaultOgPng, renderGmOgPng, renderMatchOgPng } from './ogRenderer.js';
+import { renderChallengeOgPng, renderCompareOgPng, renderDefaultOgPng, renderGmOgPng, renderMatchOgPng } from './ogRenderer.js';
 
 import { getDynastyV22Board } from './dynastyDraft.js';
+import { getMasteryToday } from './masteryLedgers.js';
 import { applyDynastyV22Action, blendDynastyDistribution, newDynastyV22Attempt, publicV22Board,
   RUN_VERSION, updatePracticeV22, V22_ACTIONS, verifyDynastyV22Result } from './dynastyRun22.js';
 import { applyDynastyV3Action, newDynastyV3Attempt, publicV3Board,
@@ -437,6 +440,8 @@ const roomManager = new RoomManager(
     managedShowdown: true,
     onLeagueRecord: (leagueCode, entries, matchId) => leaderboardStore.recordLeagueMatch(leagueCode, entries, matchId),
     onLeagueFetch: (leagueCode) => leaderboardStore.getLeagueStandings(leagueCode),
+    onChallengeResult: saveChallengeResult,
+    onMatchParticipants: saveMatchParticipants,
     onDraftComplete: (humans) => {
       const todayDate = getTodayDateKey();
       const graceDate = getEasternGraceDate();
@@ -459,6 +464,74 @@ const roomManager = new RoomManager(
     },
   }
 );
+
+// A seat belongs to the account its socket proved at connect, or to the account this browser is linked to.
+async function identifySeat({ socketId, memberId }) {
+  const sock = socketId ? io.sockets.sockets.get(socketId) : null;
+  const clientId = sock?.data?.guestClientId || (isValidGuestClientId(memberId) ? memberId : null);
+  const user = await sock?.data?.authUser;
+  const userId = user?.id || (clientId ? (await leaderboardStore.getClientLink(clientId))?.userId : null) || null;
+  return { clientId, userId };
+}
+
+async function saveMatchParticipants(match, humans, attempt = 1) {
+  match.dateKey ??= getTodayDateKey();
+  try {
+    // Resolved once, because a retry can come after they leave.
+    humans = await Promise.all(humans.map(async (seat) => seat.identity ? seat : { ...seat, identity: await identifySeat(seat) }));
+    const seats = humans.filter((seat) => seat.identity.clientId).map(({ identity, ...finish }) => ({ ...finish, ...identity }));
+    await leaderboardStore.recordMatchParticipants(match, seats);
+  } catch (err) {
+    if (attempt < 3) {
+      setTimeout(() => saveMatchParticipants(match, humans, attempt + 1), attempt * 3000).unref();
+      return;
+    }
+    console.error('Career record save error:', err?.message || err);
+  }
+}
+
+function saveRoomRecap(room) {
+  const state = roomManager.getPublicRoomState(room, room.hostSocketId);
+  return leaderboardStore.saveMatchRecap({
+    ...room.simulation,
+    mode: room.settings.mode,
+    poolPreset: room.settings.poolPreset,
+    teams: state.managers.filter(manager => !manager.isHostOnly).map(manager => ({
+      ...manager,
+      roster: manager.roster.filter(slot => slot.pick).map(slot => ({
+        slotType: slot.slotType, isBench: slot.isBench, pricePaid: slot.pick.pricePaid,
+        playerName: slot.pick.player.name, nbaId: slot.pick.player.nbaId,
+        teamColor: slot.pick.player.teamColor, jersey: slot.pick.player.jersey,
+        ovr: slot.pick.player.ovr, archetype: slot.pick.player.archetype,
+      })),
+    })),
+  }, room.matchId);
+}
+
+async function saveChallengeResult(room, { socketId, memberId, ...result }, attempt = 1) {
+  let clientId = null;
+  try {
+    const seat = await identifySeat({ socketId, memberId });
+    clientId = seat.clientId;
+    const { userId } = seat;
+    if (!clientId) throw new Error('No guest identity for this seat.');
+    const challenge = await leaderboardStore.getDraftChallenge(result.challengeId);
+    if (!challenge) throw new Error('Challenge was deleted.');
+    // Owners can rerun their own board without landing on its results.
+    const isOwner = [clientId, memberId].includes(challenge.clientId) || (userId && challenge.userId === userId);
+    // A rematch can start before a retry, and the room then holds a different match.
+    if (room.matchId === result.matchId) await saveRoomRecap(room);
+    if (!isOwner) await leaderboardStore.recordDraftChallengeResult({ ...result, clientId, userId });
+    roomManager.setChallengeSave(room, result.matchId, isOwner ? null : 'saved');
+  } catch (err) {
+    if (clientId && attempt < 3) {
+      setTimeout(() => saveChallengeResult(room, { socketId, memberId, ...result }, attempt + 1), attempt * 3000).unref();
+      return;
+    }
+    console.error('Challenge result save error:', err?.message || err);
+    roomManager.setChallengeSave(room, result.matchId, 'failed');
+  }
+}
 
 function replyErr(cb, error) {
   if (typeof cb === 'function') cb({ ok: false, error });
@@ -563,6 +636,7 @@ app.get('/api/daily-feature', (_req, res) => {
     },
     final24: {
       ruleSummary: f24Daily.ruleSummary,
+      scenarioLabel: f24Daily.scenario.label,
       defenseName: f24Daily.defense.name,
       defenseHeadline: f24Daily.defense.headline,
     },
@@ -573,6 +647,56 @@ app.get('/api/teams', (_req, res) => {
   res.json({ teams: NBA_TEAMS });
 });
 
+const crewViewer = (req) => ({
+  clientIds: [req.guestClientId, req.query.clientId].filter((id) => isValidGuestClientId(id)),
+  userId: req.authUser?.id || null,
+});
+
+// Weekly cup and head-to-head records.
+app.get('/api/league/:code/front-office', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const code = String(req.params.code || '').toUpperCase();
+  if (!/^[A-Z0-9]{1,10}$/.test(code)) return res.status(400).json({ ok: false, error: 'League codes have up to 10 letters or digits.' });
+  try {
+    const activity = await leaderboardStore.getCrewActivity(code);
+    // Late finishers can post until 3 AM Eastern, so the grace date is the day still open.
+    return res.json({ ok: true, ...buildFrontOffice(activity, { openDate: getEasternGraceDate(), ...crewViewer(req) }) });
+  } catch (err) {
+    console.error('GET /api/league front-office error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Crew records are temporarily unavailable.' });
+  }
+});
+
+// Crew scores for one day. Each game's scores stay hidden until the viewer has finished that game.
+app.get('/api/league/:code/daily', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const code = String(req.params.code || '').toUpperCase();
+  const dateKey = String(req.query.dateKey || getTodayDateKey());
+  if (!/^[A-Z0-9]{1,10}$/.test(code) || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+    return res.status(400).json({ ok: false, error: 'Check the crew code and date.' });
+  }
+  try {
+    const { clientIds, userId } = crewViewer(req);
+    const daily = async (mode) => {
+      const [board, runs] = await Promise.all([
+        leaderboardStore.getBoard({ mode, dateKey, groupCode: code, clientId: clientIds[0], userId }),
+        Promise.all((clientIds.length ? clientIds : [null]).map((clientId) => leaderboardStore.getCompletedRunSnapshot({ mode, dateKey, clientId, userId }))),
+      ]);
+      const finished = runs.some(Boolean);
+      return {
+        finished,
+        played: board.totalEntries,
+        rows: finished ? board.top.map(({ rank, name, score, isYou }) => ({ rank, name, score, isYou: Boolean(isYou) })) : [],
+      };
+    };
+    const [final24, dynasty] = await Promise.all([daily('final24'), daily('dynasty')]);
+    return res.json({ ok: true, dateKey, final24, dynasty });
+  } catch (err) {
+    console.error('GET /api/league daily error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Crew scores are temporarily unavailable.' });
+  }
+});
+
 app.get('/api/league/:code', async (req, res) => {
   try {
     await leaderboardStore.ensureReady();
@@ -580,7 +704,8 @@ app.get('/api/league/:code', async (req, res) => {
     if (!/^[A-Z0-9]{1,10}$/.test(code)) return res.status(400).json({ ok: false, error: 'League codes have up to 10 letters or digits.' });
     const standings = await leaderboardStore.getLeagueStandings(code);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, leagueCode: code, standings });
+    // playerKey is a browser identity, and crew pages are open to anyone with the link.
+    res.json({ ok: true, leagueCode: code, standings: standings.map(({ playerKey: _playerKey, ...row }) => row) });
   } catch (err) {
     console.error('GET /api/league error:', err?.message || err);
     res.status(500).json({ ok: false, error: 'League error.' });
@@ -617,6 +742,20 @@ app.get('/api/daily-status', auth.attachAuthUser, async (req, res) => {
   } catch (err) {
     console.error('GET /api/daily-status error:', err?.message || err);
     return res.status(503).json({ ok: false, error: 'Daily streak status is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/mastery', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const ledgers = await leaderboardStore.getMasteryLedgers({
+      userId: req.authUser?.id || null,
+      clientId: req.guestClientId || null,
+    });
+    return res.json({ ok: true, today: getMasteryToday(getTodayDateKey()), ledgers });
+  } catch (err) {
+    console.error('GET /api/mastery error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Mastery ledgers are temporarily unavailable.' });
   }
 });
 
@@ -784,7 +923,7 @@ app.get('/api/final24/daily', auth.attachAuthUser, async (req, res) => {
         dateKey,
         effectiveClientId,
         null,
-        (state) => state || null,
+        upgradeFinal24Attempt,
         { userId }
       );
     }
@@ -808,7 +947,7 @@ app.post('/api/final24/attempt', auth.attachAuthUser, async (req, res) => {
   const effectiveClientId = (clientId !== undefined && clientId !== null && clientId !== '' && !isValidGuestClientId(clientId))
     ? ''
     : req.guestClientId;
-  if (!['start', 'sync', 'submit', 'bank', 'forfeit'].includes(type) || !isValidGuestClientId(effectiveClientId)) {
+  if (!['start', 'sync', 'submit', 'finish', 'bank'].includes(type) || !isValidGuestClientId(effectiveClientId)) {
     return res.status(400).json({ ok: false, error: 'Invalid Final 24 action.' });
   }
   const today = getTodayDateKey();
@@ -859,7 +998,7 @@ app.post('/api/final24/sim', (req, res) => {
   if (!cleanSeed) return res.status(400).json({ ok: false, error: 'Missing practice seed.' });
   try {
     const puzzle = getFinal24PracticePuzzle(cleanSeed);
-    const result = evaluateFinal24(puzzle, recalledIds, ['flare', 'pnr', 'iso'].includes(playId) ? playId : 'flare');
+    const result = evaluateFinal24(puzzle, recalledIds, playId);
     return res.json({ ok: true, result, puzzle: sanitizeFinal24PuzzleForClient(puzzle) });
   } catch {
     return res.status(400).json({ ok: false, error: 'Could not run that practice play.' });
@@ -938,6 +1077,8 @@ async function awardDynastyMilestonesSafe({ userId, clientId, dateKey, attempt }
       lineup,
       houseRule: board.schedule?.rule?.name || '',
       boardLayout: board.schedule?.board?.name || '',
+      houseRuleId: board.schedule?.rule?.id || '',
+      boardLayoutId: board.schedule?.board?.id || '',
       challengeNumber: getDailyChallengeNumber(dateKey),
     });
   } catch {
@@ -1203,27 +1344,62 @@ app.post('/api/match', express.json({ limit: '128kb' }), async (req, res) => {
         !room.managers.some(manager => !manager.isBot && manager.clientToken === req.body?.clientToken)) {
       return res.status(409).json({ ok: false, error: 'Open a finished match in its room to share a recap.' });
     }
-    const simulation = room.simulation;
-    const state = roomManager.getPublicRoomState(room, room.hostSocketId);
-    const saved = await leaderboardStore.saveMatchRecap({
-      ...simulation,
-      mode: room.settings.mode,
-      poolPreset: room.settings.poolPreset,
-      teams: state.managers.filter(manager => !manager.isHostOnly).map(manager => ({
-        ...manager,
-        roster: manager.roster.filter(slot => slot.pick).map(slot => ({
-          slotType: slot.slotType, isBench: slot.isBench, pricePaid: slot.pick.pricePaid,
-          playerName: slot.pick.player.name, nbaId: slot.pick.player.nbaId,
-          teamColor: slot.pick.player.teamColor, jersey: slot.pick.player.jersey,
-          ovr: slot.pick.player.ovr, archetype: slot.pick.player.archetype,
-        })),
-      })),
-    }, room.matchId);
+    const saved = await saveRoomRecap(room);
     if (!saved) return res.status(400).json({ ok: false, error: 'Could not create a recap for this match.' });
     res.json({ ok: true, id: saved.id });
   } catch (err) {
     console.error('POST /api/match error:', err?.message || err);
     res.status(500).json({ ok: false, error: 'Failed to save match recap.' });
+  }
+});
+
+app.post('/api/challenge', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await leaderboardStore.ensureReady();
+    if (!checkLeaderboardRateLimit(req.ip)) {
+      return res.status(429).json({ ok: false, error: 'Too many requests. Please wait a bit.' });
+    }
+    const { roomCode, matchId, clientToken, managerId } = req.body || {};
+    const room = roomManager.getRoom(roomCode);
+    const manager = room?.managers.find((seat) => seat.id === managerId && !seat.isBot && !seat.isHostOnly);
+    const ownsSeat = typeof clientToken === 'string' && (manager?.clientToken === clientToken ||
+      (room?.playStyle === 'local' && room.managers.some((seat) => seat.clientToken === clientToken)));
+    if (!manager || !ownsSeat || room.matchId !== matchId || room.showdownPlayback?.stage !== 'final') {
+      return res.status(409).json({ ok: false, error: 'Finish a draft in its room to challenge a friend with it.' });
+    }
+    const payload = buildDraftSnapshot(room, manager);
+    if (!payload) return res.status(400).json({ ok: false, error: 'This format does not support challenge links.' });
+    const id = await leaderboardStore.createOrGetDraftChallenge({
+      matchId,
+      managerId,
+      ownerName: manager.name,
+      clientId: req.guestClientId || null,
+      userId: req.authUser?.id || null,
+      payload,
+    });
+    return res.json({ ok: true, id, url: `${getSiteOrigin(req)}/challenge/${id}` });
+  } catch (err) {
+    console.error('POST /api/challenge error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Could not create a challenge link right now.' });
+  }
+});
+
+app.get('/api/challenge/:id', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await leaderboardStore.ensureReady();
+    const record = await leaderboardStore.getDraftChallenge(req.params.id);
+    if (!record) return res.status(404).json({ ok: false, error: 'This challenge does not exist or was removed.' });
+    const userId = req.authUser?.id || null;
+    // A first-time visitor's socket can connect before the signed cookie exists, so their result sits under the browser id.
+    const clientIds = [req.guestClientId, req.query.clientId].filter((id) => isValidGuestClientId(id));
+    const { results, tally, mine } = await leaderboardStore.getDraftChallengeResults(record.id, { clientIds, userId });
+    const isSender = clientIds.includes(record.clientId) || Boolean(userId && userId === record.userId);
+    return res.json({ ok: true, challenge: publicChallengeView({ ...record, results, tally }, { isSender, myResult: mine }) });
+  } catch (err) {
+    console.error('GET /api/challenge error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'This challenge is temporarily unavailable.' });
   }
 });
 
@@ -1303,7 +1479,7 @@ app.get('/api/og.svg', (req, res) => {
     opts = {
       badge: 'DAILY CLUTCH',
       title: 'FINAL 24',
-      subtitle: 'Down 1 with 24.0s left. Name 3 players and run the final possession.',
+      subtitle: 'Down 2 with 24.0s left. Name 3 players and run the final possession.',
       footerLeft: '100 SIMULATIONS',
       footerRight: 'DAILY + FREE PLAY',
     };
@@ -1363,6 +1539,21 @@ app.get('/api/og/compare/:token.png', async (req, res) => {
     return res.send(buf);
   } catch (err) {
     console.error('GET /api/og/compare.png error:', err?.message || err);
+    return res.redirect(302, '/api/og/default.png');
+  }
+});
+
+app.get('/api/og/challenge/:id.png', async (req, res) => {
+  try {
+    await leaderboardStore.ensureReady();
+    const record = await leaderboardStore.getDraftChallenge(req.params.id);
+    if (!record) return res.redirect(302, '/api/og/default.png');
+    const buf = await renderChallengeOgPng({ id: record.id, senderName: record.ownerName, settings: record.payload.settings });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(buf);
+  } catch (err) {
+    console.error('GET /api/og/challenge.png error:', err?.message || err);
     return res.redirect(302, '/api/og/default.png');
   }
 });
@@ -1541,6 +1732,7 @@ if (fs.existsSync(DIST)) {
       const matchHit = pathname.match(/^\/match\/([A-Za-z0-9]+)$/);
       const gmHit = pathname.match(/^\/gm\/([^/]+)$/);
       const compareHit = pathname.match(/^\/c\/([A-Za-z0-9_-]+)$/);
+      const challengeHit = pathname.match(/^\/challenge\/([A-Za-z0-9]+)$/);
       const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
       const matchRecap = matchHit ? await leaderboardStore.getMatchRecap(matchHit[1].toUpperCase()) : null;
       let gmProfile = null;
@@ -1551,6 +1743,7 @@ if (fs.existsSync(DIST)) {
         }
       }
       const compareRecord = compareHit ? await leaderboardStore.getCompareToken(compareHit[1]).catch(() => null) : null;
+      const challengeRecord = challengeHit ? await leaderboardStore.getDraftChallenge(challengeHit[1]).catch(() => null) : null;
       const seoData = getRouteSeoData({
         pathname,
         roomCode,
@@ -1559,6 +1752,7 @@ if (fs.existsSync(DIST)) {
         matchRecap,
         gmProfile,
         compareRecord,
+        challengeRecord,
         dailyNumber: getDailyChallengeNumber(getTodayDateKey()),
         isStaging: isStagingHost(req),
       });
@@ -1580,6 +1774,9 @@ io.on('connection', (socket) => {
   if (typeof presenceId === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(presenceId)) socket.data.presenceId = presenceId;
   const cookieGuestId = readGuestCookieFromHeader(socket.handshake.headers?.cookie);
   if (cookieGuestId) socket.data.guestClientId = cookieGuestId;
+  // Verified in the background so a slow account service never delays guest play.
+  socket.data.authUser = auth.getHandshakeUser(socket.handshake.headers?.cookie);
+  void socket.data.authUser.then((user) => socket.emit('auth:identity', { userId: user?.id || null }));
   socket.emit('presence:update', getPresenceSnapshot());
   broadcastPresence();
 
@@ -1648,6 +1845,42 @@ io.on('connection', (socket) => {
       state,
       clientToken: room.managers[0]?.clientToken || null,
     });
+  });
+
+  socket.on('challenge:start', async ({ challengeId, name, memberId } = {}, cb) => {
+    if (typeof challengeId !== 'string' || !CHALLENGE_ID_RE.test(challengeId)) return replyErr(cb, 'This challenge link is not valid.');
+    if (socket.data.startingChallenge) return replyErr(cb, 'Your draft is already starting.');
+    socket.data.startingChallenge = true;
+    try {
+      const challenge = await leaderboardStore.getDraftChallenge(challengeId);
+      if (!challenge) return replyErr(cb, 'This challenge does not exist or was removed.');
+      if (!socket.connected) return;
+      removeFromQuickQueue(socket.id);
+      const prev = socketRoomMap.get(socket.id);
+      if (prev) {
+        roomManager.leaveRoom(prev, socket.id);
+        socket.leave(prev);
+        socketRoomMap.delete(socket.id);
+      }
+      const room = roomManager.createChallengeRoom({
+        hostSocketId: socket.id, hostName: typeof name === 'string' ? name : '', memberId, challenge,
+      });
+      socket.join(room.code);
+      socketRoomMap.set(socket.id, room.code);
+      broadcastPresence();
+      const started = roomManager.startDraft(room, socket.id);
+      if (started.error) return replyErr(cb, started.error);
+      replyOk(cb, {
+        code: room.code,
+        clientToken: room.managers[0].clientToken,
+        state: withPublicMeta(roomManager.getPublicRoomState(room, socket.id)),
+      });
+    } catch (err) {
+      console.error('challenge:start error:', err?.message || err);
+      replyErr(cb, 'Could not start this challenge. Try again shortly.');
+    } finally {
+      socket.data.startingChallenge = false;
+    }
   });
 
   socket.on('room:join', ({ code, name, clientToken, memberId } = {}, cb) => {

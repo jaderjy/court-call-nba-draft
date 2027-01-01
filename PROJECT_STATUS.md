@@ -1,7 +1,8 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Latest verified code commit:** Update 1, the January 2027 playtest fixes (see section 1)
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, rafters, wording, phone install, direct Google sign-in) is combined on `claude/project-thread-sh9yjq` (PR 10) and **NOT live yet**. The owner wants one release once everything is done. Live code is `af2b68ab`.
+- **Before releasing:** go live before 2027-01-09 US Eastern (that day's old Final 24 puzzle is nearly impossible). Pick a day whose Final 24 puzzle the player-data fix does not change.
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
 - **Account System:** Option A — Supabase Auth (`vsfmeirhnivfhmzscwwa`, Auth-only behind Express `HttpOnly` cookie adapter) + `profiles` table in Neon Postgres. **Fully LIVE** on Cloud Run (`https://hoopduel.app`, `authConfigured: true`, Email instant signup with `mailer_autoconfirm: true`, **Google OAuth**, **Discord OAuth**, and **Resend Custom SMTP** enabled).
@@ -11,7 +12,7 @@
 
 ## 1. Shipped & Live Right Now
 
-### Update 1: January 2027 playtest fixes (21 issues, owner approved 2027-01-01)
+### Update 1: January 2027 playtest fixes (21 issues)
 - **Live draft (`AuctionStage.tsx`, `DraftStageShell.tsx`, `PhoneDraft.tsx`, `stage-overhaul.css`):** draft day arena background, `YOUR TURN` / `FORCE BID` states, smooth timer, one-screen phone layout, team codes on cards, shared `formatPositions` order.
 - **Sim (`shared/gameEngine.js`):** expected margin follows Team OVR, including small gaps; less random swing; Finals MVP uses full-series impact; Team OVR always shows one decimal (`formatTeamOvr`).
 - **Blitz fix (`shared/possessionKernel.js`):** beating a blitz used to send every shot to the tallest opponent, giving 60 to 130 point games. Escapes now spread to teammates. Affects live drafts and `$15 Dynasty`, not `Final 24`.
@@ -32,6 +33,26 @@
 
 ### Stage 4 — Home Screen Install (PWA Manifest & Touch Icons)
 - **`public/manifest.webmanifest`, `public/icons/`, `index.html`:** HoopDuel installs to the iOS/Android Home Screen and opens full screen (`display: standalone`, `#090D16` theme). Icons are generated from `public/favicon.svg` by `scripts/build-app-icons.mjs`. Deliberately **no service worker**: not needed to install, and it could serve stale builds.
+### Final 24 Rebuild — Down 2 Every Day (Ready to Ship, in PR)
+- **Owner's decision (2027-01-01):** keep the daily simple. Down 2 every day from `FINAL24_DOWN2_START` (`2027-01-11`); earlier dailies keep Down 1 and its three plays. **If this merges on or after that date, move the constant to a future day first**, or the live daily changes mid-day; `verify-final24-down2.mjs` fails to warn you. Free Play is Down 2 straight away.
+- **More Final 24 variety:** 43 defenses and 35 daily rules from `FINAL24_EXPANSION_START` (`2027-01-18`); earlier dailies keep the original 10 and 14. Free Play uses them all straight away. Append only: never reorder or rename existing entries. Release after mastery tracking (PR 8), which needs `defenseId` saved on each result. Check: `scripts/verify-final24-content.mjs`.
+- **Unfair rule fixed from Jan 9, 2027 (`FINAL24_FAIR_RULES_START`):** "6'3" or shorter" could land on a day that needed a forward, and only one rated player fits. A rule is now skipped unless at least 8 non-star players fit each open position.
+- **Two calls (`FINAL24_CALLS`):** `three` = Go for the Win, `two` = Play for Overtime. A made 3 wins. A made 2 goes to overtime, where the chance (`25–80%`) comes from the five's all-round creation and defense. Each call is better for about half of lineups: shooters suit the 3, all-round teams the 2.
+- **Score:** `win chance × underdog`, plus `FINAL24_WIN_BONUS` (10) for a win. Result screens lead with WIN or LOSS.
+- **Tries:** 3, best one counts automatically. The run is `complete` from Try 1 (`finished` = no tries left or "Done for today"). Bank and forfeit are gone. Compare links need a `finished` run, because they show picks. Checked by `scripts/verify-final24-down2.mjs`.
+### Stage 3 — Mastery Ledgers (Ready to Ship, in PR)
+- **Three finite ledgers (`server/masteryLedgers.js`, `GET /api/mastery`):** House Rules and Board Layouts are stamped by Ring #1 in the daily `$15 Dynasty`; Classic Defenses are stamped when any counted try in the daily `Final 24` reaches the strong-clear bar (70% when down 1; `FINAL24_STRONG_CLEAR_WIN_PROB` for harder situations). Free Play and archive runs never count. Totals come from `RULES`, `BOARDS` and `HISTORICAL_DEFENSES`.
+- **No new tables:** Stamps are worked out from saved runs and Ring #1 milestones, so earlier wins count and guest stamps move to an account on sign-in. New runs save their own rule, board and defense ids plus `strongClear`, so later changes to rotations or the bar never move a stamp. Runs without those fields use the original 10-defense rotation frozen in `masteryLedgers.js`.
+- **Where it shows (`MasteryLedgers.tsx`, `mastery.css`):** Callouts on both Home daily cards and the daily `$15 Dynasty` board; full ledgers on Home and `/gm/:handle`. Checked by `scripts/verify-mastery.mjs`.
+### Stage 3a — "Beat My Draft" Challenge Links & Friend Crew Pages (In Review, live once merged to `main`)
+- **Challenge links (`server/draftChallenge.js`, `server/roomManager.js`, `src/components/ChallengePage.tsx`, `src/components/DraftChallengeActions.tsx`):** After a finished Live Draft, `Challenge a friend with this draft` calls `POST /api/challenge` and copies `/challenge/:id`. The friend (guest play allowed) drafts against CPUs on the sender's saved board (lot order, wheel spins, cap tiers, package deals), then the CPUs leave and the friend's team plays the sender's saved lineup. Sender picks stay hidden until the friend has played. First try counts; rematches only raise the attempt count; owner runs are not recorded. `deep-cut-duel` is not supported. Every challenge is a best of 7, and the finished match is saved as `/match/:id`; its link unlocks with the sender's picks.
+- **Storage:** New `draft_challenges`, `draft_challenge_results` and `match_participants` tables (created automatically at startup) with local JSON parity, removed on account deletion.
+- **Friend crews (`/league/:code`, `src/components/CrewPage.tsx`):** Shareable page over the existing league code: draft standings, `Start a crew draft`, Weekly Front Office Cup, head-to-head records and today's crew scores. `GET /api/league/:code` no longer returns `playerKey` (a browser identity).
+- **Weekly Front Office Cup (`server/frontOffice.js`, `GET /api/league/:code/front-office`):** Points come from place, never raw score (10/7/5/3), so `Final 24` scoring can change without tilting a week. Best 5 `Final 24`, best 3 `$15 Dynasty`, best 3 crew drafts with two or more members. Week runs Monday to Sunday; dailies settle at 3 AM ET.
+- **Daily crew strip (`src/components/DailyCrewStrip.tsx`, `GET /api/league/:code/daily`):** A finished daily now posts to the player's `hd_group_code` crew automatically and shows crew scores under the result. The endpoint returns only a player count until the viewer has finished that game.
+- **Live draft careers:** The server checks the `hd_at` login cookie when a socket connects (`auth.getHandshakeUser`) and the page reconnects once if the accounts differ (`syncSocketIdentity`). Finished live drafts save one `match_participants` row per person, shown under Recent live drafts on `/gm/:handle`; guest rows move to the account on claim.
+- **Lobby presets (`shared/lobbyPresets.js`, `src/components/LobbyPresets.tsx`):** Signed-in hosts save up to 2 setups in `profiles.preferences.lobbyPresets`.
+- **Verification:** `scripts/verify-stage3-challenges.mjs` and `scripts/verify-stage3-crews.mjs` (set `HOOPDUEL_PG_TEST_URL` to repeat them on a disposable local Postgres).
 
 ### Stage 2 — Public GM Profiles, Permanent Arena Rafters, Spoiler-Free Compare, Cached PNG OG Cards & 5 Calm Account Soft Prompts (Ready to Ship)
 - **Handle, Jersey Config & `/gm/:handle` (`shared/authValidation.js`, `server/auth.js`, `server/leaderboardStore.js`, `src/components/AccountSettingsPage.tsx`, `src/components/GmProfilePage.tsx`, `src/components/TopBar.tsx`, `server/seoPrerender.js`):** Added `validateHandle` (`3–20` chars, `[a-zA-Z0-9_]`, reserved route denylist), `sanitizeJerseyConfig` (`00`–`99` + 8 editorial hex colors), and `sanitizePinnedBanners` (max 3). `PATCH /api/account/profile` updates handle/jersey/visibility/pins with `409` case-insensitive uniqueness; `GET /api/gm/:handle` aggregates **3 numbers per mode** (`Final 24`, `$15 Dynasty`, Live Drafts), real **Signature Players** (most-picked `Final 24` player + winningest `$15 Dynasty` cornerstone), streak ribbon, and rafters (`404` + `noindex` when private except owner preview; `index, follow` when public). Added `@handle`/jersey/public/pin settings to `/account` and GM link to `TopBar`.
@@ -123,6 +144,12 @@
 
 - **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
+- **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
+- **Stage 3 — Mastery, Expansion & Friend Crews:** `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
+- **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers and `Final 24` scenario expansion. Challenge links, careers and crews are in Stage 3a above; crew membership, ownership and private crews are not built.
+- **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
+  - *In review (not live):* a separate Home/Lobby/Rankings wording and usability pass. It does **not** close the numbered Wave 5 items: the text of that audit is not in this repo, so those items stay open until the list is found.
+- **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`; code is built but stays off until the owner completes the switch-on steps in `DEPLOY_CLOUD_RUN.md` section 5).
 
 ---
 

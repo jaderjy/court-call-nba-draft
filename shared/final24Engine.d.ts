@@ -1,4 +1,6 @@
-export type Final24PlayId = 'flare' | 'pnr' | 'iso';
+/** 'three' and 'two' are the Down 2 calls; the rest belong to dailies before FINAL24_DOWN2_START */
+export type Final24PlayId = 'three' | 'two' | 'flare' | 'pnr' | 'iso';
+export type Final24Outcome = 'win' | 'loss' | 'ot-win' | 'ot-loss';
 export type Final24Status = 'CLEARED' | 'SHORT';
 export type Final24SlotType = 'G' | 'F' | 'FLEX';
 
@@ -10,10 +12,7 @@ export interface Final24Scenario {
   scoreYou: number;
   scoreOpp: number;
   targetWinProb: number;
-  winProbFloor: number;
 }
-
-export type Final24Outcome = 'win' | 'loss' | 'ot-win' | 'ot-loss';
 
 export interface Final24Play {
   id: Final24PlayId;
@@ -83,9 +82,8 @@ export interface Final24AutocompleteItem {
 
 export interface Final24Replay {
   made: boolean;
-  /** Missing on runs saved before situations other than Down 1 existed */
+  /** Missing on Down 1 runs */
   outcome?: Final24Outcome;
-  tiesOnMake?: boolean;
   points: number;
   zone: 'rim' | 'mid' | 'three';
   shooterName: string;
@@ -99,6 +97,9 @@ export interface Final24Replay {
 
 export interface Final24EvalResult {
   winProb: number;
+  winBonus?: number;
+  makeChance?: number | null;
+  overtimeChance?: number | null;
   avgUnderdog: number;
   multiplier: number;
   multiplierDisplay: string;
@@ -125,12 +126,15 @@ export interface Final24EvalResult {
 
 export const FINAL24_VERSION: string;
 export const UNDERDOG_WEIGHT: number;
+export const FINAL24_STRONG_CLEAR_WIN_PROB: number;
 export const FINAL24_SLOTS: Final24SlotType[];
 export const FINAL24_ROLES: string[];
 export const FINAL24_SCENARIOS: Record<string, Final24Scenario>;
 export const FINAL24_PLAYS: Final24Play[];
-export const FINAL24_SITUATIONS_START: string;
-export function getFinal24DailyScenarioId(dateKey?: string): string;
+export const FINAL24_CALLS: Final24Play[];
+export const FINAL24_DOWN2_START: string;
+export const FINAL24_WIN_BONUS: number;
+export function getFinal24OvertimeChance(five: any[]): number;
 export function getFinal24ResultLabel(args: { made: boolean; outcome?: Final24Outcome; clockLeft?: number }): string;
 
 export function normalizeFinal24SearchText(value: string): string;
@@ -161,7 +165,7 @@ export function validateFinal24PartialPick(
 ): { ok: true; recalledIds: (string | null)[]; placedIndex: number; player: any } | { ok: false; error: string };
 export function assignFinal24Roles(fiveInput: any[], playId?: Final24PlayId): any;
 export function continuationWinValue(scoreDiff: number, timeLeftSec: number, oppHasBall?: boolean): number;
-export function computeFinal24Score(args: { winProb: number; recalledTiers: number[]; targetWinProb?: number }): {
+export function computeFinal24Score(args: { winProb: number; recalledTiers: number[]; targetWinProb?: number; winBonus?: number }): {
   winProb: number; avgUnderdog: number; multiplier: number; multiplierDisplay: string; score: number; status: Final24Status; targetWinProb: number; formulaText: string;
 };
 export function evaluateFinal24(puzzle: Final24Puzzle, recalledIds: string[], playId?: Final24PlayId, opts?: Record<string, unknown>): Final24EvalResult;

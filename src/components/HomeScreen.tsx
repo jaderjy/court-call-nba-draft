@@ -950,7 +950,7 @@ export function HomeScreen({
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>24.0 seconds left against a classic NBA defense, in a new situation each day: tied, down 1, down 2 or down 3. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and maximize your win chance across 100 deterministic simulations.</p>
+              <p>Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>

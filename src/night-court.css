@@ -4690,6 +4690,7 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+.f24-plays-grid.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .f24-play-card {
   display: flex;
   align-items: center;
@@ -4936,6 +4937,9 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
 .f24-formula { margin: 6px 0 0; font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
 .f24-wp-caption { margin: 2px 0 0; font-size: 11.5px; color: var(--text-secondary); }
 .f24-forfeit-note { margin: 4px 0 0; font-size: 11px; color: var(--text-tertiary); }
+.f24-verdict { display: block; font-size: clamp(44px, 8vw, 68px); line-height: 0.95; }
+.f24-verdict.is-made { color: var(--accent-success); }
+.f24-verdict.is-miss { color: var(--accent-led-red); }
 .f24-shot-badge {
   padding: 6px 12px;
   border-radius: 7px;
@@ -4975,12 +4979,6 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   font-weight: 700;
 }
 .f24-decision-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.f24-btn-danger {
-  background: var(--accent-led-red);
-  color: #FFFFFF;
-  border-color: var(--accent-led-red);
-}
-.f24-forfeit-warn { margin: 0; font-size: 11px; color: var(--accent-led-red); }
 
 /* Share Card */
 .f24-share-wrap { width: 100%; display: flex; flex-direction: column; gap: 8px; }
@@ -5022,7 +5020,7 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
 
 @media (max-width: 900px) {
   .f24-def-grid, .f24-slots-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .f24-plays-grid, .f24-breakdown-grid { grid-template-columns: 1fr; }
+  .f24-plays-grid, .f24-plays-grid.is-pair, .f24-breakdown-grid { grid-template-columns: 1fr; }
   .f24-sim-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
@@ -5044,29 +5042,6 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   min-height: 44px;
   display: flex;
   align-items: center;
-}
-.f24-forfeit-preview {
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
-  background: color-mix(in srgb, var(--accent-gold) 10%, var(--surface-card));
-  font-size: 12.5px;
-  display: grid;
-  gap: 4px;
-}
-.f24-forfeit-preview-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 10px;
-  font-size: 11px;
-  color: var(--accent-gold);
-}
-.f24-forfeit-preview p {
-  margin: 0;
-  color: var(--text-primary);
-  line-height: 1.35;
 }
 
 @media (max-width: 767px) {

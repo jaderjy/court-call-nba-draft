@@ -23,6 +23,8 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
   const timersRef = useRef<number[]>([]);
 
   const { replay } = result;
+  // Down 2 calls animate like the play they run
+  const action = result.playId === 'three' ? 'flare' : result.playId === 'two' ? 'pnr' : result.playId;
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   const finishOnce = () => {
@@ -80,12 +82,12 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
   const liveActionLabel =
     beat === 0 ? 'Inbounding the ball'
       : beat === 1
-        ? result.playId === 'flare' ? 'Setting the flare screen'
-          : result.playId === 'pnr' ? 'Initiating the ball screen'
+        ? action === 'flare' ? 'Setting the flare screen'
+          : action === 'pnr' ? 'Initiating the ball screen'
           : 'Clearing the strong side'
       : beat === 2
-        ? result.playId === 'flare' ? 'Coming off the screen for 3'
-          : result.playId === 'pnr' ? 'Driving downhill'
+        ? action === 'flare' ? 'Coming off the screen for 3'
+          : action === 'pnr' ? 'Driving downhill'
           : 'Attacking 1-on-1'
       : beat === 3 ? 'Shot in the air'
       : replay.outcome === 'ot-win' ? 'Overtime — you win'
@@ -96,15 +98,15 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
 
   const isUrgent = Number(currentClock) < 10.0;
   const playRoute1 =
-    result.playId === 'pnr'
+    action === 'pnr'
       ? 'M 250 304 Q 204 252 214 196'
-      : result.playId === 'iso'
+      : action === 'iso'
       ? 'M 250 304 L 250 184'
       : 'M 250 304 Q 190 250 185 206';
   const playRoute2 =
-    result.playId === 'pnr'
+    action === 'pnr'
       ? 'M 250 196 Q 262 142 256 96'
-      : result.playId === 'iso'
+      : action === 'iso'
       ? 'M 384 212 Q 416 172 414 132'
       : 'M 384 212 Q 418 172 396 124';
 
@@ -150,7 +152,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
         <div className="f24-backboard-wrap">
           <div className="f24-backboard-head font-mono-num">
             <span>FINAL POSSESSION · {replay.shooterName.toUpperCase()}</span>
-            <span>{replay.tiesOnMake ? 'TO TIE' : replay.zone === 'three' ? 'FOR THE WIN' : 'FOR THE LEAD'} ({replay.zone === 'three' ? '3PT' : '2PT'})</span>
+            <span>{result.playId === 'two' ? 'TO FORCE OVERTIME (2PT)' : replay.zone === 'three' ? 'FOR THE WIN (3PT)' : 'FOR THE LEAD (2PT)'}</span>
           </div>
           <ShotclockBackboard
             secondsLeft={replay.clockLeft}

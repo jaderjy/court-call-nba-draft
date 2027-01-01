@@ -23,53 +23,35 @@ import {
 
 export const FINAL24_VERSION = 'f24-v1';
 export const UNDERDOG_WEIGHT = 0.4;
+// Win chance that counts as a strong clear. Down 2 averages about 40% with the better call.
+export const FINAL24_STRONG_CLEAR_WIN_PROB = 50;
 export const FINAL24_SLOTS = ['G', 'G', 'F', 'F', 'FLEX'];
 export const FINAL24_ROLES = ['handler', 'screener', 'finisher', 'inbounder', 'spacer'];
 
-// targetWinProb is what an average lineup's win chance is in that situation. winProbFloor is the win chance a hopeless possession still
-// leaves (tied games reach overtime). EV_CALIBRATION puts each situation's raw possession value on
-// the Down 1 scale, so a lineup that is average when Down 1 is average in every situation.
-// scripts/verify-final24-situations.mjs fails if engine changes pull the situations apart.
 export const FINAL24_SCENARIOS = {
-  down1: { id: 'down1', label: 'Down 1', deficit: 1, clockSeconds: 24.0, scoreYou: 97, scoreOpp: 98, targetWinProb: 50, winProbFloor: 0 },
-  tied:  { id: 'tied',  label: 'Tied',   deficit: 0, clockSeconds: 24.0, scoreYou: 98, scoreOpp: 98, targetWinProb: 70, winProbFloor: 40 },
-  down2: { id: 'down2', label: 'Down 2', deficit: 2, clockSeconds: 24.0, scoreYou: 96, scoreOpp: 98, targetWinProb: 35, winProbFloor: 0 },
-  down3: { id: 'down3', label: 'Down 3', deficit: 3, clockSeconds: 24.0, scoreYou: 95, scoreOpp: 98, targetWinProb: 20, winProbFloor: 0 },
+  // Every game from FINAL24_DOWN2_START on. Make a 3 to win, or a 2 to reach overtime.
+  down2: { id: 'down2', label: 'Down 2', deficit: 2, clockSeconds: 24.0, scoreYou: 96, scoreOpp: 98, targetWinProb: 40 },
+  // Dailies before FINAL24_DOWN2_START
+  down1: { id: 'down1', label: 'Down 1', deficit: 1, clockSeconds: 24.0, scoreYou: 97, scoreOpp: 98, targetWinProb: 50 },
 };
 
-const EV_CALIBRATION = {
-  down1: { shift: 0, scale: 1 },
-  tied: { shift: -0.729, scale: 1.7 },
-  down2: { shift: 0.064, scale: 0.9 },
-  down3: { shift: 0.065, scale: 1.8 },
-};
-
-// Days before this keep Down 1, so finished and in-progress dailies never change under a player.
-export const FINAL24_SITUATIONS_START = '2027-01-04';
-// Every 5-day block plays each of these once, in an order shuffled per block.
-const SITUATION_BAG = ['down1', 'down1', 'tied', 'down2', 'down3'];
-
-export function getFinal24DailyScenarioId(dateKey = getTodayDateKey()) {
-  if (dateKey < FINAL24_SITUATIONS_START) return 'down1';
-  const day = getDailyChallengeNumber(dateKey) - getDailyChallengeNumber(FINAL24_SITUATIONS_START);
-  const block = Math.floor(day / SITUATION_BAG.length);
-  const rng = createSfc32(`hoopduel-final24-situation-v1:${block}`);
-  const order = SITUATION_BAG.slice();
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  return order[day % order.length];
-}
+// Earlier dailies keep Down 1 and its three plays, so a puzzle never changes while people are playing it.
+export const FINAL24_DOWN2_START = '2027-01-04';
+export const FINAL24_WIN_BONUS = 10;
 
 export const FINAL24_PLAYS = [
   { id: 'flare', name: 'Flare Screen 3', subtitle: 'Open catch-and-shoot' },
   { id: 'pnr',   name: 'Pick-and-Roll Attack', subtitle: 'Drive and kick' },
   { id: 'iso',   name: 'ISO Clear-Out',  subtitle: '1-on-1 bucket' },
 ];
-function playsForScenario(scenario) {
-  if (scenario.deficit < 3) return FINAL24_PLAYS;
-  return FINAL24_PLAYS.map((p) => (p.id === 'iso' ? { ...p, subtitle: '1-on-1 three' } : p));
+// The Down 2 decision. Each call runs one of the actions above and always ends in its own kind of shot.
+export const FINAL24_CALLS = [
+  { id: 'three', name: 'Go for the Win', subtitle: 'Shoot a 3. Make it and you win.', action: 'flare' },
+  { id: 'two', name: 'Play for Overtime', subtitle: 'Shoot a 2. Make it, then win in overtime.', action: 'pnr' },
+];
+function resolveFinal24Call(playId) {
+  return FINAL24_CALLS.find((c) => c.id === playId)
+    || (playId === 'pnr' || playId === 'iso' ? FINAL24_CALLS[1] : FINAL24_CALLS[0]);
 }
 const PLAY_BY_ID = new Map(FINAL24_PLAYS.map((p) => [p.id, p]));
 
@@ -792,7 +774,7 @@ export function continuationWinValue(scoreDiff, timeLeftSec, oppHasBall = true) 
 }
 
 // --- Scoring Formula (Exact Locked Specification) ---
-export function computeFinal24Score({ winProb, recalledTiers, targetWinProb = 50 }) {
+export function computeFinal24Score({ winProb, recalledTiers, targetWinProb = 50, winBonus = 0 }) {
   const tiers = [0, 1, 2].map((i) => {
     const v = recalledTiers?.[i];
     return Number.isFinite(v) && v > 0 ? v : 0;
@@ -800,7 +782,7 @@ export function computeFinal24Score({ winProb, recalledTiers, targetWinProb = 50
   const avgUnderdog = (tiers[0] + tiers[1] + tiers[2]) / 3;
   const multiplier = 1 + UNDERDOG_WEIGHT * (avgUnderdog / 100); // unrounded!
   const wp = Math.max(0, Math.min(100, Math.round(finite(winProb, 0))));
-  const score = wp === 0 ? 0 : Math.round(wp * multiplier * 10) / 10;
+  const score = Math.round((wp * multiplier + winBonus) * 10) / 10;
   const status = wp >= targetWinProb ? 'CLEARED' : 'SHORT';
   return {
     winProb: wp,
@@ -810,14 +792,36 @@ export function computeFinal24Score({ winProb, recalledTiers, targetWinProb = 50
     score,
     status,
     targetWinProb,
-    formulaText: `${wp}% × ${multiplier.toFixed(2)} = ${score.toFixed(1)}`,
+    winBonus,
+    formulaText: `${wp}% × ${multiplier.toFixed(2)}${winBonus ? ` + ${winBonus} for the win` : ''} = ${score.toFixed(1)}`,
   };
 }
 
-// Result wording shared by every result badge. Runs saved before situations existed have no outcome.
+const teamAverage = (players, skills) =>
+  players.reduce((sum, p) => sum + skills.reduce((a, k) => a + p[k], 0) / skills.length, 0) / players.length;
+
+// Chance of winning a full overtime: creation and defense over five minutes, not one shot.
+export function getFinal24OvertimeChance(five) {
+  const offense = teamAverage(five, ['creation', 'passing', 'rimPressure', 'ballSecurity']);
+  const defense = teamAverage(five, ['perimeterDefense', 'interiorDefense', 'helpDefense', 'defensiveRebound']);
+  return clamp(sigmoid(((offense + defense) / 2 - OT_AVERAGE) * OT_SPREAD) * 100, 25, 80);
+}
+
+// Turns execution quality into the chance that call's shot falls. Tuned with the overtime numbers below so
+// each call is the better one for about half of lineups (scripts/verify-final24-down2.mjs checks this).
+const CALL_CURVES = {
+  three: { center: 0.508, low: 8, high: 62 },
+  two: { center: 0.493, low: 42, high: 84 },
+};
+const OT_AVERAGE = 0.45;
+const OT_SPREAD = 24;
+
+// Result wording shared by every result badge. Runs saved before Down 2 have no outcome.
 export function getFinal24ResultLabel({ made, outcome, clockLeft }) {
-  if (outcome === 'ot-win') return '✓ WON IN OT';
-  if (outcome === 'ot-loss') return '✕ LOST IN OT';
+  if (outcome === 'win') return 'WIN';
+  if (outcome === 'ot-win') return 'WIN IN OT';
+  if (outcome === 'ot-loss') return 'LOSS IN OT';
+  if (outcome === 'loss') return 'LOSS';
   return made ? `✓ MADE · ${Number(clockLeft ?? 0.4).toFixed(1)}s` : '✕ MISS';
 }
 
@@ -842,14 +846,16 @@ function buildStratifiedScenarios(seedKey) {
 // 100-Trial Tactical Clutch Evaluator (<5ms, CRN + Stratified + Conditional Expectation + V(d,t,p,b))
 export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}) {
   const scenario = puzzle.scenario || FINAL24_SCENARIOS.down1;
-  const basePlay = PLAY_BY_ID.get(playId) || FINAL24_PLAYS[0];
-  const play = playsForScenario(scenario).find((p) => p.id === basePlay.id);
-  const deficit = scenario.deficit; // e.g., 1 for Down 1
+  const call = scenario.id === 'down2' ? resolveFinal24Call(playId) : null;
+  const play = call || PLAY_BY_ID.get(playId) || FINAL24_PLAYS[0];
+  const action = call ? call.action : play.id;
+  // Down 2, the possession only measures how good the shot is; what a make is worth is applied after.
+  const deficit = call ? 1 : scenario.deficit;
   const clockStart = scenario.clockSeconds || 24.0;
   const defense = puzzle.defense?.players?.[0]?.sim ? puzzle.defense : resolveDefense(puzzle.defenseId);
   const recalledPlayers = (recalledIds || []).map((id) => resolveFinal24Player(id)).filter(Boolean);
   const five = [...puzzle.lockedPair, ...recalledPlayers].slice(0, 5);
-  const roles = assignFinal24Roles(five, play.id);
+  const roles = assignFinal24Roles(five, action);
 
   // Compile lineup contexts once
   const offCtx = compileLineupContext(roles.ordered, { primaryId: roles.handler.id });
@@ -906,7 +912,7 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
 
     // Hold-for-the-last-shot release window: concentrated around 0.2–2.2s so a made bucket
     // isn't arbitrarily drained by an unrealistic full opponent possession.
-    const playClockBias = play.id === 'iso' ? -0.18 : play.id === 'pnr' ? 0.14 : 0.0;
+    const playClockBias = action === 'iso' ? -0.18 : action === 'pnr' ? 0.14 : 0.0;
     let timeLeft = clamp(1.15 + playClockBias + (u.time - 0.5) * 1.9, 0.2, 2.2);
     if (timeLeft < 0.45) {
       diag.clock.count++;
@@ -915,14 +921,14 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
 
     // 2. Determine play action outcome, shooter, zone, contest & defender
     let shooter = fin;
-    let zone = play.id === 'flare' ? 'three' : play.id === 'pnr' ? 'rim' : 'mid';
+    let zone = action === 'flare' ? 'three' : action === 'pnr' ? 'rim' : 'mid';
     let defender = wingDefender.sim;
     let isAssisted = false;
     let isBailout = false;
     let shotBonus = 0;
     let helpHit = false;
 
-    if (play.id === 'flare') {
+    if (action === 'flare') {
       // Flare screen separation (§9.3)
       const pSep = sigmoid(-0.45 + 1.35 * fin.catchShoot + 1.05 * sc.screenQuality + 0.65 * h.passing - 1.15 * (wingDefender.sim.screenNavigation - 0.40) - 0.55 * (defense.coverage === 'switch' ? 0.65 : 0.2));
       if (u.action < pSep) {
@@ -946,7 +952,7 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
           defender = poaDefender.sim;
         }
       }
-    } else if (play.id === 'pnr') {
+    } else if (action === 'pnr') {
       // Pick-and-roll vs coverage
       const blitzTrap = defense.coverage === 'blitz';
       const pDrive = sigmoid(-0.15 + 1.25 * h.creation + 0.90 * sc.screenQuality + 0.55 * h.rimPressure - 0.85 * (poaDefender.sim.perimeterDefense - 0.45) - (spacingPenalty * 2.2));
@@ -1051,13 +1057,8 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
       }
     }
 
-    // Down 3, only a three extends the game: rollers and drivers give it up to the best shooter.
-    if (deficit >= 3 && zone !== 'three') {
-      if (shooter === sc) shooter = fin.gravity >= sp.gravity ? fin : sp;
-      zone = 'three';
-      defender = shooter === h ? poaDefender.sim : wingDefender.sim;
-      shotBonus = Math.min(shotBonus, 0.04);
-    }
+    if (call?.id === 'three') zone = 'three';
+    if (call?.id === 'two' && zone === 'three') zone = 'mid';
 
     // No rim pressure check
     if (offCtx.teamRimPressure < 0.36 && zone === 'three') {
@@ -1099,12 +1100,9 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
 
     const vMake = continuationWinValue(part.points - deficit, timeLeft, true);
     const vOrbChance = timeLeft >= 1.5
-      ? clamp(0.18 + (offCtx.avgOreb - defCtx.avgDreb) * 0.25, 0.10, 0.30) * (deficit <= 1 ? 0.38 : deficit === 2 ? 0.24 : 0.04)
+      ? clamp(0.18 + (offCtx.avgOreb - defCtx.avgDreb) * 0.25, 0.10, 0.30) * (deficit <= 1 ? 0.38 : 0.24)
       : 0;
-    // Missing while tied still leaves overtime; trailing, it only leaves the putback.
-    const vMiss = deficit === 0
-      ? continuationWinValue(0, timeLeft, true) * (1 - vOrbChance) + vOrbChance
-      : vOrbChance;
+    const vMiss = vOrbChance;
 
     // Exact FT conditional expectation (honors real Shaky FT%!)
     const pFt = shooter.ftPctSim;
@@ -1122,10 +1120,6 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
       const p1 = 2 * pFt * (1 - pFt);
       vFoul = p2 * continuationWinValue(2 - deficit, timeLeft, true)
         + p1 * continuationWinValue(1 - deficit, timeLeft, true);
-    }
-    if (deficit === 0) {
-      // Missing every free throw while tied still leaves overtime
-      vFoul += (1 - pFt) ** (zone === 'three' ? 3 : 2) * continuationWinValue(0, timeLeft, true);
     }
     if (shooter.hasFlawShakyFT && part.f >= 0.10) {
       diag.shakyFt.count++;
@@ -1150,15 +1144,13 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
   // - Combine raw EV with continuous spacing, gravity, role execution, and play-call fit
   //   so weak/clunky fits land < 45%, solid balanced fits hit 55%–75%, and elite synergy
   //   with the optimal play-call genuinely breaks 90%+.
-  const calibration = EV_CALIBRATION[scenario.id] || EV_CALIBRATION.down1;
-  const possessionValue = clamp(totalValue / 100, 0, 1);
-  const rawAvgEv = possessionValue * calibration.scale + calibration.shift;
+  const rawAvgEv = clamp(totalValue / 100, 0, 1);
   const spacingScore = clamp(1 - spacingPenalty * 2.5, 0, 1);
   const avgGravity = roles.ordered.reduce((s, p) => s + p.gravity, 0) / 5;
   const avgShooting = roles.ordered.reduce((s, p) => s + p.catchShoot, 0) / 5;
-  const playExecScore = play.id === 'flare'
+  const playExecScore = action === 'flare'
     ? (0.40 * fin.catchShoot + 0.25 * sc.screenQuality + 0.20 * h.passing + 0.15 * sp.gravity)
-    : play.id === 'pnr'
+    : action === 'pnr'
       ? (0.34 * h.creation + 0.24 * h.passing + 0.22 * sc.screenQuality + 0.20 * Math.max(sc.rimPressure, fin.gravity))
       : (0.48 * h.creation + 0.20 * h.pullup + 0.18 * sp.gravity + 0.14 * (1 - h.tunnelVision));
   const clogPenalty = Math.max(0, nonShooters.length - 1) * 0.035;
@@ -1170,12 +1162,32 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
     0.10 * avgShooting +
     0.10 * h.creation -
     clogPenalty;
-  // Execution quality on the Down 1 scale, then the real win chance it means from this situation
-  const execution = clamp(sigmoid((rawQuality - 0.508) * 10.6) * 100, 12, 96);
-  const winProbFloor = scenario.winProbFloor || 0;
-  const rawWinProb = winProbFloor + (scenario.targetWinProb - winProbFloor) * (execution / 50);
+  const rawWinProb = clamp(sigmoid((rawQuality - 0.508) * 10.6) * 100, 12, 96);
+
+  // Down 2: a made 3 wins; a made 2 still has to win overtime
+  let winProb = rawWinProb;
+  let makeChance = null;
+  let overtimeChance = null;
+  if (call) {
+    const curve = CALL_CURVES[call.id];
+    makeChance = Math.round(curve.low + (curve.high - curve.low) * sigmoid((rawQuality - curve.center) * 10.6));
+    if (call.id === 'two') overtimeChance = Math.round(getFinal24OvertimeChance(roles.ordered));
+    winProb = overtimeChance == null ? makeChance : (makeChance * overtimeChance) / 100;
+  }
+
+  const replaySeedIds = call ? recalledIds.slice().sort() : recalledIds; // same five, same result
+  const repRng = createSfc32(`f24-replay:${puzzle.seed || puzzle.dateKey}:${replaySeedIds.join(',')}:${play.id}`);
+  const shotRoll = repRng() * 100;
+  const made = shotRoll < (makeChance ?? Math.round(winProb));
+  const outcome = !call ? undefined
+    : !made ? 'loss'
+    : call.id === 'three' ? 'win'
+    : repRng() * 100 < overtimeChance ? 'ot-win' : 'ot-loss';
+  const won = Boolean(outcome?.endsWith('win'));
+
   const scoring = computeFinal24Score({
-    winProb: rawWinProb,
+    winProb,
+    winBonus: won ? FINAL24_WIN_BONUS : 0,
     recalledTiers: [0, 1, 2].map((i) => recalledPlayers[i]?.underdogTier ?? 0),
     targetWinProb: scenario.targetWinProb,
   });
@@ -1196,35 +1208,17 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
   const takeaway = diagCandidates[0]?.text
     || (eliteSpacers.length >= 2
       ? `Off-ball gravity from ${eliteSpacers.slice(0, 2).map((p) => p.name.split(' ').slice(-1)[0]).join(' & ')} stretched ${defense.name} and opened clean looks.`
-      : execution >= 74.5
+      : scoring.winProb >= (call ? 45 : 75)
         ? `Sharp execution against ${defense.name} — spacing, ball movement, and role fit opened a great look.`
-        : execution >= 49.5
+        : scoring.winProb >= (call ? 30 : 50)
           ? `Solid look against ${defense.name}'s coverage — room to climb with sharper spacing or a better play call.`
           : `Tough look against ${defense.name}'s coverage — tighten the spacing or find a stronger closer.`);
 
   // Representative 24.0s replay trace for court animation + ShotclockBackboard climax
-  const repRng = createSfc32(`f24-replay:${puzzle.seed || puzzle.dateKey}:${recalledIds.join(',')}:${play.id}`);
-  const makeRoll = repRng() * 100;
   const pnrRoller = (sc.rimPressure + sc.rimPct) >= (fin.rimPressure + fin.rimPct) ? sc : fin;
-  const kickOutShooter = fin.gravity >= sp.gravity ? fin : sp;
-  const repShooter = play.id === 'flare' ? fin
-    : play.id === 'pnr' ? (repRng() < 0.55 ? h : deficit >= 3 ? kickOutShooter : pnrRoller)
-    : h;
-  const repZone = play.id === 'flare' || deficit >= 3 ? 'three' : play.id === 'pnr' ? 'rim' : 'mid';
+  const repShooter = action === 'flare' ? fin : action === 'pnr' ? (repRng() < 0.55 ? h : pnrRoller) : h;
+  const repZone = action === 'flare' ? 'three' : action === 'pnr' ? 'rim' : ('mid');
   const repPts = repZone === 'three' ? 3 : 2;
-  // Overtime goes to the better team: an average five wins half, an elite one about three in four.
-  const otWinChance = 50 + (execution - 50) * 0.6;
-  // Chance this one shot falls, chosen so shot + overtime together add up to the win chance
-  const tiesOnMake = repPts === deficit;
-  const makeChance = tiesOnMake
-    ? (rawWinProb / otWinChance) * 100
-    : deficit === 0 ? ((rawWinProb - otWinChance) / (100 - otWinChance)) * 100 : scoring.winProb;
-  const made = makeRoll < makeChance;
-  const finalMargin = (made ? repPts : 0) - deficit;
-  // A tie is played out in overtime, so every run ends in a win or a loss
-  const wonOvertime = finalMargin === 0 && repRng() * 100 < otWinChance;
-  const outcome = finalMargin > 0 ? 'win' : finalMargin < 0 ? 'loss' : wonOvertime ? 'ot-win' : 'ot-loss';
-  const otPoints = finalMargin !== 0 ? [0, 0] : wonOvertime ? [9, 6] : [6, 9];
   const clockLeft = Number((0.2 + repRng() * 1.4).toFixed(1));
   const spacingLine = eliteSpacers.length >= 2
     ? `Off-ball gravity from ${eliteSpacers[0].name} and ${eliteSpacers[1].name} pins the corners wide.`
@@ -1235,24 +1229,25 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
   const replay = {
     made,
     outcome,
-    tiesOnMake,
     points: made ? repPts : 0,
     zone: repZone,
     shooterName: repShooter.name,
     shooterId: repShooter.id,
     clockLeft,
     buzzerBeater: clockLeft <= 0.6,
-    finalScoreYou: scenario.scoreYou + (made ? repPts : 0) + otPoints[0],
-    finalScoreOpp: scenario.scoreOpp + otPoints[1],
+    finalScoreYou: scenario.scoreYou + (made ? repPts : 0) + (outcome === 'ot-win' ? 9 : outcome === 'ot-loss' ? 6 : 0),
+    finalScoreOpp: scenario.scoreOpp + (outcome === 'ot-win' ? 6 : outcome === 'ot-loss' ? 9 : 0),
     playByPlay: [
-      { clock: '18.2s', wp: Math.min(scoring.winProb, Math.max(12, scoring.winProb - 16)), text: `${h.name} brings it across as ${spacingLine}` },
-      { clock: '09.4s', wp: Math.min(scoring.winProb, Math.max(15, scoring.winProb - 7)), text: `${sc.name} sets the angle off ${play.name}, pulling ${rimAnchor.name} into space.` },
-      { clock: `${(clockLeft + 2.1).toFixed(1)}s`, wp: scoring.winProb, text: `${repShooter.name} rises for the ${repZone === 'three' ? `${tiesOnMake ? 'game-tying' : 'go-ahead'} three` : `${tiesOnMake ? 'game-tying ' : ''}${repZone === 'rim' ? 'contested finish' : 'pull-up jumper'}`} over ${made ? 'a late closeout' : 'tight contest'}…` },
+      { clock: '18.2s', wp: Math.max(12, scoring.winProb - 16), text: `${h.name} brings it across as ${spacingLine}` },
+      { clock: '09.4s', wp: Math.max(15, scoring.winProb - 7), text: `${sc.name} sets the angle ${call ? 'up top' : `off ${play.name}`}, pulling ${rimAnchor.name} into space.` },
+      { clock: `${(clockLeft + 2.1).toFixed(1)}s`, wp: scoring.winProb, text: `${repShooter.name} rises for the ${repZone === 'three' ? 'go-ahead three' : call ? 'game-tying two' : repZone === 'rim' ? 'contested finish' : 'pull-up jumper'} over ${made ? 'a late closeout' : 'tight contest'}…` },
     ],
   };
 
   return {
     ...scoring,
+    makeChance,
+    overtimeChance,
     playId: play.id,
     playName: play.name,
     playSubtitle: play.subtitle,
@@ -1268,7 +1263,7 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
       role: roles.roleById[p.id] || 'Spacer',
     })),
     replay,
-    ...(opts.debug ? { possessionValue } : {}),
+    ...(opts.debug ? { rawQuality } : {}),
   };
 }
 
@@ -1349,7 +1344,7 @@ function sanitizeLockedCard(p) {
   };
 }
 
-export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, challengeNumber = null, mode = 'daily', starCapEnabled = null, scenarioId = null } = {}) {
+export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, challengeNumber = null, mode = 'daily', starCapEnabled = null } = {}) {
   const effectiveSeed = seed || `hoopduel-final24-v1:${dateKey}`;
   const num = challengeNumber ?? getDailyChallengeNumber(dateKey);
   const rng = createSfc32(effectiveSeed);
@@ -1360,8 +1355,9 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
   const defense = resolveDefense(defenseMeta.id);
   const defIds = new Set(defense.players.map((p) => p.id));
 
-  // Situation comes from its own seed, so it never shifts the locked pair, rule or defense
-  const scenario = FINAL24_SCENARIOS[scenarioId || getFinal24DailyScenarioId(dateKey)];
+  const scenario = mode === 'practice' || dateKey >= FINAL24_DOWN2_START
+    ? FINAL24_SCENARIOS.down2
+    : FINAL24_SCENARIOS.down1;
 
   // Pick balanced locked pair with tier weights & flaw-stacking bans
   const lockedRaw = pickLockedPair(rng, dayIdx, defIds);
@@ -1433,7 +1429,7 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
         : `${theme.label} · ${capChoice.label} · Max 1 superstar (All-NBA / 3× All-Star)`,
     eligiblePoolCount: eligibleCount,
     lockedPair: lockedRaw.map(sanitizeLockedCard),
-    plays: playsForScenario(scenario),
+    plays: scenario.id === 'down2' ? FINAL24_CALLS : FINAL24_PLAYS,
   };
 
   return puzzle;
@@ -1452,7 +1448,6 @@ export function getFinal24PracticePuzzle(seed = `practice-${Date.now()}`, opts =
     challengeNumber: num,
     mode: 'practice',
     starCapEnabled,
-    scenarioId: SITUATION_BAG[hashSeed(`situation:${seed}`)[0] % SITUATION_BAG.length],
   });
 }
 
@@ -1506,7 +1501,7 @@ export function buildFinal24ShareText({
   const scoreStr = Number(score).toFixed(1);
   const clockStr = Number(clockSeconds).toFixed(1);
   const leftStr = Number(clockLeft ?? 0.4).toFixed(1);
-  const shotToken = outcome?.startsWith('ot-') ? getFinal24ResultLabel({ made, outcome, clockLeft }) : made ? `✓ MADE · ${leftStr}s left` : '✕ MISS';
+  const shotToken = outcome ? getFinal24ResultLabel({ made, outcome }) : made ? `✓ MADE · ${leftStr}s left` : '✕ MISS';
   const forfeitTag = forfeitedScore != null ? ` (forfeited ${Number(forfeitedScore).toFixed(1)})` : '';
   return [
     `HOOPDUEL · FINAL 24 #${challengeNumber}`,

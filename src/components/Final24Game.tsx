@@ -35,6 +35,13 @@ import { SegmentedToggle } from './SegmentedToggle';
 const shotTone = (r: { made: boolean; outcome?: string }) =>
   (r.outcome ? r.outcome.endsWith('win') : r.made) ? 'is-made' : 'is-miss';
 
+function chanceText(r: { winProb: number; makeChance?: number | null; overtimeChance?: number | null; multiplierDisplay: string }) {
+  const chance = r.overtimeChance != null
+    ? `${r.winProb}% win chance: ${r.makeChance}% to make the 2, then ${r.overtimeChance}% in overtime`
+    : `${r.winProb}% win chance`;
+  return `${chance} · ${r.multiplierDisplay}× underdog bonus`;
+}
+
 const STATS_KEY = 'hd_final24_v1';
 const RUNS_KEY = 'hd_final24_runs_v1';
 
@@ -52,6 +59,8 @@ interface AttemptEntry {
   score: number;
   status: 'CLEARED' | 'SHORT';
   targetWinProb: number;
+  makeChance?: number | null;
+  overtimeChance?: number | null;
   takeaway: string;
   roleList: { role: string; id: string; name: string }[];
   recalledBreakdown: {
@@ -69,10 +78,11 @@ interface AttemptEntry {
 
 interface ServerAttempt {
   dateKey: string;
-  status: 'active' | 'pending_decision' | 'complete';
+  status: 'active' | 'complete';
+  /** No tries left, or the player stopped early */
+  finished?: boolean;
   triesUsed: number;
   tries: AttemptEntry[];
-  pendingTry: AttemptEntry | null;
   blockedPlayerIds: string[];
   forfeitedScores: number[];
   lastTry?: AttemptEntry | null;
@@ -95,6 +105,8 @@ interface ServerAttempt {
     clockLeft: number;
     takeaway: string;
     targetWinProb: number;
+    makeChance?: number | null;
+    overtimeChance?: number | null;
     lastTry?: {
       tryNumber: number;
       playId: Final24PlayId;
@@ -215,14 +227,14 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
   const [acOpen, setAcOpen] = useState(false);
   const [activeAcIdx, setActiveAcIdx] = useState(-1);
   const [hoveredAcIdx, setHoveredAcIdx] = useState(-1);
-  const [playId, setPlayId] = useState<Final24PlayId>('flare');
+  const [playId, setPlayId] = useState<Final24PlayId>('three');
   const [playDrawNonce, setPlayDrawNonce] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [simResult, setSimResult] = useState<Final24EvalResult | null>(null);
   const [simPlaying, setSimPlaying] = useState(false);
   const [replayNonce, setReplayNonce] = useState(1);
-  const [forfeitConfirm, setForfeitConfirm] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
   const [acFlipUp, setAcFlipUp] = useState(false);
@@ -268,7 +280,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
     setHoveredAcIdx(-1);
     setSimResult(null);
     setSimPlaying(false);
-    setForfeitConfirm(false);
+    setRetrying(false);
     setErrorMsg(null);
     setIsShaking(false);
     setCopied(false);
@@ -432,6 +444,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
     }
   };
 
+  const activePlayId = (puzzle.plays.some((p) => p.id === playId) ? playId : puzzle.plays[0].id) as Final24PlayId;
   const layout = useMemo(() => getLineupSlotLayout(puzzle.lockedPair), [puzzle.lockedPair]);
   const slotLabels = useMemo(() => getNumberedSlotLabels(layout.slots), [layout.slots]);
   const blockedIds = useMemo(() => (tab === 'daily' ? attempt?.blockedPlayerIds || [] : []), [tab, attempt]);
@@ -588,7 +601,6 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
       return;
     }
     setErrorMsg(null);
-    setForfeitConfirm(false);
     const filled = recalledIds.filter((x): x is string => Boolean(x));
     if (filled.length < 3) {
       setErrorMsg('Fill all 3 open spots before running the play.');
@@ -609,7 +621,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'submit', dateKey, clientId, recalledIds: filled, playId }),
+          body: JSON.stringify({ type: 'submit', dateKey, clientId, recalledIds: filled, playId: activePlayId }),
         });
         const json = await parseJsonSafe(res);
         if (gen !== requestGenRef.current) return;
@@ -632,13 +644,14 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
         if (json.streak) updateStreak(json.streak);
         writeLocalRunCache(dateKey, json.attempt);
         if (json.latestTry) {
+          setRetrying(false);
           setSimResult(json.latestTry as unknown as Final24EvalResult);
           setReplayNonce((n) => n + 1);
           setSimPlaying(true);
         }
       } else {
         const fullPuzzle = getFinal24PracticePuzzle(practiceSeed, { starCapEnabled: practiceCapEnabled });
-        const evalRes = evaluateFinal24(fullPuzzle, filled, playId);
+        const evalRes = evaluateFinal24(fullPuzzle, filled, activePlayId);
         if (gen !== requestGenRef.current) return;
         setSimResult(evalRes);
         setReplayNonce((n) => n + 1);
@@ -658,19 +671,18 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
     }
   };
 
-  const handleBank = async () => {
+  const handleFinish = async () => {
     if (submittingRef.current || submitting || tab !== 'daily' || !dailyReady) return;
     const gen = requestGenRef.current;
     submittingRef.current = true;
     setSubmitting(true);
     setErrorMsg(null);
-    setForfeitConfirm(false);
     try {
       const res = await fetch('/api/final24/attempt', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'bank', dateKey, clientId }),
+        body: JSON.stringify({ type: 'finish', dateKey, clientId }),
       });
       const json = await parseJsonSafe(res);
       if (gen !== requestGenRef.current) return;
@@ -686,7 +698,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
         } else {
           await reconcileDailyAttempt(gen);
         }
-        setErrorMsg(json.error || 'Could not bank that score.');
+        setErrorMsg(json.error || 'Could not finish today’s run.');
         return;
       }
       setAttempt(json.attempt);
@@ -695,59 +707,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
     } catch {
       if (gen !== requestGenRef.current) return;
       await reconcileDailyAttempt(gen);
-      setErrorMsg('Network error while banking. Refreshed your Daily attempt — check status before retrying.');
-    } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
-    }
-  };
-
-  const handleForfeit = async () => {
-    if (submittingRef.current || submitting || tab !== 'daily' || !dailyReady) return;
-    if (!forfeitConfirm) {
-      setErrorMsg(null);
-      setForfeitConfirm(true);
-      return;
-    }
-    const gen = requestGenRef.current;
-    submittingRef.current = true;
-    setSubmitting(true);
-    setErrorMsg(null);
-    setForfeitConfirm(false);
-    try {
-      const res = await fetch('/api/final24/attempt', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'forfeit', dateKey, clientId }),
-      });
-      const json = await parseJsonSafe(res);
-      if (gen !== requestGenRef.current) return;
-      if (!json) {
-        await reconcileDailyAttempt(gen);
-        setErrorMsg('Response was interrupted. Refreshed your Daily attempt — check before trying again.');
-        return;
-      }
-      if (!res.ok || !json.ok) {
-        if (json.attempt) {
-          setAttempt(json.attempt);
-          writeLocalRunCache(dateKey, json.attempt);
-        } else {
-          await reconcileDailyAttempt(gen);
-        }
-        setErrorMsg(json.error || 'Could not forfeit that try.');
-        return;
-      }
-      setAttempt(json.attempt);
-      writeLocalRunCache(dateKey, json.attempt);
-      setSimResult(null);
-      setSimPlaying(false);
-      setRecalledIds([null, null, null]);
-      setFocusedOpenIdx(0);
-    } catch {
-      if (gen !== requestGenRef.current) return;
-      await reconcileDailyAttempt(gen);
-      setErrorMsg('Network error while forfeiting. Refreshed your Daily attempt — check status before retrying.');
+      setErrorMsg('Network error while finishing. Refreshed your Daily attempt — check status before retrying.');
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -757,7 +717,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
   const handleTryAgain = () => {
     setSimResult(null);
     setSimPlaying(false);
-    setForfeitConfirm(false);
+    setRetrying(tab === 'daily');
     setErrorMsg(null);
   };
 
@@ -780,14 +740,14 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
       .catch(() => {});
     return () => abort.abort();
   }, [official, tab, dynastyTeaser]);
-  const pendingTry = tab === 'daily' && attempt?.status === 'pending_decision' ? attempt.pendingTry : null;
-  const displayedTry = !simPlaying
-    ? (simResult || (pendingTry as unknown as Final24EvalResult | null) || null)
-    : null;
+  const displayedTry = simPlaying ? null : simResult;
   const triesUsed = tab === 'daily' ? attempt?.triesUsed || 0 : 0;
+  const triesLeft = official && !attempt?.finished ? Math.max(0, 3 - triesUsed) : 0;
+  const showOfficial = Boolean(official) && !simPlaying && !displayedTry && !retrying;
+  const showBuilder = !simPlaying && (tab === 'practice' || (!displayedTry && !showOfficial));
   const activeTryNum = Math.min(3, triesUsed + 1);
   const lastForfeited = attempt?.forfeitedScores?.length ? attempt.forfeitedScores[attempt.forfeitedScores.length - 1] : null;
-  const activePhase = simPlaying ? 'sim' : official ? 'official' : pendingTry ? 'pending' : displayedTry ? 'try-result' : 'builder';
+  const activePhase = simPlaying ? 'sim' : displayedTry ? 'try-result' : showOfficial ? 'official' : 'builder';
 
   useEffect(() => {
     if (tab === 'daily' && dailySyncing) return;
@@ -997,7 +957,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
             <div className="f24-hud-left">
               <div className="f24-hud-kicker font-mono-num">
                 {tab === 'daily'
-                  ? `DAILY #${puzzle.challengeNumber} · CLUTCH SITUATION · ${official ? `${official.triesUsed}/3 TRIES` : `TRY ${activeTryNum}/3`}`
+                  ? `DAILY #${puzzle.challengeNumber} · CLUTCH SITUATION · ${official && !retrying ? `${official.triesUsed}/3 TRIES` : `TRY ${activeTryNum}/3`}`
                   : 'FREE PLAY · CLUTCH SITUATION'}
               </div>
               {tab === 'daily' && unifiedStreak && (
@@ -1092,7 +1052,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
       )}
 
       {/* Official Completed Run View */}
-      {!simPlaying && official && tab === 'daily' && (() => {
+      {showOfficial && official && (() => {
         const bestTryNum = official.bestTryNumber ?? null;
         const lastTryMeta = official.lastTry || attempt?.lastTry || null;
         const showBestTryNote = Boolean(
@@ -1107,6 +1067,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                   <div className="f24-kicker font-mono-num">
                     FINAL 24 #{puzzle.challengeNumber} · OFFICIAL · VS. {puzzle.defense.name.toUpperCase()}
                   </div>
+                  <strong className={`eb-display f24-verdict ${shotTone(official)}`}>{getFinal24ResultLabel(official)}</strong>
                   <div className="f24-score-line">
                     <strong className="eb-display f24-big-score">{official.score.toFixed(1)}</strong>
                     <span className="f24-status-badge font-mono-num is-neutral">
@@ -1114,15 +1075,29 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                     </span>
                   </div>
                   <p className="f24-formula font-mono-num">{official.formulaText}</p>
-                  <p className="f24-wp-caption font-mono-num">{official.winProb}% win chance · {official.multiplierDisplay}× underdog multiplier</p>
+                  <p className="f24-wp-caption font-mono-num">{chanceText(official)}</p>
                   {official.forfeitedScore != null && (
                     <p className="f24-forfeit-note font-mono-num">forfeited {official.forfeitedScore.toFixed(1)}</p>
                   )}
                 </div>
-                <span className={`f24-shot-badge font-mono-num ${shotTone(official)}`}>
-                  {getFinal24ResultLabel(official)}
-                </span>
               </div>
+              {triesLeft > 0 && (
+                <div className="f24-decision-row">
+                  <button type="button" onClick={handleTryAgain} className="eb-btn eb-btn-primary">
+                    <RotateCcw className="h-3.5 w-3.5" /> Try again · {triesLeft} left
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFinish}
+                    disabled={submitting || !dailyReady}
+                    aria-busy={submitting || undefined}
+                    className="eb-link-quiet"
+                  >
+                    Done for today
+                  </button>
+                </div>
+              )}
+              {errorMsg && <p className="f24-error" role="alert">{errorMsg}</p>}
               {showBestTryNote && lastTryMeta && (
                 <p className="f24-best-kept-note" role="status">
                   Try {lastTryMeta.tryNumber} ({lastTryMeta.playName}) scored {lastTryMeta.score.toFixed(1)} ({lastTryMeta.winProb}%). Keeping your best try: Try {bestTryNum} ({official.playName}) · {official.score.toFixed(1)}.
@@ -1155,6 +1130,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                   <button type="button" onClick={handleDownloadShare} className="eb-btn eb-btn-secondary">
                     <Download className="h-3.5 w-3.5" /> Share PNG
                   </button>
+                  {triesLeft === 0 && (
                   <button
                     type="button"
                     disabled={compareBusy}
@@ -1163,6 +1139,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                   >
                     {compareBusy ? 'Creating…' : 'Send Compare Link'}
                   </button>
+                  )}
                 </div>
               </div>
               {compareStatus && (
@@ -1280,14 +1257,16 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
         );
       })()}
 
-      {/* Pending Try Result (Bank vs Forfeit & Replay, or SHORT Retry, or Practice result) */}
-      {!simPlaying && !official && displayedTry && (
+      {/* Result of the try that just ran (Daily or Free Play) */}
+      {displayedTry && (
+        <div className="f24-results-wrap">
         <section className="f24-result-hero">
           <div className="f24-result-top">
             <div>
               <div className="f24-kicker font-mono-num">
-                {tab === 'daily' ? `TRY ${pendingTry?.tryNumber ?? triesUsed}/3` : 'FREE PLAY'} · {displayedTry.playName.toUpperCase()}
+                {tab === 'daily' ? `TRY ${triesUsed}/3` : 'FREE PLAY'} · {displayedTry.playName.toUpperCase()}
               </div>
+              <strong className={`eb-display f24-verdict ${shotTone(displayedTry.replay)}`}>{getFinal24ResultLabel(displayedTry.replay)}</strong>
               <div className="f24-score-line">
                 <strong className="eb-display f24-big-score">{displayedTry.score.toFixed(1)}</strong>
                 <span className="f24-status-badge font-mono-num is-neutral">
@@ -1295,11 +1274,8 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                 </span>
               </div>
               <p className="f24-formula font-mono-num">{displayedTry.formulaText}</p>
-              <p className="f24-wp-caption font-mono-num">{displayedTry.winProb}% win chance from 100 simulations · {displayedTry.multiplierDisplay}× underdog multiplier</p>
+              <p className="f24-wp-caption font-mono-num">{chanceText(displayedTry)}</p>
             </div>
-            <span className={`f24-shot-badge font-mono-num ${shotTone(displayedTry.replay)}`}>
-              {getFinal24ResultLabel(displayedTry.replay)}
-            </span>
           </div>
 
           <p className="f24-takeaway">{displayedTry.takeaway}</p>
@@ -1319,58 +1295,28 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
 
           {errorMsg && <p className="f24-error" role="alert">{errorMsg}</p>}
 
-          {/* Upfront Forfeit Cost Preview BEFORE choosing Bank or Forfeit (#10) */}
-          {tab === 'daily' && pendingTry && (() => {
-            const triesLeft = Math.max(0, 3 - (attempt?.triesUsed || 1));
-            const blockedNames = pendingTry.recalledBreakdown?.length
-              ? pendingTry.recalledBreakdown.map((p) => p.name)
-              : pendingTry.recalledIds.map((id) => resolveFinal24Player(id)?.name || id);
-            return (
-              <div className="f24-forfeit-preview" aria-label="Forfeit cost preview">
-                <div className="f24-forfeit-preview-top font-mono-num">
-                  <strong>If you forfeit:</strong>
-                  <span>Lose {pendingTry.score.toFixed(1)} pts · {triesLeft} {triesLeft === 1 ? 'try' : 'tries'} left</span>
-                </div>
-                <p>
-                  Blocks these 3 players for your remaining {triesLeft === 1 ? 'try' : 'tries'}:{' '}
-                  <strong>{blockedNames.join(', ')}</strong>
-                </p>
-              </div>
-            );
-          })()}
+          {tab === 'daily' && official && triesUsed > 1 && (
+            <p className="f24-best-kept-note" role="status">
+              Best so far: {official.score.toFixed(1)} (Try {official.bestTryNumber})
+            </p>
+          )}
 
-          {/* Bank vs Forfeit & Replay (CLEARED Try 1-2) OR Try Again */}
           <div className="f24-decision-row">
-            {tab === 'daily' && pendingTry ? (
+            {tab === 'daily' ? (
               <>
-                <button
-                  type="button"
-                  onClick={handleBank}
-                  disabled={submitting || !dailyReady}
-                  aria-busy={submitting || dailySyncing || undefined}
-                  className="eb-btn eb-btn-primary"
-                >
-                  {submitting ? 'Saving…' : dailySyncing ? 'Syncing run…' : `Bank ${pendingTry.score.toFixed(1)}`}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleForfeit}
-                  disabled={submitting || !dailyReady}
-                  aria-busy={submitting || dailySyncing || undefined}
-                  className={`eb-btn ${forfeitConfirm ? 'f24-btn-danger' : 'eb-btn-secondary'}`}
-                >
-                  {forfeitConfirm ? `Confirm: Drop ${pendingTry.score.toFixed(1)}?` : 'Forfeit & Replay'}
-                </button>
-                {forfeitConfirm && (
-                  <button type="button" onClick={() => setForfeitConfirm(false)} className="eb-link-quiet">
-                    Cancel
+                {triesLeft > 0 && (
+                  <button type="button" onClick={handleTryAgain} className="eb-btn eb-btn-primary">
+                    <RotateCcw className="h-3.5 w-3.5" /> Try again · {triesLeft} left
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setSimResult(null)}
+                  className={`eb-btn ${triesLeft > 0 ? 'eb-btn-secondary' : 'eb-btn-primary'}`}
+                >
+                  See your result
+                </button>
               </>
-            ) : tab === 'daily' ? (
-              <button type="button" onClick={handleTryAgain} className="eb-btn eb-btn-primary">
-                <RotateCcw className="h-3.5 w-3.5" /> Try Again ({activeTryNum}/3)
-              </button>
             ) : (
               <>
                 <button type="button" onClick={handleTryAgain} className="eb-btn eb-btn-secondary">
@@ -1386,16 +1332,15 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
               </>
             )}
           </div>
-          {forfeitConfirm && (
-            <p className="f24-forfeit-warn font-mono-num">
-              Drops {pendingTry?.score.toFixed(1)} permanently and blocks these 3 players for your remaining tries.
-            </p>
-          )}
         </section>
+          {tab === 'daily' && official && (
+            <DailyLeaderboardPanel mode="final24" dateKey={dateKey} compact mySubmission={leaderboardSubmission} />
+          )}
+        </div>
       )}
 
       {/* Untimed 2 Locked + Recall 3 Lineup Builder */}
-      {!simPlaying && !official && !pendingTry && (
+      {showBuilder && (
         <section className="f24-builder" aria-label="Lineup builder">
           {blockedIds.length > 0 && (
             <div className="f24-blocked-bar font-mono-num">
@@ -1737,9 +1682,9 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
           {/* 3-Play Selector with SVG chalk stroke-dashoffset draw animation */}
           <div className="f24-plays-section">
             <div className="f24-kicker font-mono-num">Call the Play</div>
-            <div className="f24-plays-grid">
+            <div className={`f24-plays-grid${puzzle.plays.length === 2 ? ' is-pair' : ''}`}>
               {puzzle.plays.map((pl) => {
-                const isSelected = playId === pl.id;
+                const isSelected = activePlayId === pl.id;
                 return (
                   <button
                     key={pl.id}
@@ -1763,7 +1708,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                       <rect x="40" y="6" width="40" height="44" fill="none" className="f24-line" strokeWidth="1.2" />
                       <circle cx="60" cy="18" r="3.5" fill="none" stroke="#E85D22" strokeWidth="1.5" />
                       <path d="M14 6 L14 38 A48 48 0 0 0 106 38 L106 6" fill="none" className="f24-line" strokeWidth="1.2" />
-                      {pl.id === 'flare' && (
+                      {(pl.id === 'flare' || pl.id === 'three') && (
                         <>
                           <path
                             d="M84 68 Q94 42 102 26"
@@ -1786,7 +1731,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                           <circle cx="84" cy="68" r="5.5" fill="#34D399" />
                         </>
                       )}
-                      {pl.id === 'pnr' && (
+                      {(pl.id === 'pnr' || pl.id === 'two') && (
                         <>
                           <path
                             d="M55 72 Q55 44 68 24"

@@ -2998,6 +2998,8 @@ export class LeaderboardStore {
         }
       }
       if (!state || state.status !== 'complete' || !state.officialResult) return null;
+      // Compare links show picks, so a run with tries left can neither send nor unlock one
+      if (state.finished === false) return null;
       const puzzle = getFinal24DailyPuzzle(cleanDate);
       const off = state.officialResult;
       const tryEntry = this._extractFinal24OfficialTry(state);

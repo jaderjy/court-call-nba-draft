@@ -17,7 +17,7 @@ import {
 } from '../shared/spoilerCursor.js';
 import { RoomManager } from './roomManager.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
-import { applyFinal24Action, newFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
+import { applyFinal24Action, newFinal24Attempt, upgradeFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
 import { createAuthRouter } from './auth.js';
 import {
   isValidGuestClientId,
@@ -785,7 +785,7 @@ app.get('/api/final24/daily', auth.attachAuthUser, async (req, res) => {
         dateKey,
         effectiveClientId,
         null,
-        (state) => state || null,
+        upgradeFinal24Attempt,
         { userId }
       );
     }
@@ -809,7 +809,7 @@ app.post('/api/final24/attempt', auth.attachAuthUser, async (req, res) => {
   const effectiveClientId = (clientId !== undefined && clientId !== null && clientId !== '' && !isValidGuestClientId(clientId))
     ? ''
     : req.guestClientId;
-  if (!['start', 'sync', 'submit', 'bank', 'forfeit'].includes(type) || !isValidGuestClientId(effectiveClientId)) {
+  if (!['start', 'sync', 'submit', 'finish', 'bank'].includes(type) || !isValidGuestClientId(effectiveClientId)) {
     return res.status(400).json({ ok: false, error: 'Invalid Final 24 action.' });
   }
   const today = getTodayDateKey();
@@ -860,7 +860,7 @@ app.post('/api/final24/sim', (req, res) => {
   if (!cleanSeed) return res.status(400).json({ ok: false, error: 'Missing practice seed.' });
   try {
     const puzzle = getFinal24PracticePuzzle(cleanSeed);
-    const result = evaluateFinal24(puzzle, recalledIds, ['flare', 'pnr', 'iso'].includes(playId) ? playId : 'flare');
+    const result = evaluateFinal24(puzzle, recalledIds, playId);
     return res.json({ ok: true, result, puzzle: sanitizeFinal24PuzzleForClient(puzzle) });
   } catch {
     return res.status(400).json({ ok: false, error: 'Could not run that practice play.' });
@@ -1304,7 +1304,7 @@ app.get('/api/og.svg', (req, res) => {
     opts = {
       badge: 'DAILY CLUTCH',
       title: 'FINAL 24',
-      subtitle: 'One possession, 24.0s left. Name 3 players and run the final possession.',
+      subtitle: 'Down 2 with 24.0s left. Name 3 players and run the final possession.',
       footerLeft: '100 SIMULATIONS',
       footerRight: 'DAILY + FREE PLAY',
     };

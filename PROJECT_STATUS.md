@@ -11,6 +11,9 @@
 
 ## 1. Shipped & Live Right Now
 
+### Stage 4 — Home Screen Install (PWA Manifest & Touch Icons)
+- **`public/manifest.webmanifest`, `public/icons/`, `index.html`:** HoopDuel installs to the iOS/Android Home Screen and opens full screen (`display: standalone`, `#090D16` theme). Icons are generated from `public/favicon.svg` by `scripts/build-app-icons.mjs`. Deliberately **no service worker**: not needed to install, and it could serve stale builds.
+
 ### Stage 2 — Public GM Profiles, Permanent Arena Rafters, Spoiler-Free Compare, Cached PNG OG Cards & 5 Calm Account Soft Prompts (Ready to Ship)
 - **Handle, Jersey Config & `/gm/:handle` (`shared/authValidation.js`, `server/auth.js`, `server/leaderboardStore.js`, `src/components/AccountSettingsPage.tsx`, `src/components/GmProfilePage.tsx`, `src/components/TopBar.tsx`, `server/seoPrerender.js`):** Added `validateHandle` (`3–20` chars, `[a-zA-Z0-9_]`, reserved route denylist), `sanitizeJerseyConfig` (`00`–`99` + 8 editorial hex colors), and `sanitizePinnedBanners` (max 3). `PATCH /api/account/profile` updates handle/jersey/visibility/pins with `409` case-insensitive uniqueness; `GET /api/gm/:handle` aggregates **3 numbers per mode** (`Final 24`, `$15 Dynasty`, Live Drafts), real **Signature Players** (most-picked `Final 24` player + winningest `$15 Dynasty` cornerstone), streak ribbon, and rafters (`404` + `noindex` when private except owner preview; `index, follow` when public). Added `@handle`/jersey/public/pin settings to `/account` and GM link to `TopBar`.
 - **Permanent Arena Rafters (`user_milestones`):** Added idempotent `user_milestones` table (+ local JSON fallback parity), auto-awarded on `$15 Dynasty` daily runs for Ring #1 (`dynasty_ring_1`), Back-to-Back (`dynasty_back_to_back`), 3-Peat (`dynasty_3peat`), and 5-Ring (`dynasty_5ring`), claimed atomically inside `POST /api/auth/claim-guest`, and exposed via `/api/me`, `/api/daily-status`, and `Dynasty` responses. `HomeScreen.tsx` merges synced rafters with local runs and makes banners clickable to inspect winning 5-man lineups, House Rule, Board Layout, rings, record, and date.
@@ -93,7 +96,7 @@
 ## 2. Pending Roadmap (Not Yet Started)
 
 - **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
-- **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
+- **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
 
 ---
 

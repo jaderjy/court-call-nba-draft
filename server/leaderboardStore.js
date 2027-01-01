@@ -8,6 +8,7 @@ import { getFinal24DailyPuzzle, resolveFinal24Player } from '../shared/final24En
 import { computeUnifiedStreak, isDynastyR1Won } from '../shared/streakEngine.js';
 import { ALL_MODIFIER_LOOKUP } from '../shared/dynastyV3Catalog.js';
 import { findDynastyPlayer, getDynastyV22Board } from './dynastyDraft.js';
+import { buildMasteryLedgers } from './masteryLedgers.js';
 
 const { Pool } = pg;
 
@@ -2598,6 +2599,8 @@ export class LeaderboardStore {
     lineup = [],
     houseRule = '',
     boardLayout = '',
+    houseRuleId = '',
+    boardLayoutId = '',
     challengeNumber = 0,
   }) {
     await this.ensureReady();
@@ -2634,6 +2637,8 @@ export class LeaderboardStore {
       record: `${Math.max(0, Math.round(Number(totalWins) || 0))}-${Math.max(0, Math.round(Number(totalLosses) || 0))}`,
       houseRule: String(houseRule || '').slice(0, 64),
       boardLayout: String(boardLayout || '').slice(0, 64),
+      houseRuleId: String(houseRuleId || '').slice(0, 16),
+      boardLayoutId: String(boardLayoutId || '').slice(0, 16),
       challengeNumber: Number(challengeNumber) || getDailyChallengeNumber(cleanDate),
       lineup: safeLineup,
     };
@@ -2708,6 +2713,65 @@ export class LeaderboardStore {
     return this.listMilestones({ userId: cleanUid, clientId: cleanCid });
   }
 
+  // Everything a player has earned toward the three Mastery Ledgers, from their saved official runs.
+  async getMasteryLedgers({ userId = null, clientId = null } = {}) {
+    await this.ensureReady();
+    this.requireStorage();
+    const uid = userId ? String(userId).trim() : '';
+    const cid = !uid && clientId ? sanitizeClientId(clientId) : '';
+    if (!uid && !cid) return buildMasteryLedgers();
+
+    if (this.pool) {
+      const owner = uid ? 'user_id = $1' : 'client_id = $1 AND user_id IS NULL';
+      const [rings, dynasty, final24] = await Promise.all([
+        this.pool.query(
+          `SELECT date_key, meta FROM user_milestones WHERE ${owner} AND kind = 'dynasty_ring_1'`,
+          [uid || cid]
+        ),
+        this.pool.query(
+          `SELECT date_key FROM ranked_dynasty_attempts
+           WHERE ${owner} AND superseded_by_merge = FALSE AND COALESCE((state->>'rings')::numeric, 0) >= 1`,
+          [uid || cid]
+        ),
+        this.pool.query(
+          `SELECT date_key, state->'officialResult' AS result FROM ranked_final24_attempts
+           WHERE ${owner} AND superseded_by_merge = FALSE AND state->>'status' = 'complete'`,
+          [uid || cid]
+        ),
+      ]);
+      return buildMasteryLedgers({
+        ringMilestones: rings.rows.map((r) => ({ dateKey: r.date_key, meta: r.meta })),
+        ringDates: dynasty.rows.map((r) => r.date_key),
+        final24Runs: final24.rows.map((r) => this._masteryFinal24Run(r.date_key, r.result)),
+      });
+    }
+
+    const isOwn = (row) => (uid ? row?.userId === uid : !row?.userId);
+    const ownAttempts = (attempts = {}, metaByKey = {}) => Object.entries(attempts)
+      .map(([key, state]) => ({ dateKey: key.slice(0, key.indexOf(':')), owner: key.slice(key.indexOf(':') + 1), state, meta: metaByKey[key] }))
+      .filter((a) => a.state && !a.meta?.supersededByMerge && isOwn(a.meta) && (uid || a.owner === cid));
+    return buildMasteryLedgers({
+      ringMilestones: Object.values(this.data.__userMilestones || {})
+        .filter((m) => m?.kind === 'dynasty_ring_1' && isOwn(m) && (uid || m.clientId === cid)),
+      ringDates: ownAttempts(this.data._dynastyAttempts, this.data._dynastyMeta)
+        .filter((a) => Number(a.state.rings) >= 1)
+        .map((a) => a.dateKey),
+      final24Runs: ownAttempts(this.data._final24Attempts, this.data._final24Meta)
+        .filter((a) => a.state.status === 'complete')
+        .map((a) => this._masteryFinal24Run(a.dateKey, a.state.officialResult)),
+    });
+  }
+
+  _masteryFinal24Run(dateKey, result) {
+    return {
+      dateKey,
+      winProb: Number(result?.winProb) || 0,
+      targetWinProb: result?.targetWinProb,
+      defenseId: result?.defenseId || null,
+      strongClear: Boolean(result?.strongClear),
+    };
+  }
+
   _extractFinal24OfficialTry(state) {
     if (!state || state.status !== 'complete') return null;
     const bestNum = state.officialResult?.bestTryNumber;
@@ -2728,9 +2792,10 @@ export class LeaderboardStore {
     const uid = profile.userId;
     const todayDate = getTodayDateKey();
     const graceDate = getEasternGraceDate();
-    const [streak, milestones] = await Promise.all([
+    const [streak, milestones, mastery] = await Promise.all([
       this.getDailyStreak({ userId: uid, todayDate, graceDate }),
       this.listMilestones({ userId: uid }),
+      this.getMasteryLedgers({ userId: uid }),
     ]);
 
     let f24States = [];
@@ -2956,6 +3021,7 @@ export class LeaderboardStore {
         pinned,
         all: milestones,
       },
+      mastery,
     };
   }
 

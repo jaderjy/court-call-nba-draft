@@ -23,6 +23,8 @@ import {
 
 export const FINAL24_VERSION = 'f24-v1';
 export const UNDERDOG_WEIGHT = 0.4;
+// Win chance an official daily run needs to stamp its defense in the Classic Defenses mastery ledger
+export const FINAL24_STRONG_CLEAR_WIN_PROB = 70;
 export const FINAL24_SLOTS = ['G', 'G', 'F', 'F', 'FLEX'];
 export const FINAL24_ROLES = ['handler', 'screener', 'finisher', 'inbounder', 'spacer'];
 

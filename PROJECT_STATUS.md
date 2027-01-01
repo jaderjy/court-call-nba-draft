@@ -11,6 +11,11 @@
 
 ## 1. Shipped & Live Right Now
 
+### Stage 3 — Mastery Ledgers (Ready to Ship, in PR)
+- **Three finite ledgers (`server/masteryLedgers.js`, `GET /api/mastery`):** House Rules and Board Layouts are stamped by Ring #1 in the daily `$15 Dynasty`; Classic Defenses are stamped when any counted try in the daily `Final 24` reaches the strong-clear bar (70% when down 1; `FINAL24_STRONG_CLEAR_WIN_PROB` for harder situations). Free Play and archive runs never count. Totals come from `RULES`, `BOARDS` and `HISTORICAL_DEFENSES`.
+- **No new tables:** Stamps are worked out from saved runs and Ring #1 milestones, so earlier wins count and guest stamps move to an account on sign-in. New runs save their own rule, board and defense ids plus `strongClear`, so later changes to rotations or the bar never move a stamp. Runs without those fields use the original 10-defense rotation frozen in `masteryLedgers.js`.
+- **Where it shows (`MasteryLedgers.tsx`, `mastery.css`):** Callouts on both Home daily cards and the daily `$15 Dynasty` board; full ledgers on Home and `/gm/:handle`. Checked by `scripts/verify-mastery.mjs`.
+
 ### Stage 2 — Public GM Profiles, Permanent Arena Rafters, Spoiler-Free Compare, Cached PNG OG Cards & 5 Calm Account Soft Prompts (Ready to Ship)
 - **Handle, Jersey Config & `/gm/:handle` (`shared/authValidation.js`, `server/auth.js`, `server/leaderboardStore.js`, `src/components/AccountSettingsPage.tsx`, `src/components/GmProfilePage.tsx`, `src/components/TopBar.tsx`, `server/seoPrerender.js`):** Added `validateHandle` (`3–20` chars, `[a-zA-Z0-9_]`, reserved route denylist), `sanitizeJerseyConfig` (`00`–`99` + 8 editorial hex colors), and `sanitizePinnedBanners` (max 3). `PATCH /api/account/profile` updates handle/jersey/visibility/pins with `409` case-insensitive uniqueness; `GET /api/gm/:handle` aggregates **3 numbers per mode** (`Final 24`, `$15 Dynasty`, Live Drafts), real **Signature Players** (most-picked `Final 24` player + winningest `$15 Dynasty` cornerstone), streak ribbon, and rafters (`404` + `noindex` when private except owner preview; `index, follow` when public). Added `@handle`/jersey/public/pin settings to `/account` and GM link to `TopBar`.
 - **Permanent Arena Rafters (`user_milestones`):** Added idempotent `user_milestones` table (+ local JSON fallback parity), auto-awarded on `$15 Dynasty` daily runs for Ring #1 (`dynasty_ring_1`), Back-to-Back (`dynasty_back_to_back`), 3-Peat (`dynasty_3peat`), and 5-Ring (`dynasty_5ring`), claimed atomically inside `POST /api/auth/claim-guest`, and exposed via `/api/me`, `/api/daily-status`, and `Dynasty` responses. `HomeScreen.tsx` merges synced rafters with local runs and makes banners clickable to inspect winning 5-man lineups, House Rule, Board Layout, rings, record, and date.
@@ -92,7 +97,7 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
-- **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
+- **Stage 3 — Mastery, Expansion & Friend Crews:** `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
 
 ---

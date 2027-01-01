@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDailyChallengeNumber, getEasternGraceDate, nextEasternMidnight } from '../../shared/dailyCalendar.js';
 import type { UnifiedStreak } from '../../shared/streakEngine.js';
 import { canCompleteDynastyRoster } from '../../shared/dynastyLineup.js';
+import { useMastery } from '../utils/mastery';
 import { useAuth, type ArenaMilestone } from '../utils/authContext';
 import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { local, session } from '../utils/browserStorage';
@@ -12,6 +13,7 @@ import { trackPlay } from '../utils/playMetrics';
 import { useEasternDate } from '../utils/useEasternDate';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { DynastyDraftBoard } from './dynasty/DynastyDraftBoard';
+import { MasteryCallout } from './MasteryLedgers';
 import { DynastyLockerRoom } from './dynasty/DynastyLockerRoom';
 import { DynastyPostG2 } from './dynasty/DynastyPostG2';
 import { DynastyPreTip } from './dynasty/DynastyPreTip';
@@ -213,6 +215,7 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
   void onBackHome;
   const today = useEasternDate();
   const { streak: unifiedStreak, updateStreak, updateMilestones } = useAuth();
+  const mastery = useMastery();
   const clientId = useMemo(getOrCreateClientId, []);
   const displayName = useMemo(() => (local.getItem('cc_name') || 'Hooper').trim().slice(0, 20) || 'Hooper', []);
   const incomingChallenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
@@ -632,6 +635,14 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
         onToggleEndRun={() => setConfirmEndRun((v) => !v)}
         onNewBoard={() => switchContext(makeContext('random', '', randomSeed(), true))}
       />
+
+      {/* Only the ranked daily board earns stamps */}
+      {context.mode === 'daily' && mastery && activeBoard && (
+        <MasteryCallout className="my-3" lines={[
+          { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: activeBoard.rule.id },
+          { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: activeBoard.archetype.id },
+        ]} />
+      )}
 
       {activeRings >= 1 && (
         <AccountSoftPrompt

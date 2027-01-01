@@ -550,6 +550,7 @@ export function HomeScreen({
         </div>
 
         <section id="formats-section" className="hd-modes" aria-labelledby="formats-heading">
+          <div className="eb-eyebrow">Choose a format</div>
           <h2 id="formats-heading" className="eb-display"><b>8</b> ways to draft</h2>
           <p>Pick one to see how it works and start a draft.</p>
           <div className="eb-formats">
@@ -624,6 +625,8 @@ export function HomeScreen({
 
         <div className="eb-daily-row items-stretch">
           {/* $15 Dynasty — Arena rafters with steel truss & real earned banners */}
+          <div className="hd-daily-slot is-dynasty">
+          <div className="hd-daily-bg" aria-hidden="true" />
           <article id="daily-card-dynasty" className="hd-daily-card hd-dynasty-card h-full flex flex-col justify-between">
             <div className="hd-rafters-truss" aria-hidden="true" />
             <div className="hd-rafters-spots" aria-hidden="true">
@@ -796,8 +799,11 @@ export function HomeScreen({
               )}
             </div>
           </article>
+          </div>
 
           {/* Final 24 — Physical warm walnut coach's clipboard with clamped paper sheet */}
+          <div className="hd-daily-slot is-f24">
+          <div className="hd-daily-bg" aria-hidden="true" />
           <article id="daily-card-final24" className="hd-daily-card hd-f24-card h-full flex flex-col justify-between">
             <div className="hd-f24-clip" aria-hidden="true">
               <span className="hd-f24-clip-arch" />
@@ -941,6 +947,7 @@ export function HomeScreen({
             </div>
             </div>
           </article>
+          </div>
         </div>
       </section>
 

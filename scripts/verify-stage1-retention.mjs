@@ -13,7 +13,8 @@ import {
 import { LeaderboardStore } from '../server/leaderboardStore.js';
 import { addDays, computeUnifiedStreak, isDynastyR1Won } from '../shared/streakEngine.js';
 import { getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
-import { getFinal24DailyPuzzle, validateFinal24Submission } from '../shared/final24Engine.js';
+import { getFinal24DailyPuzzle } from '../shared/final24Engine.js';
+import { findLegalTrios } from './lib/final24Trios.mjs';
 
 // 1. Unit tests: HMAC signed hd_gid cookie & tamper rejection
 process.env.GUEST_COOKIE_SECRET = 'stage1-test-secret-key-0123456789';
@@ -129,37 +130,6 @@ assert.equal(getEasternGraceDate(new Date('2027-01-02T08:30:00Z')), '2027-01-02'
 }
 console.log('2/7 unified streakEngine.js checks passed.');
 
-// Helper to find 3 valid recalled player IDs for today's Final 24 puzzle
-async function pickValidFinal24Trio(dateKey) {
-  const puzzle = getFinal24DailyPuzzle(dateKey);
-  const { PLAYERS } = await import('../shared/players.js');
-  const { validateFinal24PartialPick } = await import('../shared/final24Engine.js');
-  const exclude = new Set(puzzle.lockedPair.map((p) => p.id));
-  const candidates = [];
-  for (const p of PLAYERS) {
-    if (p?.id && !exclude.has(p.id)) {
-      candidates.push(p.id);
-      exclude.add(p.id);
-    }
-  }
-  // Pick greedily using validateFinal24PartialPick
-  const eligible = [];
-  for (const id of candidates) {
-    if (validateFinal24PartialPick(puzzle, [null, null, null], 0, id, []).ok) {
-      eligible.push(id);
-      if (eligible.length >= 60) break;
-    }
-  }
-  for (let i = 0; i < eligible.length; i++) {
-    for (let j = i + 1; j < eligible.length; j++) {
-      for (let k = j + 1; k < eligible.length; k++) {
-        const trio = [eligible[i], eligible[j], eligible[k]];
-        if (validateFinal24Submission(puzzle, trio, []).ok) return trio;
-      }
-    }
-  }
-  throw new Error('Could not find valid Final 24 trio for test.');
-}
 
 // 3. Direct JSON-fallback persistence parity test (past-day union & reload)
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-stage1-'));
@@ -365,7 +335,7 @@ try {
   console.log('6/7 Fast auth reads, live mutation checks, preferences & eviction passed.');
 
   // 7. Claim-guest, Account-First conflict precedence, cross-device sync & 5-device cap
-  const trio = await pickValidFinal24Trio(today);
+  const trio = findLegalTrios(getFinal24DailyPuzzle(today))[0];
 
   // Device 1 (guest plays Final 24 -> banks score A -> signs up/logs in -> claims)
   const jarDev1 = {};

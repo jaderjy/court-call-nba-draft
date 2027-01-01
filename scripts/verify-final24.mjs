@@ -18,11 +18,10 @@ import {
   resolveFinal24Player,
   searchFinal24Players,
   validateFinal24PartialPick,
-  validateFinal24Submission,
 } from '../shared/final24Engine.js';
 import { COMPILED_SIM_PROFILES_BY_NBA_ID } from '../shared/simProfiles.js';
-import { ALL_NBA_DIRECTORY } from '../shared/soloEngine.js';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
+import { findLegalTrios } from './lib/final24Trios.mjs';
 import { LeaderboardStore } from '../server/leaderboardStore.js';
 
 // 1. Exact Locked Scoring Math Vectors (against targetWinProb = 50)
@@ -104,32 +103,7 @@ const todayPuz = getFinal24DailyPuzzle(todayKey);
 const layout = getLineupSlotLayout(todayPuz.lockedPair);
 const lockedSet = new Set(todayPuz.lockedPair.map((p) => p.id));
 
-// Find a guaranteed valid trio for today's puzzle (using non-star role players)
-function findLegalTrio(puz, blocked = new Set()) {
-  const lIds = new Set(puz.lockedPair.map((p) => p.id));
-  const cands = ALL_NBA_DIRECTORY.filter((p) => !lIds.has(p.id) && !blocked.has(p.id) && p.toYear >= 2005 && p.ppg >= 6).slice(0, 600);
-  const lay = getLineupSlotLayout(puz.lockedPair);
-  for (let i = 0; i < cands.length; i++) {
-    const p1 = cands[i];
-    const r1 = placePlayerInLineup(puz.lockedPair, [null, null, null], 0, p1.id);
-    if (!r1.ok) continue;
-    for (let j = i + 1; j < Math.min(cands.length, i + 40); j++) {
-      const p2 = cands[j];
-      const r2 = placePlayerInLineup(puz.lockedPair, r1.recalledIds, 1, p2.id);
-      if (!r2.ok) continue;
-      for (let k = j + 1; k < Math.min(cands.length, j + 40); k++) {
-        const p3 = cands[k];
-        const r3 = placePlayerInLineup(puz.lockedPair, r2.recalledIds, 2, p3.id);
-        if (!r3.ok) continue;
-        const ids = r3.recalledIds.filter(Boolean);
-        if (validateFinal24Submission(puz, ids, [...blocked]).ok) return ids;
-      }
-    }
-  }
-  return null;
-}
-
-const legalTrio = findLegalTrio(todayPuz);
+const [legalTrio] = findLegalTrios(todayPuz);
 assert.ok(legalTrio && legalTrio.length === 3, 'Could not find a legal trio for today');
 const duplicateCheck = placePlayerInLineup(todayPuz.lockedPair, [legalTrio[0], null, null], 1, legalTrio[0]);
 assert.equal(duplicateCheck.ok, false, 'Duplicate player must be rejected');

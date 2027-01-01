@@ -21,11 +21,11 @@ import {
   getFinal24DailyPuzzle,
   resolveFinal24Player,
   searchFinal24Players,
-  validateFinal24Submission,
 } from '../shared/final24Engine.js';
 import { applyFinal24Action, newFinal24Attempt } from '../server/final24Attempt.js';
 import { LeaderboardStore } from '../server/leaderboardStore.js';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
+import { findLegalTrios } from './lib/final24Trios.mjs';
 
 const read = (p) => readFileSync(p, 'utf8');
 
@@ -134,27 +134,7 @@ const read = (p) => readFileSync(p, 'utf8');
   const act = (state, action) => applyFinal24Action(state, action, { dateKey });
 
   // A forfeit blocks all 3 recalled players, so three tries need three disjoint legal trios.
-  const lockedIds = puz.lockedPair.map((p) => p.id);
-  const candidates = [];
-  for (const q of ['Sam', 'Aaron', 'Joe', 'Mike', 'Chris', 'Jeff', 'Tim', 'Grant', 'Ryan', 'Alex']) {
-    for (const item of searchFinal24Players(q, lockedIds, 12)) {
-      if (!candidates.includes(item.id)) candidates.push(item.id);
-    }
-  }
-  const findTrio = (used) => {
-    const pool = candidates.filter((id) => !used.includes(id));
-    for (let i = 0; i < pool.length; i++) {
-      for (let j = i + 1; j < pool.length; j++) {
-        for (let k = j + 1; k < pool.length; k++) {
-          const ids = [pool[i], pool[j], pool[k]];
-          if (validateFinal24Submission(puz, ids).ok) return ids;
-        }
-      }
-    }
-    assert.fail(`Could not find 3 disjoint legal trios for ${dateKey}`);
-  };
-  const trios = [];
-  while (trios.length < 3) trios.push(findTrio(trios.flat()));
+  const trios = findLegalTrios(puz, 3);
 
   // Forfeit path: Try 1 -> forfeit -> Try 2 -> forfeit -> Try 3 locks automatically.
   const state = newFinal24Attempt(dateKey);
@@ -354,25 +334,7 @@ const read = (p) => readFileSync(p, 'utf8');
 
     const dk = getTodayDateKey();
     const puz = getFinal24DailyPuzzle(dk);
-    const lockedIds = new Set(puz.lockedPair.map((p) => p.id));
-    const names = ['Sam', 'Aaron', 'Joe', 'Mike', 'Chris', 'Jeff', 'Tim', 'Grant'];
-    const cands = [];
-    for (const q of names) {
-      for (const item of searchFinal24Players(q, [...lockedIds], 10)) {
-        if (!cands.some((c) => c.id === item.id)) cands.push(item);
-      }
-    }
-    let legalTrio = null;
-    for (let i = 0; i < cands.length && !legalTrio; i++) {
-      for (let j = i + 1; j < cands.length && !legalTrio; j++) {
-        for (let k = j + 1; k < cands.length && !legalTrio; k++) {
-          const ids = [cands[i].id, cands[j].id, cands[k].id];
-          const chk = applyFinal24Action(newFinal24Attempt(dk), { type: 'submit', recalledIds: ids, playId: 'flare' }, { dateKey: dk });
-          if (chk.ok) legalTrio = ids;
-        }
-      }
-    }
-    assert.ok(legalTrio, 'Could not find legal trio for HTTP test');
+    const [legalTrio] = findLegalTrios(puz);
 
     const cid = 'wave2AnonClient1';
     let lastAttempt = null;

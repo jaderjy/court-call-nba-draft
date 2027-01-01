@@ -284,29 +284,71 @@ main.eb-home.eb-home--arena {
 .eb-home--arena .hd-daily-sec-head .eb-sec-meta { color: #C3CEE2; }
 .hd-daily-slot { min-width: 0; }
 .hd-daily-bg { position: absolute; z-index: -1; pointer-events: none; }
-.is-dynasty > .hd-daily-bg {
-  background:
-    linear-gradient(transparent 45%, var(--bg-canvas) 97%),
-    url('/night-court/dynasty-arena.webp') 7% -10px / auto 720px no-repeat;
-}
-.is-f24 > .hd-daily-bg {
-  background:
-    linear-gradient(rgba(9, 13, 22, 0.12), rgba(9, 13, 22, 0.25) 190px, var(--bg-canvas) var(--floor-end, 350px)),
-    url('/night-court/f24-arena-sideline.jpg') 100% calc(20px - 0.1716 * max(50vw, 889px)) / max(50vw, 889px) auto no-repeat;
-}
 
-/* Side by side, the two arenas don't blend, so they are separate panels with a solid gap between */
+/* Side by side: one arena behind the whole section, and two matching cards that each open with
+   their own game's picture. The pictures never touch, so their colors can't clash. */
 @media (min-width: 1024px) {
-  .eb-home--arena .eb-daily-row { padding-top: 148px; gap: 48px; }
-  .hd-daily-bg { top: 78px; bottom: 0; }
-  .is-dynasty > .hd-daily-bg { left: 0; right: calc(50% + 7px); }
-  .is-f24 > .hd-daily-bg { left: calc(50% + 7px); right: 0; }
-  .hd-daily-bg::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; }
-  .is-dynasty > .hd-daily-bg::after { right: 0; background: linear-gradient(#F5C451 60%, transparent); }
-  .is-f24 > .hd-daily-bg::after { left: 0; background: linear-gradient(#FF5A1F 60%, transparent); }
+  .eb-home--arena > .eb-daily-section { padding-top: 52px; padding-bottom: 60px; }
+  .eb-home--arena > .eb-daily-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    /* Shifted up so only the stands and the lit ring show, with the ring between heading and cards */
+    background:
+      linear-gradient(var(--bg-canvas), rgba(9, 13, 22, 0.3) 90px, rgba(9, 13, 22, 0.45) 240px, var(--bg-canvas) 400px),
+      url('/night-court/dynasty-arena.webp') 50% calc(100px - 0.222 * max(100vw, 2200px)) / max(100vw, 2200px) auto no-repeat;
+  }
+  .eb-home--arena .eb-daily-row { padding-top: 34px; gap: 24px; }
+
+  .hd-daily-slot {
+    --accent: #F5C451;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #33425E;
+    border-radius: 16px;
+    background: #0E1526;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  }
+  .hd-daily-slot.is-f24 { --accent: #FF5A1F; }
+  /* Accent edge along the top of each card */
+  .hd-daily-slot::after { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--accent); }
+
+  .hd-daily-bg { z-index: 0; top: 0; left: 0; right: 0; height: 226px; }
+  .is-dynasty > .hd-daily-bg {
+    background:
+      linear-gradient(transparent 46%, rgba(14, 21, 38, 0.82) 72%, #0E1526),
+      url('/night-court/dynasty-arena.webp') 50% -8px / auto 760px no-repeat;
+  }
+  .is-f24 > .hd-daily-bg {
+    background:
+      linear-gradient(transparent 36%, rgba(14, 21, 38, 0.86) 60%, #0E1526 96%),
+      url('/night-court/f24-arena-sideline.jpg') 82% 70% / max(112%, 720px) auto no-repeat;
+  }
+
+  /* The card surfaces step aside for the shared shell above */
+  .eb-home--arena .hd-daily-slot > .hd-daily-card {
+    z-index: 1;
+    padding: 138px 24px 22px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .eb-home--arena .hd-daily-slot .hd-rafters-truss,
+  .eb-home--arena .hd-daily-slot .hd-rafters-spots,
+  .eb-home--arena .hd-daily-slot .hd-f24-clip { display: none; }
+  .eb-home--arena .hd-daily-slot .hd-f24-sheet { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .eb-home--arena .hd-daily-slot .hd-rafters-eyebrow,
+  .eb-home--arena .hd-daily-slot .hd-f24-eyebrow { text-shadow: 0 1px 6px #000; }
+  .eb-home--arena .hd-daily-slot > .hd-f24-card { padding-top: 128px; }
+  .eb-home--arena .hd-daily-slot .hd-f24-eyebrow { color: #FFB593; }
+  .eb-home--arena .hd-daily-slot .hd-f24-badge { background: #4A1420; color: #FFD3D3; }
+  .eb-home--arena .hd-daily-slot .hd-f24-title-row { margin-top: -4px; }
+  .eb-home--arena .hd-daily-slot h3 { font-size: 42px; line-height: 1; text-shadow: 0 2px 14px #000; }
 }
 
-/* Cards stack here, so each backdrop follows its own card */
+/* Stacked: each backdrop sits behind its own card */
 @media (max-width: 1023px) {
   .eb-home--arena .eb-daily-row { padding-top: 104px; gap: 128px; }
   .hd-daily-slot { position: relative; }

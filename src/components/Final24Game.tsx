@@ -1517,7 +1517,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
           {/* Bold, Eye-Catching Rule Banner Directly Above ADD A PLAYER Search */}
           <div className="f24-rule-banner">
             <div className="f24-rule-main">
-              <span className="f24-rule-tag font-mono-num">RULE</span>
+              <span className="f24-rule-tag font-mono-num">{tab === 'daily' ? "TODAY'S HOUSE RULE" : 'HOUSE RULE'}</span>
               <strong className="f24-rule-text">{puzzle.ruleSummary}</strong>
             </div>
             <span className="f24-rule-meta font-mono-num">Applies to your 3 added players · locked pair excluded</span>

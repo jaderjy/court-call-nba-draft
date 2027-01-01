@@ -842,7 +842,7 @@ export function HomeScreen({
               </p>
 
               <div className="hd-f24-rule-strip">
-                <span className="hd-f24-rule-tag">TODAY&apos;S RULE</span>
+                <span className="hd-f24-rule-tag">TODAY&apos;S HOUSE RULE</span>
                 <span>{f24RuleText}</span>
               </div>
 

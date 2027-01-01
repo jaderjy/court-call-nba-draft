@@ -114,6 +114,7 @@ scripts/
   verify-night-court.mjs   # Editorial/asset/API leakage checks
   verify-phase-c.mjs       # Phase C unified kernel checks (Dynasty v3 + Live Drafts)
   verify-final24-down2.mjs  # Final 24 down 2 calls, overtime, balance, best-of-3 tries
+  verify-final24-content.mjs  # Final 24 defenses and daily rules: real rosters, every daily solvable
   verify-wave4.mjs         # Wave 4 Dynasty UX/clarity/mobile + Final 24 #06/#10 checks
 .agents/
   rules/project-state.md   # Always-on rule: read & update PROJECT_STATUS.md

@@ -37,6 +37,8 @@ export const FINAL24_SCENARIOS = {
 
 // Earlier dailies keep Down 1 and its three plays, so a puzzle never changes while people are playing it.
 export const FINAL24_DOWN2_START = '2027-01-11';
+// Dailies before this date keep the original 10 defenses and 14 rules, so a played puzzle never changes.
+export const FINAL24_EXPANSION_START = '2027-01-18';
 // From this date a daily rule must leave enough players for every open position.
 export const FINAL24_FAIR_RULES_START = '2027-01-09';
 export const FINAL24_WIN_BONUS = 10;
@@ -184,7 +186,7 @@ export function resolveFinal24Player(idOrSlug) {
   };
 }
 
-// 10 Iconic Historical Defenses (built from real BRef profiles + Team Summaries)
+// Iconic historical defenses (built from real BRef profiles + Team Summaries)
 export const HISTORICAL_DEFENSES = [
   {
     id: '2004-det',
@@ -276,7 +278,307 @@ export const HISTORICAL_DEFENSES = [
     players: ['allen-iverson', 'eric-snow', 'george-lynch', 'tyrone-hill', 'dikembe-mutombo'],
     notes: ['Steal hawk', 'Physical on-ball', 'Wing glue', 'Box-out big', 'Shot blocker'],
   },
+  // Added for the FINAL24_EXPANSION_START rotation. Keep the first 10 entries first and never
+  // rename an id: older dailies and saved runs depend on both.
+  {
+    id: "1989-det",
+    name: "'89 Pistons",
+    fullName: "1988–89 Detroit Pistons",
+    summary: "Bad Boys contact, nothing easy at the rim",
+    coverage: "drop",
+    players: ["isiah-thomas", "nba_247", "dennis-rodman", "nba_328", "nba_100263"],
+    notes: ["Quick hands", "Lockdown guard", "Switch stopper", "Hard screens", "Box-out big"],
+  },
+  {
+    id: "2011-dal",
+    name: "'11 Mavericks",
+    fullName: "2010–11 Dallas Mavericks",
+    summary: "Veteran help, a vocal rim protector",
+    coverage: "drop",
+    players: ["jason-kidd", "nba_2052", "shawn-marion", "dirk-nowitzki", "tyson-chandler"],
+    notes: ["Strong hands", "Physical wing", "Guards anyone", "Long contests", "Defensive anchor"],
+  },
+  {
+    id: "1994-nyk",
+    name: "'94 Knicks",
+    fullName: "1993–94 New York Knicks",
+    summary: "Physical half-court, crowded paint",
+    coverage: "drop",
+    players: ["nba_157", "john-starks", "nba_293", "charles-oakley", "patrick-ewing"],
+    notes: ["Hand pressure", "Fiery stopper", "Long forward", "Enforcer", "Shot blocker"],
+  },
+  {
+    id: "2025-okc",
+    name: "'25 Thunder",
+    fullName: "2024–25 Oklahoma City Thunder",
+    summary: "Swarming ball pressure, constant steals",
+    coverage: "blitz",
+    players: ["shai-gilgeous-alexander", "luguentz-dort", "nba_1631114", "chet-holmgren", "isaiah-hartenstein"],
+    notes: ["Passing lanes", "On-ball wall", "Long wing", "Rim protector", "Paint body"],
+  },
+  {
+    id: "1983-phi",
+    name: "'83 Sixers",
+    fullName: "1982–83 Philadelphia 76ers",
+    summary: "Steals up top, Moses on the glass",
+    coverage: "blitz",
+    players: ["nba_76385", "nba_78351", "julius-erving", "nba_77193", "moses-malone"],
+    notes: ["Steal artist", "Scoring guard", "Chase-down blocks", "Help defender", "Glass king"],
+  },
+  {
+    id: "2014-ind",
+    name: "'14 Pacers",
+    fullName: "2013–14 Indiana Pacers",
+    summary: "Wall at the rim, long wings outside",
+    coverage: "drop",
+    players: ["nba_201588", "lance-stephenson", "paul-george", "david-west", "roy-hibbert"],
+    notes: ["Long guard", "Physical wing", "Lockdown ace", "Post strength", "Verticality"],
+  },
+  {
+    id: "1996-sea",
+    name: "'96 SuperSonics",
+    fullName: "1995–96 Seattle SuperSonics",
+    summary: "Trapping pressure led by The Glove",
+    coverage: "blitz",
+    players: ["gary-payton", "nba_765", "detlef-schrempf", "shawn-kemp", "nba_64"],
+    notes: ["The Glove", "Passing lanes", "Smart forward", "Explosive help", "Long arms"],
+  },
+  {
+    id: "2005-sas",
+    name: "'05 Spurs",
+    fullName: "2004–05 San Antonio Spurs",
+    summary: "Funnel drives to Duncan, no free corners",
+    coverage: "drop",
+    players: ["tony-parker", "manu-ginobili", "bruce-bowen", "tim-duncan", "nba_1737"],
+    notes: ["Stays attached", "Jumps lanes", "Wing stopper", "Rim protector", "Paint body"],
+  },
+  {
+    id: "2021-mil",
+    name: "'21 Bucks",
+    fullName: "2020–21 Milwaukee Bucks",
+    summary: "Deep drop, size everywhere",
+    coverage: "drop",
+    players: ["jrue-holiday", "khris-middleton", "nba_200782", "giannis-antetokounmpo", "brook-lopez"],
+    notes: ["On-ball thief", "Long wing", "Strong switcher", "Help monster", "Drop anchor"],
+  },
+  {
+    id: "1997-mia",
+    name: "'97 Heat",
+    fullName: "1996–97 Miami Heat",
+    summary: "Bruising help in front of Mourning",
+    coverage: "drop",
+    players: ["tim-hardaway", "nba_702", "dan-majerle", "nba_136", "alonzo-mourning"],
+    notes: ["Low stance", "Chase guard", "Veteran wing", "Box-out big", "Shot blocker"],
+  },
+  {
+    id: "2011-chi",
+    name: "'11 Bulls",
+    fullName: "2010–11 Chicago Bulls",
+    summary: "Loaded strong side, nonstop rotations",
+    coverage: "drop",
+    players: ["derrick-rose", "nba_2586", "nba_2736", "carlos-boozer", "joakim-noah"],
+    notes: ["Athletic guard", "Chase wing", "Wing stopper", "Rebounder", "Mobile anchor"],
+  },
+  {
+    id: "1986-bos",
+    name: "'86 Celtics",
+    fullName: "1985–86 Boston Celtics",
+    summary: "Huge front line, smart team defense",
+    coverage: "drop",
+    players: ["nba_77141", "nba_76017", "larry-bird", "kevin-mchale", "robert-parish"],
+    notes: ["On-ball ace", "Pesky guard", "Reads passes", "Endless arms", "Rim protector"],
+  },
+  {
+    id: "2018-uta",
+    name: "'18 Jazz",
+    fullName: "2017–18 Utah Jazz",
+    summary: "Everything funnels to Gobert",
+    coverage: "drop",
+    players: ["nba_201937", "donovan-mitchell", "nba_204060", "nba_202324", "rudy-gobert"],
+    notes: ["Quick hands", "Long arms", "Crafty wing", "Paint body", "Rim anchor"],
+  },
+  {
+    id: "2004-ind",
+    name: "'04 Pacers",
+    fullName: "2003–04 Indiana Pacers",
+    summary: "DPOY on the wing, size behind him",
+    coverage: "drop",
+    players: ["nba_2224", "reggie-miller", "ron-artest", "jermaine-oneal", "nba_1902"],
+    notes: ["Active hands", "Savvy vet", "DPOY stopper", "Shot blocker", "Energy big"],
+  },
+  {
+    id: "2022-bos",
+    name: "'22 Celtics",
+    fullName: "2021–22 Boston Celtics",
+    summary: "Switches everything, no weak link",
+    coverage: "switch",
+    players: ["marcus-smart", "jaylen-brown", "jayson-tatum", "al-horford", "nba_1629057"],
+    notes: ["DPOY guard", "Strong wing", "Long wing", "Switch big", "Roaming blocker"],
+  },
+  {
+    id: "1991-chi",
+    name: "'91 Bulls",
+    fullName: "1990–91 Chicago Bulls",
+    summary: "Jordan and Pippen trapping the ball",
+    coverage: "blitz",
+    players: ["nba_77820", "michael-jordan", "scottie-pippen", "nba_270", "nba_76362"],
+    notes: ["Steady guard", "Elite ballhawk", "Point-of-attack", "Trap & recover", "Post body"],
+  },
+  {
+    id: "2009-orl",
+    name: "'09 Magic",
+    fullName: "2008–09 Orlando Magic",
+    summary: "Stay home on shooters, trust Dwight",
+    coverage: "drop",
+    players: ["jameer-nelson", "nba_201584", "hedo-turkoglu", "rashard-lewis", "dwight-howard"],
+    notes: ["Strong guard", "Rookie stopper", "Big wing", "Long forward", "DPOY rim"],
+  },
+  {
+    id: "2013-mem",
+    name: "'13 Grizzlies",
+    fullName: "2012–13 Memphis Grizzlies",
+    summary: "Grit and grind, stoppers everywhere",
+    coverage: "drop",
+    players: ["mike-conley", "tony-allen", "tayshaun-prince", "zach-randolph", "marc-gasol"],
+    notes: ["Steal guard", "Grindfather", "Long wingspan", "Strong base", "DPOY anchor"],
+  },
+  {
+    id: "2000-lal",
+    name: "'00 Lakers",
+    fullName: "1999–2000 Los Angeles Lakers",
+    summary: "Kobe on the ball, Shaq in the paint",
+    coverage: "drop",
+    players: ["nba_166", "kobe-bryant", "nba_779", "nba_920", "shaquille-oneal"],
+    notes: ["Big guard", "On-ball ace", "Scoring wing", "Iron man", "Paint wall"],
+  },
+  {
+    id: "2024-bos",
+    name: "'24 Celtics",
+    fullName: "2023–24 Boston Celtics",
+    summary: "Two stopper guards, switches all over",
+    coverage: "switch",
+    players: ["jrue-holiday", "derrick-white", "jaylen-brown", "jayson-tatum", "kristaps-porzingis"],
+    notes: ["Guards anyone", "Blocks guards", "On-ball wing", "Strong switcher", "Rim length"],
+  },
+  {
+    id: "1999-sas",
+    name: "'99 Spurs",
+    fullName: "1998–99 San Antonio Spurs",
+    summary: "Twin Towers guarding the rim",
+    coverage: "drop",
+    players: ["nba_422", "nba_53", "nba_251", "tim-duncan", "david-robinson"],
+    notes: ["Quick feet", "Tough vet", "Steady wing", "Twin Tower", "Twin Tower"],
+  },
+  {
+    id: "2012-okc",
+    name: "'12 Thunder",
+    fullName: "2011–12 Oklahoma City Thunder",
+    summary: "Length, blocks and young legs",
+    coverage: "drop",
+    players: ["russell-westbrook", "nba_200757", "kevin-durant", "serge-ibaka", "nba_2570"],
+    notes: ["Explosive guard", "Wing stopper", "Endless arms", "Block leader", "Paint body"],
+  },
+  {
+    id: "2003-njn",
+    name: "'03 Nets",
+    fullName: "2002–03 New Jersey Nets",
+    summary: "Athletic forwards, turnovers into breaks",
+    coverage: "switch",
+    players: ["jason-kidd", "nba_954", "richard-jefferson", "kenyon-martin", "nba_2215"],
+    notes: ["Rebounding guard", "Passing lanes", "Athletic wing", "Versatile big", "Takes charges"],
+  },
+  {
+    id: "2018-hou",
+    name: "'18 Rockets",
+    fullName: "2017–18 Houston Rockets",
+    summary: "Switch-everything scheme, strong hands",
+    coverage: "switch",
+    players: ["chris-paul", "james-harden", "nba_2772", "nba_200782", "clint-capela"],
+    notes: ["Steal artist", "Post strength", "Long wing", "Small-ball wall", "Mobile big"],
+  },
+  {
+    id: "1987-lal",
+    name: "'87 Lakers",
+    fullName: "1986–87 Los Angeles Lakers",
+    summary: "Showtime length, quick traps",
+    coverage: "blitz",
+    players: ["magic-johnson", "byron-scott", "james-worthy", "nba_920", "kareem-abdul-jabbar"],
+    notes: ["Giant guard", "Chase guard", "Jumps lanes", "Box-out big", "Long contests"],
+  },
+  {
+    id: "2009-cle",
+    name: "'09 Cavaliers",
+    fullName: "2008–09 Cleveland Cavaliers",
+    summary: "LeBron chase-downs, two big bodies",
+    coverage: "drop",
+    players: ["mo-williams", "nba_2753", "lebron-james", "anderson-varejao", "zydrunas-ilgauskas"],
+    notes: ["Active guard", "Scrappy wing", "Chase-downs", "Takes charges", "Tall wall"],
+  },
+  {
+    id: "2023-cle",
+    name: "'23 Cavaliers",
+    fullName: "2022–23 Cleveland Cavaliers",
+    summary: "Two shot-blockers behind quick guards",
+    coverage: "drop",
+    players: ["darius-garland", "donovan-mitchell", "nba_1630171", "evan-mobley", "jarrett-allen"],
+    notes: ["Quick guard", "Long arms", "On-ball wing", "Free safety", "Rim protector"],
+  },
+  {
+    id: "1994-hou",
+    name: "'94 Rockets",
+    fullName: "1993–94 Houston Rockets",
+    summary: "Hakeem erases every mistake",
+    coverage: "drop",
+    players: ["nba_181", "nba_137", "robert-horry", "nba_901", "hakeem-olajuwon"],
+    notes: ["Steady guard", "Fearless wing", "Help blocks", "Strong base", "DPOY & MVP"],
+  },
+  {
+    id: "2010-lal",
+    name: "'10 Lakers",
+    fullName: "2009–10 Los Angeles Lakers",
+    summary: "Artest and Kobe out front, giants inside",
+    coverage: "drop",
+    players: ["derek-fisher", "kobe-bryant", "ron-artest", "pau-gasol", "andrew-bynum"],
+    notes: ["Veteran tricks", "On-ball ace", "Lockdown strength", "Long contests", "Paint size"],
+  },
+  {
+    id: "1997-uta",
+    name: "'97 Jazz",
+    fullName: "1996–97 Utah Jazz",
+    summary: "Hard-nosed help, strong hands inside",
+    coverage: "drop",
+    players: ["john-stockton", "nba_204", "nba_935", "karl-malone", "nba_156"],
+    notes: ["Steals king", "Smart guard", "Jordan's shadow", "Strips the post", "Physical big"],
+  },
+  {
+    id: "2007-hou",
+    name: "'07 Rockets",
+    fullName: "2006–07 Houston Rockets",
+    summary: "Battier on your star, Yao at the rim",
+    coverage: "drop",
+    players: ["rafer-alston", "tracy-mcgrady", "shane-battier", "nba_101236", "yao-ming"],
+    notes: ["Pesky guard", "Long wing", "No-stats stopper", "Undersized wall", "7'6\" rim"],
+  },
+  {
+    id: "2016-cle",
+    name: "'16 Cavaliers",
+    fullName: "2015–16 Cleveland Cavaliers",
+    summary: "LeBron roaming, big on-ball switches",
+    coverage: "switch",
+    players: ["kyrie-irving", "jr-smith", "lebron-james", "kevin-love", "tristan-thompson"],
+    notes: ["Quick hands", "Strong wing", "Chase-downs", "Glass cleaner", "Switch big"],
+  },
+  {
+    id: "2006-mia",
+    name: "'06 Heat",
+    fullName: "2005–06 Miami Heat",
+    summary: "Wade steals, Shaq in the middle",
+    coverage: "drop",
+    players: ["jason-williams", "dwyane-wade", "antoine-walker", "udonis-haslem", "shaquille-oneal"],
+    notes: ["Steady guard", "Steals & blocks", "Big forward", "Takes charges", "Paint wall"],
+  },
 ];
+const ORIGINAL_DEFENSE_COUNT = 10;
 
 const DEF_POS = ['PG', 'SG', 'SF', 'PF', 'C'];
 
@@ -305,6 +607,8 @@ function resolveDefense(defId) {
 // --- Crunchy, Unambiguous Themes (>= 40 rated players each) + Anti-OP Star Caps ---
 const hasAnyTeam = (p, codes) => Array.isArray(p.teams) && p.teams.some((t) => codes.includes(t));
 
+const debutedBetween = (p, from, to) => p.fromYear != null && p.fromYear >= from && p.fromYear <= to;
+
 const THEME_RULES = [
   { id: '2nd-or-undrafted', label: 'Drafted 2nd round or Undrafted', test: (p) => (p.draftRound ?? 0) >= 2 || p.draftPick == null },
   { id: 'top-5-pick', label: 'Drafted Top 5 overall', test: (p) => p.draftPick != null && p.draftPick <= 5 },
@@ -320,7 +624,30 @@ const THEME_RULES = [
   { id: 'sas-dal-hou', label: 'Played for SAS, DAL, or HOU', test: (p) => hasAnyTeam(p, ['SAS', 'DAL', 'HOU']) },
   { id: '1990s', label: 'Played in the 1990s', test: (p) => (p.fromYear ?? 9999) <= 1999 && (p.toYear ?? 0) >= 1990 },
   { id: 'pre-2005', label: 'Debuted before 2005', test: (p) => p.fromYear != null && p.fromYear < 2005 },
+  // Added for the FINAL24_EXPANSION_START rotation. Keep the first 14 entries first.
+  { id: 'top-10-pick', label: 'Drafted in the Top 10', test: (p) => p.draftPick != null && p.draftPick <= 10 },
+  { id: 'nyk-bkn-phi', label: 'Played for NYK, BKN/NJN, or PHI', test: (p) => hasAnyTeam(p, ['NYK', 'BKN', 'BRK', 'NJN', 'NYN', 'PHI']) },
+  { id: 'debut-1980s', label: 'Debuted in the 1980s', test: (p) => debutedBetween(p, 1980, 1989) },
+  { id: 'height-67-69', label: '6\'7" to 6\'9"', test: (p) => (p.sim?.heightIn ?? 0) >= 79 && p.sim.heightIn <= 81 },
+  { id: 'duke-unc-uk', label: 'Went to Duke, North Carolina, or Kentucky', test: (p) => ['Duke', 'North Carolina', 'Kentucky'].includes(p.college) },
+  { id: 'phx-den-uta', label: 'Played for PHX, DEN, or UTA', test: (p) => hasAnyTeam(p, ['PHX', 'PHO', 'DEN', 'UTA']) },
+  { id: 'first-name-j', label: 'First name starts with J', test: (p) => /^j/i.test(p.name || '') },
+  { id: 'debut-2010s', label: 'Debuted in the 2010s', test: (p) => debutedBetween(p, 2010, 2019) },
+  { id: 'mil-ind-cle', label: 'Played for MIL, IND, or CLE', test: (p) => hasAnyTeam(p, ['MIL', 'IND', 'CLE']) },
+  { id: 'pick-6-14', label: 'Drafted #6–#14', test: (p) => p.draftPick != null && p.draftPick >= 6 && p.draftPick <= 14 },
+  { id: 'gsw-sac-lac', label: 'Played for GSW, SAC, or LAC', test: (p) => hasAnyTeam(p, ['GSW', 'SAC', 'LAC']) },
+  { id: 'height-64-66', label: '6\'4" to 6\'6"', test: (p) => (p.sim?.heightIn ?? 0) >= 76 && p.sim.heightIn <= 78 },
+  { id: 'big-ten-four', label: 'Went to Indiana, Michigan, Michigan State, or Ohio State', test: (p) => ['Indiana', 'Michigan', 'Michigan State', 'Ohio State'].includes(p.college) },
+  { id: 'debut-1990s', label: 'Debuted in the 1990s', test: (p) => debutedBetween(p, 1990, 1999) },
+  { id: 'atl-cha-orl', label: 'Played for ATL, CHA, or ORL', test: (p) => hasAnyTeam(p, ['ATL', 'CHA', 'CHH', 'CHO', 'ORL']) },
+  { id: 'never-all-star', label: 'Never an All-Star', test: (p) => (p.allStars || 0) === 0 },
+  { id: 'por-min-okc', label: 'Played for POR, MIN, or OKC/SEA', test: (p) => hasAnyTeam(p, ['POR', 'MIN', 'OKC', 'SEA']) },
+  { id: 'first-name-d', label: 'First name starts with D', test: (p) => /^d/i.test(p.name || '') },
+  { id: 'debut-2000s', label: 'Debuted in the 2000s', test: (p) => debutedBetween(p, 2000, 2009) },
+  { id: 'ucla-ari-kan', label: 'Went to UCLA, Arizona, or Kansas', test: (p) => ['UCLA', 'Arizona', 'Kansas'].includes(p.college) },
+  { id: 'tor-was-mem', label: 'Played for TOR, WAS, or MEM', test: (p) => hasAnyTeam(p, ['TOR', 'WAS', 'WSB', 'MEM']) },
 ];
+const ORIGINAL_THEME_COUNT = 14;
 
 const STAR_CAPS = [
   {
@@ -1346,6 +1673,9 @@ function sanitizeLockedCard(p) {
   };
 }
 
+const DEFENSE_STEP = 17;
+const THEME_STEP = 16;
+
 const MIN_PLAYERS_PER_SLOT = 8;
 
 export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, challengeNumber = null, mode = 'daily', starCapEnabled = null } = {}) {
@@ -1354,8 +1684,12 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
   const rng = createSfc32(effectiveSeed);
   const dayIdx = Math.abs(num);
 
-  // Defense rotates cleanly across all 10 iconic squads
-  const defenseMeta = HISTORICAL_DEFENSES[dayIdx % HISTORICAL_DEFENSES.length];
+  // Every defense comes up once per cycle. Stepping through the full lists mixes old and new
+  // entries; each step shares no factor with its list length, so nothing is skipped.
+  const expanded = mode === 'practice' || dateKey >= FINAL24_EXPANSION_START;
+  const defenseMeta = expanded
+    ? HISTORICAL_DEFENSES[(dayIdx * DEFENSE_STEP) % HISTORICAL_DEFENSES.length]
+    : HISTORICAL_DEFENSES[dayIdx % ORIGINAL_DEFENSE_COUNT];
   const defense = resolveDefense(defenseMeta.id);
   const defIds = new Set(defense.players.map((p) => p.id));
 
@@ -1380,7 +1714,9 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
     : STAR_CAPS[(dayIdx % 3 === 0 ? 0 : (dayIdx % STAR_CAPS.length))];
 
   // Pick theme with >= 40 rated eligible players (excluding locked pair)
-  let theme = THEME_RULES[dayIdx % THEME_RULES.length];
+  const themeCount = expanded ? THEME_RULES.length : ORIGINAL_THEME_COUNT;
+  const themeStart = expanded ? dayIdx * THEME_STEP : dayIdx;
+  let theme = THEME_RULES[themeStart % themeCount];
   let eligibleCount = 0;
   // Some rules clash with the open positions: "6'3\" or shorter" has almost no forwards. Skip a rule
   // unless enough non-star players fit every open spot.
@@ -1392,8 +1728,8 @@ export function buildFinal24Puzzle({ dateKey = getTodayDateKey(), seed = null, c
   };
   // Jump ahead when skipping, so the replacement isn't tomorrow's rule too
   const skipStep = checkSlots ? 11 : 1;
-  for (let off = 0; off < THEME_RULES.length; off++) {
-    const candTheme = THEME_RULES[(dayIdx + off * skipStep) % THEME_RULES.length];
+  for (let off = 0; off < themeCount; off++) {
+    const candTheme = THEME_RULES[(themeStart + off * skipStep) % themeCount];
     const pool = RATED_POOL.filter((p) => !lockedIds.has(p.id) && candTheme.test(p));
     if (pool.length >= 40 && (!checkSlots || fillsOpenSlots(pool))) {
       theme = candTheme;

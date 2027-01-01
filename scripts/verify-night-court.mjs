@@ -36,6 +36,11 @@ try {
   const rankings=await fetch(origin+'/rankings');assert.equal(rankings.status,200);assert.match(await rankings.text(),/Daily rankings/i);
   const assets=['draft-stage.jpg','draft-stage-mobile.jpg','fox.png','favicon.png','shotclock.jpg','open-auction.jpg','blind-auction.jpg','mystery-stats.jpg','sealed-bid.jpg','team-spin.jpg','draft-class.jpg','salary-cap.jpg','snake-draft.jpg'];
   for(const asset of assets){const res=await fetch(origin+'/night-court/'+asset);assert.equal(res.status,200,asset);assert.match(res.headers.get('content-type'),/^image\//,asset);assert.ok((await res.arrayBuffer()).byteLength>100,asset);}
+  assert.match(text,/rel="manifest" href="\/manifest\.webmanifest"/);assert.match(text,/rel="apple-touch-icon"[^>]*href="\/icons\/apple-touch-icon\.png"/);
+  const manifestRes=await fetch(origin+'/manifest.webmanifest');assert.equal(manifestRes.status,200);assert.match(manifestRes.headers.get('content-type'),/^application\/manifest\+json/);
+  const manifest=await manifestRes.json();assert.equal(manifest.display,'standalone');
+  for(const src of ['/icons/apple-touch-icon.png',...manifest.icons.map(i=>i.src)]){const res=await fetch(origin+src);assert.equal(res.status,200,src);assert.match(res.headers.get('content-type'),/^image\/png/,src);}
+  console.log('Web app manifest and every home screen icon served.');
   console.log('Homepage, rankings route and all 13 production illustration assets served.');
   const response=await fetch(origin+'/api/daily-feature');assert.equal(response.status,200);
   const feature=await response.json(), today=getTodayDateKey();

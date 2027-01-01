@@ -66,3 +66,19 @@ After your custom domain is live:
 2. Set `ADSENSE_PUB_ID` in Cloud Run / Render and redeploy so `/ads.txt` and the verification script go live.
 3. In AdSense **Privacy & messaging**, turn on Google's free **GDPR / EEA / UK consent message (CMP)** before serving personalized ads to EU/UK visitors.
 4. Once approved, create responsive display ad units and paste their slot IDs into `ADSENSE_SLOT_HOME`, `ADSENSE_SLOT_SHOWDOWN`, `ADSENSE_SLOT_DEEPCUT`, and `ADSENSE_SLOT_DYNASTY`.
+
+---
+
+## 5. Show `hoopduel.app` on Google Sign-In
+
+Google names the site it returns to after sign-in, which is currently Supabase's address. The direct route returns to `hoopduel.app` and then hands Google's signed ID token to Supabase, so accounts, IDs and sessions stay the same. Nothing changes for players until step 5.
+
+1. **Google Cloud → Google Auth Platform → Clients → the HoopDuel web client:** under *Authorized redirect URIs*, add `https://hoopduel.app/api/auth/google/callback`. Keep the existing `supabase.co` address. Google says this can take from 5 minutes to a few hours to apply.
+2. **Same page:** copy the Client ID, then click **Add Secret** and copy the new secret (it is shown once). Keep the old secret enabled because Supabase still uses it.
+3. **Supabase → Authentication → Sign In / Providers → Google:** confirm the *Client IDs* box contains that same Client ID. Change nothing else.
+4. **Cloud Run → hoopduel → Edit & deploy new revision → Variables:** add `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. Deploying restarts the server and ends live drafts, so pick a quiet moment. Then, signed out, open `https://hoopduel.app/api/auth/oauth/google?via=direct&returnTo=/account` and confirm your usual account appears.
+5. **Switch everyone over:** add `GOOGLE_OAUTH_DIRECT` = `1` in the same place and deploy.
+
+**Undo:** remove `GOOGLE_OAUTH_DIRECT` and deploy. Sign-in returns to the Supabase route. If the direct route fails after Google returns a player, the server sends them through the Supabase route automatically. It cannot catch a missing redirect address (step 1), because Google shows that error on its own page, so do the step 4 test first.
+
+Showing the name and logo instead of the domain needs Google's separate brand verification (Google Auth Platform → Branding).

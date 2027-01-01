@@ -145,6 +145,16 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
+### Screen audit fixes (built 2027-01-01, NOT live; waiting for the next release)
+Branch `claude/project-thread-cdyinx`. Audit list: https://claude.ai/artifact/PX5HcAAfveCQzhpe25kLxd. Homepage items are on `claude/project-thread-tlflom`. Nothing in `Final 24` or `shared/possessionKernel.js` changed.
+- **Live draft:** on laptops the bid box sits beside the player in every format, so it is on screen without scrolling. On phones the clue, clock and bid box fit together. Panels are solid.
+- **Leaving:** `LeaveDialog` confirms during an online draft or setup, the homepage shows a `Return to draft` bar, and the draft log says who left and who came back.
+- **Free players for empty spots:** rated `LEFTOVER_MAX_OVR` (84) or lower, and a Team Spin leftover picks from that team's weakest three. CPU teams bid more for 90+ players. Free players are graded `FREE AGENT`, never a steal. Draft awards now come from `computeDraftReview`, so they match the review. The cap is Claude's choice, not confirmed by the owner. Budget rule stays Spend to $0, with $1 Reserve as the host's option.
+- **Names:** `shared/modeNames.js` and `MODE_META` use one name per format. Mode ids are unchanged.
+- **Portraits:** outside `Final 24`, a player without a portrait or curated drawing shows a plain jersey (`hasOwnPortrait`) instead of a face invented from their name.
+- **Other:** results sections fold on phones, Advanced Rules closed by default and seats first on phones, `$15 Dynasty` button and result wording, 11px minimum text outside the homepage and `Final 24`, one card shape on lineup and results pages, footer stays at the bottom of short pages.
+- **Checks:** `verify-draft-fairness.mjs`.
+
 ### Decade drafts use decade players (live 2027-01-01, second release)
 - **80s/90s, 2000s and 2010s pools (`getPoolPlayers`, `shared/decadeProfiles.js`):** each player is one real season from that decade: team, number, stats, trophies won then, and a lower rating if it was not their peak. A 2010s Towns is the 2018-19 Timberwolf. `PLAYERS` is unchanged, so `Final 24` and `$15 Dynasty` dailies are too.
 - **Rebuild:** `node scripts/build-decade-profiles.mjs`. Jersey numbers are typed by hand in `scripts/lib/decade-jerseys.mjs`. **Check:** `verify-decade-pools.mjs`.

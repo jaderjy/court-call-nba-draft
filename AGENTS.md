@@ -39,7 +39,7 @@ Read `DESIGN.md` before any UI change (also enforced via `.agents/rules/ui-desig
 - **Dark Mode (`[data-theme="dark"]` — Warm Espresso):** Canvas `#12100E`, Card `#1A1714`, Pill `#24201C`, Hover `#2B2621`, Input `#141210`, Border `rgba(255,244,228,0.12)`, Primary Ink `#F5F1EA`, Secondary Ink `#B8B0A4`, Tertiary Ink `#958D81`.
 - **Shared Accents:** Burnt Orange `#D24B0C` (hover `#B83E08`) with crisp `#FFFFFF` ink in both modes; Dynasty Gold `#E5B54F` / Crimson `#821D24`; Final 24 LED Red `#EF4444`; flat neutral disabled buttons (`#E5E0D8` light / `#2A2520` dark).
 - **3-Role Typography:** `Barlow Condensed` (700/800, upright uppercase) for display headlines/wordmark, `Inter` (400/500/600) for UI/nav/buttons/body, `IBM Plex Mono` (`tabular-nums`) for clocks, `#N` daily IDs, prices, codes, and rankings.
-- **Brand, Chrome & Physics:** Unified `HoopBrandMark` SVG + upright `HoopDuel` wordmark; `SegmentedToggle` for `Daily | Free Play`, `Global | Friends`, `Final 24 | $15 Dynasty`; monochrome `User` silhouette avatar toggle; quiet ghost `Exit`; Lobby **Advanced Rules** open by default (`useState(true)`); tactile physics (`.hd-tactile-btn`, `.hd-urgent-pulse`, `.hd-micro-shake`, `.hd-cta-sheen`).
+- **Brand, Chrome & Physics:** Unified `HoopBrandMark` SVG + upright `HoopDuel` wordmark; `SegmentedToggle` for `Daily | Free Play`, `Global | Friends`, `Final 24 | $15 Dynasty`; monochrome `User` silhouette avatar toggle; quiet ghost `Exit`; Lobby **Advanced Rules** closed by default, seats first on phones; tactile physics (`.hd-tactile-btn`, `.hd-urgent-pulse`, `.hd-micro-shake`, `.hd-cta-sheen`).
 - **Player Portraits:** `AvatarMode` is `'caricatures' | 'jerseys'` (`hd_avatar_mode_v2`); Set 2 JPGs sit inside warm editorial mats (`.hd-portrait-mat`) in Dark Mode so `#F4F2EC` never glares; `'jason-williams'` curated in `PlayerCaricature.tsx`. **Do not generate new player portraits** — future portraits are produced separately via Nano Banana.
 
 ## Key Repo Layout
@@ -54,7 +54,7 @@ src/
     EditorialGraphics.tsx  # HoopBrandMark, DraftBroadcastCard, ShotclockScoreboard, FormatDuotoneIcon
     TopBar.tsx             # Draft/Daily scroll-synced nav, Daily #N pill, theme & Art/Jerseys toggles
     HomeScreen.tsx         # Draft-first Hero + interactive LeBron lot, 8 formats, Daily Games cards
-    LobbyScreen.tsx        # Draft lobby, presets, auto-opened Advanced Rules (Pro Mode)
+    LobbyScreen.tsx        # Draft lobby, presets, collapsed Advanced Rules (Pro Mode)
     AuctionStage.tsx       # Live bidding desk (YOUR BUDGET, Bid/Force tabs, live consequence math)
     RosterBoard.tsx        # Live & post-draft roster boards
     PrepScreen.tsx         # Pre-game rotation, Closing 5 & trades
@@ -120,6 +120,7 @@ scripts/
   verify-phase-c.mjs       # Phase C unified kernel checks (Dynasty v3 + Live Drafts)
   verify-final24-down2.mjs  # Final 24 down 2 calls, overtime, balance, best-of-3 tries
   verify-final24-content.mjs  # Final 24 defenses and daily rules: real rosters, every daily solvable
+  verify-draft-fairness.mjs # Free-player cap, steal grading, leave/return messages
   verify-wave4.mjs         # Wave 4 Dynasty UX/clarity/mobile + Final 24 #06/#10 checks
 .agents/
   rules/project-state.md   # Always-on rule: read & update PROJECT_STATUS.md

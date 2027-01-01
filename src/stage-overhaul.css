@@ -161,7 +161,7 @@
   background: #DC2626;
   color: #FFFFFF;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.14em;
@@ -571,7 +571,7 @@
 
 .hd-desk-lbl {
   font-family: var(--font-sans), sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: 0.12em;
@@ -600,7 +600,7 @@
 }
 
 .hd-desk-sub {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
   color: #CBD5E1;
   max-width: 100%;
@@ -698,7 +698,7 @@
   background: #DC2626;
   color: #FFFFFF;
   font-family: var(--font-sans), sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.1em;
@@ -781,7 +781,7 @@
   }
 
   .hd-jumbotron-meta {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .hd-jumbotron-ovr-num {
@@ -789,11 +789,11 @@
   }
 
   .hd-jumbotron-ovr-lbl {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .hd-jumbotron-stats {
-    font-size: 10px;
+    font-size: 11px;
     gap: 4px;
   }
 
@@ -940,7 +940,7 @@
 
 .hd-chat-wing-sender {
   font-family: var(--font-sans), sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -962,7 +962,7 @@
   background: var(--accent-court);
   color: #FFFFFF;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
   padding: 1px 5px;
   letter-spacing: 0.06em;
@@ -981,9 +981,15 @@
   z-index: 1;
 }
 
-/* The arena is the backdrop here, so the stage turns to glass instead of painting its own */
+/* The arena shows around the panels, never through them: its lettering ran under the bid tape and clock */
 .hd-draft-arena .hd-stage-shell {
-  background: rgba(7, 11, 20, 0.58);
+  background: #070B14;
+}
+
+.hd-draft-arena .hd-stage-feed {
+  background: #0B1222;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .hd-draft-arena .hd-stage-backdrop {
@@ -1108,7 +1114,7 @@
 }
 
 .hd-mgr-slot-open {
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   opacity: 0.85;
@@ -1124,7 +1130,7 @@
 }
 
 .hd-mgr-slot-name {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.1;
   max-width: 100%;
@@ -1135,7 +1141,7 @@
 }
 
 .hd-mgr-slot-price {
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--accent-success);
 }
@@ -1408,6 +1414,45 @@
   }
 }
 
+.hd-crowd-dock { margin-top: 12px; }
+
+/* Laptops: bidding sits beside the player instead of under, so a tall clue or team list
+   can't push the bid button off the screen while the clock runs */
+@media (min-width: 1000px) and (max-height: 960px) {
+  .hd-duel,
+  .hd-crowd {
+    display: grid;
+    grid-template-columns: minmax(0, 1.9fr) minmax(350px, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+    gap: 12px;
+    align-items: start;
+  }
+  .hd-duel { max-width: 1180px; margin: 0 auto; }
+  .hd-duel > *, .hd-crowd > * { grid-column: 1 / -1; }
+  .hd-duel > .hd-stage-shell, .hd-crowd > .hd-stage-shell {
+    grid-column: 1;
+    grid-row: 2 / 5;
+    max-width: none;
+  }
+  .hd-duel > .hd-stage-lower-grid { display: contents; }
+  .hd-duel > .hd-stage-lower-grid > * { grid-column: 2; }
+  .hd-duel > .hd-stage-lower-grid > :first-child { grid-row: 3; }
+  .hd-duel > .hd-stage-lower-grid > :last-child { grid-row: 4; }
+  .hd-duel > .hd-stage-lower-grid > .hd-dock-card { grid-row: 2; }
+  .hd-duel .hd-stage-inner { gap: 10px; padding: 12px 14px 14px; }
+  .hd-duel > .hd-utility-bar, .hd-crowd > .hd-utility-bar {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    grid-row: 5;
+  }
+
+  /* Rooms of 3+: feeds fill the space under the bidding, every roster goes underneath */
+  .hd-crowd-main, .hd-crowd-rosters { grid-column: 1 / -1; }
+  .hd-crowd > .hd-crowd-dock { grid-column: 2; grid-row: 2; margin: 0; }
+  .hd-crowd > .hd-stage-feeds-below { grid-column: 2; grid-row: 3; margin: 0; grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ==================== ONE-SCREEN PHONE DRAFT ==================== */
 .hd-phone {
   display: flex;
@@ -1676,6 +1721,16 @@
   /* The arena board behind already says draft night, so the space goes to the player */
   .hd-phone .hd-stage-header { display: none; }
   .hd-phone .hd-jumbotron-stats span { padding: 2px 5px; }
+  /* Mystery cards keep only what you bid on: the clue or the numbers. The rest pushed them under the bid box */
+  .hd-phone .hd-clue-card { padding: 0; border: 0; background: none; }
+  .hd-phone .hd-clue-chips { gap: 5px; margin-top: 6px; }
+  .hd-phone .hd-clue-chips > span { padding: 3px 5px; gap: 3px; font-size: 11px; white-space: nowrap; }
+  .hd-phone .hd-clue-chips svg { width: 11px; height: 11px; }
+  .hd-phone .hd-clue-nums > div { padding: 6px; }
+  .hd-phone .hd-clue-pill,
+  .hd-phone .hd-clue-mark,
+  .hd-phone .hd-clue-note { display: none; }
+  .hd-phone .hd-clue-who { margin-bottom: 8px; text-align: center; }
   .hd-phone-dock .hd-dock-card form { gap: 9px; }
   .hd-draft-arena-bg > div {
     background-image: linear-gradient(180deg, rgba(5, 9, 20, 0.35), rgba(5, 9, 20, 0.5)), url('/night-court/draft-day-stage.jpg');
@@ -1732,4 +1787,24 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Foldable results sections */
+.hd-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.hd-fold > summary::-webkit-details-marker { display: none; }
+.hd-fold > summary svg { transition: transform 160ms ease; }
+.hd-fold[open] > summary svg { transform: rotate(180deg); }
+.hd-fold-body { padding: 4px 20px 20px; }
+@media (max-width: 639.98px) {
+  .hd-fold > summary { padding: 8px 14px; }
+  .hd-fold-body { padding: 4px 12px 14px; }
 }

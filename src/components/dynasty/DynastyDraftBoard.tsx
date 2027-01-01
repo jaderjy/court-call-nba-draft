@@ -323,7 +323,6 @@ export function DynastyDraftBoard({
               {dual && <span className="dv-dual-tag">{dual}</span>}
               {cont > 0 && <span className="dv-cont-tag" title={`${cont} round continuity`}>+{cont}</span>}
               {isSixth && <span className="dv-sixth-tag">6TH</span>}
-              {chosen && !isSixth && <span className="dv-selected-tag">SELECTED</span>}
             </small>
           </span>
           <span className="dv-price-stack">
@@ -467,7 +466,7 @@ export function DynastyDraftBoard({
                   onSubmit(selected, effectiveSixth, false);
                 }}
               >
-                Lock five
+                Set Roles
               </button>
               <button
                 type="button"
@@ -490,11 +489,12 @@ export function DynastyDraftBoard({
           ref={alertRef}
           tabIndex={-1}
           className="dv-notice dv-dock-alert"
-          data-active={inlineAlert ? 'true' : undefined}
+          data-active={inlineAlert || canSubmit ? 'true' : undefined}
+          data-hint={!inlineAlert && canSubmit ? 'true' : undefined}
           role={inlineAlert ? 'alert' : undefined}
           aria-live="polite"
         >
-          {inlineAlert || '\u00A0'}
+          {inlineAlert || (canSubmit ? 'Set Roles picks your scorer and coverage first. Sim Series plays it now.' : '\u00A0')}
         </p>
       </div>
 

@@ -530,7 +530,6 @@ button[class*="bg-[#D9480F]"][class*="text-white"]:hover, a[class*="bg-[#D9480F]
 }
 
 [class*="text-[#D9480F]"] { color: #9f330c; }
-.app-masthead button[title="HoopDuel Home"] span span { color: #D9480F; }
 @media (max-width: 767px) {
   .live-room main button:not([aria-hidden="true"]) { min-height: 44px; }
 }

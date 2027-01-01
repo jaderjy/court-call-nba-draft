@@ -412,7 +412,6 @@ export function LobbyScreen({
                               className={`font-display text-lg font-bold uppercase leading-tight ${
                                 blocked ? 'line-through' : ''
                               }`}
-                              style={{ color: active ? 'var(--accent-court)' : 'var(--text-primary)' }}
                             >
                               {val} Players
                             </div>
@@ -448,7 +447,6 @@ export function LobbyScreen({
                               data-active={active}
                               onClick={() => onUpdateSettings({ positionMode: opt.val })}
                               className="hd-option-btn px-3 py-2 text-xs font-bold"
-                              style={active ? { color: 'var(--accent-court)' } : undefined}
                             >
                               {opt.label}
                             </button>
@@ -521,7 +519,6 @@ export function LobbyScreen({
                                     onUpdateSettings({ startingBudget: recBudget })
                                   }
                                   className="hd-option-btn px-2 py-0.5 text-[10px] font-bold"
-                                  style={{ color: 'var(--accent-court)' }}
                                 >
                                   Use ${recBudget}
                                 </button>
@@ -549,7 +546,6 @@ export function LobbyScreen({
                                     data-active={active}
                                     onClick={() => onUpdateSettings({ startingBudget: v })}
                                     className="hd-option-btn min-h-[36px] flex-1 py-1.5 font-mono-num text-[11px] font-bold"
-                                    style={active ? { color: 'var(--accent-court)' } : undefined}
                                   >
                                     ${v}
                                     {v === recBudget ? '★' : ''}
@@ -588,7 +584,6 @@ export function LobbyScreen({
                                 data-active={active}
                                 onClick={() => onUpdateSettings({ shotClockSeconds: sec })}
                                 className="hd-option-btn py-2 font-mono-num text-xs font-bold"
-                                style={active ? { color: 'var(--accent-court)' } : undefined}
                               >
                                 {sec}s
                               </button>
@@ -624,7 +619,6 @@ export function LobbyScreen({
                               data-active={active}
                               onClick={() => onUpdateSettings({ seriesLength: opt.val })}
                               className="hd-option-btn py-2 text-[11px] font-bold"
-                              style={active ? { color: 'var(--accent-court)' } : undefined}
                             >
                               {opt.label}
                             </button>
@@ -667,12 +661,6 @@ export function LobbyScreen({
                           <div className="flex items-center justify-between gap-1">
                             <span
                               className="truncate text-xs font-bold"
-                              style={{
-                                color:
-                                  active && !poolTooSmall
-                                    ? 'var(--accent-court)'
-                                    : 'var(--text-primary)',
-                              }}
                             >
                               {info.label}
                             </span>
@@ -781,12 +769,6 @@ export function LobbyScreen({
                           >
                             <div
                               className="text-xs font-bold"
-                              style={{
-                                color:
-                                  s.budgetRule === 'shorts-zero'
-                                    ? 'var(--accent-court)'
-                                    : 'var(--text-primary)',
-                              }}
                             >
                               Spend to $0
                             </div>
@@ -806,12 +788,6 @@ export function LobbyScreen({
                           >
                             <div
                               className="text-xs font-bold"
-                              style={{
-                                color:
-                                  s.budgetRule === 'reserve-one'
-                                    ? 'var(--accent-court)'
-                                    : 'var(--text-primary)',
-                              }}
                             >
                               $1 Reserve
                             </div>
@@ -1006,11 +982,7 @@ export function LobbyScreen({
                       <div>
                         <div
                           className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider"
-                          style={{
-                            color: s.pureBallKnowledge
-                              ? 'var(--accent-court)'
-                              : 'var(--text-primary)',
-                          }}
+                          style={{ color: 'var(--text-primary)' }}
                         >
                           <EyeOff className="h-4 w-4" />
                           Pro Mode
@@ -1287,11 +1259,6 @@ export function LobbyScreen({
                             data-active={s.hostMode === 'auto'}
                             onClick={() => onUpdateSettings({ hostMode: 'auto' })}
                             className="hd-option-btn px-2.5 py-2 text-xs font-bold"
-                            style={
-                              s.hostMode === 'auto'
-                                ? { color: 'var(--accent-court)' }
-                                : undefined
-                            }
                           >
                             Auto (All Play)
                           </button>
@@ -1301,11 +1268,6 @@ export function LobbyScreen({
                             data-active={s.hostMode === 'custom-host'}
                             onClick={() => onUpdateSettings({ hostMode: 'custom-host' })}
                             className="hd-option-btn px-2.5 py-2 text-xs font-bold"
-                            style={
-                              s.hostMode === 'custom-host'
-                                ? { color: 'var(--accent-court)' }
-                                : undefined
-                            }
                           >
                             Human Host + Clues
                           </button>

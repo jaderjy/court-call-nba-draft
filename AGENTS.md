@@ -106,6 +106,7 @@ scripts/
   run-checks.mjs           # `npm test`: runs every verify-*.mjs (new ones are picked up automatically)
   verify-engine.mjs        # 24 engine + Socket.IO E2E suites
   verify-auth.mjs          # Account system verification (AUTH_TEST_MODE=1 isolated server)
+  verify-google-direct.mjs # Direct Google sign-in against stand-in Google + Supabase servers
   verify-stage1-retention.mjs # Stage 1 hd_gid, fast auth, claim-guest, streaks & preference sync checks
   verify-stage2-identity.mjs  # Stage 2 @handle, /gm/:handle, rafters, compare & PNG OG checks
   verify-stage3-challenges.mjs # Stage 3 challenge links, board replay & crew page checks

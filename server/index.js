@@ -16,6 +16,7 @@ import {
   normalizeShowdownCursor,
 } from '../shared/spoilerCursor.js';
 import { RoomManager } from './roomManager.js';
+import { CHALLENGE_ID_RE, buildDraftSnapshot, publicChallengeView } from './draftChallenge.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
 import { createAuthRouter } from './auth.js';
@@ -29,7 +30,7 @@ import {
 import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
 import { validateHandle } from '../shared/authValidation.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
-import { renderCompareOgPng, renderDefaultOgPng, renderGmOgPng, renderMatchOgPng } from './ogRenderer.js';
+import { renderChallengeOgPng, renderCompareOgPng, renderDefaultOgPng, renderGmOgPng, renderMatchOgPng } from './ogRenderer.js';
 
 import { getDynastyV22Board } from './dynastyDraft.js';
 import { applyDynastyV22Action, blendDynastyDistribution, newDynastyV22Attempt, publicV22Board,
@@ -437,6 +438,7 @@ const roomManager = new RoomManager(
     managedShowdown: true,
     onLeagueRecord: (leagueCode, entries, matchId) => leaderboardStore.recordLeagueMatch(leagueCode, entries, matchId),
     onLeagueFetch: (leagueCode) => leaderboardStore.getLeagueStandings(leagueCode),
+    onChallengeResult: saveChallengeResult,
     onDraftComplete: (humans) => {
       const todayDate = getTodayDateKey();
       const graceDate = getEasternGraceDate();
@@ -459,6 +461,31 @@ const roomManager = new RoomManager(
     },
   }
 );
+
+async function saveChallengeResult(room, { socketId, memberId, ...result }, attempt = 1) {
+  const sock = socketId ? io.sockets.sockets.get(socketId) : null;
+  const clientId = sock?.data?.guestClientId || (isValidGuestClientId(memberId) ? memberId : null);
+  try {
+    if (!clientId) throw new Error('No guest identity for this seat.');
+    const [link, challenge] = await Promise.all([
+      leaderboardStore.getClientLink(clientId),
+      leaderboardStore.getDraftChallenge(result.challengeId),
+    ]);
+    const userId = link?.userId || null;
+    if (!challenge) throw new Error('Challenge was deleted.');
+    // Owners can rerun their own board without landing on its results.
+    const isOwner = [clientId, memberId].includes(challenge.clientId) || (userId && challenge.userId === userId);
+    if (!isOwner) await leaderboardStore.recordDraftChallengeResult({ ...result, clientId, userId });
+    roomManager.setChallengeSave(room, result.matchId, isOwner ? null : 'saved');
+  } catch (err) {
+    if (clientId && attempt < 3) {
+      setTimeout(() => saveChallengeResult(room, { socketId, memberId, ...result }, attempt + 1), attempt * 3000).unref();
+      return;
+    }
+    console.error('Challenge result save error:', err?.message || err);
+    roomManager.setChallengeSave(room, result.matchId, 'failed');
+  }
+}
 
 function replyErr(cb, error) {
   if (typeof cb === 'function') cb({ ok: false, error });
@@ -580,7 +607,8 @@ app.get('/api/league/:code', async (req, res) => {
     if (!/^[A-Z0-9]{1,10}$/.test(code)) return res.status(400).json({ ok: false, error: 'League codes have up to 10 letters or digits.' });
     const standings = await leaderboardStore.getLeagueStandings(code);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, leagueCode: code, standings });
+    // playerKey is a browser identity, and crew pages are open to anyone with the link.
+    res.json({ ok: true, leagueCode: code, standings: standings.map(({ playerKey: _playerKey, ...row }) => row) });
   } catch (err) {
     console.error('GET /api/league error:', err?.message || err);
     res.status(500).json({ ok: false, error: 'League error.' });
@@ -1227,6 +1255,56 @@ app.post('/api/match', express.json({ limit: '128kb' }), async (req, res) => {
   }
 });
 
+app.post('/api/challenge', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await leaderboardStore.ensureReady();
+    if (!checkLeaderboardRateLimit(req.ip)) {
+      return res.status(429).json({ ok: false, error: 'Too many requests. Please wait a bit.' });
+    }
+    const { roomCode, matchId, clientToken, managerId } = req.body || {};
+    const room = roomManager.getRoom(roomCode);
+    const manager = room?.managers.find((seat) => seat.id === managerId && !seat.isBot && !seat.isHostOnly);
+    const ownsSeat = typeof clientToken === 'string' && (manager?.clientToken === clientToken ||
+      (room?.playStyle === 'local' && room.managers.some((seat) => seat.clientToken === clientToken)));
+    if (!manager || !ownsSeat || room.matchId !== matchId || room.showdownPlayback?.stage !== 'final') {
+      return res.status(409).json({ ok: false, error: 'Finish a draft in its room to challenge a friend with it.' });
+    }
+    const payload = buildDraftSnapshot(room, manager);
+    if (!payload) return res.status(400).json({ ok: false, error: 'This format does not support challenge links.' });
+    const id = await leaderboardStore.createOrGetDraftChallenge({
+      matchId,
+      managerId,
+      ownerName: manager.name,
+      clientId: req.guestClientId || null,
+      userId: req.authUser?.id || null,
+      payload,
+    });
+    return res.json({ ok: true, id, url: `${getSiteOrigin(req)}/challenge/${id}` });
+  } catch (err) {
+    console.error('POST /api/challenge error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Could not create a challenge link right now.' });
+  }
+});
+
+app.get('/api/challenge/:id', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await leaderboardStore.ensureReady();
+    const record = await leaderboardStore.getDraftChallenge(req.params.id);
+    if (!record) return res.status(404).json({ ok: false, error: 'This challenge does not exist or was removed.' });
+    const userId = req.authUser?.id || null;
+    // A first-time visitor's socket can connect before the signed cookie exists, so their result sits under the browser id.
+    const clientIds = [req.guestClientId, req.query.clientId].filter((id) => isValidGuestClientId(id));
+    const { results, tally, mine } = await leaderboardStore.getDraftChallengeResults(record.id, { clientIds, userId });
+    const isSender = clientIds.includes(record.clientId) || Boolean(userId && userId === record.userId);
+    return res.json({ ok: true, challenge: publicChallengeView({ ...record, results, tally }, { isSender, myResult: mine }) });
+  } catch (err) {
+    console.error('GET /api/challenge error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'This challenge is temporarily unavailable.' });
+  }
+});
+
 app.get('/api/match/:id', async (req, res) => {
   try {
     await leaderboardStore.ensureReady();
@@ -1363,6 +1441,21 @@ app.get('/api/og/compare/:token.png', async (req, res) => {
     return res.send(buf);
   } catch (err) {
     console.error('GET /api/og/compare.png error:', err?.message || err);
+    return res.redirect(302, '/api/og/default.png');
+  }
+});
+
+app.get('/api/og/challenge/:id.png', async (req, res) => {
+  try {
+    await leaderboardStore.ensureReady();
+    const record = await leaderboardStore.getDraftChallenge(req.params.id);
+    if (!record) return res.redirect(302, '/api/og/default.png');
+    const buf = await renderChallengeOgPng({ id: record.id, senderName: record.ownerName, settings: record.payload.settings });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(buf);
+  } catch (err) {
+    console.error('GET /api/og/challenge.png error:', err?.message || err);
     return res.redirect(302, '/api/og/default.png');
   }
 });
@@ -1541,6 +1634,7 @@ if (fs.existsSync(DIST)) {
       const matchHit = pathname.match(/^\/match\/([A-Za-z0-9]+)$/);
       const gmHit = pathname.match(/^\/gm\/([^/]+)$/);
       const compareHit = pathname.match(/^\/c\/([A-Za-z0-9_-]+)$/);
+      const challengeHit = pathname.match(/^\/challenge\/([A-Za-z0-9]+)$/);
       const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
       const matchRecap = matchHit ? await leaderboardStore.getMatchRecap(matchHit[1].toUpperCase()) : null;
       let gmProfile = null;
@@ -1551,6 +1645,7 @@ if (fs.existsSync(DIST)) {
         }
       }
       const compareRecord = compareHit ? await leaderboardStore.getCompareToken(compareHit[1]).catch(() => null) : null;
+      const challengeRecord = challengeHit ? await leaderboardStore.getDraftChallenge(challengeHit[1]).catch(() => null) : null;
       const seoData = getRouteSeoData({
         pathname,
         roomCode,
@@ -1559,6 +1654,7 @@ if (fs.existsSync(DIST)) {
         matchRecap,
         gmProfile,
         compareRecord,
+        challengeRecord,
         dailyNumber: getDailyChallengeNumber(getTodayDateKey()),
         isStaging: isStagingHost(req),
       });
@@ -1648,6 +1744,42 @@ io.on('connection', (socket) => {
       state,
       clientToken: room.managers[0]?.clientToken || null,
     });
+  });
+
+  socket.on('challenge:start', async ({ challengeId, name, memberId } = {}, cb) => {
+    if (typeof challengeId !== 'string' || !CHALLENGE_ID_RE.test(challengeId)) return replyErr(cb, 'This challenge link is not valid.');
+    if (socket.data.startingChallenge) return replyErr(cb, 'Your draft is already starting.');
+    socket.data.startingChallenge = true;
+    try {
+      const challenge = await leaderboardStore.getDraftChallenge(challengeId);
+      if (!challenge) return replyErr(cb, 'This challenge does not exist or was removed.');
+      if (!socket.connected) return;
+      removeFromQuickQueue(socket.id);
+      const prev = socketRoomMap.get(socket.id);
+      if (prev) {
+        roomManager.leaveRoom(prev, socket.id);
+        socket.leave(prev);
+        socketRoomMap.delete(socket.id);
+      }
+      const room = roomManager.createChallengeRoom({
+        hostSocketId: socket.id, hostName: typeof name === 'string' ? name : '', memberId, challenge,
+      });
+      socket.join(room.code);
+      socketRoomMap.set(socket.id, room.code);
+      broadcastPresence();
+      const started = roomManager.startDraft(room, socket.id);
+      if (started.error) return replyErr(cb, started.error);
+      replyOk(cb, {
+        code: room.code,
+        clientToken: room.managers[0].clientToken,
+        state: withPublicMeta(roomManager.getPublicRoomState(room, socket.id)),
+      });
+    } catch (err) {
+      console.error('challenge:start error:', err?.message || err);
+      replyErr(cb, 'Could not start this challenge. Try again shortly.');
+    } finally {
+      socket.data.startingChallenge = false;
+    }
   });
 
   socket.on('room:join', ({ code, name, clientToken, memberId } = {}, cb) => {

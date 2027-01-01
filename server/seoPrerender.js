@@ -197,6 +197,7 @@ export function getRouteSeoData({
   matchRecap = null,
   gmProfile = null,
   compareRecord = null,
+  challengeRecord = null,
   dailyNumber = 1,
   isStaging = false,
 }) {
@@ -215,6 +216,8 @@ export function getRouteSeoData({
   const matchHit = cleanPath.match(/^\/match\/([A-Za-z0-9]+)$/);
   const gmHit = cleanPath.match(/^\/gm\/([^/]+)$/);
   const compareHit = cleanPath.match(/^\/c\/([A-Za-z0-9_-]+)$/);
+  const crewHit = cleanPath.match(/^\/league\/([A-Za-z0-9]{1,10})$/);
+  const challengeHit = cleanPath.match(/^\/challenge\/([A-Za-z0-9]+)$/);
 
   if (roomCode) {
     title = 'Join a HoopDuel 1v1 NBA Draft Room';
@@ -297,6 +300,42 @@ export function getRouteSeoData({
         mainHtml: `<main class="eb-home"><h1 class="eb-display">Compare link not found</h1><p>This link may have expired or been removed.</p><a href="/">Back to HoopDuel</a></main>`,
       });
     }
+  } else if (challengeHit) {
+    const id = challengeHit[1];
+    canonicalUrl = `${cleanCanonical}/challenge/${encodeURIComponent(id)}`;
+    if (challengeRecord) {
+      // Never name the sender's players here: link previews are public.
+      title = `Beat ${challengeRecord.ownerName}'s draft | HoopDuel`;
+      description = `Draft against CPUs on the same board ${challengeRecord.ownerName} used, then your team plays theirs.`;
+      imageUrl = `${baseOrigin}/api/og/challenge/${encodeURIComponent(id)}.png`;
+      robots = 'noindex, follow';
+      rootHtml = renderShell({
+        dailyNumber,
+        activePath: '/',
+        mainHtml: `<main class="eb-home"><section class="eb-hero-copy"><div class="eb-eyebrow">Draft challenge</div><h1 class="eb-display">Beat ${escapeHtml(challengeRecord.ownerName)}'s draft</h1><p>${escapeHtml(description)}</p></section></main>`,
+      });
+    } else {
+      status = 404;
+      robots = 'noindex, nofollow';
+      title = 'Challenge not found | HoopDuel';
+      description = 'This challenge does not exist or was removed.';
+      rootHtml = renderShell({
+        dailyNumber,
+        activePath: '/',
+        mainHtml: `<main class="eb-home"><h1 class="eb-display">Challenge not found</h1><p>${escapeHtml(description)}</p><a href="/">Back to HoopDuel</a></main>`,
+      });
+    }
+  } else if (crewHit) {
+    const code = crewHit[1].toUpperCase();
+    canonicalUrl = `${cleanCanonical}/league/${code}`;
+    title = `${code} friend crew | HoopDuel`;
+    description = `Live draft standings and daily scores for the ${code} crew on HoopDuel.`;
+    robots = 'noindex, follow';
+    rootHtml = renderShell({
+      dailyNumber,
+      activePath: '/',
+      mainHtml: `<main class="eb-home"><section class="eb-hero-copy"><div class="eb-eyebrow">Friend crew</div><h1 class="eb-display">${code}</h1><p>${description}</p></section></main>`,
+    });
   } else if (matchHit) {
     const id = matchHit[1].toUpperCase();
     canonicalUrl = `${cleanCanonical}/match/${id}`;

@@ -81,6 +81,7 @@ server/
   index.js                 # Express API, Socket.IO, live presence/queue, OG tags, /api/shotclock/attempt
   auth.js                  # Supabase Auth adapter, fast read cache, claim-guest, preferences, OAuth PKCE
   authCookies.js           # HttpOnly/SameSite=Lax/Secure cookies (hd_at, hd_rt, hd_oauth_pkce, signed hd_gid)
+  draftChallenge.js        # "Beat My Draft" snapshots, board replay & public challenge view
   rankedDaily.js           # Server-authoritative daily attempt & verification helpers
   roomManager.js           # In-memory rooms, auctions, bots, trades, Shotclock Duel
   dynastyRun30.js          # $15 Dynasty v3 run/series orchestration & Finals signature wiring
@@ -104,6 +105,7 @@ scripts/
   verify-auth.mjs          # Account system verification (AUTH_TEST_MODE=1 isolated server)
   verify-stage1-retention.mjs # Stage 1 hd_gid, fast auth, claim-guest, streaks & preference sync checks
   verify-stage2-identity.mjs  # Stage 2 @handle, /gm/:handle, rafters, compare & PNG OG checks
+  verify-stage3-challenges.mjs # Stage 3 challenge links, board replay & crew page checks
   verify-dynasty-v3.mjs    # $15 Dynasty v3 verification suite
   soak-dynasty-v3.mjs      # $15 Dynasty v3 balance & win-rate soak suite
   verify-remediation.mjs   # Multiplayer remediation checks

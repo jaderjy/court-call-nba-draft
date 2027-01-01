@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { canCompleteExclusiveBoard, chooseCapSquad } from './capDraft.js';
 import { selectShowdownHighlights } from './showdownHighlights.js';
+import { capTierIds, createBoardLog, pickBoardSpin, replayCapTiers, replayDeck, replayPackage } from './draftChallenge.js';
 import { PLAYERS, getPoolPlayers, getPlayerBaseKey, buildSalaryCapBoard, getPlayerById, getTeamInfo, getPlayerInjuryRisk, shuffle } from '../shared/players.js';
 import {
   ALL_NBA_DIRECTORY,
@@ -425,6 +426,7 @@ export class RoomManager {
     this.onLeagueRecord = typeof options.onLeagueRecord === 'function' ? options.onLeagueRecord : null;
     this.onLeagueFetch = typeof options.onLeagueFetch === 'function' ? options.onLeagueFetch : null;
     this.onDraftComplete = typeof options.onDraftComplete === 'function' ? options.onDraftComplete : null;
+    this.onChallengeResult = typeof options.onChallengeResult === 'function' ? options.onChallengeResult : null;
     this.managedShowdown = Boolean(options.managedShowdown);
     this.coachingMs = options.coachingMs ?? 18_000;
     this.highlightMs = options.highlightMs ?? 6_000;
@@ -666,6 +668,9 @@ export class RoomManager {
       revealedHistory: [], // revealed cards during Grand Reveal
       currentReveal: null,
       simulation: null,
+      boardLog: null, // random choices of the current draft, saved with a challenge link
+      challenge: null, // { id, senderName, drafters, team, board } when playing a friend's challenge
+      challengeSave: null, // 'pending' | 'saved' | 'failed'
       votes: {}, // voterKey -> managerId
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -698,6 +703,47 @@ export class RoomManager {
     this.addFeed(room, `Room ${code} opened by ${room.hostName}.`);
     this.emit(room);
     return room;
+  }
+
+  // A solo draft on a friend's saved board. CPUs fill the other seats, then the friend's team takes the floor.
+  createChallengeRoom({ hostSocketId, hostName, memberId, challenge }) {
+    const { settings, drafters, team, board } = challenge.payload;
+    const room = this.createRoom({ hostSocketId, hostName, memberId, playStyle: 'online', initialSettings: settings });
+    room.challenge = { id: challenge.id, senderName: challenge.ownerName, drafters, team, board };
+    this.seatChallengeBots(room);
+    return room;
+  }
+
+  seatChallengeBots(room) {
+    room.managers = room.managers.filter((manager) => !manager.isBot);
+    while (room.managers.length < room.challenge.drafters) {
+      const { name, personality } = BOT_ROSTER[room.managers.length - 1];
+      room.managers.push(this.makeManager({
+        name: this.uniqueManagerName(room, name), isBot: true, botPersonality: personality,
+      }));
+    }
+  }
+
+  seatChallengeTeam(room) {
+    const { senderName, team } = room.challenge;
+    room.managers = room.managers.filter((manager) => !manager.isBot);
+    const rival = this.makeManager({ name: this.uniqueManagerName(room, senderName), isBot: true, botPersonality: 'balanced' });
+    Object.assign(rival, {
+      isChallengeTeam: true, // keeps the saved lineup instead of the CPU optimizer
+      budget: team.budget,
+      gameplan: team.gameplan,
+      closingSlots: [...team.closingSlots],
+      roster: structuredClone(team.roster),
+    });
+    for (const slot of rival.roster) Object.assign(slot.pick, { pickId: makeId('pk'), revealed: true });
+    room.managers.push(rival);
+    this.addFeed(room, `${rival.name}'s team is in the building. Beat their draft!`, 'gold');
+  }
+
+  setChallengeSave(room, matchId, status) {
+    if (this.rooms.get(room.code) !== room || room.matchId !== matchId) return;
+    room.challengeSave = status;
+    this.emit(room);
   }
 
   makeManager({ name, socketId = null, isBot = false, botPersonality = null, clientToken = null }) {
@@ -1140,7 +1186,7 @@ export class RoomManager {
     }
 
     // Allow joining as manager in lobby if room has space (<6)
-    if (room.phase === 'lobby' && room.playStyle === 'online' && room.managers.length < 6) {
+    if (room.phase === 'lobby' && room.playStyle === 'online' && !room.challenge && room.managers.length < 6) {
       const mgr = this.makeManager({ name: this.uniqueManagerName(room, cleanName), socketId, isBot: false });
       mgr.memberId = /^[a-zA-Z0-9_-]{8,64}$/.test(memberId || '') ? memberId : null;
       room.managers.push(mgr);
@@ -1562,7 +1608,7 @@ export class RoomManager {
     if (room.settings.mode === 'salary-cap' && room.settings.salaryCapExclusive) {
       const { rosterSize, startingBudget, poolPreset, seasonVariantsEnabled } = room.settings;
       const perTier = Math.max(5, Math.ceil((activeDrafters.length * rosterSize + 5) / 5));
-      exclusiveBoard = buildSalaryCapBoard(poolPreset, perTier, { seasonVariantsEnabled: Boolean(seasonVariantsEnabled) });
+      exclusiveBoard = replayCapTiers(room.challenge?.board, room.settings) || buildSalaryCapBoard(poolPreset, perTier, { seasonVariantsEnabled: Boolean(seasonVariantsEnabled) });
       const emptySeats = activeDrafters.map(manager => ({ id: manager.id, budget: startingBudget, capPicks: [] }));
       const cheapest = [...exclusiveBoard].sort((a, b) => a.cost - b.cost).find(tier => tier.players.length);
       if (!cheapest || !canCompleteExclusiveBoard(exclusiveBoard, {}, emptySeats, rosterSize, emptySeats[0].id, cheapest.players[0].id)) {
@@ -1585,12 +1631,16 @@ export class RoomManager {
     room.poolPlayers = getPoolPlayers(room.settings.poolPreset, {
       seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
     });
-    room.deck = buildBalancedDraftDeck(
-      room.poolPlayers,
-      activeDrafters.length,
-      room.settings.rosterSize,
-      room.settings.poolPreset
-    );
+    room.deck = room.challenge
+      ? replayDeck(room.challenge.board, room.poolPlayers)
+      : buildBalancedDraftDeck(
+          room.poolPlayers,
+          activeDrafters.length,
+          room.settings.rosterSize,
+          room.settings.poolPreset
+        );
+    room.boardLog = createBoardLog(room.deck);
+    room.challengeSave = null;
     room.auction = null;
     room.snake = null;
     room.salaryCap = null;
@@ -1927,6 +1977,7 @@ export class RoomManager {
       const tiers = preparedBoard || buildSalaryCapBoard(room.settings.poolPreset, perTier, {
         seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
       });
+      if (room.boardLog) room.boardLog.capTiers = capTierIds(tiers);
       const turnOrder = [];
       for (let r = 0; r < room.settings.rosterSize; r++) {
         const roundList = r % 2 === 0 ? activeDrafters : [...activeDrafters].reverse();
@@ -1983,9 +2034,10 @@ export class RoomManager {
       return;
     }
 
-    const tiers = buildSalaryCapBoard(room.settings.poolPreset, 5, {
+    const tiers = replayCapTiers(room.challenge?.board, room.settings) || buildSalaryCapBoard(room.settings.poolPreset, 5, {
       seasonVariantsEnabled: Boolean(room.settings.seasonVariantsEnabled),
     });
+    if (room.boardLog) room.boardLog.capTiers = capTierIds(tiers);
     room.salaryCap = {
       cap,
       tiers,
@@ -2443,6 +2495,7 @@ export class RoomManager {
           if (humans.length > 0) this.onDraftComplete(humans);
         } catch {}
       }
+      this.reportChallengeResult(room);
     } else {
       for (const m of active) {
         const key = m.name.toLowerCase();
@@ -2469,7 +2522,7 @@ export class RoomManager {
 
     const isDraftClass = room.settings.mode === 'draft-class-auction';
     const validOptions = isDraftClass ? this.getValidDraftClassesInPool(room) : this.getValidTeamsInPool(room);
-    const spunTeam = validOptions[Math.floor(Math.random() * validOptions.length)];
+    const spunTeam = pickBoardSpin(room, validOptions, (option) => (isDraftClass ? option.year : option.code));
     const teamPlayers = isDraftClass
       ? this.getAvailableDraftClassPlayers(room, spunTeam.year)
       : this.getAvailableTeamPlayers(room, spunTeam.code);
@@ -2540,7 +2593,7 @@ export class RoomManager {
 
     const isDraftClass = room.settings.mode === 'draft-class-auction';
     const validOptions = isDraftClass ? this.getValidDraftClassesInPool(room) : this.getValidTeamsInPool(room);
-    const spunTeam = validOptions[Math.floor(Math.random() * validOptions.length)];
+    const spunTeam = pickBoardSpin(room, validOptions, (option) => (isDraftClass ? option.year : option.code));
     const teamPlayers = isDraftClass
       ? this.getAvailableDraftClassPlayers(room, spunTeam.year)
       : this.getAvailableTeamPlayers(room, spunTeam.code);
@@ -2732,6 +2785,24 @@ export class RoomManager {
     return { ok: true };
   }
 
+  reportChallengeResult(room) {
+    if (!room.challenge || !this.onChallengeResult) return;
+    const challenger = room.managers.find((manager) => !manager.isBot);
+    const standing = room.simulation.standings.find((team) => team.id === challenger?.id);
+    if (!challenger || !standing) return;
+    room.challengeSave = 'pending';
+    this.onChallengeResult(room, {
+      challengeId: room.challenge.id,
+      matchId: room.matchId,
+      socketId: challenger.socketId,
+      memberId: challenger.memberId || null,
+      name: challenger.name,
+      won: room.simulation.championId === challenger.id,
+      wins: standing.wins,
+      losses: standing.losses,
+    });
+  }
+
   finishDraftingPhase(room) {
     this.clearTimers(room);
     room.auction = null;
@@ -2754,9 +2825,10 @@ export class RoomManager {
     room.snake = null;
     room.salaryCap = null;
     room.currentReveal = null;
+    if (room.challenge) this.seatChallengeTeam(room);
     const active = room.managers.filter((m) => !m.isHostOnly);
     for (const m of active) {
-      if (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge)) {
+      if (!m.isChallengeTeam && (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge))) {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
       m.prepReady = Boolean(m.isBot);
@@ -2802,7 +2874,7 @@ export class RoomManager {
     // Auto-optimize bots and untouched human lineups; respect manual slot choices!
     const active = room.managers.filter((m) => !m.isHostOnly);
     for (const m of active) {
-      if (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge)) {
+      if (!m.isChallengeTeam && (m.isBot || (!m.manualLineup && !room.settings.pureBallKnowledge))) {
         m.roster = optimizeRosterPositions(m.roster, room.settings.oopPenaltyEnabled);
       }
     }
@@ -3165,13 +3237,17 @@ export class RoomManager {
       (room.settings.mode === 'open-auction' || room.settings.mode === 'blind-clue') &&
       room.roundNumber >= 1 &&
       eligibleForPackage &&
-      Math.random() < 0.22;
+      (room.challenge ? Boolean(replayPackage(room, room.roundNumber + 1)) : Math.random() < 0.22);
 
     let player = overridePlayer || null;
     let packagePlayers = null;
     let isPackageDeal = false;
 
-    if (shouldPackage) {
+    if (shouldPackage && room.challenge) {
+      packagePlayers = replayPackage(room, room.roundNumber + 1);
+      player = packagePlayers[0];
+      isPackageDeal = true;
+    } else if (shouldPackage) {
       const poolUndrafted = (room.poolPlayers || PLAYERS).filter(
         (p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p))
       );
@@ -3193,6 +3269,8 @@ export class RoomManager {
     }
 
     room.roundNumber += 1;
+    if (isPackageDeal && room.boardLog) room.boardLog.packages[room.roundNumber] = packagePlayers.map((p) => p.id);
+    if (overridePlayer && room.boardLog) room.boardLog.hostLots.push(player.id);
 
     for (const m of room.managers) {
       const needsTwo = isPackageDeal && countOpenSlots(m.roster) < 2;
@@ -4108,7 +4186,7 @@ export class RoomManager {
       this.finishDraftingPhase(room);
       return { ok: true, exhausted: true };
     }
-    const chosen = validTeams[Math.floor(Math.random() * validTeams.length)];
+    const chosen = pickBoardSpin(room, validTeams, (team) => team.code);
     const teamPlayers = this.getAvailableTeamPlayers(room, chosen.code);
 
     room.snake.spinning = true;
@@ -5112,6 +5190,7 @@ export class RoomManager {
     const fromMgr = room.managers.find((m) => m.id === fromManagerId && !m.isHostOnly);
     const toMgr = room.managers.find((m) => m.id === toManagerId && !m.isHostOnly);
     if (!fromMgr || !toMgr) return { error: 'Manager not found.' };
+    if (toMgr.isChallengeTeam) return { error: 'A challenge team cannot trade.' };
     if (!this.canControlManager(room, socketId, fromMgr)) {
       return { error: 'You can only propose trades from your own team.' };
     }
@@ -5337,6 +5416,7 @@ export class RoomManager {
     room.pendingTrades = [];
     room.leagueRecordedForDraft = false;
     room.sessionRecordedForDraft = false;
+    if (room.challenge) this.seatChallengeBots(room);
     for (const m of room.managers) {
       m.budget = room.settings.startingBudget;
       m.roster = [];
@@ -5360,6 +5440,7 @@ export class RoomManager {
 
   rematch(room, socketId) {
     if (room.showdownPlayback && room.showdownPlayback.stage !== 'final') return { error: 'Finish this match before returning to the lobby.' };
+    if (room.challenge) return { error: 'This challenge keeps its original rules. Use Rematch to try again.' };
     if (socketId !== room.hostSocketId) return { error: 'Only the host can return to the lobby.' };
     this.resetRoomToLobby(room, { silent: false });
     return { ok: true };
@@ -5481,6 +5562,7 @@ export class RoomManager {
         isBot: m.isBot,
         botPersonality: m.botPersonality,
         isHostOnly: Boolean(m.isHostOnly),
+        isChallengeTeam: Boolean(m.isChallengeTeam),
         isYou: room.playStyle === 'online' ? m.socketId === viewerSocketId : true,
         isHostSeat: (room.playStyle === 'online' ? m.socketId === room.hostSocketId : idx === 0) && !m.isBot,
         connected: m.connected,
@@ -5789,6 +5871,9 @@ export class RoomManager {
       })),
       simulation: room.showdownPlayback && room.showdownPlayback.stage !== 'final' ? null : room.simulation,
       showdownPlayback: this.getShowdownPlayback(room, viewerSocketId),
+      challenge: room.challenge
+        ? { id: room.challenge.id, senderName: room.challenge.senderName, save: room.challengeSave }
+        : null,
       leagueSave: room.leagueSave ?? null,
       leagueReceipts: [...(room.leagueReceiptIds || [])].map(id => this.leagueReceipts.get(id))
         .filter(receipt => receipt && (receipt.status !== 'saved' || receipt.matchId === room.matchId || Date.now() - receipt.completedAt < 30_000))

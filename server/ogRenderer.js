@@ -459,6 +459,31 @@ export async function renderCompareOgPng({ token = '', mode = 'final24', challen
   return renderCardPng(cacheKey, tree);
 }
 
+// Public link preview: names the sender and the rules, never the picks.
+export async function renderChallengeOgPng({ id = '', senderName = 'Hooper', settings = {} } = {}) {
+  const who = String(senderName).toUpperCase().slice(0, 20);
+  const series = settings.seriesLength === 1 ? '1 GAME' : `BEST OF ${settings.seriesLength || 7}`;
+  const tree = frameShell({
+    badge: 'DRAFT CHALLENGE',
+    badgeColor: C.gold,
+    accentColor: C.gold,
+    footerLeft: 'BEAT MY DRAFT',
+    footerRight: 'PLAY FREE IN BROWSER',
+    body: [
+      el('div', { display: 'flex', fontFamily: 'Barlow Condensed', fontSize: '92px', fontWeight: 700, lineHeight: 1.0, color: C.text, marginBottom: '28px' },
+        `BEAT ${who}'S DRAFT`),
+      el('div', { display: 'flex', gap: '20px', width: '100%' }, [
+        statTile('BUDGET', `$${settings.startingBudget}`, C.gold),
+        statTile('ROSTER', `${settings.rosterSize} PLAYERS`, C.text),
+        statTile('SERIES', series, C.text),
+      ]),
+      el('div', { display: 'flex', fontSize: '22px', color: C.dim, marginTop: '22px' },
+        'Draft from the same board, then play your team against theirs.'),
+    ],
+  });
+  return renderCardPng(`challenge:${id}`, tree);
+}
+
 export async function renderMatchOgPng({ id = '', recap = null } = {}) {
   const safeId = String(id || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
   const p = recap?.payload;

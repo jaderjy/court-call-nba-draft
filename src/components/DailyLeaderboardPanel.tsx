@@ -321,6 +321,10 @@ export function DailyLeaderboardPanel({
         </div>
       </div>
 
+      {scope === 'group' && groupCode && (
+        <a className="ledger-link mb-2 inline-flex min-h-11 items-center text-xs" href={`/league/${groupCode}`}>Open {groupCode} crew page</a>
+      )}
+
       {/* Name & Group Code */}
       {(mySubmission || scope === 'group') && (
         <form onSubmit={handleSaveProfile} className="mb-2 flex flex-wrap items-center gap-2">

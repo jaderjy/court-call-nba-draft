@@ -310,7 +310,7 @@ export function PrepScreen({
       )}
 
       {/* Collapsible 1-for-1 Trade Block */}
-      {drafters.length >= 2 && defaultMyMgr && (() => {
+      {drafters.length >= 2 && defaultMyMgr && !room.challenge && (() => {
         const fromMgr =
           room.playStyle === 'local'
             ? drafters.find((d) => d.id === tradeFromMgrId && !d.isBot) || defaultMyMgr
@@ -449,7 +449,7 @@ export function PrepScreen({
             >
               <div className="prep-team-heading">
                 <div className="min-w-0 flex-1">
-                  <p className="ledger-eyebrow">{m.isBot ? 'CPU opponent' : canControl ? 'Your rotation' : 'Opponent'}</p>
+                  <p className="ledger-eyebrow">{m.isBot ? (m.isChallengeTeam ? 'Challenge team' : 'CPU opponent') : canControl ? 'Your rotation' : 'Opponent'}</p>
                   <h2>{m.name}</h2>
                   <p className="prep-lineup-warning min-h-[20px]">
                     {(() => {
@@ -516,7 +516,7 @@ export function PrepScreen({
                     </button>
                   ) : m.isBot ? (
                     <span className="inline-flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#DCFCE7] px-3 py-1.5 text-[11px] font-bold uppercase text-[#15803D]">
-                      <Check className="h-3.5 w-3.5" /> CPU Ready
+                      <Check className="h-3.5 w-3.5" /> {m.isChallengeTeam ? 'Ready' : 'CPU Ready'}
                     </span>
                   ) : (
                     <span

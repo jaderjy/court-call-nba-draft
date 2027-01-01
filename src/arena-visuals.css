@@ -75,15 +75,16 @@ main.eb-home.eb-home--arena {
   left: 18.9%;
   top: 11.3%;
   width: 62.2%;
-  height: 26.6%;
+  height: 27%;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.55cqw;
-  padding: 2.3cqw 1.1cqw 1.1cqw;
+  /* Leaves the same room between the names and the frame on every side, the curved top included */
+  padding: 3.5cqw 2cqw 1.9cqw;
   background: #0A2157;
   clip-path: polygon(0 17%, 12% 10.5%, 25% 5%, 38% 1.5%, 50% 0, 62% 1.5%, 75% 5%, 88% 10.5%, 100% 17%, 100% 100%, 0 100%);
 }
-.hd-arena-board > div { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.4cqw; }
+.hd-arena-board > div { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.35cqw; }
 /* Each column tilts a little less toward the middle, following the curve of the sign */
 .hd-arena-board > div:nth-child(1) { transform: translateY(0.38cqw) skewY(-2.4deg); }
 .hd-arena-board > div:nth-child(2) { transform: translateY(0.02cqw) skewY(-1.2deg); }
@@ -107,7 +108,7 @@ main.eb-home.eb-home--arena {
   cursor: pointer;
   transition: background-color 150ms ease;
 }
-.hd-arena-board button { gap: 0.55cqw; font-size: max(12px, 1.36cqw); }
+.hd-arena-board button { gap: 0.55cqw; font-size: max(12px, 1.3cqw); }
 .hd-arena-board i {
   flex: none;
   align-self: stretch;
@@ -236,14 +237,14 @@ main.eb-home.eb-home--arena {
     gap: 5px;
     /* Climbs over the team rows in the picture, up to the curved edge of the sign */
     margin-top: -4.6vw;
-    padding: calc(4.6vw + 2px) 8px 9px;
+    padding: calc(4.6vw + 12px) 3.8vw 3.8vw;
     clip-path: polygon(0 4.3vw, 12% 2.8vw, 25% 1.4vw, 38% 0.5vw, 50% 0.2vw, 62% 0.5vw, 75% 1.4vw, 88% 2.8vw, 100% 4.3vw, 100% 100%, 0 100%);
   }
   .hd-arena-board > div { gap: 5px; grid-auto-rows: 42px; }
   .hd-arena-board > div:nth-child(n) { transform: none; }
   .hd-arena-board > div:nth-child(n + 4) { display: none; }
-  .hd-arena-board button { gap: 7px; font-size: min(17px, 4vw); }
-  .hd-arena-board i { width: 25px; border-right-width: 4px; }
+  .hd-arena-board button { gap: 6px; font-size: min(17px, 3.7vw); }
+  .hd-arena-board i { width: 24px; border-right-width: 4px; }
 
   .hd-arena-screens {
     position: relative;
@@ -505,4 +506,11 @@ main.eb-home.eb-home--arena {
 /* The smallest phones have no room for this beside Log in, and the Daily tab goes to the same games */
 @media (max-width: 379px) {
   .eb-daily-pill-wrap { display: none; }
+}
+
+/* The title and the played count don't fit side by side on the smallest phones */
+@media (max-width: 339px) {
+  .eb-home .hd-dailies-strip .hd-dailies-strip-title { font-size: 12px; letter-spacing: 0; }
+  .eb-home .hd-dailies-strip .hd-dailies-counter { padding-inline: 7px; letter-spacing: 0; }
+  .eb-home .hd-dailies-strip a, .eb-home .hd-dailies-strip button { padding-inline: 7px; }
 }

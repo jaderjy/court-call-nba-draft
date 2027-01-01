@@ -29,6 +29,7 @@ import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { COMPARE_RETURN_KEY } from './ComparePage';
 import { PlayerAvatar } from './PlayerCard';
 import { Final24CourtSim } from './Final24CourtSim';
+import { DailyCrewStrip } from './DailyCrewStrip';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { SegmentedToggle } from './SegmentedToggle';
 
@@ -1246,6 +1247,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
           )}
 
           <div id="f24-leaderboard" className="scroll-mt-20">
+            <DailyCrewStrip mode="final24" dateKey={dateKey} mySubmission={leaderboardSubmission} />
             <DailyLeaderboardPanel
               mode="final24"
               dateKey={dateKey}

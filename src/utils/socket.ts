@@ -2,6 +2,26 @@ import { io, Socket } from 'socket.io-client';
 import { getOrCreateClientId } from './challengeLink';
 
 let socketInstance: Socket | null = null;
+let socketUserId: string | null | undefined; // the account the server saw at connect
+let pageUserId: string | null | undefined; // the account this page is signed in to
+let reconnectedFor: string | null | undefined;
+
+/**
+ * The server reads the login cookie only while a socket connects. Reconnect once when that misses a login,
+ * a logout or a refreshed session, so finished drafts land on the right account.
+ */
+export function syncSocketIdentity(userId = pageUserId) {
+  pageUserId = userId;
+  if (!socketInstance || pageUserId === undefined || socketUserId === undefined) return;
+  if (pageUserId === socketUserId) {
+    reconnectedFor = undefined;
+    return;
+  }
+  if (reconnectedFor === pageUserId) return;
+  reconnectedFor = pageUserId;
+  socketUserId = undefined;
+  socketInstance.disconnect().connect();
+}
 
 export function getSocket(): Socket {
   if (!socketInstance) {
@@ -13,6 +33,10 @@ export function getSocket(): Socket {
       auth: { presenceId: getOrCreateClientId() },
       reconnectionAttempts: 20,
       reconnectionDelay: 600,
+    });
+    socketInstance.on('auth:identity', ({ userId }: { userId: string | null }) => {
+      socketUserId = userId;
+      syncSocketIdentity();
     });
   }
   return socketInstance;

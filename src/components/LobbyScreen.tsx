@@ -38,6 +38,7 @@ import {
 import { useStreamerMode } from '../utils/avatarPrefs';
 import { CONTAINER } from '../utils/layout';
 import { formatTeamOvr } from '../utils/formatOvr';
+import { LobbyPresets } from './LobbyPresets';
 
 interface LobbyScreenProps {
   room: RoomState;
@@ -360,6 +361,7 @@ export function LobbyScreen({
                   </button>
                 </div>
               )}
+              {isHost && <LobbyPresets settings={s} onApply={onUpdateSettings} />}
 
               {/* Balanced 2-column core settings grid:
                   Left column stacks 1. Roster Size + Budget/Shot Clock/Matchup Format
@@ -1597,6 +1599,11 @@ export function LobbyScreen({
                     placeholder="Optional (e.g. SQUAD26)"
                     className="hd-input min-h-[36px] w-full px-2.5 py-1.5 font-mono-num text-xs font-semibold uppercase tracking-widest placeholder:font-sans placeholder:font-normal placeholder:tracking-normal"
                   />
+                  {s.leagueCode && (
+                    <a className="ledger-link mt-1 inline-flex min-h-11 items-center text-xs" href={`/league/${s.leagueCode}`} target="_blank" rel="noreferrer">
+                      Open {s.leagueCode} crew page
+                    </a>
+                  )}
                   {room.leagueStandings && room.leagueStandings.length > 0 && (
                     <div
                       className="mt-2.5 space-y-1 border-t pt-2"

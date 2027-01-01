@@ -21,6 +21,7 @@ import { RosterBoard } from './RosterBoard';
 import { AdSlot } from './AdSlot';
 import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { RematchControls } from './RematchControls';
+import { ShareChallengeButton } from './DraftChallengeActions';
 
 const COACHING_PLANS: { id: GameplanId; label: string }[] = [
   { id: 'balanced', label: 'Balanced' },
@@ -492,6 +493,7 @@ export function ShowdownScreen({
           )}
           <div className="result-actions">
             <RematchControls room={room} onRematch={onRematch} />
+            <ShareChallengeButton room={room} />
             <details>
               <summary className="ledger-link cursor-pointer">Share result</summary>
               <div className="flex flex-wrap gap-x-4">
@@ -1699,6 +1701,7 @@ export function ShowdownScreen({
               <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
                 All-Time League: {room.settings.leagueCode}
               </h2>
+              <a className="ledger-link" href={`/league/${room.settings.leagueCode}`} target="_blank" rel="noreferrer">Open crew page</a>
             </div>
             <span className="border border-[#141413] bg-[#DCFCE7] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#15803D]">
               {room.leagueSave === 'saved' ? 'Match saved' : 'Prior results'}

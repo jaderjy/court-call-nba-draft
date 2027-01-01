@@ -11,6 +11,7 @@ import {
   validateHandle,
   validatePassword,
 } from '../shared/authValidation.js';
+import { MAX_LOBBY_PRESETS, sanitizeLobbyPresets } from '../shared/lobbyPresets.js';
 import {
   ACCESS_TOKEN_COOKIE,
   clearAuthCookies,
@@ -719,6 +720,24 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     return null;
   }
 
+  /**
+   * Identifies the account behind a Socket.IO handshake. A handshake cannot set cookies, so it never refreshes
+   * a session: an expired token reads as signed out until the page refreshes it and reconnects.
+   */
+  async function getHandshakeUser(cookieHeader) {
+    if (!adapter) return null;
+    const token = parseCookies({ headers: { cookie: cookieHeader || '' } })[ACCESS_TOKEN_COOKIE] || '';
+    if (!token) return null;
+    const known = readCachedUser(token);
+    if (known) return known;
+    try {
+      const user = tryVerifyLocalSupabaseJwt(token) || await adapter.getUserFromAccessToken(token);
+      return user ? cacheVerifiedUser(token, user) : null;
+    } catch {
+      return null;
+    }
+  }
+
   async function attachAuthUser(req, res, next) {
     try {
       req.authUser = await resolveSession(req, res, { allowCache: true });
@@ -1244,6 +1263,13 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
       }
       patch.avatarMode = req.body.avatarMode;
     }
+    if (req.body?.lobbyPresets !== undefined) {
+      const lobbyPresets = sanitizeLobbyPresets(req.body.lobbyPresets);
+      if (!lobbyPresets) {
+        return res.status(400).json({ ok: false, error: `You can save up to ${MAX_LOBBY_PRESETS} named lobby presets.` });
+      }
+      patch.lobbyPresets = lobbyPresets;
+    }
     if (Object.keys(patch).length === 0) {
       return res.status(400).json({ ok: false, error: 'No valid preference fields provided.' });
     }
@@ -1273,6 +1299,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
   return {
     router,
     attachAuthUser,
+    getHandshakeUser,
     requireAuth,
     isAuthConfigured: () => Boolean(adapter),
   };

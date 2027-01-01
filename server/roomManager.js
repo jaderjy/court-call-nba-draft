@@ -427,6 +427,25 @@ function remainingSeconds(clock) {
   return Math.max(0, Math.ceil((clock.deadlineAt - Date.now()) / 1000));
 }
 
+// A team's top scorer across the regular season, as per-game averages.
+function seasonLeader(matchups, teamId) {
+  const totals = new Map();
+  for (const game of matchups) {
+    const rows = game.teamAId === teamId ? game.boxScoreA : game.teamBId === teamId ? game.boxScoreB : [];
+    for (const row of rows || []) {
+      const sum = totals.get(row.playerId) || { playerId: row.playerId, name: row.name, nbaId: row.nbaId, teamColor: row.teamColor, jersey: row.jersey, games: 0, pts: 0, reb: 0, ast: 0 };
+      sum.games++;
+      for (const stat of ['pts', 'reb', 'ast']) sum[stat] += row[stat] || 0;
+      totals.set(row.playerId, sum);
+    }
+  }
+  const best = [...totals.values()].sort((a, b) => b.pts - a.pts || b.ast - a.ast)[0];
+  if (!best) return null;
+  const { games, ...leader } = best;
+  for (const stat of ['pts', 'reb', 'ast']) leader[stat] = Math.round((leader[stat] / games) * 10) / 10;
+  return leader;
+}
+
 export class RoomManager {
   constructor(onStateChange, options = {}) {
     this.rooms = new Map();
@@ -438,6 +457,7 @@ export class RoomManager {
     this.managedShowdown = Boolean(options.managedShowdown);
     this.coachingMs = options.coachingMs ?? 18_000;
     this.highlightMs = options.highlightMs ?? 6_000;
+    this.seasonContinueMs = options.seasonContinueMs ?? 60_000;
     this.leagueRetryDelays = options.leagueRetryDelays ?? [5_000, 30_000, 120_000, 600_000];
     this.cleanupInterval = setInterval(() => {
       this.pruneIdleRooms(IDLE_ROOM_TTL_MS);
@@ -941,6 +961,14 @@ export class RoomManager {
   getServerShowdownCursor(room) {
     if (!room || room.phase !== 'showdown' || !room.showdownPlayback) return null;
     const progress = room.showdownPlayback;
+    if (progress.stage === 'season' || progress.stage === 'standings') {
+      return {
+        matchId: room.matchId ?? null,
+        stage: 'regular',
+        gameIdx: Math.max(0, progress.seasonShown - 1),
+        playIdx: progress.seasonShown > 0 ? GAME_END_PLAY_IDX : 0,
+      };
+    }
     if (progress.stage === 'final') {
       return {
         matchId: room.matchId ?? null,
@@ -1245,7 +1273,10 @@ export class RoomManager {
       if (manager.connected || manager.disconnectedAt !== disconnectedAt || this.getRoom(room.code) !== room) return;
       if (room.snake && !room.clockPaused) this.scheduleSnakeBotIfNeeded(room);
       if (room.phase === 'prep') this.readyAbsentManager(room, manager);
-      if (room.phase === 'showdown') this.emit(room);
+      if (room.phase === 'showdown') {
+        this.checkSeasonVotes(room);
+        this.emit(room);
+      }
     }, SEAT_GRACE_MS);
     grace.unref?.();
   }
@@ -2838,13 +2869,121 @@ export class RoomManager {
     });
     if (this.managedShowdown) this.beginManagedShowdown(room);
     else this.recordSessionResult(room);
-    this.addFeed(room, `Playoffs live (${room.simulation.formatLabel}).`, 'gold');
+    this.addFeed(room, `${room.simulation.matchups?.length && this.managedShowdown ? 'Regular season' : 'Playoffs'} live (${room.simulation.formatLabel}).`, 'gold');
     this.emit(room);
   }
 
   beginManagedShowdown(room) {
     room.showdownPlayback = { stage: 'tip', completed: 0, plans: new Map(), skipVotes: new Set(), skipAllVotes: new Set(), deadlineAt: 0 };
+    if (room.simulation.matchups?.length) this.beginRegularSeason(room);
+    else this.beginHighlightReel(room);
+  }
+
+  // 3+ teams: results come in one at a time, then everyone continues to the Finals together.
+  beginRegularSeason(room) {
+    const progress = room.showdownPlayback;
+    progress.stage = 'season';
+    progress.seasonShown = 0;
+    progress.continueVotes = new Set();
+    const total = room.simulation.matchups.length;
+    const step = Math.min(2200, Math.max(900, 12_000 / total)) * (this.highlightMs / 6000);
+    const showNext = () => {
+      if (room.showdownPlayback !== progress || progress.stage !== 'season') return;
+      progress.seasonShown++;
+      if (progress.seasonShown >= total) this.finishRegularSeason(room);
+      else room.timers.highlightTimeout = setTimeout(showNext, step);
+      this.emit(room);
+    };
+    room.timers.highlightTimeout = setTimeout(showNext, step);
+  }
+
+  finishRegularSeason(room) {
+    const progress = room.showdownPlayback;
+    clearTimeout(room.timers.highlightTimeout);
+    room.timers.highlightTimeout = null;
+    progress.seasonShown = room.simulation.matchups.length;
+    progress.stage = 'standings';
+    progress.continueVotes.clear();
+    // The timer only keeps one idle player from holding up the others.
+    const voters = this.seasonVoters(room).length;
+    if (room.playStyle === 'online' && voters !== 1) this.scheduleShowdownStep(room, this.seasonContinueMs);
+  }
+
+  // A player who just dropped keeps their say until the seat grace period ends, so a page reload isn't a skip.
+  seasonVoters(room) {
+    return room.managers.filter(manager => !manager.isBot &&
+      (manager.connected || (room.playStyle === 'online' && manager.disconnectedAt != null && !this.hasAbsentSeat(room, manager))));
+  }
+
+  voteSeasonContinue(room, socketId, { matchId, stage } = {}) {
+    const progress = room.showdownPlayback;
+    if (!progress || !['season', 'standings'].includes(progress.stage) || room.matchId !== matchId || progress.stage !== stage) {
+      return { error: 'The season has already moved on.' };
+    }
+    const mine = this.seasonVoters(room).filter(manager => this.canControlManager(room, socketId, manager));
+    if (!mine.length) return { error: 'Only players in this draft can continue.' };
+    for (const manager of mine) progress.continueVotes.add(manager.id);
+    this.checkSeasonVotes(room);
+    this.emit(room);
+    return { ok: true };
+  }
+
+  checkSeasonVotes(room) {
+    const progress = room.showdownPlayback;
+    if (!['season', 'standings'].includes(progress?.stage)) return;
+    const voters = this.seasonVoters(room);
+    if (!voters.length || !voters.every(manager => progress.continueVotes.has(manager.id))) return;
+    if (progress.stage === 'season') this.finishRegularSeason(room);
+    else this.beginFinals(room);
+  }
+
+  beginFinals(room) {
+    clearTimeout(room.timers.phaseTimeout);
+    room.timers.phaseTimeout = null;
+    this.addFeed(room, 'The Finals are underway.', 'gold');
     this.beginHighlightReel(room);
+  }
+
+  getSeasonPlayback(room, viewerSocketId) {
+    const progress = room.showdownPlayback;
+    const { matchups, standings, series } = room.simulation;
+    const over = progress.stage === 'standings';
+    const shown = matchups.slice(0, progress.seasonShown);
+    const table = standings.map(({ id, name }) => {
+      const row = { id, name, wins: 0, losses: 0, pointDiff: 0 };
+      for (const game of shown) {
+        if (game.teamAId !== id && game.teamBId !== id) continue;
+        if (game.winnerId === id) row.wins++;
+        else row.losses++;
+        row.pointDiff += (game.scoreA - game.scoreB) * (game.teamAId === id ? 1 : -1);
+      }
+      return row;
+    });
+    // The final order is a spoiler, so start from seat order until every game is in.
+    if (!over) {
+      const seat = id => room.managers.findIndex(manager => manager.id === id);
+      table.sort((a, b) => b.wins - a.wins || a.losses - b.losses || b.pointDiff - a.pointDiff || seat(a.id) - seat(b.id));
+    }
+    const voters = this.seasonVoters(room);
+    const mine = voters.filter(manager => this.canControlManager(room, viewerSocketId, manager));
+    return {
+      over,
+      games: matchups.map((game, index) => {
+        const base = { teamAId: game.teamAId, teamAName: game.teamAName, teamBId: game.teamBId, teamBName: game.teamBName };
+        if (index >= progress.seasonShown) return base;
+        const top = game.gameMvp;
+        return {
+          ...base, scoreA: game.scoreA, scoreB: game.scoreB, winnerId: game.winnerId, overtime: Boolean(game.overtime),
+          top: top ? { name: top.name, pts: top.pts, reb: top.reb, ast: top.ast } : null,
+        };
+      }),
+      standings: table,
+      finalists: over ? [series.teamA.id, series.teamB.id].map(id => ({ id, leader: seasonLeader(matchups, id) })) : null,
+      waitingOn: voters.filter(manager => !progress.continueVotes.has(manager.id)).map(manager => manager.id),
+      voters: voters.map(({ id, name }) => ({ id, name })),
+      canContinue: mine.length > 0,
+      continueRequested: mine.length > 0 && mine.every(manager => progress.continueVotes.has(manager.id)),
+    };
   }
 
   beginHighlightReel(room) {
@@ -2917,7 +3056,12 @@ export class RoomManager {
   advanceShowdown(room) {
     const progress = room.showdownPlayback;
     const series = room.simulation?.series;
-    if (!progress || !series || progress.stage === 'final') return;
+    if (!progress || !series || progress.stage === 'final' || progress.stage === 'season') return;
+    if (progress.stage === 'standings') {
+      this.beginFinals(room);
+      this.emit(room);
+      return;
+    }
     if (progress.stage === 'tip') {
       clearTimeout(room.timers.highlightTimeout);
       room.timers.highlightTimeout = null;
@@ -2973,6 +3117,16 @@ export class RoomManager {
     const progress = room.showdownPlayback;
     if (!progress) return null;
     const { series, matchups, standings, awards } = room.simulation;
+    if (progress.stage === 'season' || progress.stage === 'standings') {
+      const unknown = { id: '', name: '' };
+      return {
+        stage: progress.stage, matchId: room.matchId, completed: 0, bestOf: series.bestOf,
+        timeLeft: Math.max(0, progress.deadlineAt - Date.now()),
+        teamA: unknown, teamB: unknown, winsA: 0, winsB: 0, opening: [], highlights: [],
+        lastGame: null, qualifying: null, lockedTeams: [],
+        season: this.getSeasonPlayback(room, viewerSocketId),
+      };
+    }
     const played = series.games.slice(0, progress.completed);
     const last = played.at(-1);
     const highlights = progress.stage === 'tip' ? progress.reel.slice(0, progress.visibleCuts) : [];

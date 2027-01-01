@@ -1,0 +1,148 @@
+/* Drawn backdrops: a coach's tactics board before tip-off and the home floor during games. */
+.scene { position: relative; min-height: calc(100vh - 60px); }
+.scene > :not(.scene-bg) { position: relative; z-index: 1; }
+.scene-bg { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+/* Sticky instead of background-attachment: fixed, which iOS Safari ignores */
+.scene-bg > div { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+.scene-art { display: block; width: 100%; height: 100%; }
+@media (orientation: portrait) {
+  .scene-art { width: 100vh; height: 100vw; transform: translateX(100vw) rotate(90deg); transform-origin: 0 0; }
+  .scene-upright { transform: rotate(-90deg); }
+}
+.scene-lines { fill: none; stroke-width: 3; }
+.scene[data-scene="tactics"] .scene-bg { background: #10302b; }
+.scene[data-scene="tactics"] .scene-bg > div {
+  background: radial-gradient(90% 80% at 62% 18%, #1f5148, transparent 70%), linear-gradient(160deg, #153c35, #0c2521);
+}
+.scene[data-scene="tactics"] .scene-lines { stroke: rgba(226, 240, 234, .3); }
+.scene-play path { fill: none; stroke-linecap: round; stroke-width: 4; }
+.scene-play .scene-run { stroke: #f5c451; }
+.scene-play .scene-pass { stroke: #f1f5f9; stroke-dasharray: 9 9; }
+.scene-play .scene-x { stroke: #8fc7ff; }
+#scene-arrow path { fill: none; stroke: context-stroke; stroke-width: 1.6; stroke-linecap: round; }
+.scene-magnet { fill: #e04812; stroke: rgba(255, 255, 255, .8); stroke-width: 2; }
+.scene-play text { fill: #fff; font: 700 17px/1 "Barlow Condensed", sans-serif; }
+
+.scene[data-scene="gameday"] .scene-bg { background: #0a0e18; }
+.scene[data-scene="gameday"] .scene-lines { stroke: rgba(255, 255, 255, .5); }
+.scene[data-scene="gameday"] .scene-bg > div::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(75% 65% at 50% 30%, rgba(7, 11, 20, .3), rgba(7, 11, 20, .8));
+}
+
+/* Keep markings quiet behind the page title, which has no card of its own. */
+.scene-bg > div::before {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(180deg, var(--scene-shade) 10%, transparent 34%) left top / 62% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, #000 60%, transparent); mask-image: linear-gradient(90deg, #000 60%, transparent);
+  -webkit-mask-size: 62% 100%; mask-size: 62% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.scene[data-scene="tactics"] { --scene-shade: rgba(19, 56, 50, .88); --text-tertiary: #a9bdb7; }
+.scene[data-scene="gameday"] { --scene-shade: rgba(12, 15, 26, .85); }
+.prep-header .prep-muted { color: #d5e2dd; }
+
+/* Live game: a blue and red scoreboard, with every block of text on its own card. */
+.scene .broadcast-score { background: linear-gradient(90deg, #1e40af, #0d1526 40%, #0d1526 60%, #991b1b); border-radius: 12px; border: 1px solid var(--border-strong); overflow: hidden; }
+.scene .broadcast-score h2, .scene .broadcast-total { color: #fff; }
+.scene .broadcast-series { color: #cbd5e1; }
+.scene .broadcast-feature, .scene .broadcast-coaching, .scene .broadcast-notebook {
+  padding: .5rem 1rem; border: 1px solid var(--border-strong); border-radius: 10px; background: color-mix(in srgb, var(--surface-card) 94%, transparent);
+}
+.scene .broadcast-moment { border: 0; }
+.bc-dock { gap: .6rem; }
+.bc-dock > p { margin-right: .6rem; font-size: 13px; color: var(--text-secondary); }
+.scene .broadcast { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+.result-dock { padding-left: 150px; margin: 0; }
+.result-dock > div { flex-wrap: nowrap; min-width: 0; }
+.result-dock p { flex: 0 1 auto; order: -1; min-width: 0; font-size: 13px; color: var(--text-secondary); }
+.result-dock .ledger-primary { min-height: 44px; }
+.result-steps { flex: 1 0 100%; grid-column: 1 / -1; }
+
+@media (max-width: 639.98px) {
+  .scene-bg > div::before { background-size: 100% 100%; -webkit-mask: none; mask: none; }
+}
+.scene .result-ledger { padding: 1rem 1.25rem; border: 1px solid var(--border-strong); border-radius: 12px; background: color-mix(in srgb, var(--surface-card) 90%, transparent); }
+
+/* Regular season, results and the walk into the Finals */
+.season { width: min(100%, 78rem); margin-inline: auto; padding: 1.25rem 1rem calc(84px + env(safe-area-inset-bottom)); display: grid; gap: 1rem; }
+.season-steps { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+.season-steps li { display: flex; align-items: center; gap: .4rem; }
+.season-steps span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface-card); font-size: 11px; }
+.season-steps [data-state="now"] { color: var(--text-primary); }
+.season-steps [data-state="now"] span { background: var(--accent-court); border-color: var(--accent-court); color: #fff; }
+.season-steps [data-state="done"] span { border-color: var(--accent-success); color: var(--accent-success); }
+.broadcast > .season-steps { margin-bottom: 1rem; }
+.season-head h1 { font: 700 clamp(2.1rem, 6vw, 4rem)/1.05 "Barlow Condensed", sans-serif; text-transform: uppercase; color: var(--text-primary); }
+.season-head p { margin-top: .35rem; font-size: 15px; color: var(--text-primary); }
+.season-card { border: 1px solid var(--border-strong); border-radius: 10px; background: color-mix(in srgb, var(--surface-card) 94%, transparent); }
+
+.season-finals {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; border-radius: 12px; overflow: hidden;
+  border: 1px solid var(--border-strong); background: linear-gradient(90deg, #1e40af, #0d1526 42%, #0d1526 58%, #991b1b);
+}
+.season-finalist { display: flex; align-items: center; gap: 1rem; min-width: 0; padding: 1.1rem 1.25rem; color: #e2e8f0; font-size: 13px; }
+.season-finalist[data-side="left"] { grid-area: 1 / 1; }
+.season-finalist[data-side="right"] { grid-area: 1 / 3; flex-direction: row-reverse; text-align: right; }
+.season-finalist > div:last-child { min-width: 0; }
+.season-finalist h2 { font: 700 clamp(1.5rem, 4vw, 2.6rem)/1.05 "Barlow Condensed", sans-serif; color: #fff; overflow-wrap: anywhere; }
+.season-versus { grid-area: 1 / 2; display: grid; justify-items: center; color: #e2e8f0; font-size: 12.5px; }
+.season-versus strong { font: 700 1.6rem/1.1 "Barlow Condensed", sans-serif; text-transform: uppercase; color: #f5c451; }
+
+.season-grid { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 900px) { .season-grid { grid-template-columns: 340px minmax(0, 1fr); } }
+.season-table { padding: .35rem .9rem .75rem; }
+.season-table table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.season-table th { padding: .5rem 0; text-align: right; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); width: 40px; }
+.season-table th:first-child { width: auto; text-align: left; }
+.season-table th:last-child { width: 52px; }
+.season-table td { height: 42px; text-align: right; border-top: 1px solid var(--border-subtle); font: 600 13px/1.5 var(--font-mono); color: var(--text-primary); }
+.season-table td:first-child { display: flex; align-items: center; gap: .55rem; text-align: left; font-family: inherit; }
+.season-table td:first-child span { color: var(--text-secondary); }
+.season-table b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.season-table em { flex: none; padding: 3px 6px; border-radius: 4px; background: var(--accent-gold); color: #1c1917; font: 700 11px/1 inherit; font-style: normal; font-size: 11px; }
+.season-table [data-me="true"] b { color: var(--accent-gold); }
+.season-table [data-in="false"] { opacity: .8; }
+.season-table > p { padding-top: .6rem; border-top: 1px solid var(--border-subtle); font-size: 12px; color: var(--text-secondary); }
+.season-games { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr)); }
+.season-game { padding: .6rem .8rem; transition: opacity .25s; }
+.season-game[data-state="next"] { opacity: .6; }
+.season-game[data-state="live"] { border-color: var(--accent-court); }
+.season-game-top { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-secondary); }
+.season-game[data-state="live"] .season-game-top span:last-child { color: var(--accent-gold); font-weight: 600; }
+.season-side { display: flex; justify-content: space-between; gap: .5rem; padding-top: .3rem; font-size: 15px; color: var(--text-primary); }
+.season-side b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.season-side span { font-weight: 700; font-size: 16px; }
+.season-side[data-won="false"] { color: var(--text-secondary); }
+.season-game-star { margin-top: .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
+
+.season-dock { gap: .9rem; padding-left: max(150px, calc((100vw - 78rem) / 2)); }
+.season-dock p { display: flex; align-items: baseline; gap: .6rem; min-width: 0; margin-left: auto; font-size: 13px; color: var(--text-secondary); }
+.season-dock p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.season-dock strong { color: var(--accent-gold); font-size: 15px; }
+.season-dock .prep-ready { flex: none; }
+.season-dock .prep-ready[data-quiet="true"] { background: var(--surface-hover); border-color: var(--border-strong); color: var(--text-primary); }
+@media (max-width: 639.98px) {
+  .season { padding-top: .9rem; gap: .75rem; }
+  .season-steps { gap: .35rem .8rem; font-size: 11.5px; }
+  .season-finals { grid-template-columns: repeat(2, minmax(0, 1fr)); background: linear-gradient(90deg, #1e40af, #0d1526 50%, #991b1b); }
+  .season-versus { grid-area: 1 / 1 / auto / -1; display: flex; align-items: baseline; justify-content: center; gap: .5rem; padding-top: .5rem; }
+  .season-finalist[data-side] { grid-row: 2; flex-direction: column; align-items: flex-start; gap: .4rem; padding: .35rem .8rem .8rem; font-size: 12px; }
+  .season-finalist[data-side="right"] { grid-column: 2; align-items: flex-end; }
+  .season-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .season-game { padding: .45rem .6rem; }
+  .season-game-star { display: none; }
+  .season-side { font-size: 14px; }
+  .season-table { padding-bottom: .5rem; }
+  .season-table td { height: 36px; }
+  .season-finalist [role="img"], .season-finalist > div:first-child:has(svg, img) { width: 48px; height: 48px; }
+  .result-dock { padding-left: 108px; }
+  .result-dock > div { flex: 1; }
+  .result-dock .ledger-primary { flex: 1; }
+  .result-dock p { max-height: 40px; overflow: hidden; font-size: 12px; line-height: 20px; }
+  .bc-dock > p { display: none; }
+  .bc-dock .bc-skip-controls { flex: 1; flex-wrap: nowrap; }
+  .bc-dock .bc-ctrl-btn { flex: 1; min-width: 0; height: 44px; padding: 0 .4rem; }
+  .season-dock { padding-left: 108px; }
+  .season-dock p span { display: none; }
+  .season-dock .prep-ready { flex: 1; min-width: 0; padding: 0 .5rem; }
+}

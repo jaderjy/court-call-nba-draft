@@ -9,6 +9,7 @@ import './stage-overhaul.css';
 import './final24-overhaul.css';
 import './lobby-overhaul.css';
 import './prep-overhaul.css';
+import './scenes.css';
 import App from './App';
 
 applyInitialTheme();

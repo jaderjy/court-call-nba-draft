@@ -3,6 +3,8 @@ import { FastForward, SkipForward, Trophy } from 'lucide-react';
 import { BoxScoreRow, GameplanId, ManagerState, RoomState, ShowdownCursor, ShowdownPlayback } from '../types';
 import { FINAL_GAME_IDX, GAME_END_PLAY_IDX } from '../../shared/spoilerCursor.js';
 import { PlayerAvatar } from './PlayerCard';
+import { GameDayScene } from './Scenes';
+import { SeasonSteps } from './SeasonStage';
 import { formatTeamOvr } from '../utils/formatOvr';
 
 const PLANS: { id: GameplanId; label: string; detail: string }[] = [
@@ -224,11 +226,13 @@ export function LiveShowdown({
   const totalB = scores[1] ?? 0;
 
   return (
+    <GameDayScene>
     <main className="broadcast">
+      {progress.qualifying && <SeasonSteps current="finals" />}
       <header className="broadcast-heading">
         <div>
           <p className="ledger-eyebrow">
-            {progress.qualifying ? 'Tournament finals' : 'Showdown'}
+            {progress.qualifying ? 'The Finals' : 'Showdown'}
             {progress.bestOf > 1 ? ` · Best of ${progress.bestOf}` : ''}
           </p>
           <h1>{coaching ? 'Between games' : 'Game night'}</h1>
@@ -238,32 +242,6 @@ export function LiveShowdown({
             Game {index}
             {coaching ? ' final' : ' · Live'}
           </span>
-          {(progress.canSkip || progress.canSkipAll) && (
-            <div className="bc-skip-controls">
-              {progress.canSkip && (
-                <button
-                  type="button"
-                  className="eb-btn eb-btn-secondary bc-ctrl-btn min-w-[128px] justify-center"
-                  onClick={() => onSkip(false)}
-                  disabled={progress.skipRequested}
-                >
-                  <SkipForward size={14} aria-hidden="true" />
-                  <span>{progress.skipRequested ? 'Waiting…' : 'Skip game'}</span>
-                </button>
-              )}
-              {progress.canSkipAll && (
-                <button
-                  type="button"
-                  className="eb-btn eb-btn-primary bc-ctrl-btn min-w-[148px] justify-center"
-                  onClick={() => onSkip(true)}
-                  disabled={progress.skipAllRequested}
-                >
-                  <FastForward size={14} aria-hidden="true" />
-                  <span>{progress.skipAllRequested ? 'Waiting…' : 'Skip to final'}</span>
-                </button>
-              )}
-            </div>
-          )}
         </div>
       </header>
 
@@ -485,7 +463,7 @@ export function LiveShowdown({
           )}
           {progress.qualifying && (
             <details>
-              <summary className="ledger-link cursor-pointer">Qualifying standings</summary>
+              <summary className="ledger-link cursor-pointer">Regular season standings</summary>
               <ol>
                 {progress.qualifying.map((team) => (
                   <li key={team.id}>
@@ -583,6 +561,39 @@ export function LiveShowdown({
           {mgrB && <TeamBreakdownCard manager={mgrB} showRatings={showRatings} />}
         </section>
       )}
+
+      <div className="prep-ready-dock bc-dock">
+        <p>
+          Game {index} {coaching ? 'final' : 'live'}
+        </p>
+        {(progress.canSkip || progress.canSkipAll) && (
+          <div className="bc-skip-controls">
+            {progress.canSkip && (
+              <button
+                type="button"
+                className="eb-btn eb-btn-secondary bc-ctrl-btn min-w-[128px] justify-center"
+                onClick={() => onSkip(false)}
+                disabled={progress.skipRequested}
+              >
+                <SkipForward size={14} aria-hidden="true" />
+                <span>{progress.skipRequested ? 'Waiting…' : 'Skip game'}</span>
+              </button>
+            )}
+            {progress.canSkipAll && (
+              <button
+                type="button"
+                className="eb-btn eb-btn-primary bc-ctrl-btn min-w-[148px] justify-center"
+                onClick={() => onSkip(true)}
+                disabled={progress.skipAllRequested}
+              >
+                <FastForward size={14} aria-hidden="true" />
+                <span>{progress.skipAllRequested ? 'Waiting…' : 'Skip to winner'}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </main>
+    </GameDayScene>
   );
 }

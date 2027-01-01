@@ -25,6 +25,33 @@ export function HoopBrandMark({ className = 'eb-brandmark' }: { className?: stri
   );
 }
 
+/** Custom arena buzzer dome icon with static symmetric sound-wave arcs (no animation). */
+export function Final24BuzzerIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      {/* Static sound-wave arcs */}
+      <path d="M5.2 8.2a6.8 6.8 0 0 0-.8 5.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity="0.65" />
+      <path d="M2.8 6.5a9.8 9.8 0 0 0-1 7.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4" />
+      <path d="M18.8 8.2a6.8 6.8 0 0 1 .8 5.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity="0.65" />
+      <path d="M21.2 6.5a9.8 9.8 0 0 1 1 7.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4" />
+      {/* Buzzer dome */}
+      <path
+        d="M7 15.5v-1.2a5 5 0 0 1 10 0v1.2"
+        fill="currentColor"
+        fillOpacity="0.28"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M9.6 11.4a2.9 2.9 0 0 1 2.4-1.3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.8" />
+      {/* Base plate */}
+      <rect x="4.5" y="15.5" width="15" height="3.2" rx="1.2" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8 18.7v1.1M16 18.7v1.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /** Uniform Phosphor-spec Duotone SVGs (256x256 viewBox, strokeWidth 16, round caps/joins). */
 export function FormatDuotoneIcon({ mode, className = '' }: { mode: DraftMode; className?: string }) {
   switch (mode) {
@@ -74,12 +101,16 @@ export function FormatDuotoneIcon({ mode, className = '' }: { mode: DraftMode; c
     case 'team-auction':
       return (
         <svg className={className} viewBox="0 0 256 256" fill="none" aria-hidden="true">
-          <circle cx="128" cy="128" r="92" fill="currentColor" opacity="0.20" />
-          <circle cx="128" cy="128" r="92" stroke="currentColor" strokeWidth="16" />
-          <path d="M128 36V220" stroke="currentColor" strokeWidth="16" />
-          <path d="M36 128H220" stroke="currentColor" strokeWidth="16" />
-          <path d="M62 63A92 92 0 0 1 62 193" stroke="currentColor" strokeWidth="16" strokeLinecap="round" />
-          <path d="M194 63A92 92 0 0 0 194 193" stroke="currentColor" strokeWidth="16" strokeLinecap="round" />
+          <rect x="52" y="32" width="152" height="192" rx="20" fill="currentColor" opacity="0.16" />
+          <rect x="52" y="32" width="152" height="192" rx="20" stroke="currentColor" strokeWidth="16" strokeLinejoin="round" />
+          <rect x="76" y="100" width="104" height="56" rx="8" fill="currentColor" opacity="0.26" />
+          <path d="M52 100H204" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
+          <path d="M52 156H204" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
+          <path d="M96 68H160" stroke="currentColor" strokeWidth="14" strokeLinecap="round" opacity="0.55" />
+          <path d="M92 128H164" stroke="currentColor" strokeWidth="16" strokeLinecap="round" />
+          <path d="M96 188H160" stroke="currentColor" strokeWidth="14" strokeLinecap="round" opacity="0.55" />
+          <path d="M28 112L52 128L28 144Z" fill="currentColor" />
+          <path d="M228 112L204 128L228 144Z" fill="currentColor" />
         </svg>
       );
     case 'draft-class-auction':

@@ -2,17 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Lock, Plus, Trophy, X } from 'lucide-react';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
 import { parseRoomCodeInput } from '../../shared/roomCode.js';
-import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
+import { DraftMode, MODE_META, QuickMatchQueueKey } from '../types';
 import { useStreamerMode } from '../utils/avatarPrefs';
-import { useAuth, type ArenaMilestone } from '../utils/authContext';
+import { type ArenaMilestone } from '../utils/authContext';
 import { hasLocalStorage, local } from '../utils/browserStorage';
-import { useEasternDate } from '../utils/useEasternDate';
+import { useDailyStatus } from '../utils/dailyStatus';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
-import { getDynastyRuns } from './dynasty/dynastyProgress';
-import { DraftStageShell } from './DraftStageShell';
-import { FormatDuotoneIcon } from './EditorialGraphics';
+import { Final24BuzzerIcon, FormatDuotoneIcon } from './EditorialGraphics';
+import { HeroPreviewCard, type HeroPreviewTab } from './HeroPreviewCard';
 import { PlayerAvatar } from './PlayerCard';
 import {
   loadDailyCap,
@@ -67,76 +66,16 @@ type Final24Teaser = {
   defenseHeadline?: string;
 };
 
-type TapeRow = {
-  id: string;
-  actor: string;
-  value: string;
-  isUser: boolean;
-  isFresh: boolean;
-};
-
-const SAMPLE_LEBRON: PublicPlayer = {
-  id: 'lebron-james',
-  name: 'LeBron James',
-  primaryPos: 'SF',
-  team: 'MIA',
-  teamColor: '#98002E',
-  secondaryColor: '#F9A01B',
-  jersey: '6',
-};
-
 const FORMATS: { id: DraftMode; title: string; desc: string; example: string; setup: string }[] = [
   { id: 'open-auction', title: 'Open Auction', desc: 'Live bidding war', example: 'Curry comes up. Raise the bid, pass, or save your cash for the next lot.', setup: 'Budget, roster size, player pool and bidding clock.' },
   { id: 'blind-clue', title: 'Blind Auction', desc: 'Bid before reveal', example: 'A four-time MVP with a famous chalk toss: decide how much to bid before the identity is revealed.', setup: 'Reveal timing, budget, clues and player pool.' },
   { id: 'mystery-stats', title: 'Mystery Stats', desc: 'Draft by numbers', example: 'A player averages 30.1 points with six rings. Bid using the numbers, not the name.', setup: 'Budget, roster size, player pool and clock.' },
   { id: 'sealed-bid', title: 'Sealed Bid', desc: 'One secret offer', example: 'Bid $6 in secret. A rival bids $5; the player is yours.', setup: 'Budget, roster size, player pool and clock.' },
-  { id: 'team-auction', title: 'Team Spin', desc: 'Wheel picks squad', example: 'The wheel lands on Chicago. Win the auction to pick an eligible player from that franchise.', setup: 'Team pool, budget, roster and bidding clock.' },
-  { id: 'draft-class-auction', title: 'Draft Class', desc: 'Pick by era', example: 'The wheel lands on 2003. Win the pick and choose from the available class.', setup: 'Player pool, budget, roster and bidding clock.' },
+  { id: 'team-auction', title: 'Team Spin', desc: 'Reel picks squad', example: 'The reel stops on Chicago. Win the auction to pick an eligible player from that franchise.', setup: 'Team pool, budget, roster and bidding clock.' },
+  { id: 'draft-class-auction', title: 'Draft Class', desc: 'Pick by era', example: 'The reel lands on 2003. Win the pick and choose from the available class.', setup: 'Player pool, budget, roster and bidding clock.' },
   { id: 'salary-cap', title: 'Salary Cap', desc: 'Build under budget', example: 'Spend $5 on a star and balance the rest of your squad with cheaper players.', setup: 'Cap, roster size and exclusive selection rules.' },
   { id: 'random-team-snake', title: 'Snake Draft', desc: 'Classic turn order', example: 'Spin a franchise, pick a player, then wait for the order to reverse.', setup: 'Roster size, team pool and turn clock.' },
 ];
-
-const SAMPLE_ROOM_CHAT = [
-  { actor: 'Bot Shaq', text: 'Not letting him go cheap', isYou: false },
-  { actor: 'You', text: 'Saving cash for a center', isYou: true },
-  { actor: 'Bot Kobe', text: 'Bidding wars start now', isYou: false },
-];
-
-function getTapeRows(lotState: 'open' | 'bid' | 'pass'): TapeRow[] {
-  if (lotState === 'bid') {
-    return [
-      { id: 'bid-you', actor: 'You', value: 'Bid $11', isUser: true, isFresh: true },
-      { id: 'bid-kobe', actor: 'Bot Kobe', value: 'Bid $10', isUser: false, isFresh: false },
-      { id: 'bid-shaq', actor: 'Bot Shaq', value: 'Bid $8', isUser: false, isFresh: false },
-    ];
-  }
-  if (lotState === 'pass') {
-    return [
-      { id: 'pass-you', actor: 'You', value: 'Passed', isUser: true, isFresh: true },
-      { id: 'pass-kobe', actor: 'Bot Kobe', value: 'Bid $10', isUser: false, isFresh: false },
-      { id: 'pass-shaq', actor: 'Bot Shaq', value: 'Bid $8', isUser: false, isFresh: false },
-    ];
-  }
-  return [
-    { id: 'open-kobe', actor: 'Bot Kobe', value: 'Bid $10', isUser: false, isFresh: false },
-    { id: 'open-shaq', actor: 'Bot Shaq', value: 'Bid $8', isUser: false, isFresh: false },
-    { id: 'open-you', actor: 'You', value: 'Opened $5', isUser: true, isFresh: false },
-  ];
-}
-
-function readLocal<T>(key: string, fallback: T): T {
-  try { return JSON.parse(local.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
-}
-type DynastyRoundEntry = { round?: number; wins?: number; losses?: number; userWins?: number; bossWins?: number; won?: boolean };
-type DynastyRunLocal = {
-  rings: number;
-  stageLabel?: string;
-  totalWins?: number;
-  totalLosses?: number;
-  roundResults?: DynastyRoundEntry[];
-  snapshot?: { roundResults?: DynastyRoundEntry[] };
-};
-type DailyStats = { streak?: number; lastPlayedDate?: string; todayPoints?: number; todayHits?: number };
 
 function resetAt(now: number) {
   const key = getTodayDateKey(new Date(now));
@@ -209,18 +148,30 @@ export function HomeScreen({
   const [dialog, setDialog] = useState<'host' | 'cpu' | 'local' | 'quick' | 'format' | 'join' | null>(incoming ? 'join' : null);
   const [format, setFormat] = useState<DraftMode>('open-auction');
   const [previewMode, setPreviewMode] = useState<DraftMode>('open-auction');
+  const [heroPreviewTab, setHeroPreviewTab] = useState<HeroPreviewTab>('open-auction');
   const [queueMode, setQueueMode] = useState<'open-auction' | 'blind-clue'>('open-auction');
   const [queueRuleset, setQueueRuleset] = useState<'standard' | 'ball-knower'>('standard');
   const [brief, setBrief] = useState<DailyBrief | null>(null);
   const [f24Teaser, setF24Teaser] = useState<Final24Teaser | null>(null);
   const [storageAvailable] = useState(hasLocalStorage);
   const [copied, setCopied] = useState('');
-  const [lotState, setLotState] = useState<'open' | 'bid' | 'pass'>('open');
-  const [tapeVersion, setTapeVersion] = useState(0);
-  const [formatsOpen, setFormatsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth > 430));
+  const [formatsOpen, setFormatsOpen] = useState(true);
 
-  const today = useEasternDate();
-  const { streak: unifiedStreak, milestones } = useAuth();
+  const {
+    today,
+    dailyNumber: number,
+    dynastyDone,
+    f24Done,
+    playedCount,
+    allPlayed,
+    dynastyRun,
+    savedDynastyRuns,
+    f24Run,
+    f24Stats,
+    displayStreak,
+    unifiedStreak,
+    milestones,
+  } = useDailyStatus();
   const [inspectedBanner, setInspectedBanner] = useState<{
     dateKey: string;
     challengeNum: number;
@@ -230,16 +181,6 @@ export function HomeScreen({
     boardLayout: string;
     lineup: NonNullable<ArenaMilestone['meta']['lineup']>;
   } | null>(null);
-  const number = getDailyChallengeNumber(today);
-  const dynastyStats = readLocal<DailyStats>('hd_dynasty_v1', readLocal('hd_gauntlet_v1', {}));
-  const f24Stats = readLocal<{ streak?: number; todayScore?: number; todayStatus?: string; lastPlayedDate?: string }>('hd_final24_v1', {});
-  const f24Run = readLocal<Record<string, { score: number; status: string; winProb: number; multiplierDisplay: string; triesUsed: number; playName?: string }>>('hd_final24_runs_v1', {})[today];
-  const f24Done = Boolean(unifiedStreak?.todayStatus.final24) || f24Stats.lastPlayedDate === today || Boolean(f24Run);
-
-  const savedDynastyRuns = getDynastyRuns();
-  const dynastyRun = savedDynastyRuns[today] as DynastyRunLocal | undefined;
-  const dynastyDone = Boolean(unifiedStreak?.todayStatus.dynasty) || dynastyStats.lastPlayedDate === today || Boolean(dynastyRun);
-  const displayStreak = unifiedStreak ? unifiedStreak.currentStreak : (dynastyStats.streak ?? f24Stats.streak ?? 0);
 
   // Up to 3 real saved ring banners — merged from synced server milestones + local runs, strictly rectangular & scoreless.
   const rafterBanners = (() => {
@@ -313,9 +254,14 @@ export function HomeScreen({
     return () => abort.abort();
   }, [today]);
 
-  const handleLotAction = (next: 'open' | 'bid' | 'pass') => {
-    setLotState(next);
-    setTapeVersion(v => v + 1);
+  const smoothScrollTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const behavior: ScrollBehavior =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth';
+    el.scrollIntoView({ behavior, block: 'start' });
   };
 
   const handleCodeChange = (raw: string) => {
@@ -433,11 +379,6 @@ export function HomeScreen({
   };
   void onOpenDraftRoute;
 
-  const tapeRows = getTapeRows(lotState);
-  const currentBid = lotState === 'bid' ? '$11' : '$10';
-  const budgetLeft = lotState === 'bid' ? '$9' : '$20';
-  const spotsLeft = lotState === 'bid' ? '4' : '5';
-  const maxBid = lotState === 'bid' ? '$6' : '$16';
   const baseCap = brief?.budget ?? 15;
   const rawDefense = f24Teaser?.defenseName
     || f24Teaser?.defenseHeadline?.split('·')[0]?.trim()
@@ -450,10 +391,62 @@ export function HomeScreen({
 
   return (
     <main className={`eb-home ${CONTAINER}`}>
+      {/* 0. Today's Dailies Top Banner (directly beneath navbar, above Draft hero) */}
+      <section className="hd-dailies-strip" aria-label={`Today's Dailies #${number}`}>
+        <div className="hd-dailies-strip-head">
+          <span className="hd-dailies-strip-title font-mono-num">
+            TODAY&apos;S DAILIES #{number}
+          </span>
+          <span className={`hd-dailies-counter font-mono-num${allPlayed ? ' is-complete' : ''}`}>
+            {playedCount}/2 PLAYED
+          </span>
+        </div>
+
+        <div className="hd-dailies-tiles">
+          <button
+            type="button"
+            className={`hd-daily-mini hd-daily-mini--dynasty${dynastyDone ? ' is-done' : ''}`}
+            onClick={() => smoothScrollTo('daily-card-dynasty')}
+          >
+            <span className="hd-daily-mini-main">
+              <span className="hd-daily-mini-ico is-dynasty" aria-hidden="true">
+                <Trophy className="h-3.5 w-3.5" />
+              </span>
+              <span className="hd-daily-mini-name eb-display">$15 DYNASTY</span>
+            </span>
+            <span className="hd-daily-mini-meta">
+              <span className="hd-daily-mini-badge font-mono-num">$15 Cap</span>
+              <span className={`hd-daily-mini-cta font-mono-num${dynastyDone ? ' is-done' : ''}`}>
+                {dynastyDone ? '✓ Played' : 'Play →'}
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`hd-daily-mini hd-daily-mini--f24${f24Done ? ' is-done' : ''}`}
+            onClick={() => smoothScrollTo('daily-card-final24')}
+          >
+            <span className="hd-daily-mini-main">
+              <span className="hd-daily-mini-ico is-f24" aria-hidden="true">
+                <Final24BuzzerIcon className="h-4 w-4" />
+              </span>
+              <span className="hd-daily-mini-name eb-display">FINAL 24</span>
+            </span>
+            <span className="hd-daily-mini-meta">
+              <span className="hd-daily-mini-badge is-f24 font-mono-num">24.0s</span>
+              <span className={`hd-daily-mini-cta font-mono-num${f24Done ? ' is-done' : ''}`}>
+                {f24Done ? '✓ Played' : 'Play →'}
+              </span>
+            </span>
+          </button>
+        </div>
+      </section>
+
       {/* 1. Draft-First Hero + Interactive Broadcast Draft Stage Preview */}
       <section className="eb-hero" aria-labelledby="draft-heading">
         <div className="eb-hero-copy">
-          <div className="eb-eyebrow">LIVE DRAFT &amp; DAILY TRIVIA</div>
+          <div className="eb-eyebrow">8 DRAFT MODES · 2 DAILY GAMES</div>
           <h1 className="eb-display" id="draft-heading">
             {isDraftRoute ? '1V1 NBA AUCTION DRAFT' : 'THE $20 NBA DRAFT'}
           </h1>
@@ -551,129 +544,16 @@ export function HomeScreen({
         </div>
 
         <div className="eb-hero-right">
-          <DraftStageShell
-            compact
-            className="hd-home-stage"
-            marqueeTitle="HOOPDUEL DRAFT NIGHT"
-            lotLabel="LOT #01"
-            teamAccentColor="#98002E"
-            progressPct={lotState === 'bid' ? 80 : 64}
-            leftWingTitle="LIVE BID TAPE"
-            leftWingContent={
-              <ul
-                key={tapeVersion}
-                className={`hd-home-tape ${tapeVersion > 0 ? 'is-animating' : ''} ${lotState !== 'open' && tapeVersion > 0 ? 'is-flashing' : ''}`}
-                aria-label="Live bid tape"
-              >
-                {tapeRows.map(row => (
-                  <li
-                    key={row.id}
-                    className={`hd-home-tape-row ${row.isUser ? 'is-user' : ''} ${row.isFresh ? 'is-fresh' : ''}`}
-                  >
-                    <span className="hd-home-tape-actor">{row.actor}</span>
-                    <span className="hd-home-tape-val font-mono-num">{row.value}</span>
-                  </li>
-                ))}
-              </ul>
-            }
-            centerContent={
-              <div className="hd-home-center-card">
-                <div className="hd-home-center-info">
-                  <div className="hd-home-center-name eb-display">LEBRON JAMES</div>
-                  <div className="hd-home-center-meta font-mono-num">2012–13 · SF · MIA</div>
-                  <div className="hd-home-center-stats font-mono-num">
-                    <span className="hd-home-stat-chip whitespace-nowrap">26.8 PPG</span>
-                    <span className="hd-home-stat-chip whitespace-nowrap">8.0 RPG</span>
-                    <span className="hd-home-stat-chip whitespace-nowrap">7.3 APG</span>
-                  </div>
-                </div>
-                <div className="hd-home-center-avatar">
-                  <PlayerAvatar player={SAMPLE_LEBRON} size="md" />
-                </div>
-              </div>
-            }
-            rightWingTitle="ROOM CHAT"
-            rightWingContent={
-              <ul className="hd-home-chat" aria-label="Sample room chat">
-                {SAMPLE_ROOM_CHAT.map(msg => (
-                  <li key={msg.actor} className={`hd-home-chat-line ${msg.isYou ? 'is-you' : ''}`}>
-                    <strong>{msg.actor}:</strong>
-                    {msg.text}
-                  </li>
-                ))}
-              </ul>
-            }
-            leftDesk={
-              <div className="hd-home-desk">
-                <span className="hd-home-desk-lbl">ON THE CLOCK</span>
-                <span className="hd-home-desk-val is-clock font-mono-num tabular-nums">16s</span>
-              </div>
-            }
-            rightDesk={
-              <div className="hd-home-desk hd-home-desk--right">
-                <span className="hd-home-desk-lbl">CURRENT BID</span>
-                <span
-                  key={currentBid}
-                  className={`hd-home-desk-val font-mono-num tabular-nums ${lotState === 'bid' ? 'is-bump' : ''}`}
-                >
-                  {currentBid}
-                </span>
-              </div>
-            }
-            footerBar={
-              <div className="hd-home-stage-foot">
-                <div className="hd-home-foot-metrics">
-                  <div className="hd-home-foot-metric">
-                    <span className="hd-home-foot-metric-lbl">YOUR BUDGET</span>
-                    <span className="hd-home-foot-metric-val font-mono-num tabular-nums">{budgetLeft}</span>
-                  </div>
-                  <div className="hd-home-foot-metric">
-                    <span className="hd-home-foot-metric-lbl">SPOTS LEFT</span>
-                    <span className="hd-home-foot-metric-val font-mono-num tabular-nums">{spotsLeft}</span>
-                  </div>
-                  <div className="hd-home-foot-metric">
-                    <span className="hd-home-foot-metric-lbl">MAX BID</span>
-                    <span className="hd-home-foot-metric-val is-gold font-mono-num tabular-nums">
-                      {maxBid}
-                      <small>($1 reserve)</small>
-                    </span>
-                  </div>
-                </div>
-                <div className="hd-home-foot-actions">
-                  <button
-                    type="button"
-                    className="hd-home-stage-btn hd-home-stage-btn--bid hd-tactile-btn"
-                    disabled={lotState !== 'open'}
-                    onClick={() => handleLotAction('bid')}
-                  >
-                    <span className="font-mono-num tabular-nums">Bid $11</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="hd-home-stage-btn hd-home-stage-btn--pass hd-tactile-btn"
-                    disabled={lotState !== 'open'}
-                    onClick={() => handleLotAction('pass')}
-                  >
-                    Pass
-                  </button>
-                  {lotState !== 'open' && (
-                    <button
-                      type="button"
-                      className="hd-home-stage-btn hd-home-stage-btn--reset"
-                      onClick={() => handleLotAction('open')}
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-              </div>
-            }
+          <HeroPreviewCard
+            activeTab={heroPreviewTab}
+            onTabChange={setHeroPreviewTab}
+            onScrollToFormats={() => smoothScrollTo('formats-section')}
           />
         </div>
       </section>
 
-      {/* 2. 8 Draft Formats — Warm-paper 2×4 grid (collapsed behind Show formats on 390px) */}
-      <section aria-labelledby="formats-heading">
+      {/* 2. 8 Draft Formats — Warm-paper 2×4 grid */}
+      <section id="formats-section" className="hd-formats-section" aria-labelledby="formats-heading">
         <details className="eb-formats-disclosure" open={formatsOpen}>
           <summary
             className="eb-sec-head eb-formats-summary"
@@ -745,7 +625,7 @@ export function HomeScreen({
 
         <div className="eb-daily-row items-stretch">
           {/* $15 Dynasty — Arena rafters with steel truss & real earned banners */}
-          <article className="hd-daily-card hd-dynasty-card h-full flex flex-col justify-between">
+          <article id="daily-card-dynasty" className="hd-daily-card hd-dynasty-card h-full flex flex-col justify-between">
             <div className="hd-rafters-truss" aria-hidden="true" />
             <div className="hd-rafters-spots" aria-hidden="true">
               <span className="hd-rafters-spot" />
@@ -913,7 +793,7 @@ export function HomeScreen({
           </article>
 
           {/* Final 24 — Physical warm walnut coach's clipboard with clamped paper sheet */}
-          <article className="hd-daily-card hd-f24-card h-full flex flex-col justify-between">
+          <article id="daily-card-final24" className="hd-daily-card hd-f24-card h-full flex flex-col justify-between">
             <div className="hd-f24-clip" aria-hidden="true">
               <span className="hd-f24-clip-arch" />
               <span className="hd-f24-clip-jaw" />
@@ -927,6 +807,9 @@ export function HomeScreen({
               </div>
 
               <div className="hd-f24-title-row">
+                <span className="hd-f24-title-buzzer" aria-hidden="true">
+                  <Final24BuzzerIcon className="h-6 w-6" />
+                </span>
                 <h3 className="eb-display">
                   <a
                     href="/final-24"

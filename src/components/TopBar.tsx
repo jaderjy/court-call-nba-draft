@@ -2,6 +2,7 @@ import { copyText } from '../utils/copyText';
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Copy,
   Eye,
   EyeOff,
@@ -16,18 +17,19 @@ import {
   Settings,
   Shirt,
   Sun,
+  Trophy,
   Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
 import { computeDailyTriggerY, getActiveHomeSection } from '../../shared/navScroll.js';
 import type { PresenceInfo } from './HomeScreen';
 import { MODE_META, RoomState } from '../types';
 import { useAvatarMode, useStreamerMode } from '../utils/avatarPrefs';
 import { LIGHT_THEME_ENABLED, useThemeMode } from '../utils/themePrefs';
 import { useAuth } from '../utils/authContext';
-import { HoopBrandMark } from './EditorialGraphics';
+import { useDailyStatus } from '../utils/dailyStatus';
+import { Final24BuzzerIcon, HoopBrandMark } from './EditorialGraphics';
 import { CONTAINER } from '../utils/layout';
 import { loadAccountSettings, loadAuthPages, loadDailyCap, loadFinal24, loadGmProfile, loadGuidePages, loadRankings } from '../utils/preloadRoutes';
 
@@ -65,11 +67,13 @@ export function TopBar({
   const [theme, toggleTheme] = useThemeMode();
   const { user, profile, loading: authLoading, logout } = useAuth();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [dailyMenuOpen, setDailyMenuOpen] = useState(false);
   const [avatarBroken, setAvatarBroken] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const dailyMenuRef = useRef<HTMLDivElement | null>(null);
   const [homeSection, setHomeSection] = useState<'draft' | 'daily'>('draft');
   const headerRef = useRef<HTMLElement | null>(null);
-  const dailyNumber = getDailyChallengeNumber(getTodayDateKey());
+  const { dailyNumber, dynastyDone, f24Done, playedCount, allPlayed } = useDailyStatus();
   const showPresenceCount = Boolean(presence && presence.online >= 25);
 
   useEffect(() => {
@@ -77,13 +81,20 @@ export function TopBar({
   }, [profile?.avatarUrl]);
 
   useEffect(() => {
-    if (!accountMenuOpen) return;
+    if (!accountMenuOpen && !dailyMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAccountMenuOpen(false);
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false);
+        setDailyMenuOpen(false);
+      }
     };
     const onClick = (e: MouseEvent) => {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (accountMenuOpen && accountMenuRef.current && !accountMenuRef.current.contains(target)) {
         setAccountMenuOpen(false);
+      }
+      if (dailyMenuOpen && dailyMenuRef.current && !dailyMenuRef.current.contains(target)) {
+        setDailyMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -92,7 +103,7 @@ export function TopBar({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('mousedown', onClick);
     };
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, dailyMenuOpen]);
 
   const getScrollBehavior = (): ScrollBehavior =>
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -329,27 +340,89 @@ export function TopBar({
               <span className="font-mono-num">{presence?.online} online</span>
             </span>
           ) : !room ? (
-            <button
-              type="button"
-              onPointerEnter={() => {
-                void loadFinal24().catch(() => {});
-                void loadDailyCap().catch(() => {});
-              }}
-              onFocus={() => {
-                void loadFinal24().catch(() => {});
-                void loadDailyCap().catch(() => {});
-              }}
-              onTouchStart={() => {
-                void loadFinal24().catch(() => {});
-                void loadDailyCap().catch(() => {});
-              }}
-              onClick={jumpToDaily}
-              className="eb-daily-pill font-mono-num"
-              title="Jump to today's daily games"
-            >
-              <i aria-hidden="true" />
-              Daily #{dailyNumber}
-            </button>
+            <div ref={dailyMenuRef} className="eb-daily-pill-wrap">
+              <button
+                type="button"
+                aria-expanded={dailyMenuOpen}
+                aria-haspopup="menu"
+                onPointerEnter={() => {
+                  void loadFinal24().catch(() => {});
+                  void loadDailyCap().catch(() => {});
+                }}
+                onFocus={() => {
+                  void loadFinal24().catch(() => {});
+                  void loadDailyCap().catch(() => {});
+                }}
+                onTouchStart={() => {
+                  void loadFinal24().catch(() => {});
+                  void loadDailyCap().catch(() => {});
+                }}
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  setDailyMenuOpen((v) => !v);
+                }}
+                className="eb-daily-pill font-mono-num"
+                title={`Daily #${dailyNumber} · ${playedCount}/2 played`}
+              >
+                <span className={`eb-daily-pill-dot${allPlayed ? ' is-done' : ''}`} aria-hidden="true" />
+                <span>Daily #{dailyNumber}</span>
+                <ChevronDown className="eb-daily-pill-chev" aria-hidden="true" />
+              </button>
+              {dailyMenuOpen && (
+                <div role="menu" aria-label={`Daily #${dailyNumber} menu`} className="eb-daily-dropdown">
+                  <div className={`eb-daily-dropdown-head${allPlayed ? ' is-complete' : ''}`}>
+                    <span>DAILY #{dailyNumber}</span>
+                    <span>{playedCount}/2 PLAYED</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setDailyMenuOpen(false);
+                      if (onNavigateSolo) onNavigateSolo('daily-cap');
+                      else jumpToDaily();
+                    }}
+                    className="eb-daily-dropdown-row"
+                  >
+                    <span className="eb-daily-dropdown-left">
+                      <span className="eb-daily-dropdown-ico is-dynasty" aria-hidden="true">
+                        <Trophy className="h-3.5 w-3.5" />
+                      </span>
+                      <span>
+                        <span className="eb-daily-dropdown-title">$15 Dynasty</span>
+                        <span className="eb-daily-dropdown-sub">$15 Cap · 4 rounds</span>
+                      </span>
+                    </span>
+                    <span className={`eb-daily-dropdown-state${dynastyDone ? ' is-done' : ''}`}>
+                      {dynastyDone ? '✓ Played' : 'Play →'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setDailyMenuOpen(false);
+                      if (onNavigateSolo) onNavigateSolo('final-24');
+                      else jumpToDaily();
+                    }}
+                    className="eb-daily-dropdown-row"
+                  >
+                    <span className="eb-daily-dropdown-left">
+                      <span className="eb-daily-dropdown-ico is-f24" aria-hidden="true">
+                        <Final24BuzzerIcon className="h-4 w-4" />
+                      </span>
+                      <span>
+                        <span className="eb-daily-dropdown-title">Final 24</span>
+                        <span className="eb-daily-dropdown-sub">24.0s · Down 1 clutch</span>
+                      </span>
+                    </span>
+                    <span className={`eb-daily-dropdown-state${f24Done ? ' is-done' : ''}`}>
+                      {f24Done ? '✓ Played' : 'Play →'}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
           ) : null}
           {room && (
             <button

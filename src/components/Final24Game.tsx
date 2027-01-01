@@ -1398,13 +1398,12 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
             </div>
           )}
 
-          {/* Flexible G / G / F / F / FLEX 5-Man Board: 2 locked row + 3 open row on phones (#06) */}
+          {/* Canonical G / G / F / F / FLEX 5-Man Board: Guard 1 | Guard 2 | Forward 1 | Forward 2 | Flex */}
           <div className="f24-slots-grid">
-            <div className="f24-locked-row">
-              {layout.slots.map((slotType, slotIdx) => {
-                const lockedPlayer = layout.assigned[slotIdx];
-                if (!lockedPlayer) return null;
-                const slotLabel = slotLabels[slotIdx] || slotType;
+            {layout.slots.map((slotType, slotIdx) => {
+              const lockedPlayer = layout.assigned[slotIdx];
+              const slotLabel = slotLabels[slotIdx] || slotType;
+              if (lockedPlayer) {
                 return (
                   <div key={slotIdx} className="f24-slot-card is-locked">
                     <div className="f24-slot-top font-mono-num">
@@ -1434,123 +1433,117 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                     )}
                   </div>
                 );
-              })}
-            </div>
-            <div className="f24-open-row">
-              {layout.slots.map((slotType, slotIdx) => {
-                const lockedPlayer = layout.assigned[slotIdx];
-                if (lockedPlayer) return null;
-                const slotLabel = slotLabels[slotIdx] || slotType;
-                const openIdx = layout.openSlotIndices.indexOf(slotIdx);
-                const pickedId = recalledIds[openIdx];
-                const picked = pickedId ? resolveFinal24Player(pickedId) : null;
-                const isFocused = focusedOpenIdx === openIdx;
-                const isSwapSource = swapSourceIdx === openIdx;
-                const isSearchTarget = swapSourceIdx === null && searchHighlightIdx === openIdx;
-                const isSwapTarget =
-                  swapSourceIdx !== null &&
-                  swapSourceIdx !== openIdx &&
-                  swapSourcePlayer !== null &&
-                  playerFitsSlot(swapSourcePlayer, layout.openSlotTypes[openIdx]) &&
-                  (!picked || playerFitsSlot(picked, layout.openSlotTypes[swapSourceIdx]));
+              }
 
-                return (
-                  <div
-                    key={slotIdx}
-                    className={`f24-slot-card ${isFocused ? 'is-focused' : ''} ${picked ? 'is-filled' : 'is-empty'} ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''} ${isSearchTarget ? 'is-search-target' : ''}`}
-                  >
-                    <button
-                      ref={(el) => { slotTriggerRefs.current[openIdx] = el; }}
-                      type="button"
-                      aria-pressed={isSwapSource || isFocused}
-                      onClick={() => {
-                        if (swapSourceIdx !== null) {
-                          if (isSwapSource) {
-                            setSwapSourceIdx(null);
-                          } else if (isSwapTarget) {
-                            handleExecuteSwap(openIdx);
-                          } else {
-                            setSwapSourceIdx(null);
-                            setFocusedOpenIdx(openIdx);
-                            setExplicitSlotTarget(openIdx);
-                            inputRef.current?.focus();
-                          }
-                          return;
+              const openIdx = layout.openSlotIndices.indexOf(slotIdx);
+              const pickedId = recalledIds[openIdx];
+              const picked = pickedId ? resolveFinal24Player(pickedId) : null;
+              const isFocused = focusedOpenIdx === openIdx;
+              const isSwapSource = swapSourceIdx === openIdx;
+              const isSearchTarget = swapSourceIdx === null && searchHighlightIdx === openIdx;
+              const isSwapTarget =
+                swapSourceIdx !== null &&
+                swapSourceIdx !== openIdx &&
+                swapSourcePlayer !== null &&
+                playerFitsSlot(swapSourcePlayer, layout.openSlotTypes[openIdx]) &&
+                (!picked || playerFitsSlot(picked, layout.openSlotTypes[swapSourceIdx]));
+
+              return (
+                <div
+                  key={slotIdx}
+                  className={`f24-slot-card ${isFocused ? 'is-focused' : ''} ${picked ? 'is-filled' : 'is-empty'} ${isSwapSource ? 'is-swap-source' : ''} ${isSwapTarget ? 'is-swap-target' : ''} ${isSearchTarget ? 'is-search-target' : ''}`}
+                >
+                  <button
+                    ref={(el) => { slotTriggerRefs.current[openIdx] = el; }}
+                    type="button"
+                    aria-pressed={isSwapSource || isFocused}
+                    onClick={() => {
+                      if (swapSourceIdx !== null) {
+                        if (isSwapSource) {
+                          setSwapSourceIdx(null);
+                        } else if (isSwapTarget) {
+                          handleExecuteSwap(openIdx);
+                        } else {
+                          setSwapSourceIdx(null);
+                          setFocusedOpenIdx(openIdx);
+                          setExplicitSlotTarget(openIdx);
+                          inputRef.current?.focus();
                         }
-                        setFocusedOpenIdx(openIdx);
-                        setExplicitSlotTarget(openIdx);
-                        inputRef.current?.focus();
-                      }}
-                      className="f24-slot-select-btn"
-                    >
-                      <div className="f24-slot-top font-mono-num">
-                        <span>{slotLabel}</span>
-                        {isSwapTarget ? (
-                          <span className="f24-swap-target-badge">{picked ? 'SWAP HERE' : 'MOVE HERE'}</span>
-                        ) : isSwapSource ? (
-                          <span className="f24-swap-source-badge">MOVING</span>
-                        ) : !picked ? (
-                          <span>OPEN</span>
-                        ) : null}
+                        return;
+                      }
+                      setFocusedOpenIdx(openIdx);
+                      setExplicitSlotTarget(openIdx);
+                      inputRef.current?.focus();
+                    }}
+                    className="f24-slot-select-btn"
+                  >
+                    <div className="f24-slot-top font-mono-num">
+                      <span>{slotLabel}</span>
+                      {isSwapTarget ? (
+                        <span className="f24-swap-target-badge">{picked ? 'SWAP HERE' : 'MOVE HERE'}</span>
+                      ) : isSwapSource ? (
+                        <span className="f24-swap-source-badge">MOVING</span>
+                      ) : !picked ? (
+                        <span>OPEN</span>
+                      ) : null}
+                    </div>
+                    {picked ? (
+                      <div className="f24-slot-body">
+                        <PlayerAvatar
+                          player={{
+                            id: picked.id,
+                            name: picked.name,
+                            primaryPos: picked.pos,
+                            team: picked.team,
+                            teamColor: picked.teamColor,
+                            secondaryColor: picked.secondaryColor,
+                            jersey: picked.jersey,
+                          }}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="f24-slot-name">{picked.name}</div>
+                          {isSwapTarget ? (
+                            <span className="f24-swap-cta font-mono-num">Swap here</span>
+                          ) : isSwapSource ? (
+                            <span className="f24-swap-cta is-cancel font-mono-num">Cancel</span>
+                          ) : null}
+                        </div>
                       </div>
-                      {picked ? (
-                        <div className="f24-slot-body">
-                          <PlayerAvatar
-                            player={{
-                              id: picked.id,
-                              name: picked.name,
-                              primaryPos: picked.pos,
-                              team: picked.team,
-                              teamColor: picked.teamColor,
-                              secondaryColor: picked.secondaryColor,
-                              jersey: picked.jersey,
-                            }}
-                            size="sm"
-                          />
-                          <div className="min-w-0">
-                            <div className="f24-slot-name">{picked.name}</div>
-                            {isSwapTarget ? (
-                              <span className="f24-swap-cta font-mono-num">Swap here</span>
-                            ) : isSwapSource ? (
-                              <span className="f24-swap-cta is-cancel font-mono-num">Cancel</span>
-                            ) : null}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="f24-slot-empty-copy">
-                          <span>{isSwapTarget ? 'Move here' : 'Pick a player'}</span>
-                        </div>
-                      )}
+                    ) : (
+                      <div className="f24-slot-empty-copy">
+                        <span>{isSwapTarget ? 'Move here' : 'Pick a player'}</span>
+                      </div>
+                    )}
+                  </button>
+                  {picked && !isSwapTarget && (
+                    <button
+                      type="button"
+                      aria-pressed={isSwapSource}
+                      aria-label={isSwapSource ? `Cancel moving ${picked.name}` : `Swap ${picked.name} to another slot`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleSwapSource(openIdx);
+                      }}
+                      className={`f24-swap-pill font-mono-num ${isSwapSource ? 'is-active' : ''}`}
+                    >
+                      <ArrowLeftRight className="h-2.5 w-2.5" aria-hidden="true" />
+                      {isSwapSource ? 'Cancel' : 'Swap'}
                     </button>
-                    {picked && !isSwapTarget && (
-                      <button
-                        type="button"
-                        aria-pressed={isSwapSource}
-                        aria-label={isSwapSource ? `Cancel moving ${picked.name}` : `Swap ${picked.name} to another slot`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleSwapSource(openIdx);
-                        }}
-                        className={`f24-swap-pill font-mono-num ${isSwapSource ? 'is-active' : ''}`}
-                      >
-                        <ArrowLeftRight className="h-2.5 w-2.5" aria-hidden="true" />
-                        {isSwapSource ? 'Cancel' : 'Swap'}
-                      </button>
-                    )}
-                    {picked && (
-                      <button
-                        type="button"
-                        aria-label={`Remove ${picked.name} from ${slotLabel}`}
-                        onClick={() => handleRemoveSlot(openIdx)}
-                        className="f24-slot-clear"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                  )}
+                  {picked && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${picked.name} from ${slotLabel}`}
+                      onClick={() => handleRemoveSlot(openIdx)}
+                      className="f24-slot-clear"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {/* Swap Mode Notice */}

@@ -224,8 +224,9 @@ const read = (p) => readFileSync(p, 'utf8');
 {
   const f24 = read('src/components/Final24Game.tsx');
   assert.match(f24, /Enter player name to fill positions\.\.\./, 'Wave 2 default placeholder must remain verbatim');
-  assert.match(f24, /f24-locked-row/, '#06 Must group 2 locked players in dedicated row');
-  assert.match(f24, /f24-open-row/, '#06 Must group 3 open slots in dedicated row');
+  assert.match(f24, /f24-slots-grid/, '#06 Must render canonical 5-slot f24-slots-grid');
+  assert.match(f24, /layout\.slots\.map\(/, 'Must render all 5 slots in canonical Guard 1 / Guard 2 / Forward 1 / Forward 2 / Flex order');
+  assert.ok(!f24.includes('f24-locked-row') && !f24.includes('f24-open-row'), 'Must not group locked players together separately from open slots');
   assert.match(f24, /is-flipped/, '#06 Must support upward flipping autocomplete list');
 
   const builderSlice = f24.slice(f24.indexOf('aria-label="Lineup builder"'));

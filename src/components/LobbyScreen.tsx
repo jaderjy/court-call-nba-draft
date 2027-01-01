@@ -660,7 +660,7 @@ export function LobbyScreen({
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span
-                              className="truncate text-xs font-bold"
+                              className="min-w-0 text-xs leading-tight font-bold"
                             >
                               {info.label}
                             </span>

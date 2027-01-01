@@ -62,6 +62,7 @@ type DailyBrief = {
 
 type Final24Teaser = {
   ruleSummary?: string;
+  scenarioLabel?: string;
   defenseName?: string;
   defenseHeadline?: string;
 };
@@ -386,6 +387,7 @@ export function HomeScreen({
   const f24DefenseText = rawDefense
     ? rawDefense.replace(/^vs\.?\s*/i, '').toUpperCase()
     : 'CLASSIC PLAYOFF DEFENSE';
+  const f24Situation = f24Teaser?.scenarioLabel || '';
   const f24RuleText = f24Teaser?.ruleSummary
     || '2 locked teammates · name 3 players · 1 possession to win.';
 
@@ -803,7 +805,7 @@ export function HomeScreen({
             <div className="hd-daily-card-top">
               <div className="hd-f24-eyebrow-row">
                 <span className="hd-f24-eyebrow">DAILY #{number} · CLUTCH SITUATION</span>
-                <span className="hd-f24-badge">DOWN 1 · 24.0S · CLUTCH</span>
+                <span className="hd-f24-badge">{f24Situation ? `${f24Situation.toUpperCase()} · ` : ''}24.0S · CLUTCH</span>
               </div>
 
               <div className="hd-f24-title-row">
@@ -827,7 +829,7 @@ export function HomeScreen({
               </div>
 
               <p className="hd-f24-desc">
-                Down 1 · 24.0s left · Name 3 players and run the last possession.
+                {f24Situation ? `${f24Situation} · ` : ''}24.0s left · Name 3 players and run the last possession.
               </p>
 
               <div className="hd-f24-rule-strip">
@@ -948,7 +950,7 @@ export function HomeScreen({
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
+              <p>Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>

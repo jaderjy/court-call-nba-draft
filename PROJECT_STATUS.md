@@ -27,6 +27,12 @@
 
 ### Stage 4 — Home Screen Install (PWA Manifest & Touch Icons)
 - **`public/manifest.webmanifest`, `public/icons/`, `index.html`:** HoopDuel installs to the iOS/Android Home Screen and opens full screen (`display: standalone`, `#090D16` theme). Icons are generated from `public/favicon.svg` by `scripts/build-app-icons.mjs`. Deliberately **no service worker**: not needed to install, and it could serve stale builds.
+### Final 24 Rebuild — Down 2 Every Day (Ready to Ship, in PR)
+- **Owner's decision (2027-01-01):** keep the daily simple. Down 2 every day from `FINAL24_DOWN2_START` (`2027-01-11`); earlier dailies keep Down 1 and its three plays. **If this merges on or after that date, move the constant to a future day first**, or the live daily changes mid-day; `verify-final24-down2.mjs` fails to warn you. Free Play is Down 2 straight away.
+- **Unfair rule fixed from Jan 9, 2027 (`FINAL24_FAIR_RULES_START`):** "6'3" or shorter" could land on a day that needed a forward, and only one rated player fits. A rule is now skipped unless at least 8 non-star players fit each open position.
+- **Two calls (`FINAL24_CALLS`):** `three` = Go for the Win, `two` = Play for Overtime. A made 3 wins. A made 2 goes to overtime, where the chance (`25–80%`) comes from the five's all-round creation and defense. Each call is better for about half of lineups: shooters suit the 3, all-round teams the 2.
+- **Score:** `win chance × underdog`, plus `FINAL24_WIN_BONUS` (10) for a win. Result screens lead with WIN or LOSS.
+- **Tries:** 3, best one counts automatically. The run is `complete` from Try 1 (`finished` = no tries left or "Done for today"). Bank and forfeit are gone. Compare links need a `finished` run, because they show picks. Checked by `scripts/verify-final24-down2.mjs`.
 
 ### Stage 2 — Public GM Profiles, Permanent Arena Rafters, Spoiler-Free Compare, Cached PNG OG Cards & 5 Calm Account Soft Prompts (Ready to Ship)
 - **Handle, Jersey Config & `/gm/:handle` (`shared/authValidation.js`, `server/auth.js`, `server/leaderboardStore.js`, `src/components/AccountSettingsPage.tsx`, `src/components/GmProfilePage.tsx`, `src/components/TopBar.tsx`, `server/seoPrerender.js`):** Added `validateHandle` (`3–20` chars, `[a-zA-Z0-9_]`, reserved route denylist), `sanitizeJerseyConfig` (`00`–`99` + 8 editorial hex colors), and `sanitizePinnedBanners` (max 3). `PATCH /api/account/profile` updates handle/jersey/visibility/pins with `409` case-insensitive uniqueness; `GET /api/gm/:handle` aggregates **3 numbers per mode** (`Final 24`, `$15 Dynasty`, Live Drafts), real **Signature Players** (most-picked `Final 24` player + winningest `$15 Dynasty` cornerstone), streak ribbon, and rafters (`404` + `noindex` when private except owner preview; `index, follow` when public). Added `@handle`/jersey/public/pin settings to `/account` and GM link to `TopBar`.
@@ -118,6 +124,8 @@
 
 - **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
+- **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
+- **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
 
 ---
 

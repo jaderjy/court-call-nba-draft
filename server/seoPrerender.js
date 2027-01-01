@@ -126,7 +126,7 @@ function renderHomeMain({ h1, dailyNumber }) {
               <h3 class="eb-display"><a href="/final-24">Final 24</a></h3>
               <span class="eb-ticket-cap font-mono-num">24.0S</span>
             </div>
-            <p>Down 1 with 24 seconds left. Recall 3 players, call the play, and run 5v5 live against a classic defense.</p>
+            <p>Down 2 with 24 seconds left. Recall 3 players, call the play, and run 5v5 live against a classic defense.</p>
             <div class="eb-daily-actions">
               <a href="/final-24" class="eb-btn eb-btn-secondary">Play Today</a>
               <a href="/rankings?game=final24" class="eb-lb-link">Leaderboard &rarr;</a>
@@ -172,7 +172,7 @@ function renderHomeMain({ h1, dailyNumber }) {
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 1 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G/G/F/F/FLEX, call the play, and beat the target win probability across 100 deterministic simulations.</p>
+              <p>Down 2 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>
@@ -346,7 +346,7 @@ export function getRouteSeoData({
     });
   } else if (cleanPath === '/final-24') {
     title = 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel';
-    description = 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic sims.';
+    description = 'Down 2 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, go for the 3 to win or the 2 for overtime, and run 5v5 live across 100 deterministic sims.';
     canonicalUrl = `${cleanCanonical}/final-24`;
     imageUrl = `${baseOrigin}/api/og/default.png?view=final-24`;
     rootHtml = renderShell({
@@ -354,9 +354,9 @@ export function getRouteSeoData({
       activePath: '/final-24',
       mainHtml: `<main class="eb-home">
       <section class="eb-hero-copy">
-        <div class="eb-eyebrow">Daily #${escapeHtml(dailyNumber)} &middot; Down 1 &middot; 24.0s</div>
+        <div class="eb-eyebrow">Daily #${escapeHtml(dailyNumber)} &middot; 24.0s</div>
         <h1 class="eb-display">Final 24 — Daily Clutch Sim</h1>
-        <p>Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. Clear the target win probability across 3 daily tries.</p>
+        <p>Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. You get 3 tries, and your best one counts.</p>
         <div class="eb-hero-ctas">
           <a href="/1v1-nba-draft" class="eb-btn eb-btn-secondary">1v1 NBA Draft</a>
           <a href="/15-dollar-dynasty" class="eb-btn eb-btn-secondary">$15 Dynasty</a>

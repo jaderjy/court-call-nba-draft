@@ -62,6 +62,7 @@ function sanitizeMeta(mode, rawMeta) {
       out.forfeitedScore = Math.round(Number(rawMeta.forfeitedScore) * 10) / 10;
     }
     if (typeof rawMeta.made === 'boolean') out.made = rawMeta.made;
+    if (['win', 'loss', 'ot-win', 'ot-loss'].includes(rawMeta.outcome)) out.outcome = rawMeta.outcome;
     if (Number.isFinite(Number(rawMeta.clockLeft))) out.clockLeft = Math.round(Number(rawMeta.clockLeft) * 10) / 10;
     return out;
   }
@@ -2997,6 +2998,8 @@ export class LeaderboardStore {
         }
       }
       if (!state || state.status !== 'complete' || !state.officialResult) return null;
+      // Compare links show picks, so a run with tries left can neither send nor unlock one
+      if (state.finished === false) return null;
       const puzzle = getFinal24DailyPuzzle(cleanDate);
       const off = state.officialResult;
       const tryEntry = this._extractFinal24OfficialTry(state);
@@ -3020,6 +3023,7 @@ export class LeaderboardStore {
         made: Boolean(off.made),
         clockLeft: Number(off.clockLeft ?? 0.4),
         defenseName: puzzle.defense?.name || 'Classic Defense',
+        scenarioLabel: puzzle.scenario.label,
         challengeNumber: puzzle.challengeNumber,
       };
       const full = {

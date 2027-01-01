@@ -313,7 +313,7 @@ export async function renderDefaultOgPng({ view = '', roomCode = '', dailyNumber
     badgeColor = C.red;
     accentColor = C.red;
     title = 'FINAL 24';
-    subtitle = 'Down 1 with 24.0 seconds left. Name 3 players to join 2 locked teammates and run the final play.';
+    subtitle = 'Down 2 with 24.0 seconds left. Name 3 players to join 2 locked teammates and run the final play.';
     footerLeft = '100 SIMULATIONS · 3 TRIES';
     footerRight = 'hoopduel.app/final-24';
     pills = ['2 Locked + Name 3', '5v5 Half-Court Sim', 'Daily + Free Play'];

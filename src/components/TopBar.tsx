@@ -419,7 +419,7 @@ export function TopBar({
                       </span>
                       <span>
                         <span className="eb-daily-dropdown-title">Final 24</span>
-                        <span className="eb-daily-dropdown-sub">24.0s · Down 1 clutch</span>
+                        <span className="eb-daily-dropdown-sub">24.0s · Daily clutch situation</span>
                       </span>
                     </span>
                     <span className={`eb-daily-dropdown-state${f24Done ? ' is-done' : ''}`}>

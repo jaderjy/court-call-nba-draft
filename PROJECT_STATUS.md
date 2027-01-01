@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured.
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes.
 - **Final 24 start dates:** fair rules 2027-01-09, down 2 on 2027-01-11, more defenses 2027-01-18 (US Eastern).
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
@@ -12,8 +12,8 @@
 
 ## 1. Shipped & Live Right Now
 
-### Draft roles and `$15 Dynasty` strategy rules (built 2027-01-01, goes live with the next release)
-- **Before releasing:** `DYNASTY_STRATEGY_START` (`shared/dynastyV3Catalog.js`) must be a future US Eastern day. Dailies before it, and runs already started, keep the old rules (`state.strategy` is missing or false). Free Play switches at once. `scripts/verify-dynasty-strategy.mjs` fails if the date isn't safe and compares 12 older dailies with `origin/main`.
+### Draft roles and `$15 Dynasty` strategy rules (live 2027-01-01, second release; new $15 Dynasty dailies from 2027-01-02)
+- **Start date:** `DYNASTY_STRATEGY_START` (`shared/dynastyV3Catalog.js`) is 2027-01-02, US Eastern. Never move it once it has passed. Dailies before it, and runs already started, keep the old rules (`state.strategy` is missing or false). Free Play switches at once. `scripts/verify-dynasty-strategy.mjs` fails if the date isn't safe and compares 12 older dailies with `origin/main`.
 - **Draft roles (`shared/teamRoles.js`, `RoleSlots.tsx`, `team:setRole`):** `#1 Option`, `#2 Option` and `Main Stopper` on the setup screen of every draft format, filled in automatically, for CPU teams too. Starters or bench players with 24+ minutes. A weak #1 costs up to about 3 points a game, a weak #2 up to 1.5, a specialist stopper is worth about 2. Option and stopper at once: -1.5 points of shooting percentage and 85% of the defense. Height gap 5-6": half effect; 7"+: guards a closer-sized scorer.
 - **Setup timer:** online rooms with 2+ people get 45s (`prepSetupMs`), ending early when all are ready. A new or accepted trade leaves at least 20s, up to 135s in total.
 - **Anchor estimate (`simulateSingleGame`):** it is measured without roles, because its own sampling error (2-3 points) would otherwise change with every role pick.
@@ -145,7 +145,7 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
-### Decade drafts use decade players (built, not live, next round of updates)
+### Decade drafts use decade players (live 2027-01-01, second release)
 - **80s/90s, 2000s and 2010s pools (`getPoolPlayers`, `shared/decadeProfiles.js`):** each player is one real season from that decade: team, number, stats, trophies won then, and a lower rating if it was not their peak. A 2010s Towns is the 2018-19 Timberwolf. `PLAYERS` is unchanged, so `Final 24` and `$15 Dynasty` dailies are too.
 - **Rebuild:** `node scripts/build-decade-profiles.mjs`. Jersey numbers are typed by hand in `scripts/lib/decade-jerseys.mjs`. **Check:** `verify-decade-pools.mjs`.
 - **Known gap:** painted portraits have one fixed jersey color, so a few stars (2013 LeBron) keep it.
@@ -164,7 +164,7 @@
 - **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers and `Final 24` scenario expansion. Challenge links, careers and crews are in Stage 3a above; crew membership, ownership and private crews are not built.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
   - The numbered Wave 5 items are dropped: the audit text is lost (confirmed by the owner, 2027-01-01). A Home/Lobby/Rankings wording and usability pass replaces them.
-  - *Follow-up in review:* `/how-to-play` and `/about` search-engine text describes Final 24 instead of Shotclock and generic trivia, Team Breakdown Defense and Rebounding bars are visible, and the Salary Cap and Snake draft pages leave room for the chat buttons on computers.
+  - *Follow-up, live 2027-01-01:* `/how-to-play` and `/about` search-engine text describes Final 24 instead of Shotclock and generic trivia, Team Breakdown Defense and Rebounding bars are visible, and the Salary Cap and Snake draft pages leave room for the chat buttons on computers.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`; code is built but stays off until the owner completes the switch-on steps in `DEPLOY_CLOUD_RUN.md` section 5).
 
 ---

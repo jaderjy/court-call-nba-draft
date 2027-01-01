@@ -2910,6 +2910,7 @@ export class RoomManager {
   enterPrepPhase(room) {
     this.clearTimers(room);
     room.phase = 'prep';
+    room.prepDeadlineAt = null;
     room.auction = null;
     room.snake = null;
     room.salaryCap = null;

@@ -1718,6 +1718,7 @@
 }
 .hd-first-tip--card {
   margin-bottom: 12px;
+  background: #14264a;
   border: 1px solid rgba(96, 165, 250, 0.3);
   border-radius: 10px;
 }

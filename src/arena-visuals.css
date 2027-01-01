@@ -232,51 +232,55 @@ main.eb-home.eb-home--arena {
 }
 
 /* Phones: a wide picture leaves the board too small to read, so it is split into the sign, a board
-   with full-size rows, and the stage. Every slice is drawn at 160vw wide, so they line up. */
+   with full-size rows, and the stage. All three are drawn at --pic wide, which puts the board's
+   edges 20px in, level with the text below, and shows the whole curve of the sign. */
 @media (max-width: 639px) {
-  .hd-arena-scene { width: 100%; margin: 0; aspect-ratio: auto; }
+  .hd-arena-scene {
+    --pic: calc(160.8vw - 64px);
+    width: 100%;
+    margin: 0;
+    aspect-ratio: auto;
+    background: url('/night-court/draft-day-stage.jpg') 50% 0 / var(--pic) auto no-repeat;
+  }
   .hd-arena-img,
   .hd-arena-far,
   .hd-arena::after { display: none; }
-  .hd-arena-sign {
-    display: block;
-    height: 14.4vw;
-    background: url('/night-court/draft-day-stage.jpg') 50% 0 / 160vw auto no-repeat;
-  }
+  .hd-arena-sign { display: block; height: calc(var(--pic) * 0.09); }
   .hd-arena-board {
+    --rise: calc(var(--pic) * 0.0288);
     position: relative;
     inset: auto;
-    width: 100%;
+    width: auto;
     height: auto;
+    margin: calc(var(--rise) * -1) 20px 0;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     /* Climbs over the team rows in the picture, up to the curved edge of the sign */
-    margin-top: -4.6vw;
-    padding: calc(4.6vw + 12px) 3.8vw 3.8vw;
-    clip-path: polygon(0 4.3vw, 12% 2.8vw, 25% 1.4vw, 38% 0.5vw, 50% 0.2vw, 62% 0.5vw, 75% 1.4vw, 88% 2.8vw, 100% 4.3vw, 100% 100%, 0 100%);
+    padding: calc(var(--rise) + 11px) 11px 12px;
+    clip-path: polygon(0 calc(var(--rise) * 0.94), 12% calc(var(--rise) * 0.61), 25% calc(var(--rise) * 0.3), 38% calc(var(--rise) * 0.11), 50% calc(var(--rise) * 0.04), 62% calc(var(--rise) * 0.11), 75% calc(var(--rise) * 0.3), 88% calc(var(--rise) * 0.61), 100% calc(var(--rise) * 0.94), 100% 100%, 0 100%);
   }
   .hd-arena-board > div { gap: 5px; grid-auto-rows: 42px; }
   .hd-arena-board > div:nth-child(n) { transform: none; }
   .hd-arena-board > div:nth-child(n + 4) { display: none; }
-  .hd-arena-board button { gap: 6px; font-size: min(17px, 3.7vw); }
-  .hd-arena-board i { width: 24px; border-right-width: 4px; }
+  .hd-arena-board button { gap: 5px; font-size: min(17px, 3.45vw); }
+  .hd-arena-board i { width: 22px; border-right-width: 3px; }
 
   .hd-arena-screens {
     position: relative;
     inset: auto;
     width: 100%;
-    height: 27vw;
+    height: calc(var(--pic) * 0.169);
     background:
       linear-gradient(transparent 82%, var(--bg-canvas)),
-      url('/night-court/draft-day-stage.jpg') 50% -35.8vw / 160vw auto no-repeat;
+      url('/night-court/draft-day-stage.jpg') 50% calc(var(--pic) * -0.2237) / var(--pic) auto no-repeat;
   }
   .hd-arena-face,
-  .hd-arena-stats { top: 4vw; bottom: auto; height: 19.1vw; }
-  .hd-arena-face { left: 2vw; width: 32.8vw; }
+  .hd-arena-stats { top: calc(var(--pic) * 0.025); bottom: auto; height: calc(var(--pic) * 0.1195); }
+  .hd-arena-face { left: calc(50% - var(--pic) * 0.3); width: calc(var(--pic) * 0.205); }
   .hd-arena-face strong { font-size: 11cqw; }
-  .hd-arena-stats { right: 1.5vw; width: 33.1vw; padding: 2vw 2.4vw; }
+  .hd-arena-stats { right: calc(50% - var(--pic) * 0.303); width: calc(var(--pic) * 0.207); padding: 1.6vw 2vw; }
   .hd-arena-stats > div { height: 100%; display: grid; align-content: center; }
-  .hd-arena-stats h2 { font-size: min(5.6cqw, 57cqw / var(--len)); }
+  .hd-arena-stats h2 { font-size: min(5cqw, 51cqw / var(--len)); }
   .hd-arena-stats p { display: none; }
   .hd-arena-stats p:first-of-type { display: block; margin-top: 1vw; font-size: 12px; }
   .hd-arena-front { margin-top: 12px; }
@@ -291,19 +295,40 @@ main.eb-home.eb-home--arena {
 
 /* ==================== HOW A DRAFT WORKS ==================== */
 /* No panel: it sits on the page between the arena's fade and the daily games stands */
-.hd-how { padding: 64px 0 72px; }
+.hd-how {
+  --num: 21px;
+  grid-column: 1 / -1;
+  position: relative;
+  isolation: isolate;
+  padding: 64px max(20px, calc((100% - 1296px) / 2)) 72px;
+}
+/* The crowd carries on from the draft arena above to the stands below, so the page has one setting */
+.hd-how::before {
+  content: '';
+  position: absolute;
+  inset: -60px 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Only the lower bowl of that picture: no banners, sign or lit ring */
+  background: url('/night-court/dynasty-arena.webp') 50% -1060px / 4200px auto no-repeat;
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 35%, #000 82%, transparent);
+}
 .hd-how-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .hd-how h2 { margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; }
 .hd-how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 30px 0 0; padding: 0; list-style: none; }
 .hd-how-steps > li { padding: 0 32px; border-left: 1px solid #22304A; }
 .hd-how-steps > li:first-child { padding-left: 0; border-left: 0; }
 .hd-how-steps > li:last-child { padding-right: 0; }
-.hd-how h3 { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 6px; color: #F4F6FB; font-size: 18px; font-weight: 700; line-height: 1.2; }
-.hd-how h3 b { color: #FF5A1F; font-family: 'Barlow Condensed', sans-serif; font-size: 26px; font-weight: 800; line-height: 0.8; }
+.hd-how h3 { display: flex; align-items: baseline; margin: 22px 0 6px; color: #F4F6FB; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.hd-how h3 b { flex: none; width: var(--num); color: #FF5A1F; font-family: 'Barlow Condensed', sans-serif; font-size: 26px; font-weight: 800; line-height: 0.8; }
 .hd-how p,
 .hd-how ul { margin: 0; color: #A9B6CC; font-size: 14.5px; line-height: 1.5; }
-.hd-how ul { padding-left: 18px; list-style: disc; }
-.hd-how ul li::marker { color: #FF5A1F; }
+/* The bullet sits under the first letter of the title */
+.hd-how ul { padding-left: var(--num); list-style: none; }
+.hd-how ul li { display: flex; align-items: center; gap: 8px; }
+.hd-how ul li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #FF5A1F; }
 
 .hd-how-art { height: 132px; color: #F4F6FB; font-family: 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
 .hd-how-art i { color: #94A3B8; font-style: normal; font-weight: 600; }
@@ -342,7 +367,7 @@ main.eb-home.eb-home--arena {
   .hd-how-bid img { width: 96px; height: 96px; align-self: center; }
 }
 @media (max-width: 899px) {
-  .hd-how { padding: 44px 0 40px; }
+  .hd-how { padding-top: 44px; padding-bottom: 40px; }
   .hd-how-steps > li { padding: 0 14px; }
   .hd-how-bid { gap: 10px; }
   .hd-how-bid img { width: 68px; height: 68px; }
@@ -352,11 +377,11 @@ main.eb-home.eb-home--arena {
   .hd-how-five span { font-size: 12.5px; }
   .hd-how-series span { font-size: 17px; }
   .hd-how-total span { font-size: 26px; }
-  .hd-how h3 { gap: 7px; font-size: 16px; }
+  .hd-how h3 { font-size: 16px; }
 }
 /* Phones: the titles and pictures say it, so the sentences go */
 @media (max-width: 719px) {
-  .hd-how { display: flex; flex-direction: column; padding: 28px 0 8px; }
+  .hd-how { display: flex; flex-direction: column; padding-top: 28px; padding-bottom: 8px; }
   .hd-how-head { display: contents; }
   .hd-how .eb-btn { order: 1; margin-top: 20px; }
   .hd-how-steps { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
@@ -366,7 +391,7 @@ main.eb-home.eb-home--arena {
   .hd-how-steps > li + li { border-top: 1px solid #22304A; }
   .hd-how-steps > li:last-child { padding-bottom: 0; }
   .hd-how p { display: none; }
-  .hd-how h3 { margin: 0 0 11px; gap: 9px; font-size: 17px; }
+  .hd-how h3 { margin: 0 0 11px; font-size: 17px; }
   .hd-how ul { margin: -6px 0 9px; }
   .hd-how-art { order: 1; height: 84px; }
   .hd-how-bid { gap: 16px; }
@@ -616,6 +641,8 @@ main.eb-home.eb-home--arena {
 
 /* The title and the played count don't fit side by side on the smallest phones */
 @media (max-width: 339px) {
+  .hd-arena-board button { gap: 4px; font-size: 10.4px; }
+  .hd-arena-board i { width: 19px; }
   .eb-home .hd-dailies-strip .hd-dailies-strip-title { font-size: 12px; letter-spacing: 0; }
   .eb-home .hd-dailies-strip .hd-dailies-counter { padding-inline: 7px; letter-spacing: 0; }
   .eb-home .hd-dailies-strip a, .eb-home .hd-dailies-strip button { padding-inline: 7px; }

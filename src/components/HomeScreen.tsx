@@ -973,6 +973,55 @@ export function HomeScreen({
       {error && !dialog && <p role="alert" className="nc-error">{error}</p>}
       {!storageAvailable && <p role="status" className="eb-storage-note">Browser storage is unavailable. Progress may be lost when you reload.</p>}
 
+      {inspectedBanner && (
+        <EditorialDialog
+          title={`Daily #${inspectedBanner.challengeNum} · Champs`}
+          close={() => setInspectedBanner(null)}
+        >
+          <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center gap-2 font-mono-num text-[11px] font-semibold text-[#E5B54F]">
+              <span>{inspectedBanner.dateKey}</span>
+              <span>·</span>
+              <span>{inspectedBanner.rings} {inspectedBanner.rings === 1 ? 'Ring' : 'Rings'}</span>
+              <span>·</span>
+              <span>{inspectedBanner.record}</span>
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-[var(--text-primary)]">{inspectedBanner.houseRule}</div>
+              {inspectedBanner.boardLayout && <div>{inspectedBanner.boardLayout}</div>}
+            </div>
+            {inspectedBanner.lineup.length > 0 && (
+              <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
+                <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                  Winning Five
+                </div>
+                {inspectedBanner.lineup.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2.5 py-1.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <PlayerAvatar
+                        player={{
+                          id: p.id,
+                          name: p.name,
+                          team: p.team,
+                          teamColor: p.teamColor,
+                          secondaryColor: p.secondaryColor,
+                          jersey: p.jersey,
+                        }}
+                        size="xs"
+                      />
+                      <span className="truncate font-semibold text-[var(--text-primary)]">{p.name}</span>
+                    </div>
+                    <span className="font-mono-num text-[10px] text-[var(--text-tertiary)]">
+                      {p.pos}{p.capCost != null ? ` · $${p.capCost}` : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </EditorialDialog>
+      )}
+
       {dialog && (
         <EditorialDialog
           title={
@@ -1071,56 +1120,7 @@ export function HomeScreen({
             </>
           ) : (
             <>
-              {inspectedBanner && (
-        <EditorialDialog
-          title={`Daily #${inspectedBanner.challengeNum} · Champs`}
-          close={() => setInspectedBanner(null)}
-        >
-          <div className="space-y-3 text-xs text-[var(--text-secondary)]">
-            <div className="flex flex-wrap items-center gap-2 font-mono-num text-[11px] font-semibold text-[#E5B54F]">
-              <span>{inspectedBanner.dateKey}</span>
-              <span>·</span>
-              <span>{inspectedBanner.rings} {inspectedBanner.rings === 1 ? 'Ring' : 'Rings'}</span>
-              <span>·</span>
-              <span>{inspectedBanner.record}</span>
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-[var(--text-primary)]">{inspectedBanner.houseRule}</div>
-              {inspectedBanner.boardLayout && <div>{inspectedBanner.boardLayout}</div>}
-            </div>
-            {inspectedBanner.lineup.length > 0 && (
-              <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
-                <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                  Winning Five
-                </div>
-                {inspectedBanner.lineup.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2.5 py-1.5">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <PlayerAvatar
-                        player={{
-                          id: p.id,
-                          name: p.name,
-                          team: p.team,
-                          teamColor: p.teamColor,
-                          secondaryColor: p.secondaryColor,
-                          jersey: p.jersey,
-                        }}
-                        size="xs"
-                      />
-                      <span className="truncate font-semibold text-[var(--text-primary)]">{p.name}</span>
-                    </div>
-                    <span className="font-mono-num text-[10px] text-[var(--text-tertiary)]">
-                      {p.pos}{p.capCost != null ? ` · $${p.capCost}` : ''}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </EditorialDialog>
-      )}
-
-      {dialog === 'format' && selected && (
+              {dialog === 'format' && selected && (
                 <div className="eb-format-detail">
                   <span className="eb-icon-well eb-icon-well-lg">
                     <FormatDuotoneIcon mode={selected.id} />

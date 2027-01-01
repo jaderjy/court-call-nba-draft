@@ -12,6 +12,7 @@ import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
 import { useMastery } from '../utils/mastery';
 import { Final24BuzzerIcon, FormatDuotoneIcon } from './EditorialGraphics';
+import { HomeArena } from './HomeArena';
 import { HeroPreviewCard, type HeroPreviewTab } from './HeroPreviewCard';
 import { MasteryCallout, MasteryLedgers } from './MasteryLedgers';
 import { PlayerAvatar } from './PlayerCard';
@@ -396,7 +397,7 @@ export function HomeScreen({
     || '2 locked teammates · name 3 players · 1 possession to win.';
 
   return (
-    <main className={`eb-home ${CONTAINER}`}>
+    <main className={`eb-home eb-home--arena ${CONTAINER}`}>
       {/* 0. Today's Dailies Top Banner (directly beneath navbar, above Draft hero) */}
       <section className="hd-dailies-strip" aria-label={`Today's Dailies #${number}`}>
         <div className="hd-dailies-strip-head">
@@ -449,8 +450,8 @@ export function HomeScreen({
         </div>
       </section>
 
-      {/* 1. Draft-First Hero + Interactive Broadcast Draft Stage Preview */}
-      <section className="eb-hero" aria-labelledby="draft-heading">
+      {/* 1. Draft-First Hero over the draft night arena */}
+      <HomeArena>
         <div className="eb-hero-copy">
           <div className="eb-eyebrow">8 DRAFT MODES · 2 DAILY GAMES</div>
           <h1 className="eb-display" id="draft-heading">
@@ -548,15 +549,7 @@ export function HomeScreen({
             )}
           </aside>
         </div>
-
-        <div className="eb-hero-right">
-          <HeroPreviewCard
-            activeTab={heroPreviewTab}
-            onTabChange={setHeroPreviewTab}
-            onScrollToFormats={() => smoothScrollTo('formats-section')}
-          />
-        </div>
-      </section>
+      </HomeArena>
 
       {/* 2. 8 Draft Formats — Warm-paper 2×4 grid */}
       <section id="formats-section" className="hd-formats-section" aria-labelledby="formats-heading">
@@ -595,6 +588,19 @@ export function HomeScreen({
             ))}
           </div>
         </details>
+      </section>
+
+      {/* Interactive draft stage preview */}
+      <section className="hd-tryout" aria-labelledby="tryout-heading">
+        <div className="eb-sec-head">
+          <h2 id="tryout-heading">Try a Round</h2>
+          <span className="eb-sec-meta">Bid on a sample lot before you start a room</span>
+        </div>
+        <HeroPreviewCard
+          activeTab={heroPreviewTab}
+          onTabChange={setHeroPreviewTab}
+          onScrollToFormats={() => smoothScrollTo('formats-section')}
+        />
       </section>
 
       {/* 3. Daily Games / #N — Equal-Height Pair ($15 Dynasty + Final 24) */}

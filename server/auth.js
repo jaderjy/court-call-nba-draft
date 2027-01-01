@@ -12,12 +12,14 @@ import {
   ACCESS_TOKEN_COOKIE,
   clearAuthCookies,
   clearOAuthPkceCookie,
+  isValidGuestClientId,
   parseCookies,
   readOAuthPkceCookie,
   REFRESH_TOKEN_COOKIE,
   setAuthCookies,
   setOAuthPkceCookie,
 } from './authCookies.js';
+import { getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
 
 const OAUTH_PROVIDERS = new Set(['google', 'discord']);
 const RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -97,7 +99,7 @@ function extractSocialSeed(user) {
 function createSupabaseAdapter() {
   const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const anonKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
-  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !anonKey) return null;
 
   const clientOpts = {
@@ -346,6 +348,7 @@ function createTestAuthAdapter() {
   const pkceCodes = new Map(); // code -> { challenge, provider, email, fullName, avatarUrl }
   const resetTokens = new Map(); // code -> { userId, accessToken, refreshToken, expiresAt }
   let lastResetIssued = null;
+  let getUserCalls = 0;
 
   const hashPw = (password, salt = crypto.randomBytes(12).toString('hex')) => {
     const hash = crypto.scryptSync(password, salt, 32).toString('hex');
@@ -369,7 +372,7 @@ function createTestAuthAdapter() {
   const issueSession = (userId) => {
     const at = `test_at_${crypto.randomBytes(18).toString('hex')}`;
     const rt = `test_rt_${crypto.randomBytes(18).toString('hex')}`;
-    accessTokens.set(at, { userId, expiresAt: Date.now() + 3600_000 });
+    accessTokens.set(at, { userId, rt, expiresAt: Date.now() + 3600_000 });
     refreshTokens.set(rt, { userId });
     return { access_token: at, refresh_token: rt, expires_in: 3600 };
   };
@@ -383,6 +386,9 @@ function createTestAuthAdapter() {
     hasAdmin: true,
     __getLastReset() {
       return lastResetIssued;
+    },
+    __getStats() {
+      return { getUserCalls };
     },
     async findExistingUserByEmail(email) {
       const id = userIdByEmail.get(email.toLowerCase());
@@ -414,6 +420,7 @@ function createTestAuthAdapter() {
       return { user: toPublic(u), session: issueSession(u.id) };
     },
     async getUserFromAccessToken(token) {
+      getUserCalls += 1;
       const rec = accessTokens.get(token);
       if (!rec || rec.expiresAt < Date.now()) return null;
       const u = usersById.get(rec.userId);
@@ -428,6 +435,8 @@ function createTestAuthAdapter() {
       return { user: toPublic(u), session: issueSession(u.id) };
     },
     async signOutToken(token) {
+      const rec = accessTokens.get(token);
+      if (rec?.rt) refreshTokens.delete(rec.rt);
       accessTokens.delete(token);
     },
     async globalSignOut(_token, userId) {
@@ -539,6 +548,60 @@ function createTestAuthAdapter() {
   };
 }
 
+const TOKEN_CACHE_MAX = 2000;
+const TOKEN_CACHE_TTL_MS = 60_000;
+
+function hashTokenKey(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('base64url');
+}
+
+function decodeJwtPayload(token) {
+  if (typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function tryVerifyLocalSupabaseJwt(accessToken) {
+  const secret = String(process.env.SUPABASE_JWT_SECRET || '').trim();
+  if (!secret || typeof accessToken !== 'string') return null;
+  const parts = accessToken.split('.');
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, sigB64] = parts;
+  if (!headerB64 || !payloadB64 || !sigB64) return null;
+  try {
+    const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+    if (header?.alg !== 'HS256') return null;
+    const expected = crypto
+      .createHmac('sha256', secret)
+      .update(`${headerB64}.${payloadB64}`)
+      .digest('base64url');
+    const actualBuf = Buffer.from(sigB64, 'utf8');
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    if (actualBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(actualBuf, expectedBuf)) {
+      return null;
+    }
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!payload?.sub || !payload?.exp || Number(payload.exp) <= nowSec) return null;
+    return {
+      id: String(payload.sub),
+      email: String(payload.email || ''),
+      app_metadata: payload.app_metadata || {},
+      user_metadata: payload.user_metadata || {},
+      identities: Array.isArray(payload.app_metadata?.providers)
+        ? payload.app_metadata.providers.map((provider) => ({ provider }))
+        : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
   const isTestMode = process.env.AUTH_TEST_MODE === '1' && process.env.NODE_ENV !== 'production' && !process.env.SUPABASE_URL;
   const adapter = createSupabaseAdapter() || (isTestMode ? createTestAuthAdapter() : null);
@@ -551,12 +614,62 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
   const limitReset = createSlidingLimiter(10);
   const limitAccount = createSlidingLimiter(20);
 
+  // Short-TTL verified token cache avoids a Supabase network hop on every read route.
+  const verifiedTokenCache = new Map(); // tokenHash -> { user, userId, expiresAt }
+
+  function cacheVerifiedUser(accessToken, rawUser) {
+    if (!accessToken || !rawUser) return null;
+    const publicUser = formatPublicUser(rawUser);
+    if (!publicUser) return null;
+    const now = Date.now();
+    const jwtPayload = decodeJwtPayload(accessToken);
+    const jwtExpMs = jwtPayload?.exp ? Number(jwtPayload.exp) * 1000 : now + TOKEN_CACHE_TTL_MS;
+    const expiresAt = Math.min(now + TOKEN_CACHE_TTL_MS, jwtExpMs);
+    if (expiresAt <= now) return publicUser;
+    const key = hashTokenKey(accessToken);
+    if (verifiedTokenCache.size >= TOKEN_CACHE_MAX) {
+      for (const [k, entry] of verifiedTokenCache.entries()) {
+        if (entry.expiresAt <= now) verifiedTokenCache.delete(k);
+      }
+      if (verifiedTokenCache.size >= TOKEN_CACHE_MAX) {
+        verifiedTokenCache.delete(verifiedTokenCache.keys().next().value);
+      }
+    }
+    verifiedTokenCache.set(key, { user: publicUser, userId: publicUser.id, expiresAt });
+    return publicUser;
+  }
+
+  function readCachedUser(accessToken) {
+    if (!accessToken) return null;
+    const key = hashTokenKey(accessToken);
+    const entry = verifiedTokenCache.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt <= Date.now()) {
+      verifiedTokenCache.delete(key);
+      return null;
+    }
+    return entry.user;
+  }
+
+  function evictToken(accessToken) {
+    if (!accessToken) return;
+    verifiedTokenCache.delete(hashTokenKey(accessToken));
+  }
+
+  function evictUserTokens(userId) {
+    if (!userId) return;
+    const target = String(userId);
+    for (const [k, entry] of verifiedTokenCache.entries()) {
+      if (entry.userId === target) verifiedTokenCache.delete(k);
+    }
+  }
+
   const noStore = (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   };
 
-  async function resolveSession(req, res) {
+  async function resolveSession(req, res, { allowCache = true } = {}) {
     if (!adapter) return null;
     const cookies = parseCookies(req);
     const at = cookies[ACCESS_TOKEN_COOKIE] || '';
@@ -564,12 +677,27 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     if (!at && !rt) return null;
 
     if (at) {
+      if (allowCache) {
+        const cached = readCachedUser(at);
+        if (cached) {
+          req.authAccessToken = at;
+          req.authRefreshToken = rt;
+          return cached;
+        }
+        const localUser = tryVerifyLocalSupabaseJwt(at);
+        if (localUser) {
+          req.authAccessToken = at;
+          req.authRefreshToken = rt;
+          return cacheVerifiedUser(at, localUser);
+        }
+      }
       const user = await adapter.getUserFromAccessToken(at);
       if (user) {
         req.authAccessToken = at;
         req.authRefreshToken = rt;
-        return formatPublicUser(user);
+        return cacheVerifiedUser(at, user);
       }
+      evictToken(at);
     }
     if (rt) {
       const refreshed = await adapter.refreshSession(rt);
@@ -581,7 +709,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         });
         req.authAccessToken = refreshed.session.access_token;
         req.authRefreshToken = refreshed.session.refresh_token;
-        return formatPublicUser(refreshed.user);
+        return cacheVerifiedUser(refreshed.session.access_token, refreshed.user);
       }
     }
     clearAuthCookies(req, res);
@@ -590,7 +718,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
 
   async function attachAuthUser(req, res, next) {
     try {
-      req.authUser = await resolveSession(req, res);
+      req.authUser = await resolveSession(req, res, { allowCache: true });
     } catch {
       req.authUser = null;
     }
@@ -603,7 +731,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
       return res.status(503).json({ ok: false, error: 'Account service is not configured yet.' });
     }
     try {
-      const user = await resolveSession(req, res);
+      const user = await resolveSession(req, res, { allowCache: false });
       if (!user) {
         return res.status(401).json({ ok: false, error: 'Please log in to continue.' });
       }
@@ -614,28 +742,49 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     }
   }
 
+  async function fetchStreakSafe(userId, clientId) {
+    try {
+      return await leaderboardStore.getDailyStreak({
+        userId: userId || null,
+        clientId: clientId || null,
+        todayDate: getTodayDateKey(),
+        graceDate: getEasternGraceDate(),
+      });
+    } catch {
+      return null;
+    }
+  }
+
   router.get('/api/me', noStore, attachAuthUser, async (req, res) => {
+    const guestClientId = req.guestClientId || null;
     if (!adapter) {
-      return res.json({ ok: true, authConfigured: false, authenticated: false, user: null, profile: null });
+      const streak = await fetchStreakSafe(null, guestClientId);
+      return res.json({ ok: true, authConfigured: false, authenticated: false, user: null, profile: null, streak });
     }
     if (!req.authUser) {
-      return res.json({ ok: true, authConfigured: true, authenticated: false, user: null, profile: null });
+      const streak = await fetchStreakSafe(null, guestClientId);
+      return res.json({ ok: true, authConfigured: true, authenticated: false, user: null, profile: null, streak });
     }
     try {
-      const profile = await leaderboardStore.ensureProfile({
-        userId: req.authUser.id,
-        displayName: sanitizeDisplayName('', req.authUser.email),
-        avatarUrl: '',
-      });
+      const [profile, streak] = await Promise.all([
+        leaderboardStore.ensureProfile({
+          userId: req.authUser.id,
+          displayName: sanitizeDisplayName('', req.authUser.email),
+          avatarUrl: '',
+        }),
+        fetchStreakSafe(req.authUser.id, guestClientId),
+      ]);
       return res.json({
         ok: true,
         authConfigured: true,
         authenticated: true,
         user: req.authUser,
         profile,
+        streak,
       });
     } catch (err) {
       console.error('GET /api/me profile error:', err?.message || err);
+      const streak = await fetchStreakSafe(req.authUser.id, guestClientId);
       return res.json({
         ok: true,
         authConfigured: true,
@@ -645,9 +794,11 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
           userId: req.authUser.id,
           displayName: sanitizeDisplayName('', req.authUser.email),
           avatarUrl: '',
+          preferences: {},
           createdAt: Date.now(),
           updatedAt: Date.now(),
         },
+        streak,
       });
     }
   });
@@ -685,7 +836,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         refreshToken: outcome.session.refresh_token,
         expiresIn: outcome.session.expires_in,
       });
-      const user = formatPublicUser(outcome.user);
+      const user = cacheVerifiedUser(outcome.session.access_token, outcome.user) || formatPublicUser(outcome.user);
       const profile = await leaderboardStore.ensureProfile({
         userId: user.id,
         displayName,
@@ -718,7 +869,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         refreshToken: outcome.session.refresh_token,
         expiresIn: outcome.session.expires_in,
       });
-      const user = formatPublicUser(outcome.user);
+      const user = cacheVerifiedUser(outcome.session.access_token, outcome.user) || formatPublicUser(outcome.user);
       const profile = await leaderboardStore.ensureProfile({
         userId: user.id,
         displayName: sanitizeDisplayName('', user.email),
@@ -734,6 +885,9 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
   router.post('/api/auth/logout', noStore, async (req, res) => {
     const cookies = parseCookies(req);
     const at = cookies[ACCESS_TOKEN_COOKIE] || '';
+    const cached = at ? readCachedUser(at) : null;
+    if (at) evictToken(at);
+    if (cached?.id) evictUserTokens(cached.id);
     if (adapter && at) {
       try {
         await adapter.signOutToken(at);
@@ -768,7 +922,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         refreshToken: outcome.session.refresh_token,
         expiresIn: outcome.session.expires_in,
       });
-      const user = formatPublicUser(outcome.user);
+      const user = cacheVerifiedUser(outcome.session.access_token, outcome.user) || formatPublicUser(outcome.user);
       const seed = extractSocialSeed(outcome.user);
       await leaderboardStore.ensureProfile({
         userId: user.id,
@@ -843,6 +997,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         refreshToken,
       });
       if (outcome.error) return res.status(400).json({ ok: false, error: outcome.error });
+      if (outcome.userId) evictUserTokens(outcome.userId);
       clearAuthCookies(req, res);
       return res.json({ ok: true });
     } catch (err) {
@@ -887,6 +1042,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
       });
       if (outcome.conflict) return res.status(409).json({ ok: false, error: outcome.error });
       if (outcome.error) return res.status(400).json({ ok: false, error: outcome.error });
+      evictUserTokens(req.authUser.id);
       return res.json({
         ok: true,
         email: outcome.email,
@@ -919,12 +1075,14 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         newPassword: pwRes.password,
       });
       if (outcome.error) return res.status(400).json({ ok: false, error: outcome.error });
+      evictUserTokens(req.authUser.id);
       if (outcome.session) {
         setAuthCookies(req, res, {
           accessToken: outcome.session.access_token,
           refreshToken: outcome.session.refresh_token,
           expiresIn: outcome.session.expires_in,
         });
+        cacheVerifiedUser(outcome.session.access_token, outcome.user || req.authUser);
       }
       return res.json({ ok: true, user: outcome.user ? formatPublicUser(outcome.user) : req.authUser });
     } catch (err) {
@@ -943,6 +1101,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     try {
       const del = await adapter.deleteUser(req.authUser.id);
       if (del.error) return res.status(503).json({ ok: false, error: del.error });
+      evictUserTokens(req.authUser.id);
       await leaderboardStore.deleteProfile(req.authUser.id);
       clearAuthCookies(req, res);
       return res.json({ ok: true });
@@ -952,12 +1111,90 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     }
   });
 
+  router.post('/api/auth/claim-guest', requireAuth, async (req, res) => {
+    if (!limitAccount(req.ip)) {
+      return res.status(429).json({ ok: false, error: 'Too many requests. Please wait a moment.' });
+    }
+    const candidateCid = isValidGuestClientId(req.guestClientId)
+      ? req.guestClientId
+      : isValidGuestClientId(req.body?.clientId)
+        ? req.body.clientId
+        : '';
+    if (!candidateCid) {
+      return res.status(400).json({ ok: false, error: 'Missing guest identifier.' });
+    }
+    const claimIpHash = crypto
+      .createHash('sha256')
+      .update(String(req.ip || 'unknown'))
+      .digest('hex')
+      .slice(0, 16);
+    try {
+      const outcome = await leaderboardStore.claimGuestIntoAccount({
+        userId: req.authUser.id,
+        clientId: candidateCid,
+        claimIpHash,
+        todayDateKey: getTodayDateKey(),
+        graceDateKey: getEasternGraceDate(),
+      });
+      if (outcome.deviceCapReached) {
+        return res.status(409).json({ ok: false, deviceCapReached: true, error: outcome.error });
+      }
+      if (!outcome.ok) {
+        return res.status(400).json({ ok: false, error: outcome.error || 'Could not claim guest data.' });
+      }
+      return res.json({
+        ok: true,
+        claimed: Boolean(outcome.claimed),
+        mergedConflict: Boolean(outcome.mergedConflict),
+        alreadyClaimedByOther: Boolean(outcome.alreadyClaimedByOther),
+        streak: outcome.streak,
+      });
+    } catch (err) {
+      console.error('POST /api/auth/claim-guest error:', err?.message || err);
+      return res.status(503).json({ ok: false, error: 'Could not sync guest history right now.' });
+    }
+  });
+
+  router.patch('/api/account/preferences', requireAuth, async (req, res) => {
+    if (!limitAccount(req.ip)) {
+      return res.status(429).json({ ok: false, error: 'Too many updates. Please wait a moment.' });
+    }
+    const patch = {};
+    if (req.body?.theme !== undefined) {
+      if (req.body.theme !== 'dark' && req.body.theme !== 'light') {
+        return res.status(400).json({ ok: false, error: 'Invalid theme preference.' });
+      }
+      patch.theme = req.body.theme;
+    }
+    if (req.body?.avatarMode !== undefined) {
+      if (req.body.avatarMode !== 'caricatures' && req.body.avatarMode !== 'jerseys') {
+        return res.status(400).json({ ok: false, error: 'Invalid portrait style preference.' });
+      }
+      patch.avatarMode = req.body.avatarMode;
+    }
+    if (Object.keys(patch).length === 0) {
+      return res.status(400).json({ ok: false, error: 'No valid preference fields provided.' });
+    }
+    try {
+      const profile = await leaderboardStore.updateProfilePreferences(req.authUser.id, patch);
+      return res.json({ ok: true, preferences: profile.preferences, profile });
+    } catch (err) {
+      console.error('PATCH /api/account/preferences error:', err?.message || err);
+      return res.status(503).json({ ok: false, error: 'Could not save preferences right now.' });
+    }
+  });
+
   // Exposed strictly for automated verification when AUTH_TEST_MODE=1 in non-production
   if (isTestMode && adapter?.__getLastReset) {
     router.get('/api/auth/__test/last-reset', noStore, (_req, res) => {
       const rec = adapter.__getLastReset();
       if (!rec) return res.status(404).json({ ok: false });
       return res.json({ ok: true, code: rec.code, accessToken: rec.accessToken, refreshToken: rec.refreshToken });
+    });
+  }
+  if (isTestMode && adapter?.__getStats) {
+    router.get('/api/auth/__test/stats', noStore, (_req, res) => {
+      return res.json({ ok: true, ...adapter.__getStats() });
     });
   }
 

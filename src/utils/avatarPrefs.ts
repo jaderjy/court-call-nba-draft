@@ -14,10 +14,13 @@ export function getAvatarMode(): AvatarMode {
   return 'caricatures';
 }
 
-export function setAvatarMode(mode: AvatarMode) {
+export function setAvatarMode(mode: AvatarMode, opts?: { silent?: boolean }) {
   if (typeof window === 'undefined') return;
   local.setItem(AVATAR_KEY, mode);
   window.dispatchEvent(new Event(PREFS_EVENT));
+  if (!opts?.silent) {
+    window.dispatchEvent(new CustomEvent('hoopduel:pref-user-change', { detail: { avatarMode: mode } }));
+  }
 }
 
 export function getStreamerMode(): boolean {

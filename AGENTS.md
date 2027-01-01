@@ -28,7 +28,7 @@ Welcome! This file gives coding agents (Antigravity, Codex, Cursor, etc.) full c
 - **Backup Host:** Render (`https://court-call-nba-draft.onrender.com`, manual deploy via `render.yaml`).
 - **Daily Rollover Timezone:** Midnight **US Eastern Time (`America/New_York`)** in both `shared/soloEngine.js` (`getTodayDateKey`) and `server/leaderboardStore.js` (`sanitizeDateKey`).
 - **Legacy Keys & Contracts (DO NOT break):**
-  - Keep internal IDs `mode: 'deep-cut'`, `mode: 'deep-cut-duel'`, `hd_deepcut_v2`, `hd_deepcut_runs_v1`, `hd_dynasty_v1`, `hd_dynasty_runs_v1`, `hd_theme_v1`, `hd_avatar_mode_v2`, `deepcut:*` socket events, and `ADSENSE_SLOT_DEEPCUT` intact so existing Neon Postgres leaderboards, user streaks, archives, and avatar defaults stay valid.
+  - Keep internal IDs `mode: 'deep-cut'`, `mode: 'deep-cut-duel'`, `hd_deepcut_v2`, `hd_deepcut_runs_v1`, `hd_dynasty_v1`, `hd_dynasty_runs_v1`, `hd_theme_v1`, `hd_avatar_mode_v2`, `hd_gid`, `deepcut:*` socket events, and `ADSENSE_SLOT_DEEPCUT` intact so existing Neon Postgres leaderboards, user streaks, archives, signed guest identity, and avatar defaults stay valid.
   - Keep `/api/daily-feature` completely free of `ovr`/`ratings` leakage (`scripts/verify-night-court.mjs` enforces this).
   - Keep all files under `public/night-court/` intact (`scripts/verify-night-court.mjs` asserts them).
 
@@ -76,8 +76,8 @@ src/
     matchupCard.ts         # Canvas PNG share card generators
 server/
   index.js                 # Express API, Socket.IO, live presence/queue, OG tags, /api/shotclock/attempt
-  auth.js                  # Supabase Auth Express adapter + rate limits + safe account linking + OAuth PKCE
-  authCookies.js           # HttpOnly/SameSite=Lax/Secure cookie helpers (hd_at, hd_rt, hd_oauth_pkce)
+  auth.js                  # Supabase Auth adapter, fast read cache, claim-guest, preferences, OAuth PKCE
+  authCookies.js           # HttpOnly/SameSite=Lax/Secure cookies (hd_at, hd_rt, hd_oauth_pkce, signed hd_gid)
   rankedDaily.js           # Server-authoritative daily attempt & verification helpers
   roomManager.js           # In-memory rooms, auctions, bots, trades, Shotclock Duel
   dynastyRun30.js          # $15 Dynasty v3 run/series orchestration & Finals signature wiring
@@ -92,9 +92,11 @@ shared/
   dynastyV3Engine.js       # Dynasty v3 game sim engine + Finals Wrinkle hooks
   soloEngine.js            # Shotclock prompts/rarity/mismatch copy + $15 Dynasty bosses & simulation
   dailyCalendar.js         # Eastern Time date keys & streak helpers
+  streakEngine.js          # Unified daily streak, Daily Double, Coach's Timeouts & Play-In Redemption (+ .d.ts)
 scripts/
   verify-engine.mjs        # 24 engine + Socket.IO E2E suites
   verify-auth.mjs          # Account system verification (AUTH_TEST_MODE=1 isolated server)
+  verify-stage1-retention.mjs # Stage 1 hd_gid, fast auth, claim-guest, streaks & preference sync checks
   verify-dynasty-v3.mjs    # $15 Dynasty v3 verification suite
   soak-dynasty-v3.mjs      # $15 Dynasty v3 balance & win-rate soak suite
   verify-remediation.mjs   # Multiplayer remediation checks

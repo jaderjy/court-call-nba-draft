@@ -14,6 +14,7 @@ import { LegalFooter, LegalPage } from './components/LegalFooter';
 import { trackPlay } from './utils/playMetrics';
 import { getOrCreateClientId } from './utils/challengeLink';
 import { getStreamerMode } from './utils/avatarPrefs';
+import { useAuth } from './utils/authContext';
 import { CONTAINER } from './utils/layout';
 import {
   loadAccountSettings,
@@ -261,6 +262,7 @@ function getInitialSoloView(): SoloView {
 }
 
 export default function App() {
+  const { mergeNotice, dismissMergeNotice } = useAuth();
   const [room, setRoom] = useState<RoomState | null>(null);
   const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
   const [routeSearch, setRouteSearch] = useState(() => (typeof window === 'undefined' ? '' : window.location.search));
@@ -857,6 +859,18 @@ export default function App() {
         </div>
       )}
 
+      {/* Calm inline notice when signing in resolves a same-day account-vs-guest conflict */}
+      {mergeNotice && (
+        <div role="status" className="hd-merge-notice">
+          <div className={`${CONTAINER} hd-merge-notice-inner`}>
+            <span>{mergeNotice}</span>
+            <button type="button" onClick={dismissMergeNotice} aria-label="Dismiss notice">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Phase Router */}
       {!room && rejoining && (
         <div className="flex min-h-[50vh] w-full items-center justify-center p-8" role="status" aria-live="polite">
@@ -911,6 +925,7 @@ export default function App() {
               initialPractice={new URLSearchParams(routeSearch).get('mode') === 'practice'}
               onSyncSearch={(search: string) => setRouteSearch(search)}
               onBackHome={() => navigateSolo('home')}
+              onOpenDynasty={() => navigateSolo('daily-cap')}
             />
           </Suspense>
           <LegalFooter {...footerProps} />

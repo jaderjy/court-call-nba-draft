@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDailyChallengeNumber, getEasternGraceDate, nextEasternMidnight } from '../../shared/dailyCalendar.js';
+import type { UnifiedStreak } from '../../shared/streakEngine.js';
 import { canCompleteDynastyRoster } from '../../shared/dynastyLineup.js';
+import { useAuth } from '../utils/authContext';
 import { local, session } from '../utils/browserStorage';
 import { buildChallengeUrl, getOrCreateClientId, readChallengeFromUrl, type DynastyChallenge } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
@@ -25,7 +27,7 @@ const ACTIVE_FREEPLAY = 'hd_dynasty_active_freeplay_v3';
 const BOARD_CACHE_PREFIX = 'hd_dynasty_board_v3:';
 const memoryBoardCache = new Map<string, Board>();
 type Context = { mode: Mode; dateKey: string; seed: string; sessionId: string };
-type ApiResponse = { ok: boolean; board?: Board; attempt?: Attempt | null; error?: string; stale?: boolean };
+type ApiResponse = { ok: boolean; board?: Board; attempt?: Attempt | null; streak?: UnifiedStreak | null; error?: string; stale?: boolean };
 
 class AttemptRequestError extends Error {
   kind: 'move' | 'transport';
@@ -181,6 +183,7 @@ async function requestAttempt(context: Context, clientId: string, fields: Record
   try {
     response = await fetch('/api/dynasty/v3/attempt', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       signal,
       body: JSON.stringify({ ...context, v: '3.0', clientId, ...fields }),
@@ -208,6 +211,7 @@ async function requestAttempt(context: Context, clientId: string, fields: Record
 export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
   void onBackHome;
   const today = useEasternDate();
+  const { streak: unifiedStreak, updateStreak } = useAuth();
   const clientId = useMemo(getOrCreateClientId, []);
   const displayName = useMemo(() => (local.getItem('cc_name') || 'Hooper').trim().slice(0, 20) || 'Hooper', []);
   const incomingChallenge = useMemo(() => readChallengeFromUrl<DynastyChallenge>(), []);
@@ -381,6 +385,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         alternate.current = [];
         homepagePick.current = null;
         setAttempt(reply.attempt || null);
+        if (reply.streak) updateStreak(reply.streak);
         setSyncReady(true);
       })
       .catch((reason: unknown) => {
@@ -500,6 +505,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         }
 
         setAttempt(reply.attempt);
+        if (reply.streak) updateStreak(reply.streak);
         trackPlay('first_action', 'dynasty');
       }
       if (reply.stale) setMoveError('Your run changed in another tab. The latest position is open.');
@@ -593,6 +599,7 @@ export function DailyCapGame({ onBackHome }: { onBackHome: () => void }) {
         preview={preview}
         showOpponentPill={Boolean(renderDraft && scout && !finished)}
         stats={stats}
+        unifiedStreak={unifiedStreak}
         qualifyingDays={qualifyingWeek(today, stats.days || [])}
         canEndFreePlay={canEndFreePlay}
         copied={headerCopyVisible ? copied : ''}

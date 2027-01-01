@@ -4,6 +4,7 @@ import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCale
 import { parseRoomCodeInput } from '../../shared/roomCode.js';
 import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
 import { useStreamerMode } from '../utils/avatarPrefs';
+import { useAuth } from '../utils/authContext';
 import { hasLocalStorage, local } from '../utils/browserStorage';
 import { useEasternDate } from '../utils/useEasternDate';
 import { buildChallengeUrl } from '../utils/challengeLink';
@@ -219,15 +220,17 @@ export function HomeScreen({
   const [formatsOpen, setFormatsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth > 430));
 
   const today = useEasternDate();
+  const { streak: unifiedStreak } = useAuth();
   const number = getDailyChallengeNumber(today);
   const dynastyStats = readLocal<DailyStats>('hd_dynasty_v1', readLocal('hd_gauntlet_v1', {}));
   const f24Stats = readLocal<{ streak?: number; todayScore?: number; todayStatus?: string; lastPlayedDate?: string }>('hd_final24_v1', {});
   const f24Run = readLocal<Record<string, { score: number; status: string; winProb: number; multiplierDisplay: string; triesUsed: number; playName?: string }>>('hd_final24_runs_v1', {})[today];
-  const f24Done = f24Stats.lastPlayedDate === today || Boolean(f24Run);
+  const f24Done = Boolean(unifiedStreak?.todayStatus.final24) || f24Stats.lastPlayedDate === today || Boolean(f24Run);
 
   const savedDynastyRuns = getDynastyRuns();
   const dynastyRun = savedDynastyRuns[today] as DynastyRunLocal | undefined;
-  const dynastyDone = dynastyStats.lastPlayedDate === today || Boolean(dynastyRun);
+  const dynastyDone = Boolean(unifiedStreak?.todayStatus.dynasty) || dynastyStats.lastPlayedDate === today || Boolean(dynastyRun);
+  const displayStreak = unifiedStreak ? unifiedStreak.currentStreak : (dynastyStats.streak ?? f24Stats.streak ?? 0);
 
   // Up to 3 real saved ring banners — strictly rectangular, flat-bottomed, scoreless.
   const rafterBanners = Object.entries(savedDynastyRuns)
@@ -661,12 +664,35 @@ export function HomeScreen({
 
       {/* 3. Daily Games / #N — Equal-Height Pair ($15 Dynasty + Final 24) */}
       <section id="daily-games" className="eb-daily-section" aria-labelledby="daily-games-heading">
-        <div className="eb-sec-head">
+        <div className="eb-sec-head hd-daily-sec-head">
           <div className="eb-sec-head-left">
             <h2 id="daily-games-heading">Daily Games <span className="eb-daily-num font-mono-num">/ #{number}</span></h2>
             <span className="eb-sec-meta">New games at midnight ET</span>
           </div>
+          {unifiedStreak && (
+            <div className="hd-streak-strip font-mono-num" aria-label="Daily streak status">
+              <span className="hd-streak-count">{displayStreak}-day streak</span>
+              <span className={`hd-streak-pip${f24Done ? ' is-done' : ''}`}>Final 24 {f24Done ? '✓' : '○'}</span>
+              <span className={`hd-streak-pip${dynastyDone ? ' is-done' : ''}`}>$15 Dynasty {dynastyDone ? '✓' : '○'}</span>
+              {unifiedStreak.todayStatus.dailyDouble && (
+                <span className="hd-dd-inline-stamp">DAILY DOUBLE</span>
+              )}
+              <span className="hd-timeout-pill" title="Coach's Timeouts automatically protect your streak for 1 missed day">
+                {unifiedStreak.timeoutsAvailable}/2 Timeouts
+                {unifiedStreak.timeoutsAvailable < 2 ? ` · ${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold}` : ''}
+              </span>
+            </div>
+          )}
         </div>
+
+        {unifiedStreak?.playIn?.armed && (
+          <div className="hd-playin-strip" role="status">
+            <strong>Save your {unifiedStreak.playIn.droppedStreak}-day streak</strong>
+            <span>
+              Finish today’s Final 24 ({unifiedStreak.playIn.final24Done ? '✓' : '○'}) and $15 Dynasty R1 ({unifiedStreak.playIn.dynastyDone ? '✓' : '○'}) before 3:00 AM ET.
+            </span>
+          </div>
+        )}
 
         <div className="eb-daily-row items-stretch">
           {/* $15 Dynasty — Arena rafters with steel truss & real earned banners */}
@@ -716,7 +742,7 @@ export function HomeScreen({
                         ? `${dynastyRun.rings} ${dynastyRun.rings === 1 ? 'ring' : 'rings'} · `
                         : `${dynastyRun.stageLabel || `R${dynastyRun.roundResults?.length || 1}`} · `
                       : ''}
-                    {dynastyStats.streak ?? 0} day streak
+                    {displayStreak} day streak
                   </p>
                   <ResetClock key={today} />
                 </>
@@ -873,7 +899,7 @@ export function HomeScreen({
               {f24Done ? (
                 <div className="hd-f24-result-box" aria-label="Today’s Final 24 result">
                   <p className="eb-result">
-                    {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} pts · {f24Stats.streak ?? 0} day streak
+                    {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} pts · {displayStreak} day streak
                   </p>
                   {f24Run && (
                     <div className="hd-f24-result-grid">

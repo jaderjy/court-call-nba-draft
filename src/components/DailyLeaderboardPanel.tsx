@@ -110,7 +110,9 @@ export function DailyLeaderboardPanel({
     try {
       const params = new URLSearchParams({ dateKey, clientId: clientIdRef.current });
       if (activeGroup) params.set('group', activeGroup);
-      const res = await fetch(`/api/leaderboard/${mode}?${params}`);
+      const res = await fetch(`/api/leaderboard/${mode}?${params}`, {
+        credentials: 'same-origin',
+      });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Could not load standings.');
       if (mountedRef.current && requestRef.current === request && currentView.current === viewKey) {
@@ -155,6 +157,7 @@ export function DailyLeaderboardPanel({
       setStatusMsg(null);
       fetch(`/api/leaderboard/${mode}`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dateKey,
@@ -215,6 +218,7 @@ export function DailyLeaderboardPanel({
     try {
       const res = await fetch(`/api/leaderboard/${mode}`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dateKey, name: cleanName || 'Anonymous', audience: scope,

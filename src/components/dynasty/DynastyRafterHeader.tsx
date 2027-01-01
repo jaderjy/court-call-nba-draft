@@ -4,6 +4,7 @@ import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import { SegmentedToggle } from '../SegmentedToggle';
 import type { Board, Boss, BracketPreviewItem, Mode, Round } from './types';
+import type { UnifiedStreak } from '../../../shared/streakEngine.js';
 
 function BasketballGlyph() {
   return (
@@ -43,6 +44,7 @@ interface DynastyRafterHeaderProps {
   preview?: BracketPreviewItem[];
   showOpponentPill: boolean;
   stats: { streak: number; bestRings: number; freezes?: number };
+  unifiedStreak?: UnifiedStreak | null;
   qualifyingDays: number;
   canEndFreePlay: boolean;
   copied: string;
@@ -73,6 +75,7 @@ export function DynastyRafterHeader({
   preview = [],
   showOpponentPill,
   stats,
+  unifiedStreak,
   qualifyingDays,
   canEndFreePlay,
   copied,
@@ -178,20 +181,40 @@ export function DynastyRafterHeader({
           </p>
 
           {mode === 'daily' && (
-            <p className="dv-rafter-stats">
-              <span>{stats.streak} day streak</span>
-              <span aria-hidden="true">·</span>
-              <span>{stats.bestRings} {stats.bestRings === 1 ? 'ring' : 'rings'} best</span>
-              <span aria-hidden="true">·</span>
-              <span>{qualifyingDays >= 4 ? 'Bo7 earned' : `${qualifyingDays}/4 wk`}</span>
-              <span aria-hidden="true">·</span>
-              <span>{stats.freezes || 0} {stats.freezes === 1 ? 'freeze' : 'freezes'}</span>
-              {dateKey !== today && (
-                <button type="button" className="dv-rafter-link" disabled={busy} onClick={onPlayToday}>
-                  Play today
-                </button>
+            <>
+              <p className="dv-rafter-stats">
+                <span>{unifiedStreak ? unifiedStreak.currentStreak : stats.streak} day streak</span>
+                <span aria-hidden="true">·</span>
+                <span>{stats.bestRings} {stats.bestRings === 1 ? 'ring' : 'rings'} best</span>
+                <span aria-hidden="true">·</span>
+                <span>{qualifyingDays >= 4 ? 'Bo7 earned' : `${qualifyingDays}/4 wk`}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {unifiedStreak
+                    ? `${unifiedStreak.timeoutsAvailable}/2 timeouts${unifiedStreak.timeoutsAvailable < 2 ? ` (${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold})` : ''}`
+                    : `${stats.freezes || 0} ${stats.freezes === 1 ? 'freeze' : 'freezes'}`}
+                </span>
+                {unifiedStreak?.todayStatus.dailyDouble && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="hd-dd-inline-stamp font-mono-num">DAILY DOUBLE</span>
+                  </>
+                )}
+                {dateKey !== today && (
+                  <button type="button" className="dv-rafter-link" disabled={busy} onClick={onPlayToday}>
+                    Play today
+                  </button>
+                )}
+              </p>
+              {unifiedStreak?.playIn?.armed && (
+                <div className="hd-playin-strip hd-playin-strip--compact" role="status">
+                  <strong>Save your {unifiedStreak.playIn.droppedStreak}-day streak</strong>
+                  <span>
+                    Final 24 {unifiedStreak.playIn.final24Done ? '✓' : '○'} · Dynasty R1 {unifiedStreak.playIn.dynastyDone ? '✓' : '○'} · by 3:00 AM ET
+                  </span>
+                </div>
               )}
-            </p>
+            </>
           )}
 
           {mode === 'random' && !finished && (

@@ -424,6 +424,7 @@ export class RoomManager {
     this.onStateChange = onStateChange; // (room) => void
     this.onLeagueRecord = typeof options.onLeagueRecord === 'function' ? options.onLeagueRecord : null;
     this.onLeagueFetch = typeof options.onLeagueFetch === 'function' ? options.onLeagueFetch : null;
+    this.onDraftComplete = typeof options.onDraftComplete === 'function' ? options.onDraftComplete : null;
     this.managedShowdown = Boolean(options.managedShowdown);
     this.coachingMs = options.coachingMs ?? 18_000;
     this.highlightMs = options.highlightMs ?? 6_000;
@@ -2433,6 +2434,15 @@ export class RoomManager {
         if (m.id === room.simulation.championId) entry.titles += 1;
       }
       this.persistLeagueIfNeeded(room, active, room.simulation.championId);
+      if (this.onDraftComplete) {
+        try {
+          const humans = active.filter((m) => !m.isBot).map((m) => ({
+            socketId: m.socketId,
+            memberId: m.memberId || null,
+          }));
+          if (humans.length > 0) this.onDraftComplete(humans);
+        } catch {}
+      }
     } else {
       for (const m of active) {
         const key = m.name.toLowerCase();

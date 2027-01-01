@@ -18,7 +18,9 @@ import {
   type Final24PlayId,
   type Final24Puzzle,
 } from '../../shared/final24Engine.js';
+import { nextDailyStreak } from '../../shared/dailyCalendar.js';
 import { local } from '../utils/browserStorage';
+import { useAuth } from '../utils/authContext';
 import { copyText } from '../utils/copyText';
 import { getOrCreateClientId } from '../utils/challengeLink';
 import { downloadFinal24Card } from '../utils/final24Card';
@@ -103,6 +105,7 @@ interface Final24GameProps {
   initialPractice?: boolean;
   onSyncSearch?: (search: string) => void;
   onBackHome?: () => void;
+  onOpenDynasty?: () => void;
 }
 
 function makePracticeSeed() {
@@ -149,8 +152,8 @@ function writeLocalRunCache(dateKey: string, attempt: ServerAttempt) {
     }
     if (attempt.status === 'complete' && attempt.officialResult) {
       const prev = JSON.parse(local.getItem(STATS_KEY) || '{}') || {};
-      const lastDate = prev.lastPlayedDate;
-      const streak = lastDate === dateKey ? (prev.streak || 1) : (prev.streak || 0) + 1;
+      const lastDate = typeof prev.lastPlayedDate === 'string' ? prev.lastPlayedDate : '';
+      const streak = lastDate ? nextDailyStreak(Number(prev.streak) || 0, lastDate, dateKey) : 1;
       local.setItem(
         STATS_KEY,
         JSON.stringify({
@@ -164,9 +167,11 @@ function writeLocalRunCache(dateKey: string, attempt: ServerAttempt) {
   } catch {}
 }
 
-export function Final24Game({ initialPractice = false, onSyncSearch }: Final24GameProps) {
+export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynasty }: Final24GameProps) {
   const dateKey = useEasternDate();
+  const { streak: unifiedStreak, updateStreak } = useAuth();
   const clientId = useMemo(() => getOrCreateClientId(), []);
+  const [dynastyTeaser, setDynastyTeaser] = useState<{ rule: string; board: string; budget: number } | null>(null);
 
   const [tab, setTab] = useState<'daily' | 'practice'>(initialPractice ? 'practice' : 'daily');
   const [practiceSeed, setPracticeSeed] = useState(() => makePracticeSeed());
@@ -277,6 +282,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
 
     try {
       const res = await fetch(`/api/final24/daily?clientId=${encodeURIComponent(clientId)}`, {
+        credentials: 'same-origin',
         signal: controller.signal,
       });
       const json = await parseJsonSafe(res);
@@ -284,6 +290,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       if (res.ok && json?.ok && json.puzzle) {
         setPuzzle(json.puzzle);
         setAttempt(json.attempt || null);
+        if (json.streak) updateStreak(json.streak);
         if (json.attempt) {
           writeLocalRunCache(dateKey, json.attempt);
         }
@@ -580,6 +587,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
       if (tab === 'daily') {
         const res = await fetch('/api/final24/attempt', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ type: 'submit', dateKey, clientId, recalledIds: filled, playId }),
         });
@@ -601,6 +609,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
           return;
         }
         setAttempt(json.attempt);
+        if (json.streak) updateStreak(json.streak);
         writeLocalRunCache(dateKey, json.attempt);
         if (json.latestTry) {
           setSimResult(json.latestTry as unknown as Final24EvalResult);
@@ -639,6 +648,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     try {
       const res = await fetch('/api/final24/attempt', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'bank', dateKey, clientId }),
       });
@@ -660,6 +670,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
         return;
       }
       setAttempt(json.attempt);
+      if (json.streak) updateStreak(json.streak);
       writeLocalRunCache(dateKey, json.attempt);
     } catch {
       if (gen !== requestGenRef.current) return;
@@ -686,6 +697,7 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
     try {
       const res = await fetch('/api/final24/attempt', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'forfeit', dateKey, clientId }),
       });
@@ -730,6 +742,24 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
   };
 
   const official = tab === 'daily' && attempt?.status === 'complete' ? attempt.officialResult : null;
+
+  useEffect(() => {
+    if (!official || tab !== 'daily' || dynastyTeaser) return;
+    const abort = new AbortController();
+    fetch('/api/daily-feature', { signal: abort.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.brief?.rule && data?.brief?.board) {
+          setDynastyTeaser({
+            rule: String(data.brief.rule),
+            board: String(data.brief.board),
+            budget: Number(data.brief.budget) || 15,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [official, tab, dynastyTeaser]);
   const pendingTry = tab === 'daily' && attempt?.status === 'pending_decision' ? attempt.pendingTry : null;
   const displayedTry = !simPlaying
     ? (simResult || (pendingTry as unknown as Final24EvalResult | null) || null)
@@ -916,6 +946,22 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                   ? `DAILY #${puzzle.challengeNumber} · CLUTCH SITUATION · ${official ? `${official.triesUsed}/3 TRIES` : `TRY ${activeTryNum}/3`}`
                   : 'FREE PLAY · CLUTCH SITUATION'}
               </div>
+              {tab === 'daily' && unifiedStreak && (
+                <div className="hd-f24-streak-row font-mono-num">
+                  <span>{unifiedStreak.currentStreak}-day streak</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {unifiedStreak.timeoutsAvailable}/2 timeouts
+                    {unifiedStreak.timeoutsAvailable < 2 ? ` (${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold})` : ''}
+                  </span>
+                  {unifiedStreak.todayStatus.dailyDouble && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="hd-dd-inline-stamp">DAILY DOUBLE</span>
+                    </>
+                  )}
+                </div>
+              )}
               <div className="f24-title-row">
                 <h1 className="eb-display f24-title">FINAL 24</h1>
                 <span className="f24-led-header font-mono-num" aria-label="24.0 seconds">24.0s</span>
@@ -949,6 +995,15 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
               />
             </div>
           </header>
+
+      {tab === 'daily' && unifiedStreak?.playIn?.armed && (
+        <div className="hd-playin-strip" role="status">
+          <strong>Save your {unifiedStreak.playIn.droppedStreak}-day streak before 3:00 AM ET</strong>
+          <span>
+            Final 24 {unifiedStreak.playIn.final24Done ? '✓' : '○'} · $15 Dynasty R1 {unifiedStreak.playIn.dynastyDone ? '✓' : '○'}
+          </span>
+        </div>
+      )}
 
       {/* Sync Retry Banner when Daily attempt could not be fetched */}
       {tab === 'daily' && !dailyReady && !dailySyncing && (
@@ -1087,6 +1142,38 @@ export function Final24Game({ initialPractice = false, onSyncSearch }: Final24Ga
                 </div>
               </div>
             </section>
+          </div>
+
+          <div className="hd-dd-teaser" role="region" aria-label="Daily Double teaser">
+            {unifiedStreak?.todayStatus.dynasty ? (
+              <div className="hd-dd-teaser-done">
+                <span className="hd-dd-inline-stamp font-mono-num">DAILY DOUBLE COMPLETE</span>
+                <span>Both dailies finished today · +2 Timeout progress earned.</span>
+              </div>
+            ) : (
+              <>
+                <div className="hd-dd-teaser-copy">
+                  <span className="f24-kicker font-mono-num">
+                    DAILY DOUBLE · +2 TIMEOUT PROGRESS
+                  </span>
+                  <strong>
+                    {dynastyTeaser
+                      ? `Today’s $15 Dynasty: ${dynastyTeaser.rule} · ${dynastyTeaser.board}`
+                      : 'Finish Round 1 of today’s $15 Dynasty for Daily Double.'}
+                  </strong>
+                </div>
+                <button
+                  type="button"
+                  className="eb-btn eb-btn-secondary hd-tactile-btn"
+                  onClick={() => {
+                    if (onOpenDynasty) onOpenDynasty();
+                    else if (typeof window !== 'undefined') window.location.assign('/15-dollar-dynasty');
+                  }}
+                >
+                  Play $15 Dynasty →
+                </button>
+              </>
+            )}
           </div>
 
           <div id="f24-leaderboard" className="scroll-mt-20">

@@ -34,6 +34,20 @@ export function applyInitialTheme(): ThemeMode {
   return theme;
 }
 
+export function setSavedTheme(next: ThemeMode, opts?: { silent?: boolean }): void {
+  if (typeof window === 'undefined') return;
+  local.setItem(THEME_KEY, next);
+  if (LIGHT_THEME_ENABLED) {
+    applyTheme(next);
+    window.dispatchEvent(new CustomEvent<ThemeMode>('hd-theme-change', { detail: next }));
+  } else {
+    applyTheme('dark');
+  }
+  if (!opts?.silent) {
+    window.dispatchEvent(new CustomEvent('hoopduel:pref-user-change', { detail: { theme: next } }));
+  }
+}
+
 export function useThemeMode(): [ThemeMode, () => void] {
   const [theme, setTheme] = useState<ThemeMode>(() => getSavedTheme());
 
@@ -82,9 +96,7 @@ export function useThemeMode(): [ThemeMode, () => void] {
     if (!LIGHT_THEME_ENABLED) return;
     const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
-    applyTheme(next);
-    local.setItem(THEME_KEY, next);
-    window.dispatchEvent(new CustomEvent<ThemeMode>('hd-theme-change', { detail: next }));
+    setSavedTheme(next);
   };
 
   return [theme, toggle];

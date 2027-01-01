@@ -8,6 +8,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 import { PLAYERS, NBA_TEAMS } from '../shared/players.js';
 import { getDailyChallengeNumber, getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
+import { isDynastyR1Won } from '../shared/streakEngine.js';
 import { CANONICAL_ORIGIN, escapeHtml, getRouteSeoData, injectSeoIntoHtml, isStagingHost } from './seoPrerender.js';
 import {
   classifySpoilerVisibility,
@@ -18,6 +19,13 @@ import { RoomManager } from './roomManager.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
 import { createAuthRouter } from './auth.js';
+import {
+  isValidGuestClientId,
+  mintGuestClientId,
+  readGuestCookie,
+  readGuestCookieFromHeader,
+  setGuestCookie,
+} from './authCookies.js';
 import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
 
@@ -298,6 +306,52 @@ const io = new Server(httpServer, {
 
 const socketRoomMap = new Map();
 const leaderboardStore = new LeaderboardStore();
+const GUEST_SKIP_PATHS = new Set([
+  '/api/daily-feature',
+  '/api/dynasty/v22/board',
+  '/api/dynasty/v3/board',
+  '/api/og.svg',
+  '/api/teams',
+  '/api/health',
+  '/api/play-metric',
+]);
+
+async function guestIdentityMiddleware(req, res, next) {
+  const reqPath = req.path || '';
+  if (!reqPath.startsWith('/api/') || GUEST_SKIP_PATHS.has(reqPath) || reqPath.startsWith('/api/og/')) {
+    return next();
+  }
+  const cookieCid = readGuestCookie(req);
+  if (cookieCid) {
+    req.guestClientId = cookieCid;
+    req.hasValidGuestCookie = true;
+    return next();
+  }
+  const incomingRaw = req.body?.clientId ?? req.query?.clientId;
+  const incoming = typeof incomingRaw === 'string' ? incomingRaw.trim() : '';
+  if (isValidGuestClientId(incoming)) {
+    let alreadyClaimed = false;
+    try {
+      const link = await leaderboardStore.getClientLink(incoming);
+      alreadyClaimed = Boolean(link);
+    } catch {
+      alreadyClaimed = false;
+    }
+    if (!alreadyClaimed) {
+      req.guestClientId = incoming;
+      req.hasValidGuestCookie = false;
+      setGuestCookie(req, res, incoming);
+      return next();
+    }
+  }
+  const minted = mintGuestClientId();
+  req.guestClientId = minted;
+  req.hasValidGuestCookie = false;
+  setGuestCookie(req, res, minted);
+  return next();
+}
+
+app.use(guestIdentityMiddleware);
 const auth = createAuthRouter({ leaderboardStore, getSiteOrigin });
 app.use(auth.router);
 const quickQueue = new Map(); // mode -> [{ socketId, name, joinedAt }]
@@ -361,6 +415,26 @@ const roomManager = new RoomManager(
     managedShowdown: true,
     onLeagueRecord: (leagueCode, entries, matchId) => leaderboardStore.recordLeagueMatch(leagueCode, entries, matchId),
     onLeagueFetch: (leagueCode) => leaderboardStore.getLeagueStandings(leagueCode),
+    onDraftComplete: (humans) => {
+      const todayDate = getTodayDateKey();
+      const graceDate = getEasternGraceDate();
+      for (const h of humans) {
+        const sock = h.socketId ? io.sockets.sockets.get(h.socketId) : null;
+        const cid = sock?.data?.guestClientId || (isValidGuestClientId(h.memberId) ? h.memberId : null);
+        if (!cid) continue;
+        Promise.resolve().then(async () => {
+          const link = await leaderboardStore.getClientLink(cid).catch(() => null);
+          await leaderboardStore.recordDailyActivity({
+            userId: link?.userId || null,
+            clientId: cid,
+            dateKey: todayDate,
+            mode: 'liveDraft',
+            todayDate,
+            graceDate,
+          });
+        }).catch(() => {});
+      }
+    },
   }
 );
 
@@ -491,7 +565,33 @@ app.get('/api/league/:code', async (req, res) => {
   }
 });
 
-app.get('/api/leaderboard/:mode', async (req, res) => {
+app.get('/api/daily-status', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const todayDate = getTodayDateKey();
+  const graceDate = getEasternGraceDate();
+  try {
+    await leaderboardStore.ensureReady();
+    const streak = await leaderboardStore.getDailyStreak({
+      userId: req.authUser?.id || null,
+      clientId: req.guestClientId || null,
+      todayDate,
+      graceDate,
+    });
+    return res.json({
+      ok: true,
+      dateKey: todayDate,
+      graceDateKey: graceDate,
+      challengeNumber: getDailyChallengeNumber(todayDate),
+      authenticated: Boolean(req.authUser),
+      streak,
+    });
+  } catch (err) {
+    console.error('GET /api/daily-status error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Daily streak status is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/leaderboard/:mode', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     await leaderboardStore.ensureReady();
@@ -502,11 +602,13 @@ app.get('/api/leaderboard/:mode', async (req, res) => {
     if (req.query.group && !/^[A-Za-z0-9]{1,10}$/.test(String(req.query.group))) {
       return res.status(400).json({ ok: false, error: 'Enter a group code of up to 10 letters or digits.' });
     }
+    const effectiveClientId = req.guestClientId || req.query.clientId;
     const board = await leaderboardStore.getBoard({
       mode,
       dateKey: req.query.dateKey,
       groupCode: req.query.group,
-      clientId: req.query.clientId,
+      clientId: effectiveClientId,
+      userId: req.authUser?.id || null,
     });
     res.json({ ok: true, ...board });
   } catch (err) {
@@ -515,48 +617,82 @@ app.get('/api/leaderboard/:mode', async (req, res) => {
   }
 });
 
-app.get('/api/final24/daily', async (req, res) => {
+app.get('/api/final24/daily', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const dateKey = getTodayDateKey();
-  const clientId = String(req.query.clientId || '').trim();
+  const today = getTodayDateKey();
+  const grace = getEasternGraceDate();
+  const requestedDate = typeof req.query.dateKey === 'string' ? req.query.dateKey.trim() : '';
+  const dateKey = requestedDate && (requestedDate === today || requestedDate === grace) ? requestedDate : today;
+  const effectiveClientId = req.guestClientId || String(req.query.clientId || '').trim();
+  const userId = req.authUser?.id || null;
   try {
     await leaderboardStore.ensureReady();
     const puzzle = sanitizeFinal24PuzzleForClient(getFinal24DailyPuzzle(dateKey));
     let attempt = null;
-    if (/^[a-zA-Z0-9_-]{8,64}$/.test(clientId)) {
-      attempt = await leaderboardStore.updateFinal24Attempt(dateKey, clientId, null, (state) => state || null);
+    if (userId || isValidGuestClientId(effectiveClientId)) {
+      attempt = await leaderboardStore.updateFinal24Attempt(
+        dateKey,
+        effectiveClientId,
+        null,
+        (state) => state || null,
+        { userId }
+      );
     }
-    res.json({ ok: true, puzzle, attempt });
+    const streak = await leaderboardStore.getDailyStreak({
+      userId,
+      clientId: effectiveClientId,
+      todayDate: today,
+      graceDate: grace,
+    }).catch(() => null);
+    res.json({ ok: true, dateKey, puzzle, attempt, streak });
   } catch (err) {
     console.error('GET /api/final24/daily error:', err?.message || err);
     res.status(503).json({ ok: false, error: 'Final 24 is taking a breather — retry in a moment.' });
   }
 });
 
-app.post('/api/final24/attempt', async (req, res) => {
+app.post('/api/final24/attempt', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const { type, dateKey, clientId, recalledIds, playId } = req.body || {};
   const now = Date.now();
-  if (!['start', 'sync', 'submit', 'bank', 'forfeit'].includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
+  const effectiveClientId = (clientId !== undefined && clientId !== null && clientId !== '' && !isValidGuestClientId(clientId))
+    ? ''
+    : req.guestClientId;
+  if (!['start', 'sync', 'submit', 'bank', 'forfeit'].includes(type) || !isValidGuestClientId(effectiveClientId)) {
     return res.status(400).json({ ok: false, error: 'Invalid Final 24 action.' });
   }
-  if (dateKey !== getTodayDateKey()) {
+  const today = getTodayDateKey();
+  const grace = getEasternGraceDate();
+  if (dateKey !== today && dateKey !== grace) {
     return res.status(409).json({ ok: false, error: 'It’s past midnight ET — today’s fresh Final 24 is live.' });
   }
   if (!allowFinal24Action(req.ip, type === 'start', now)) {
     return res.status(429).json({ ok: false, error: 'Slow down a sec, then try again.' });
   }
+  const userId = req.authUser?.id || null;
   try {
     await leaderboardStore.ensureReady();
     const outcome = await leaderboardStore.updateFinal24Attempt(
       dateKey,
-      clientId,
+      effectiveClientId,
       type === 'start' || type === 'submit' ? newFinal24Attempt(dateKey, now) : null,
-      (state) => applyFinal24Action(state, { type, recalledIds, playId }, { dateKey, now })
+      (state) => applyFinal24Action(state, { type, recalledIds, playId }, { dateKey, now }),
+      { userId }
     );
     if (!outcome) return res.status(404).json({ ok: false, error: 'No active Final 24 run found.' });
     if (!outcome.ok) return res.status(409).json({ ok: false, error: outcome.error, attempt: outcome.attempt });
-    return res.json({ ok: true, attempt: outcome.attempt, latestTry: outcome.latestTry || null });
+    let streak = null;
+    if (outcome.attempt?.status === 'complete') {
+      streak = await leaderboardStore.recordDailyActivity({
+        userId,
+        clientId: effectiveClientId,
+        dateKey,
+        mode: 'final24',
+        todayDate: today,
+        graceDate: grace,
+      }).catch(() => null);
+    }
+    return res.json({ ok: true, attempt: outcome.attempt, latestTry: outcome.latestTry || null, streak });
   } catch (err) {
     console.error('POST /api/final24/attempt error:', err?.message || err);
     return res.status(503).json({ ok: false, error: 'Final 24 is taking a breather — retry or play Free Play.' });
@@ -633,28 +769,34 @@ app.get('/api/dynasty/v22/board', (req, res) => {
   }
 });
 
-app.post('/api/dynasty/v22/attempt', async (req, res) => {
+app.post('/api/dynasty/v22/attempt', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const action = req.body || {};
   const context = dynastyContext(action);
   const { clientId, sessionId, type } = action;
-  if (!context || !V22_ACTIONS.includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '') ||
+  const effectiveClientId = (clientId !== undefined && clientId !== null && clientId !== '' && !isValidGuestClientId(clientId))
+    ? ''
+    : req.guestClientId;
+  if (!context || !V22_ACTIONS.includes(type) || !isValidGuestClientId(effectiveClientId) ||
       (context.mode !== 'daily' && !/^[a-zA-Z0-9_-]{20,64}$/.test(sessionId || ''))) {
     return res.status(400).json({ ok: false, error: 'That Dynasty request is unavailable. Check the date or seed.' });
   }
   if (!allowDynastyAction(req.ip, type === 'start', Date.now())) {
     return res.status(429).json({ ok: false, error: 'Too many Dynasty requests. Try again shortly.' });
   }
+  const userId = req.authUser?.id || null;
+  const today = getTodayDateKey();
+  const grace = getEasternGraceDate();
   try {
     if (context.mode === 'daily') await leaderboardStore.ensureReady();
-    const env = { ...context, clientId };
-    const initial = type === 'start' && (context.mode !== 'daily' || context.dateKey === getTodayDateKey()) ? newDynastyV22Attempt(env) : null;
+    const env = { ...context, clientId: effectiveClientId };
+    const initial = type === 'start' && (context.mode !== 'daily' || context.dateKey === today || context.dateKey === grace) ? newDynastyV22Attempt(env) : null;
     const update = state => state?.version === 2
       ? publicLegacyDynastyView(applyDynastyAction(state, legacyDynastyAction(action, state), env))
       : applyDynastyV22Action(state, action, env);
     const attempt = context.mode === 'daily'
-      ? await leaderboardStore.updateDynastyAttempt(context.dateKey, clientId, initial, update)
-      : updatePracticeV22(`${clientId}:${sessionId}:${context.mode}:${context.seed}`, initial, update);
+      ? await leaderboardStore.updateDynastyAttempt(context.dateKey, effectiveClientId, initial, update, { userId })
+      : updatePracticeV22(`${effectiveClientId}:${sessionId}:${context.mode}:${context.seed}`, initial, update);
     if (attempt?.stale) return res.status(409).json({ ok: false, stale: true, attempt: attempt.attempt });
     if (!attempt && type !== 'sync') return res.status(422).json({ ok: false, error: 'That move isn’t available. Check your lineup or reconnect.' });
     if (attempt?.report) {
@@ -664,7 +806,18 @@ app.post('/api/dynasty/v22/attempt', async (req, res) => {
       }
       attempt.report = blendDynastyDistribution(attempt.report, counts);
     }
-    return res.json({ ok: true, attempt });
+    let streak = null;
+    if (context.mode === 'daily' && isDynastyR1Won(attempt)) {
+      streak = await leaderboardStore.recordDailyActivity({
+        userId,
+        clientId: effectiveClientId,
+        dateKey: context.dateKey,
+        mode: 'dynasty',
+        todayDate: today,
+        graceDate: grace,
+      }).catch(() => null);
+    }
+    return res.json({ ok: true, attempt, streak });
   } catch (error) {
     console.warn('Dynasty v2.2 action unavailable:', error?.name || 'Error');
     return res.status(503).json({ ok: false, error: 'Dynasty is temporarily unavailable. Reconnect to resume.' });
@@ -684,22 +837,28 @@ app.get('/api/dynasty/v3/board', (req, res) => {
   }
 });
 
-app.post('/api/dynasty/v3/attempt', async (req, res) => {
+app.post('/api/dynasty/v3/attempt', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const action = req.body || {};
   const context = dynastyContext(action);
   const { clientId, sessionId, type } = action;
-  if (!context || !V3_ACTIONS.includes(type) || !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '') ||
+  const effectiveClientId = (clientId !== undefined && clientId !== null && clientId !== '' && !isValidGuestClientId(clientId))
+    ? ''
+    : req.guestClientId;
+  if (!context || !V3_ACTIONS.includes(type) || !isValidGuestClientId(effectiveClientId) ||
       (context.mode !== 'daily' && !/^[a-zA-Z0-9_-]{20,64}$/.test(sessionId || ''))) {
     return res.status(400).json({ ok: false, error: 'That Dynasty request is unavailable. Check the date or seed.' });
   }
   if (!allowDynastyAction(req.ip, type === 'start', Date.now())) {
     return res.status(429).json({ ok: false, error: 'Too many Dynasty requests. Try again shortly.' });
   }
+  const userId = req.authUser?.id || null;
+  const today = getTodayDateKey();
+  const grace = getEasternGraceDate();
   try {
     if (context.mode === 'daily') await leaderboardStore.ensureReady();
-    const env = { ...context, clientId };
-    const initial = type === 'start' && (context.mode !== 'daily' || context.dateKey === getTodayDateKey()) ? newDynastyV3Attempt(env) : null;
+    const env = { ...context, clientId: effectiveClientId };
+    const initial = type === 'start' && (context.mode !== 'daily' || context.dateKey === today || context.dateKey === grace) ? newDynastyV3Attempt(env) : null;
     const update = state => {
       if (!state) return null;
       if (state.version === 2) return publicLegacyDynastyView(applyDynastyAction(state, legacyDynastyAction(action, state), env));
@@ -707,8 +866,8 @@ app.post('/api/dynasty/v3/attempt', async (req, res) => {
       return applyDynastyV3Action(state, action, env);
     };
     const attempt = context.mode === 'daily'
-      ? await leaderboardStore.updateDynastyAttempt(context.dateKey, clientId, initial, update)
-      : updatePracticeV3(`${clientId}:${sessionId}:${context.mode}:${context.seed}`, initial, update);
+      ? await leaderboardStore.updateDynastyAttempt(context.dateKey, effectiveClientId, initial, update, { userId })
+      : updatePracticeV3(`${effectiveClientId}:${sessionId}:${context.mode}:${context.seed}`, initial, update);
     if (attempt?.stale) return res.status(409).json({ ok: false, stale: true, attempt: attempt.attempt });
     if (!attempt && type !== 'sync') return res.status(422).json({ ok: false, error: 'That move isn’t available. Check your lineup or reconnect.' });
     if (attempt?.report) {
@@ -718,50 +877,79 @@ app.post('/api/dynasty/v3/attempt', async (req, res) => {
       }
       attempt.report = blendDynastyDistribution(attempt.report, counts);
     }
-    return res.json({ ok: true, attempt });
+    let streak = null;
+    if (context.mode === 'daily' && isDynastyR1Won(attempt)) {
+      streak = await leaderboardStore.recordDailyActivity({
+        userId,
+        clientId: effectiveClientId,
+        dateKey: context.dateKey,
+        mode: 'dynasty',
+        todayDate: today,
+        graceDate: grace,
+      }).catch(() => null);
+    }
+    return res.json({ ok: true, attempt, streak });
   } catch (error) {
     console.warn('Dynasty v3 action unavailable:', error?.name || 'Error');
     return res.status(503).json({ ok: false, error: 'Dynasty is temporarily unavailable. Reconnect to resume.' });
   }
 });
 
-app.post('/api/dynasty/attempt', async (req, res) => {
+app.post('/api/dynasty/attempt', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const { type, dateKey, clientId, revision, lineupIds, adjustmentId, clutchCallId, perkId, replacePerkId, faId, dismissBanner } = req.body || {};
   const now = Date.now();
+  const effectiveClientId = (clientId !== undefined && clientId !== null && clientId !== '' && !isValidGuestClientId(clientId))
+    ? ''
+    : req.guestClientId;
   if (!['start', 'sync', 'submit-lineup', 'choose-adjustment', 'choose-clutch', 'offseason-select'].includes(type) ||
-      !/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '')) {
+      !isValidGuestClientId(effectiveClientId)) {
     return res.status(400).json({ ok: false, error: 'Invalid Dynasty action.' });
   }
-  if (dateKey !== getTodayDateKey()) {
+  const today = getTodayDateKey();
+  const grace = getEasternGraceDate();
+  if (dateKey !== today && dateKey !== grace) {
     return res.status(409).json({ ok: false, error: 'It’s past midnight ET — today’s fresh $15 Dynasty board is live.' });
   }
   if (!allowDynastyAction(req.ip, type === 'start', now)) {
     return res.status(429).json({ ok: false, error: 'Slow down a sec, then reconnect.' });
   }
+  const userId = req.authUser?.id || null;
   try {
     await leaderboardStore.ensureReady();
     const result = await leaderboardStore.updateDynastyAttempt(
       dateKey,
-      clientId,
+      effectiveClientId,
       type === 'start' ? newDynastyAttempt(dateKey, now) : null,
       state => state?.version === RUN_VERSION ? null : applyDynastyAction(state, {
         type, revision, lineupIds, adjustmentId, clutchCallId, perkId, replacePerkId, faId, dismissBanner,
-      }, { dateKey, clientId, now: Date.now() })
+      }, { dateKey, clientId: effectiveClientId, now: Date.now() }),
+      { userId }
     );
     if (!result) {
       if (type === 'sync') return res.json({ ok: true, attempt: null });
       return res.status(409).json({ ok: false, error: 'That move isn’t legal for today’s ranked Dynasty run.' });
     }
     if (result.stale) return res.status(409).json({ ok: false, stale: true, error: 'Run state changed — synced to latest.', attempt: result.attempt });
-    return res.json({ ok: true, attempt: result });
+    let streak = null;
+    if (isDynastyR1Won(result)) {
+      streak = await leaderboardStore.recordDailyActivity({
+        userId,
+        clientId: effectiveClientId,
+        dateKey,
+        mode: 'dynasty',
+        todayDate: today,
+        graceDate: grace,
+      }).catch(() => null);
+    }
+    return res.json({ ok: true, attempt: result, streak });
   } catch (err) {
     console.error('POST /api/dynasty/attempt error:', err?.message || err);
     return res.status(503).json({ ok: false, error: 'Ranked Dynasty is taking a breather — retry or play practice.' });
   }
 });
 
-app.post('/api/leaderboard/:mode', async (req, res) => {
+app.post('/api/leaderboard/:mode', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     await leaderboardStore.ensureReady();
@@ -773,24 +961,29 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Invalid leaderboard mode.' });
     }
     const { dateKey, name, groupCode = '', score, meta, clientId, audience } = req.body || {};
-    if (!/^[a-zA-Z0-9_-]{8,64}$/.test(clientId || '') ||
+    const effectiveClientId = req.hasValidGuestCookie
+      ? req.guestClientId
+      : (isValidGuestClientId(clientId) ? clientId : (clientId ? '' : req.guestClientId));
+    if (!isValidGuestClientId(effectiveClientId) ||
         (audience !== 'global' && audience !== 'group') ||
         (audience === 'group' && !/^[A-Z0-9]{1,10}$/.test(groupCode))) {
       return res.status(400).json({ ok: false, error: 'Choose who can see your score before posting.' });
     }
-    let transcript = meta;
-    if (mode === 'final24' && dateKey === getTodayDateKey()) {
-      transcript = await leaderboardStore.updateFinal24Attempt(dateKey, clientId, null, state =>
-        state?.status === 'complete' ? state : null);
-    } else if (mode === 'deep-cut' && dateKey === getTodayDateKey()) {
-      transcript = await leaderboardStore.updateShotclockAttempt(dateKey, clientId, null, state =>
-        state?.status === 'complete' ? { answers: state.entries.map(entry => entry.valid ? entry.id : null) } : null);
-    } else if (mode === 'dynasty' && (dateKey === getTodayDateKey() || dateKey === getEasternGraceDate())) {
-      transcript = await leaderboardStore.updateDynastyAttempt(dateKey, clientId, null, state =>
-        state?.status === 'complete' ? state : null);
-    }
+    const userId = req.authUser?.id || null;
     const today = getTodayDateKey();
-    const acceptedDate = dateKey === getEasternGraceDate() ? dateKey : today;
+    const grace = getEasternGraceDate();
+    let transcript = meta;
+    if (mode === 'final24' && (dateKey === today || dateKey === grace)) {
+      transcript = await leaderboardStore.updateFinal24Attempt(dateKey, effectiveClientId, null, state =>
+        state?.status === 'complete' ? state : null, { userId });
+    } else if (mode === 'deep-cut' && dateKey === today) {
+      transcript = await leaderboardStore.updateShotclockAttempt(dateKey, effectiveClientId, null, state =>
+        state?.status === 'complete' ? { answers: state.entries.map(entry => entry.valid ? entry.id : null) } : null);
+    } else if (mode === 'dynasty' && (dateKey === today || dateKey === grace)) {
+      transcript = await leaderboardStore.updateDynastyAttempt(dateKey, effectiveClientId, null, state =>
+        state?.status === 'complete' ? state : null, { userId });
+    }
+    const acceptedDate = dateKey === grace ? dateKey : today;
     const verified = mode === 'final24'
       ? verifyFinal24Leaderboard(dateKey, transcript)
       : mode === 'dynasty' && transcript?.version === RUN_VERSION_V3
@@ -802,7 +995,7 @@ app.post('/api/leaderboard/:mode', async (req, res) => {
       return res.status(422).json({ ok: false, error: 'This result could not be verified for today’s puzzle.' });
     }
     const result = await leaderboardStore.submit({
-      mode, dateKey, name, groupCode: audience === 'group' ? groupCode : '', clientId, scoped: true, ...verified,
+      mode, dateKey, name, groupCode: audience === 'group' ? groupCode : '', clientId: effectiveClientId, userId, scoped: true, ...verified,
     });
     if (result.conflict) {
       return res.status(409).json({ ok: false, error: 'You already posted a score for today’s board.' });
@@ -883,7 +1076,7 @@ app.post('/api/match/:id/vote', async (req, res) => {
   }
 });
 
-function buildOgPosterSvg({ badge = 'HOOPDUEL', title = 'Basketball Drafts & Daily Trivia', subtitle = 'Live auctions, Shotclock, and $15 Endless Dynasty.', footerLeft = '5,200+ PLAYERS', footerRight = 'PLAY FREE IN BROWSER' } = {}) {
+function buildOgPosterSvg({ badge = 'HOOPDUEL', title = 'Basketball Drafts & Daily Games', subtitle = 'Live auctions, Final 24, and $15 Endless Dynasty.', footerLeft = '5,200+ PLAYERS', footerRight = 'PLAY FREE IN BROWSER' } = {}) {
   const b = escapeHtml(String(badge).slice(0, 32));
   const t = escapeHtml(String(title).slice(0, 44));
   const sub = escapeHtml(String(subtitle).slice(0, 82));
@@ -922,13 +1115,13 @@ app.get('/api/og.svg', (req, res) => {
       footerLeft: 'ONLINE MULTIPLAYER',
       footerRight: 'HOOPDUEL',
     };
-  } else if (view === 'shotclock' || view === 'deep-cut') {
+  } else if (view === 'final-24' || view === 'final24' || view === 'shotclock' || view === 'deep-cut') {
     opts = {
-      badge: 'DAILY TRIVIA',
-      title: 'SHOTCLOCK',
-      subtitle: '7 trivia prompts across NBA history. No autocomplete.',
-      footerLeft: 'RARITY MULTIPLIER',
-      footerRight: 'DAILY + ENDLESS',
+      badge: 'DAILY CLUTCH',
+      title: 'FINAL 24',
+      subtitle: 'Down 1 with 24.0s left. Name 3 players and run the final possession.',
+      footerLeft: '100 SIMULATIONS',
+      footerRight: 'DAILY + FREE PLAY',
     };
   } else if (view === 'daily') {
     opts = {
@@ -1110,6 +1303,8 @@ if (fs.existsSync(DIST)) {
 io.on('connection', (socket) => {
   const presenceId = socket.handshake.auth?.presenceId;
   if (typeof presenceId === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(presenceId)) socket.data.presenceId = presenceId;
+  const cookieGuestId = readGuestCookieFromHeader(socket.handshake.headers?.cookie);
+  if (cookieGuestId) socket.data.guestClientId = cookieGuestId;
   socket.emit('presence:update', getPresenceSnapshot());
   broadcastPresence();
 

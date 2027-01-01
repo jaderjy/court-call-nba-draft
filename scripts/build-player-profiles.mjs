@@ -1060,6 +1060,27 @@ for (const p of PLAYERS) {
 
 const compiledMap = new Map(); // key: nbaId (number)
 const slugToNbaId = {};
+// NBA champion by season-ending year, 1947 onward. Append each new champion before rebuilding.
+const CHAMPIONS = ('PHW BLB MNL MNL ROC MNL MNL MNL SYR PHW BOS STL BOS BOS BOS BOS BOS BOS BOS BOS PHI BOS BOS NYK MIL LAL NYK BOS GSW BOS '
+  + 'POR WSB SEA LAL BOS LAL PHI BOS LAL BOS LAL LAL DET DET CHI CHI CHI HOU HOU CHI CHI CHI SAS LAL LAL LAL SAS DET SAS MIA SAS BOS LAL LAL '
+  + 'DAL MIA MIA SAS GSW CLE GSW GSW TOR LAL MIL GSW DEN BOS OKC NYK').split(' ');
+// Played for the champion that season but left (waived, traded or retired) before the title.
+const NOT_ON_TITLE_TEAM = new Set(['1972:bayloel01', '1986:willisl01', '1989:dawkida01', '2005:glovedi01', '2009:mihmch01', '2016:harrijo01', '2017:varejan01']);
+
+// Rings = seasons finished on the champion's roster, from Basketball Reference season rows.
+function countRings(brefId) {
+  const teamRows = new Map();
+  for (const row of totalsRows) {
+    if (row.player_id !== brefId || /^(TOT|\dTM)$/.test(row.team)) continue;
+    teamRows.set(Number(row.season), row.team); // rows run in order, so the last team is where the season ended
+  }
+  let rings = 0;
+  for (const [season, team] of teamRows) {
+    if (team === CHAMPIONS[season - 1947] && !NOT_ON_TITLE_TEAM.has(`${season}:${brefId}`)) rings++;
+  }
+  return rings;
+}
+
 const brefSummaryCache = new Map();
 function getBrefSummary(brefId) {
   if (brefSummaryCache.has(brefId)) return brefSummaryCache.get(brefId);
@@ -1084,12 +1105,12 @@ function compileEntry({ nbaId, name, slugId = null, curated = null, fromYear = n
   const summary = getBrefSummary(brefId);
   if (!summary) return null;
 
-  // Use maximum of curated vs BRef awards (rings/dpoys from curated where BRef tables don't include rings)
+  // Use maximum of curated vs BRef awards; rings are counted from championship rosters
   const allNba = summary.allNba;
   const allStars = Math.max(summary.allStars, curated?.stats?.allStars || 0);
   const mvps = Math.max(summary.mvps, curated?.stats?.mvps || 0);
   const dpoys = Math.max(summary.dpoys, curated?.stats?.dpoys || 0);
-  const rings = curated?.stats?.rings || 0;
+  const rings = countRings(brefId);
   const isTrap = Boolean(slugId && DYNASTY_TRAPS[slugId]);
 
   const underdogTier = classifyUnderdogTier({

@@ -67,6 +67,17 @@ const oopOvr = calculateTeamMetrics(natural.roster).teamOvr - calculateTeamMetri
 console.log(`Same five out of position: ${oopOvr.toFixed(1)} OVR lower, ${oopCost.toFixed(1)} points per game worse`);
 assert(oopOvr > 0 && oopCost > oopOvr, 'OOP penalties must cost points in the sim');
 
+// 2b. Trapping defenses (Feed Hot Hand blitzes) must not funnel every escape to one opponent.
+let huge = 0;
+for (let i = 0; i < 60; i++) {
+  const used = new Set();
+  const a = { ...draftTeam('a', 5, used), gameplan: 'feed-star' };
+  const b = draftTeam('b', 5, used);
+  if (Math.max(...simulateShowdown([a, b], true, 1).series.games[0].boxScoreB.map((r) => r.pts)) >= 60) huge++;
+}
+console.log(`60+ point scorers against a blitz: ${huge} of 60 games`);
+assert(huge <= 2, 'A 60-point game against a blitz should be rare');
+
 // 3. Finals MVP uses the whole series and the most valuable line, not one game or blocks/FG%.
 const row = (playerId, s) => ({ playerId, name: playerId, min: 36, pts: 0, reb: 0, ast: 0, stl: 1, blk: 0, tov: 2, fgm: 8, fga: 16, ftm: 4, fta: 5, ...s });
 const big = row('big', { pts: 19, reb: 8, ast: 1, blk: 3, tov: 1, fgm: 8, fga: 13 });

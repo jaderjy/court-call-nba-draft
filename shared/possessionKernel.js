@@ -818,6 +818,23 @@ export function resolveSinglePossession(offCtx, defCtx, state, rng, options = {}
       }
     }
 
+    // Short-roll read: the release man draws the next helper, so he finishes only some escapes himself.
+    // Without this, every beaten trap ended in a shot by the tallest player (90+ point games).
+    if (blitzEscaped) {
+      const pFinish = clamp(0.20 + 0.9 * (activeHandler.usage - 0.19) - 0.25 * (activeHandler.passing - 0.45), 0.12, 0.40);
+      if (rng() >= pFinish) {
+        const sWeights = offCtx.finishProbs.slice();
+        sWeights[handlerIdx] = 0;
+        const sSum = sWeights.reduce((s, x) => s + x, 0);
+        if (sSum > 0) {
+          for (let i = 0; i < 5; i++) sWeights[i] /= sSum;
+          passerIdx = handlerIdx;
+          shooterIdx = pickIndex(sWeights, rng());
+          if (events) events.push({ type: 'pass', possId, side: offenseSide, playerId: activeHandler.id, receiverId: offCtx.players[shooterIdx].id });
+        }
+      }
+    }
+
     const shooter = offCtx.players[shooterIdx];
     const shotDefIdx = matchupMap[shooterIdx];
     const shotDefender = cov === 'switch' ? defender : defCtx.players[shotDefIdx];

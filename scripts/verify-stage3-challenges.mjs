@@ -192,6 +192,16 @@ try {
   assert.equal(played.myResult.attempts, 1);
   assert.deepEqual(played.tally, { played: 1, beaten: won ? 1 : 0 });
   assert.ok(!JSON.stringify(played).includes(friend.clientId));
+  assert.equal(played.format.seriesLength, 7, 'Every challenge is a best of 7');
+  const firstMatch = friend.state.showdownPlayback.matchId;
+  assert.equal(played.myResult.matchId, firstMatch);
+  assert.equal((await fetch(`${origin}/match/${firstMatch}`)).status, 200);
+  const recap = (await api(`/api/match/${firstMatch}`)).body;
+  assert.ok(senderNames.every((name) => JSON.stringify(recap).includes(name)), 'The match page shows the matchup');
+  assert.ok(!JSON.stringify(recap).includes(friend.clientId), 'The match page hides browser identities');
+  const outsider = await view(id, `outsider_${run}`);
+  assert.equal(outsider.results.length, 1);
+  assert.equal(outsider.results[0].matchId, undefined, 'Match links stay hidden until you play');
 
   await ok(friend, 'room:instantRematch');
   await until(() => friend.state.phase === 'drafting', 'Rematch replays the board');
@@ -201,6 +211,7 @@ try {
   await until(() => friend.state.challenge.save === 'saved', 'Second result is saved');
   played = await view(id, friend.clientId);
   assert.equal(played.myResult.attempts, 2);
+  assert.equal(played.myResult.matchId, firstMatch, 'The link stays on the first try');
   assert.equal(played.myResult.won, won, 'The first try stands');
   assert.equal(played.tally.played, 1);
 

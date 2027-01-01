@@ -57,8 +57,8 @@ export function buildDraftSnapshot(room, manager) {
   const hostLots = new Set(log.hostLots);
   return {
     version: SNAPSHOT_VERSION,
-    // A friend plays solo against CPUs: no crew standings and no human auctioneer.
-    settings: { ...room.settings, leagueCode: '', hostMode: 'auto' },
+    // A friend plays solo against CPUs: no crew standings and no human auctioneer. Every challenge is a best of 7.
+    settings: { ...room.settings, leagueCode: '', hostMode: 'auto', seriesLength: 7 },
     drafters: room.challenge?.drafters ?? room.managers.filter((seat) => !seat.isHostOnly).length,
     team: {
       roster: structuredClone(manager.roster),
@@ -101,9 +101,10 @@ export function publicChallengeView(record, { isSender = false, myResult = null 
     drafters,
     isSender,
     unlocked,
+    // A match page shows both lineups, so its link unlocks with the picks.
     myResult,
     tally: record.tally,
-    results: record.results,
+    results: unlocked ? record.results : record.results.map(({ matchId: _matchId, ...row }) => row),
     squad: unlocked ? team.roster.map((slot) => ({
       slotType: slot.slotType,
       isBench: Boolean(slot.isBench),

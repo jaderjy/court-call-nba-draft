@@ -10,6 +10,7 @@ import { copyText } from '../utils/copyText';
 import { getRecentArchiveDates } from '../utils/dailyArchive';
 import { trackPlay } from '../utils/playMetrics';
 import { useEasternDate } from '../utils/useEasternDate';
+import { DailyCrewStrip } from './DailyCrewStrip';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
 import { DynastyDraftBoard } from './dynasty/DynastyDraftBoard';
 import { DynastyLockerRoom } from './dynasty/DynastyLockerRoom';
@@ -708,6 +709,7 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
             />
             {context.mode === 'daily' && (
               <section className="dv-standings-open">
+                <DailyCrewStrip mode="dynasty" dateKey={context.dateKey} mySubmission={submission} />
                 <DailyLeaderboardPanel mode="dynasty" dateKey={context.dateKey} mySubmission={submission} />
               </section>
             )}

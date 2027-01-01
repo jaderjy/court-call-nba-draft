@@ -1,22 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Copy } from 'lucide-react';
-import { getTodayDateKey } from '../../shared/dailyCalendar.js';
 import { MODE_META, type DraftMode, type LeagueStandingEntry } from '../types';
 import { local } from '../utils/browserStorage';
 import { getOrCreateClientId } from '../utils/challengeLink';
+import { getMyCrew, setMyCrew, type CrewDaily, type FrontOffice } from '../utils/crew';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
 
-const GROUP_STORAGE_KEY = 'hd_group_code'; // shared with the Friends tab on daily standings
 const DRAFT_MODES = (Object.keys(MODE_META) as DraftMode[]).filter((mode) => mode !== 'deep-cut-duel');
 
-interface DailyRow {
-  rank: number;
-  name: string;
-  score: number;
-  isYou?: boolean;
-}
-type Loaded<T> = T[] | 'loading' | 'failed';
+type Loaded<T> = T | 'loading' | 'failed';
 
 async function getJson(url: string) {
   const res = await fetch(url, { credentials: 'same-origin' });
@@ -33,26 +26,30 @@ export function CrewPage({ code, busy, startError, onStartDraft, onNavigatePath,
   onNavigatePath: (path: string) => void;
   onBackHome: () => void;
 }) {
-  const [standings, setStandings] = useState<Loaded<LeagueStandingEntry>>('loading');
-  const [final24, setFinal24] = useState<Loaded<DailyRow>>('loading');
-  const [dynasty, setDynasty] = useState<Loaded<DailyRow>>('loading');
+  const [standings, setStandings] = useState<Loaded<LeagueStandingEntry[]>>('loading');
+  const [daily, setDaily] = useState<Loaded<{ final24: CrewDaily; dynasty: CrewDaily }>>('loading');
+  const [office, setOffice] = useState<Loaded<FrontOffice>>('loading');
   const [name, setName] = useState(() => local.getItem('cc_name') || '');
   const [mode, setMode] = useState<DraftMode>('open-auction');
-  const [myCrew, setMyCrew] = useState(() => local.getItem(GROUP_STORAGE_KEY) || '');
+  const [myCrew, setMyCrewState] = useState(getMyCrew);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const load = <T,>(url: string, key: string, set: (value: Loaded<T>) => void) => {
+    const load = <T,>(path: string, set: (value: Loaded<T>) => void, pick = (json: any): T => json) => {
       set('loading');
-      getJson(url).then((json) => { if (!cancelled) set(json[key]); }, () => { if (!cancelled) set('failed'); });
+      getJson(`/api/league/${code}${path}`).then((json) => { if (!cancelled) set(pick(json)); }, () => { if (!cancelled) set('failed'); });
     };
-    const daily = new URLSearchParams({ dateKey: getTodayDateKey(), group: code, clientId: getOrCreateClientId() });
-    load<LeagueStandingEntry>(`/api/league/${code}`, 'standings', setStandings);
-    load<DailyRow>(`/api/leaderboard/final24?${daily}`, 'top', setFinal24);
-    load<DailyRow>(`/api/leaderboard/dynasty?${daily}`, 'top', setDynasty);
+    const viewer = new URLSearchParams({ clientId: getOrCreateClientId() });
+    load<LeagueStandingEntry[]>('', setStandings, (json) => json.standings);
+    load<FrontOffice>(`/front-office?${viewer}`, setOffice);
+    load<{ final24: CrewDaily; dynasty: CrewDaily }>(`/daily?${viewer}`, setDaily);
     return () => { cancelled = true; };
   }, [code]);
+
+  const loadedOffice = office === 'loading' || office === 'failed' ? null : office;
+  const cup = loadedOffice?.cup;
+  const rivals = loadedOffice?.rivals || [];
 
   const copyLink = async () => {
     if (await copyText(`${window.location.origin}/league/${code}`)) {
@@ -61,26 +58,33 @@ export function CrewPage({ code, busy, startError, onStartDraft, onNavigatePath,
     }
   };
 
-  const dailyCard = (title: string, rows: Loaded<DailyRow>, path: string, scoreText: (score: number) => string) => (
-    <section className="hd-gm-card">
-      <h2 className="eb-display text-2xl text-[var(--text-primary)]">{title} today</h2>
-      {rows === 'loading' || rows === 'failed' || rows.length === 0 ? (
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          {rows === 'loading' ? 'Loading scores…' : rows === 'failed' ? 'Scores are unavailable right now.' : 'No crew scores yet today.'}
-        </p>
-      ) : (
-        <ol className="mt-3 space-y-1.5">
-          {rows.slice(0, 8).map((row) => (
-            <li key={row.rank} className="flex items-center justify-between gap-3 text-sm text-[var(--text-primary)]">
-              <span className="truncate">{row.rank}. {row.name}{row.isYou ? ' (you)' : ''}</span>
-              <span className="font-mono-num shrink-0">{scoreText(row.score)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <button type="button" className="ledger-link mt-2 min-h-11" onClick={() => onNavigatePath(path)}>Play {title}</button>
-    </section>
-  );
+  const dailyCard = (title: string, mode: 'final24' | 'dynasty', path: string, scoreText: (score: number) => string) => {
+    const game = daily === 'loading' || daily === 'failed' ? null : daily[mode];
+    const message = daily === 'loading' ? 'Loading scores…'
+      : !game ? 'Scores are unavailable right now.'
+        : game.played === 0 ? 'No crew scores yet today.'
+          : !game.finished ? `${game.played} in this crew ${game.played === 1 ? 'has' : 'have'} played. Finish today’s game to see scores.`
+            : null;
+    return (
+      <section className="hd-gm-card">
+        <h2 className="eb-display text-2xl text-[var(--text-primary)]">{title} today</h2>
+        {message || !game ? <p className="mt-2 text-sm text-[var(--text-secondary)]">{message}</p> : (
+          <ol className="mt-3 space-y-1.5">
+            {game.rows.slice(0, 8).map((row) => (
+              <li key={row.rank} className="flex items-center justify-between gap-3 text-sm text-[var(--text-primary)]">
+                <span className="truncate">{row.rank}. {row.name}{row.isYou ? ' (you)' : ''}</span>
+                <span className="font-mono-num shrink-0">{scoreText(row.score)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {!game?.finished && (
+          <button type="button" className="ledger-link mt-2 min-h-11" onClick={() => onNavigatePath(path)}>Play {title}</button>
+        )}
+      </section>
+    );
+  };
+  const shortDate = (dateKey: string) => new Date(`${dateKey}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   return (
     <main className={`${CONTAINER} max-w-[920px] space-y-5 py-8 pb-20 sm:py-10`}>
@@ -128,16 +132,74 @@ export function CrewPage({ code, busy, startError, onStartDraft, onNavigatePath,
         </form>
         {startError && <p role="alert" className="mt-3 text-sm text-[var(--accent-led-red)]">{startError}</p>}
         {myCrew === code ? (
-          <p className="mt-4 text-sm text-[var(--text-secondary)]">This is your crew. Post daily scores to it from the Friends tab on the standings.</p>
+          <p className="mt-4 text-sm text-[var(--text-secondary)]">This is your crew. Your daily scores post here when you finish.</p>
         ) : (
           <button type="button" className="ledger-link mt-3 min-h-11" onClick={() => {
-            local.setItem(GROUP_STORAGE_KEY, code);
             setMyCrew(code);
+            setMyCrewState(code);
           }}>
             {myCrew ? `Make this my crew instead of ${myCrew}` : 'Make this my crew'}
           </button>
         )}
       </section>
+
+      <section className="hd-gm-card">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="eb-display text-2xl text-[var(--text-primary)]">Weekly Front Office Cup</h2>
+          {cup && <p className="text-xs text-[var(--text-secondary)]">{shortDate(cup.weekStart)} – {shortDate(cup.weekEnd)}</p>}
+        </div>
+        <p className="mt-1 max-w-2xl text-sm text-[var(--text-secondary)]">
+          Each daily game and crew draft pays 10 points for first, 7 for second, 5 for third and 3 for finishing. Your best five Final 24s, three Dynasties and three crew drafts count. Drafts need at least two crew members. Dailies are added the next morning.
+        </p>
+        {!cup || cup.rows.length === 0 ? (
+          <p className="mt-3 text-sm text-[var(--text-secondary)]">
+            {office === 'loading' ? 'Loading the cup…' : !cup ? 'The cup is unavailable right now.' : 'No points yet this week.'}
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-sm text-[var(--text-primary)]">
+              <thead className="text-xs text-[var(--text-secondary)]">
+                <tr>
+                  <th scope="col" className="py-2 pr-3 font-medium">GM</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">Final 24</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">Dynasty</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">Drafts</th>
+                  <th scope="col" className="py-2 text-right font-medium">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cup.rows.map((row, index) => (
+                  <tr key={index} className="border-t border-[var(--border-subtle)]">
+                    <td className="py-2.5 pr-3 font-semibold">{row.rank}. {row.name}{row.isYou ? ' (you)' : ''}</td>
+                    <td className="font-mono-num py-2.5 pr-3 text-right">{row.final24}</td>
+                    <td className="font-mono-num py-2.5 pr-3 text-right">{row.dynasty}</td>
+                    <td className="font-mono-num py-2.5 pr-3 text-right">{row.drafts}</td>
+                    <td className="font-mono-num py-2.5 text-right font-semibold">{row.total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {cup && cup.lastWinners.length > 0 && (
+          <p className="mt-3 text-sm text-[var(--text-secondary)]">Last week: {cup.lastWinners.join(', ')}</p>
+        )}
+      </section>
+
+      {rivals.length > 0 && (
+        <section className="hd-gm-card">
+          <h2 className="eb-display text-2xl text-[var(--text-primary)]">Head to head</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">Who finished higher in every daily and crew draft both people played.</p>
+          <ul className="mt-2 divide-y divide-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+            {rivals.map((pair, index) => (
+              <li key={index} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 truncate">{pair.isYou ? 'You' : pair.name} vs {pair.rival}</span>
+                <span className="font-mono-num shrink-0">{pair.wins}–{pair.losses}{pair.ties > 0 ? `–${pair.ties}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="hd-gm-card">
         <h2 className="eb-display text-2xl text-[var(--text-primary)]">Draft standings</h2>
@@ -172,8 +234,8 @@ export function CrewPage({ code, busy, startError, onStartDraft, onNavigatePath,
       </section>
 
       <div className="grid items-start gap-5 md:grid-cols-2">
-        {dailyCard('Final 24', final24, '/final-24', (score) => score.toFixed(1))}
-        {dailyCard('$15 Dynasty', dynasty, '/15-dollar-dynasty', (score) => `${score} ${score === 1 ? 'ring' : 'rings'}`)}
+        {dailyCard('Final 24', 'final24', '/final-24', (score) => score.toFixed(1))}
+        {dailyCard('$15 Dynasty', 'dynasty', '/15-dollar-dynasty', (score) => `${score} ${score === 1 ? 'ring' : 'rings'}`)}
       </div>
     </main>
   );

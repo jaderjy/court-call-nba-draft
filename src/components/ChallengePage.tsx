@@ -108,6 +108,7 @@ export function ChallengePage({ challengeId, busy, startError, onStart, onBackHo
             {myResult.won ? `You beat ${senderName}` : `${senderName} beat you`}{' '}
             <span className="font-mono-num">{Math.max(myResult.wins, myResult.losses)}–{Math.min(myResult.wins, myResult.losses)}</span>
             {myResult.attempts > 1 && <span className="font-normal text-[var(--text-secondary)]"> on your first of {myResult.attempts} tries</span>}
+            {myResult.matchId && <>{' '}<a className="ledger-link ml-2" href={`/match/${myResult.matchId}`}>Open match page</a></>}
           </p>
         )}
 
@@ -177,6 +178,7 @@ export function ChallengePage({ challengeId, busy, startError, onStart, onBackHo
                   <span className="truncate font-semibold text-[var(--text-primary)]">{row.name}</span>
                   <span className="shrink-0 text-xs text-[var(--text-secondary)]">
                     {row.won ? 'Won' : 'Lost'} <span className="font-mono-num">{row.wins}–{row.losses}</span>
+                    {row.matchId && <a className="ledger-link ml-3" href={`/match/${row.matchId}`} aria-label={`Match page for ${row.name}`}>Match page</a>}
                   </span>
                 </li>
               ))}

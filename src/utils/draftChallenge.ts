@@ -6,6 +6,7 @@ export interface ChallengeResultRow {
   wins: number;
   losses: number;
   attempts: number;
+  matchId?: string;
 }
 
 export interface DraftChallengeView {

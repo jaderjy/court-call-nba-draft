@@ -426,6 +426,7 @@ export class RoomManager {
     this.onLeagueRecord = typeof options.onLeagueRecord === 'function' ? options.onLeagueRecord : null;
     this.onLeagueFetch = typeof options.onLeagueFetch === 'function' ? options.onLeagueFetch : null;
     this.onDraftComplete = typeof options.onDraftComplete === 'function' ? options.onDraftComplete : null;
+    this.onMatchParticipants = typeof options.onMatchParticipants === 'function' ? options.onMatchParticipants : null;
     this.onChallengeResult = typeof options.onChallengeResult === 'function' ? options.onChallengeResult : null;
     this.managedShowdown = Boolean(options.managedShowdown);
     this.coachingMs = options.coachingMs ?? 18_000;
@@ -2495,6 +2496,22 @@ export class RoomManager {
           if (humans.length > 0) this.onDraftComplete(humans);
         } catch {}
       }
+      // Champion first, then the standings order.
+      const standings = room.simulation.standings;
+      const order = [...active].sort((a, b) =>
+        Number(b.id === room.simulation.championId) - Number(a.id === room.simulation.championId) ||
+        standings.findIndex((team) => team.id === a.id) - standings.findIndex((team) => team.id === b.id));
+      this.reportParticipants(room, order.map((manager, index) => {
+        const standing = standings.find((team) => team.id === manager.id);
+        return {
+          manager,
+          place: index + 1,
+          won: manager.id === room.simulation.championId,
+          wins: standing?.wins ?? 0,
+          losses: standing?.losses ?? 0,
+          ovr: calculateTeamMetrics(manager.roster, room.settings.oopPenaltyEnabled).teamOvr,
+        };
+      }));
       this.reportChallengeResult(room);
     } else {
       for (const m of active) {
@@ -2783,6 +2800,18 @@ export class RoomManager {
       this.checkDraftProgressOrRemainders(room);
     }
     return { ok: true };
+  }
+
+  /** Hands every human seat's finish to the career record. */
+  reportParticipants(room, finishes) {
+    if (!this.onMatchParticipants || !room.matchId) return;
+    const humans = finishes.filter(({ manager }) => manager && !manager.isBot).map(({ manager, ...finish }) => ({
+      ...finish, name: manager.name, socketId: manager.socketId, memberId: manager.memberId || null,
+    }));
+    if (!humans.length) return;
+    this.onMatchParticipants({
+      matchId: room.matchId, mode: room.settings.mode, leagueCode: room.settings.leagueCode || '', teams: finishes.length,
+    }, humans);
   }
 
   reportChallengeResult(room) {
@@ -4924,6 +4953,10 @@ export class RoomManager {
         standings.map((st) => ({ id: st.managerId, name: st.name, ovr: 0, memberId: room.managers.find(manager => manager.id === st.managerId)?.memberId })),
         champId
       );
+      this.reportParticipants(room, standings.map((st) => ({
+        manager: room.managers.find((manager) => manager.id === st.managerId),
+        place: st.rank, won: st.managerId === champId, wins: 0, losses: 0, ovr: 0,
+      })));
     }
 
     const winner = standings.find(team => team.managerId === champion);

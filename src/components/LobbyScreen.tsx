@@ -37,6 +37,7 @@ import {
 } from '../../shared/roomConstraints.js';
 import { useStreamerMode } from '../utils/avatarPrefs';
 import { CONTAINER } from '../utils/layout';
+import { LobbyPresets } from './LobbyPresets';
 
 interface LobbyScreenProps {
   room: RoomState;
@@ -359,6 +360,7 @@ export function LobbyScreen({
                   </button>
                 </div>
               )}
+              {isHost && <LobbyPresets settings={s} onApply={onUpdateSettings} />}
 
               {/* Balanced 2-column core settings grid:
                   Left column stacks 1. Roster Size + Budget/Shot Clock/Matchup Format

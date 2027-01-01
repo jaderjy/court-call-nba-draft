@@ -67,6 +67,9 @@ export function ChallengeBanner({ room, onOpen }: { room: RoomState; onOpen: (id
         <strong>Draft challenge</strong>{' · '}{text}
         {final && challenge.save === 'failed' && ' Your result could not be saved.'}
       </span>
+      {final && challenge.save === 'saved' && (
+        <a className="ledger-link ml-auto inline-flex min-h-11 items-center" href={`/match/${room.showdownPlayback?.matchId}`}>Match page</a>
+      )}
       {final && (
         <button type="button" className="ledger-link min-h-11" disabled={challenge.save === 'pending'} onClick={() => onOpen(challenge.id)}>
           {challenge.save === 'pending' ? 'Saving result…' : 'See challenge results'}

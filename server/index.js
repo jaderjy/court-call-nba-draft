@@ -2066,6 +2066,14 @@ io.on('connection', (socket) => {
     replyOk(cb, res);
   });
 
+  socket.on('team:setRole', (payload = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room) return replyErr(cb, 'Not in a room.');
+    const res = roomManager.setRole(room, socket.id, payload);
+    if (res.error) return replyErr(cb, res.error);
+    replyOk(cb, res);
+  });
+
   socket.on('team:setGameplan', (payload = {}, cb) => {
     const room = getActiveRoom();
     if (!room) return replyErr(cb, 'Not in a room.');

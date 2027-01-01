@@ -5,6 +5,8 @@
 import { createSeededRng } from './dynastyEngine.js';
 import { buildSimProfile, classifyDynastyProfile, evaluateV3Fit } from './dynastyV3Profile.js';
 import { DEFAULT_CAP_CURVE } from './dynastyV3Catalog.js';
+import { draftPrice } from './dynastyLineup.js';
+import { optionCost, shadowMatchup } from './teamRoles.js';
 import { getSimProfile } from './simProfiles.js';
 import {
   clamp,
@@ -124,7 +126,7 @@ function buildBaseAdaptedDynastyPlayer(player) {
   const baseMeta = {
     id: player.id,
     name: player.name,
-    capCost: Number(player.capCost ?? 3),
+    capCost: draftPrice({ capCost: 3, ...player }),
     ftPctSim,
     clutchImpact: chap.clutchImpact,
     flags: chap.flags,
@@ -203,7 +205,7 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
   if (sixthPair) metaMap.set(sixthPair.meta.id, sixthPair.meta);
   for (const rm of REPLACEMENT_META) metaMap.set(rm.id, rm);
 
-  const fit = evaluateV3Fit(players, { coaches: config.coaches || [], systems: config.systems || [] });
+  const fit = evaluateV3Fit(players, { coaches: config.coaches || [], systems: config.systems || [], strategy: Boolean(config.strategy) });
   const coaches = new Set(config.coaches || []);
   const systems = new Set(config.systems || []);
   const closingOutId = sixth && config.closingSwapOutId && starters.some(p => p.id === config.closingSwapOutId)
@@ -255,6 +257,7 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
     hotMult: Number(config.hotMult || 1),
     sameEraBonus,
     filmRoom: Boolean(config.filmRoom),
+    strategy: Boolean(config.strategy),
     signatureId: config.signatureId || null,
     avgOvr: starters.reduce((s, p) => s + (metaMap.get(p.id)?.ovr || 84), 0) / Math.max(1, starters.length),
   };
@@ -263,6 +266,7 @@ function buildTeamContext(players, sixthMan, config = {}, wear = {}, hotCold = {
 const TEAM_OVR_LOGIT = 0.055;
 const OOP_LOGIT = 0.012;
 const COVERAGE_BONUS = Object.freeze({ blitz: 0.31, drop: 0.05, edge: 0.05 });
+const POINTS_PER_LOGIT = 20; // points a game one unit of team log-odds is worth
 const CONTINUITY_LOGIT = 0.012;
 const CONTINUITY_CAP = 0.05;
 
@@ -274,7 +278,7 @@ function computeTeamOffBonus(team, { rule, offPowerShift, isClutch, gameNum }) {
     .reduce((s, it) => s + finite(it.penalty, 0), 0);
   const fitLogit = -fitPenalty * 0.068;
   const contBonus = Math.min(CONTINUITY_CAP * (hasSpurs ? 1.4 : 1), team.continuityStacks * CONTINUITY_LOGIT * (hasSpurs ? 2 : 1));
-  const powerLogit = offPowerShift * 0.056;
+  const powerLogit = offPowerShift * 0.056 - (team.roleCost || 0) / POINTS_PER_LOGIT;
   // Team OVR (ratings plus fit tags, the number shown after each round) and Dynasty's slot
   // penalties (1 = stretch spot, 5 = wrong spot) both move the sim, so the breakdown is honest.
   const lineupLogit = (team.teamOvr == null ? 0 : clamp(team.teamOvr - 86, -12, 12) * TEAM_OVR_LOGIT) - team.oopPenalty * OOP_LOGIT;
@@ -328,6 +332,9 @@ function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, de
   const hasSevenSec = offTeam.systems.has('seven-seconds') && hasNoCenter;
   const stopperOnCourt = defLineup.some(p => p.id === defTeam.stopperId);
   const stopperMeta = defTeam.metaMap.get(defTeam.stopperId);
+  // Strategy rules: a stopper 7+ inches off their #1 Option's height guards someone closer to his size.
+  const shadowedId = defTeam.shadow?.targetId ?? offTeam.primaryId;
+  const shadowStrength = defTeam.shadow?.strength ?? 1;
 
   let rimBias = 0;
   let midBias = 0;
@@ -343,7 +350,7 @@ function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, de
   let baseTovDelta = 0;
   if (hasPaceSpace) baseTovDelta += 0.008;
   if (hasMotion && offTeam.fit.counts.creator >= 2) baseTovDelta -= 0.012;
-  if (offTeam.fit.issues.some(i => i.label === 'No Floor General')) baseTovDelta += 0.018;
+  if (!offTeam.fit.counts.creator) baseTovDelta += 0.018;
   if (defTeam.signatureId === 'press' && offTeam.fit.counts.creator < 2) baseTovDelta += 0.026;
   if (defTeam.filmRoom) baseTovDelta += 0.006;
 
@@ -361,8 +368,8 @@ function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, de
       const isPrimary = activeHandler.id === offTeam.primaryId;
       const aMeta = offTeam.metaMap.get(activeHandler.id);
       let d = baseTovDelta;
-      if (isPrimary && stopperOnCourt && stopperMeta && !stopperMeta.isReplacement) {
-        d += stopperMeta.flags?.stopper ? 0.014 : 0.004;
+      if (activeHandler.id === shadowedId && stopperOnCourt && stopperMeta && !stopperMeta.isReplacement) {
+        d += (stopperMeta.flags?.stopper ? 0.014 : 0.004) * shadowStrength;
       }
       if (hasHelioCoach && isPrimary && cov === 'blitz') d += 0.022;
       if (defTeam.signatureId === 'box-one' && isPrimary) d += 0.014;
@@ -380,8 +387,8 @@ function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, de
       else if (sMeta?.hotState === 'COLD_CLAMPED') bonus -= 0.055 * offTeam.hotMult;
 
       // Stopper shadowing opponent #1 option
-      if (isPrimary && stopperOnCourt && stopperMeta && !stopperMeta.isReplacement) {
-        bonus -= stopperMeta.flags?.stopper ? 0.12 : 0.05;
+      if (shooter.id === shadowedId && stopperOnCourt && stopperMeta && !stopperMeta.isReplacement) {
+        bonus -= (stopperMeta.flags?.stopper ? 0.12 : 0.05) * shadowStrength;
       }
 
       // Finals Wrinkles
@@ -399,6 +406,7 @@ function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, de
       if (hasPaceSpace && zone === 'three') bonus += 0.055;
       if (hasMotion && offTeam.fit.counts.creator >= 2 && zone === 'three') bonus += 0.08;
       if (hasHelioCoach && isPrimary && offTeam.fit.counts.shooter >= 3 && defTeam.coverage !== 'blitz') bonus += 0.09;
+      if (offTeam.strategy && isPrimary && offTeam.fit.helioSysActive) bonus += 0.09;
       if (hasSpurs && zone !== 'mid') bonus += 0.06;
       if (defTeam.systems.has('no-threes') && zone === 'three' && (isClutch || gameNum >= 4)) {
         bonus -= Math.min(0.18, defTeam.fit.counts.nonshooter * 0.06);
@@ -430,7 +438,7 @@ function buildPossessionHooks(offTeam, defTeam, offLineup, defLineup, offBox, de
     onShotOutcome({ shooter, zone, made, blocked, isAssisted, helped }) {
       const aRow = offBox.get(shooter.id);
       if (!aRow) return;
-      const isShadowed = shooter.id === offTeam.primaryId && stopperOnCourt;
+      const isShadowed = shooter.id === shadowedId && stopperOnCourt;
       if (blocked && isShadowed) aRow.clampedShots++;
       else if (!made && zone === 'three' && !isShadowed && (isAssisted || helped || defTeam.coverage !== 'switch')) {
         aRow.openThreeMiss++;
@@ -458,6 +466,18 @@ export function simulateV3Game(yourPlayers, yourSixth, bossPlayers, {
   const rng = createSeededRng(`hoopduel:v3:game:${seed}:g${game}`);
   const teamA = buildTeamContext(yourPlayers, yourSixth, { ...yourConfig, powerOffset: 0 }, wearA, hotA);
   const teamB = buildTeamContext(bossPlayers, null, { ...bossConfig, powerOffset: targetPowerShift }, wearB, hotB);
+
+  if (teamA.strategy) {
+    const rolePlayers = team => team.starters.map(p => {
+      const { height, ppg } = team.metaMap.get(p.id).flags;
+      return { id: p.id, heightIn: height, stats: { ppg } };
+    });
+    const [mine, theirs] = [rolePlayers(teamA), rolePlayers(teamB)];
+    teamA.shadow = shadowMatchup(mine.find(p => p.id === teamA.stopperId), theirs, teamB);
+    teamB.shadow = shadowMatchup(theirs.find(p => p.id === teamB.stopperId), mine, teamA);
+    // Spurs Motion has no #1 Option, so there is no wrong one.
+    teamA.roleCost = teamA.systems.has('spurs-motion') ? 0 : optionCost(mine, teamA);
+  }
 
   const boxA = new Map([...teamA.metaMap.values()].map(m => [m.id, emptyBoxRow(m)]));
   const boxB = new Map([...teamB.metaMap.values()].map(m => [m.id, emptyBoxRow(m)]));

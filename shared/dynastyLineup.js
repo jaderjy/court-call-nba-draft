@@ -15,6 +15,11 @@ export function dynastyIdentity(player) {
   return player.basePlayerKey || player.id;
 }
 
+// Price before an Act II raise. Rules about expensive or cheap players go by this one.
+export function draftPrice(player) {
+  return Number(player?.draftCost ?? player?.capCost ?? 0);
+}
+
 export function pureCentre(player) {
   return player.primaryPos === 'C' && !(player.eligiblePos || []).some(pos => pos !== 'C');
 }
@@ -68,7 +73,7 @@ export function slotDynastyPlayers(players, rule, wire = 0, systems = []) {
 export function dynastyRosterAllowed(players, rule, cap, wire = 0, systems = []) {
   if (players.length > 5 || players.reduce((total, p) => total + p.capCost, 0) > cap) return false;
   if (rule.noPureCentre && players.some(pureCentre)) return false;
-  if (players.filter(p => p.capCost >= (rule.premiumAt ?? 5)).length > (rule.maxPremium ?? 5)) return false;
+  if (players.filter(p => draftPrice(p) >= (rule.premiumAt ?? 5)).length > (rule.maxPremium ?? 5)) return false;
   return Boolean(slotDynastyPlayers(players, rule, wire, systems));
 }
 
@@ -79,7 +84,7 @@ export function dynastyV3RosterAllowed(starters, sixthMan, rule, cap, systems = 
   if (new Set(combined.map(dynastyIdentity)).size !== combined.length) return false;
   if (combined.reduce((sum, p) => sum + p.capCost, 0) > cap) return false;
   if (rule.noPureCentre && combined.some(pureCentre)) return false;
-  if (combined.filter(p => p.capCost >= (rule.premiumAt ?? 5)).length > (rule.maxPremium ?? 5)) return false;
+  if (combined.filter(p => draftPrice(p) >= (rule.premiumAt ?? 5)).length > (rule.maxPremium ?? 5)) return false;
   return Boolean(slotDynastyPlayers(starters, rule, 0, systems));
 }
 

@@ -112,7 +112,8 @@ export function DynastyLockerRoom({
   const sixth = attempt.sixthMan || null;
   const spend = starters.reduce((s, p) => s + p.capCost, 0) + (sixth ? sixth.capCost : 0);
   const openCash = Math.max(0, attempt.cap - spend);
-  const capNote = attempt.rankedBoard ? capChangeNote(locker.nextRound, attempt.rankedBoard.rule).note : '';
+  const overCap = spend - attempt.cap;
+  const capNote = attempt.rankedBoard ? capChangeNote(locker.nextRound, attempt.rankedBoard.rule, attempt.rankedBoard.curveId).note : '';
   const capPhrase = capNote ? `Cap $${attempt.cap} · ${capNote}` : `Cap $${attempt.cap}`;
 
   const defeatedOppName = attempt.boss?.styleLabel || attempt.boss?.name;
@@ -228,7 +229,11 @@ export function DynastyLockerRoom({
     if (card.id === 'thibs-ironman' && sixth) {
       notes.push(`Removes 6th Man ${sixth.name} (+$${sixth.capCost} freed → $${openCash + sixth.capCost} open) and locks the bench.`);
     }
-    if (card.id === 'hand-him-the-keys') notes.push('Pick his name to lock him as #1 option next series.');
+    if (card.id === 'hand-him-the-keys') {
+      notes.push('Pick his name to lock him as #1 option next series.');
+      const leads = starters.filter((p) => locker!.keysLeadIds?.includes(p.id)).map((p) => p.name).join(' and ');
+      if (leads) notes.push(`In his prime, ${leads} runs the offense. That can crowd touches if you already have a lead ball handler.`);
+    }
     return notes.join(' ');
   }
 
@@ -264,7 +269,7 @@ export function DynastyLockerRoom({
             {isChampion ? 'Prep for Title Defense #1' : 'Pick 1 card, then 1 free agent'}
           </h2>
         </div>
-        <p className="dv-locker-cash"><strong>${openCash} to spend</strong> Cap ${attempt.cap}{capNote ? ` · ${capNote}` : ''}</p>
+        <p className="dv-locker-cash"><strong>{overCap > 0 ? `$${overCap} over the cap after raises` : `$${openCash} to spend`}</strong> Cap ${attempt.cap}{capNote ? ` · ${capNote}` : ''}</p>
         {(attempt.coach || systems.length > 0) && (
           <p className="dv-held">You hold: <strong>{[attempt.coach?.name, ...systems.map((s) => s.name)].filter(Boolean).join(' · ')}</strong></p>
         )}
@@ -352,12 +357,14 @@ export function DynastyLockerRoom({
                     type="button"
                     className="dv-market-player"
                     aria-label={`${p.name}, ${p.seasonLabel || p.team || 'All-Time'}, $${p.capCost} fee`}
+                    aria-description={p.need}
                     disabled={busy}
                     onClick={() => onAction({ type: 'locker-pick', faId: p.id })}
                   >
                     <PlayerAvatar player={p} size="sm" />
                     <div className="dv-market-copy">
                       <strong>{p.name}</strong>
+                      {p.need && <em className="dv-need">{p.need}</em>}
                       <small>{p.boardPos || p.primaryPos} · {normalizeSeasonLabel(p.seasonLabel)}</small>
                     </div>
                     <span className="dv-price dv-market-fee">${p.capCost}</span>

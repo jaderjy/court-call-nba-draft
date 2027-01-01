@@ -438,7 +438,7 @@ export function getRouteSeoData({
     });
   } else if (cleanPath === '/how-to-play') {
     title = 'How to Play HoopDuel — 1v1 NBA Draft Rules, Scoring & 8 Formats';
-    description = 'Complete rules and scoring guide for HoopDuel 1v1 NBA auction drafts, all 8 draft formats, 240-minute rotation simulation, Shotclock daily trivia, and $15 Dynasty.';
+    description = 'Complete rules and scoring guide for HoopDuel 1v1 NBA auction drafts, all 8 draft formats, 240-minute rotation simulation, Final 24, and $15 Dynasty.';
     canonicalUrl = `${cleanCanonical}/how-to-play`;
     rootHtml = renderShell({
       dailyNumber,
@@ -447,22 +447,21 @@ export function getRouteSeoData({
       <article class="space-y-6">
         <header>
           <h1 class="eb-display">How to Play HoopDuel — Rules, Scoring &amp; 8 Draft Formats</h1>
-          <p>Complete guide to 1v1 multiplayer NBA auction drafts ($20 cap, 5 roster slots, 362 Legends pool), Shotclock daily trivia, and $15 Dynasty.</p>
+          <p>Complete guide to 1v1 multiplayer NBA auction drafts ($20 cap, 5 roster slots, 362 Legends pool), the Final 24 daily challenge, and $15 Dynasty.</p>
         </header>
         <section>
           <h2>The $1 Reserve Rule</h2>
           <p>You have $6 and two roster spots left. With the $1 reserve rule, you can bid up to $5 so you always keep $1 for your final pick.</p>
         </section>
         <section>
-          <h2>8 Multiplayer Draft Formats &amp; Shotclock Duel</h2>
+          <h2>8 Multiplayer Draft Formats</h2>
           <ul>
             ${FORMATS_LIST.map((f) => `<li><strong>${escapeHtml(f.title)}:</strong> ${escapeHtml(f.desc)}</li>`).join('\n            ')}
-            <li><strong>Shotclock Duel:</strong> Head-to-head race on 7 prompts where rarer correct answers score more points.</li>
           </ul>
         </section>
         <section>
-          <h2>Shotclock Daily Trivia &amp; $15 Dynasty</h2>
-          <p>Shotclock serves 7 daily prompts across 5,200+ historical and active NBA players with no autocomplete. Tiers: Common (10–39), Solid (40–69), Deep Cut (70–89), Mythic (90–100) with 1x–100x combo odds.</p>
+          <h2>Final 24 &amp; $15 Dynasty</h2>
+          <p>Final 24 puts you on the last possession with 24 seconds left. Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. You get 3 tries, and your best one counts.</p>
           <p>$15 Dynasty challenges you to draft a G/G/F/F/FLEX five under $15 with ratings hidden, set pre-tip roles and coverage, adjust after Game 2, and coach through 4 playoff rounds.</p>
         </section>
       </article>
@@ -489,7 +488,7 @@ export function getRouteSeoData({
       activePath: '/about',
       mainHtml: `<main class="mx-auto max-w-3xl px-4 py-8 pb-20">
       <h1 class="eb-display">About HoopDuel</h1>
-      <p>HoopDuel is an independent browser game for fast 1v1 NBA auction drafts, daily basketball trivia, and $15 Dynasty runs with no accounts or downloads.</p>
+      <p>HoopDuel is an independent browser game for fast 1v1 NBA auction drafts, the daily Final 24 challenge, and $15 Dynasty runs with no accounts or downloads.</p>
     </main>`,
     });
   } else if (cleanPath === '/contact') {

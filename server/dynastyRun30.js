@@ -5,8 +5,9 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { dynastyIdentity, dynastyV3RosterAllowed, slotDynastyPlayers } from '../shared/dynastyLineup.js';
 import {
-  ALL_COACH_IDS, ALL_MODIFIER_LOOKUP, ALL_SYSTEM_IDS, capForRound, COACHES_V3,
-  COVERAGES_V3, DEFAULT_CAP_CURVE, EVOLUTION_PAIRS, isKeysEligibleId, SYSTEMS_V3,
+  ALL_COACH_IDS, ALL_MODIFIER_LOOKUP, ALL_SYSTEM_IDS, capForRound, cardForRules, COACHES_V3,
+  COVERAGES_V3, DEFAULT_CAP_CURVE, EVOLUTION_PAIRS, isKeysEligibleId, returningPrice, ruleText,
+  STRATEGY_CAP_CURVE, SYSTEMS_V3, usesStrategyRules,
 } from '../shared/dynastyV3Catalog.js';
 import { computePublicDefaults, evaluateV3Fit } from '../shared/dynastyV3Profile.js';
 import {
@@ -16,7 +17,7 @@ import {
   buildV3Opponent, buildV3BracketPreview, findDynastyPlayer, getDynastyV22Board,
   publicDynastyPlayer, publicV22Opponent, v3LockerOffers,
 } from './dynastyDraft.js';
-import { buildSeriesBreakdown, dynastyLineupMetrics, dynastyOpponentMetrics, suggestCard } from './dynastyBreakdown.js';
+import { buildSeriesBreakdown, dynastyLineupMetrics, dynastyOpponentMetrics, suggestCard, touchesNote } from './dynastyBreakdown.js';
 import { DYNASTY_VERSION, getDynastySchedule, parseDynastyDate } from './dynastyVariety.js';
 
 export const RUN_VERSION_V3 = 30;
@@ -26,7 +27,7 @@ const practice = new Map();
 const practiceTTL = 36 * 60 * 60_000;
 const MAX_PRACTICES = 512;
 
-export function newDynastyV3Attempt({ mode, seed, dateKey, clientId, curveId = DEFAULT_CAP_CURVE }) {
+export function newDynastyV3Attempt({ mode, seed, dateKey, clientId, strategy = usesStrategyRules(mode, dateKey), curveId = strategy ? STRATEGY_CAP_CURVE : DEFAULT_CAP_CURVE }) {
   const schedule = getDynastySchedule(mode, seed);
   const secret = process.env.DYNASTY_DAILY_SECRET || randomBytes(32);
   const startSystems = schedule.rule.tierTwo ? [SYSTEMS_V3[Math.floor(createHash('sha256').update(String(seed)).digest()[0] % SYSTEMS_V3.length)].id] : [];
@@ -34,6 +35,7 @@ export function newDynastyV3Attempt({ mode, seed, dateKey, clientId, curveId = D
     version: RUN_VERSION_V3,
     engineVersion: `3.0-${DYNASTY_VERSION}`,
     curveId,
+    strategy,           // missing on runs started before the strategy rules, which keep the old ones
     mode,
     seed,
     dateKey,
@@ -52,6 +54,7 @@ export function newDynastyV3Attempt({ mode, seed, dateKey, clientId, curveId = D
     keysOfferedAlready: false,
     evolvedKeys: [],    // basePlayerKeys already evolved (prevents duplicates!)
     recruited: [],      // [{ id, capCost }]
+    titleTeamIds: [],   // first title team, whose $3+ players cost more from Round 5
     seen: [],           // basePlayerKeys seen in FA markets
     lastLineupIds: [],  // 5 starter IDs
     sixthManId: null,   // optional 6th Man ID (unlocked after R1 unless thibs-ironman)
@@ -82,16 +85,24 @@ export function updatePracticeV3(key, start, update, now = Date.now()) {
 }
 
 function getBoard(state) {
-  return getDynastyV22Board(state.mode === 'random' ? 'random' : 'daily', state.seed);
+  return getDynastyV22Board(state.mode === 'random' ? 'random' : 'daily', state.seed, Boolean(state.strategy));
+}
+
+// Act II raise for a player from the first title team. Applies as soon as Round 5 is being built.
+function withRaise(state, player) {
+  const building = state.round + (state.status === 'locker' || state.status === 'champion' ? 1 : 0);
+  if (!state.strategy || building < 5 || !state.titleTeamIds?.includes(player.id)) return player;
+  const capCost = returningPrice(player.capCost);
+  return capCost === player.capCost ? player : { ...player, capCost, draftCost: player.capCost };
 }
 
 function resolveCatalogPlayer(state, id, board) {
   const fromBoard = board.players.find(p => p.id === id);
-  if (fromBoard) return fromBoard;
+  if (fromBoard) return withRaise(state, fromBoard);
   const rec = state.recruited.find(r => r.id === id);
   if (rec) {
     const base = findDynastyPlayer(rec.id);
-    if (base) return { ...base, capCost: rec.capCost };
+    if (base) return withRaise(state, { ...base, capCost: rec.capCost });
   }
   return findDynastyPlayer(id);
 }
@@ -147,8 +158,9 @@ function simulateGamesRange(state, board, starters, sixth, boss, env, count) {
   const yourSystems = [...state.systems];
   if (state.keysActive) yourSystems.push('__keys_lock');
 
-  const yours = dynastyLineupMetrics(starters, sixth, rule, state.systems);
+  const yours = dynastyLineupMetrics(starters, sixth, rule, state.systems, state.strategy);
   const yourCfg = {
+    strategy: state.strategy,
     teamOvr: yours.metrics.teamOvr,
     oopPenalty: yours.oopPenalty,
     coaches: state.coach ? [state.coach] : [],
@@ -164,7 +176,8 @@ function simulateGamesRange(state, board, starters, sixth, boss, env, count) {
   const bossCfg = buildBossConfigV3(boss.players, boss.arch, series.bossCoverage || 'switch');
   bossCfg.filmRoom = rule.id === 'R21' && (series.pausesUsed || 0) > 0;
   bossCfg.signatureId = boss.signature?.id || null;
-  bossCfg.teamOvr = dynastyOpponentMetrics(boss.players).teamOvr;
+  bossCfg.strategy = state.strategy;
+  bossCfg.teamOvr = dynastyOpponentMetrics(boss.players, state.strategy).teamOvr;
   const sSeed = seriesSeed(state, env);
 
   for (let i = 0; i < count && series.wins < series.target && series.losses < series.target; i++) {
@@ -258,6 +271,7 @@ function advanceSeriesToTurningPoint(state, board, starters, sixth, boss, env, a
         rule,
       });
       series.analysis = analysis;
+      analysis.touches = touchesNote(starters, state.coach, state.systems, state.strategy);
       series.bossCoverage = analysis.adaptation.coverage;
       series.hotA = Object.fromEntries(Object.entries(analysis.yourChips).map(([id, c]) => [id, c.state]));
       series.hotB = Object.fromEntries(Object.entries(analysis.theirChips).map(([id, c]) => [id, c.state]));
@@ -305,6 +319,7 @@ function finalizeSeries(state, board, boss) {
     coach: state.coach,
     systems: state.systems,
     bossPlayers: boss.players,
+    strategy: state.strategy,
   });
 
   let evolved = null;
@@ -328,6 +343,7 @@ function finalizeSeries(state, board, boss) {
   }
 
   if (state.round >= 4) state.rings++;
+  if (state.round === 4) state.titleTeamIds = [...state.lastLineupIds, state.sixthManId].filter(Boolean);
   const maxStacks = 3;
   const prevCont = state.continuity || {};
   const nextCont = {};
@@ -391,14 +407,17 @@ export function digestDynastyV3Actions(state) {
   ])).digest('hex');
 }
 
-export function publicV3Board(board) {
+export function publicV3Board(board, state = null) {
   const { board: archetype, rule, finals, market } = board.schedule;
+  const { strategy } = board;
   return {
     version: RUN_VERSION_V3,
-    rows: board.rows.map(row => ({ cost: row.cost, players: row.players.map(p => publicDynastyPlayer(p)) })),
+    rows: board.rows.map(row => ({ cost: row.cost, players: row.players.map(p => publicDynastyPlayer(state ? withRaise(state, p) : p)) })),
+    strategy,
+    curveId: strategy ? STRATEGY_CAP_CURVE : DEFAULT_CAP_CURVE,
     archetype: { id: archetype.id, name: archetype.name },
     rule: {
-      id: rule.id, name: rule.name, desc: rule.desc, budget: rule.budget, slots: rule.slots,
+      id: rule.id, name: rule.name, desc: ruleText(rule, strategy), budget: rule.budget, slots: rule.slots,
       strict: Boolean(rule.strict), noPureCentre: Boolean(rule.noPureCentre), maxPremium: rule.maxPremium,
       premiumAt: rule.premiumAt, preScheme: Boolean(rule.preScheme), smallerRaise: Boolean(rule.smallerRaise),
     },
@@ -410,13 +429,15 @@ export function publicV3Board(board) {
   };
 }
 
+const STRATEGY_DISTRIBUTION = [0.12, 0.13, 0.16, 0.11, 0.22, 0.26];
+
 function finishReportV3(state, board) {
   const opening = state.log.find(e => e.type === 'lineup');
   const openingPlayers = (opening?.ids || state.lastLineupIds).map(id => resolveCatalogPlayer(state, id, board)).filter(Boolean);
-  const fit = evaluateV3Fit(openingPlayers, { coaches: state.coach ? [state.coach] : [], systems: state.systems });
+  const fit = evaluateV3Fit(openingPlayers, { coaches: state.coach ? [state.coach] : [], systems: state.systems, strategy: state.strategy });
   const band = state.rings >= 2 ? 5 : state.rings >= 1 ? 4 : Math.min(3, Math.max(0, state.round - 1));
   // Furthest-round shares from scripts/soak-dynasty-difficulty.mjs (300 runs per bot, averaged). Update after retuning.
-  const distribution = [0.14, 0.15, 0.14, 0.13, 0.18, 0.26];
+  const distribution = state.strategy ? STRATEGY_DISTRIBUTION : [0.14, 0.15, 0.14, 0.13, 0.18, 0.26];
   const percentile = distribution.slice(0, band).reduce((s, n) => s + n, 0) + 0.5 * distribution[band];
   const tomorrowDate = parseDynastyDate(state.dateKey);
   if (tomorrowDate) tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
@@ -434,7 +455,7 @@ function finishReportV3(state, board) {
     expectedWins: Number(((state.totalWins + state.totalLosses) * (0.56 - fit.issues.length * 0.06)).toFixed(1)),
     playedWins: state.totalWins,
     initialWinChance: Math.min(0.88, Math.max(0.08, 0.42 - fit.issues.length * 0.10 + fit.combos.length * 0.06)),
-    capShape: openingPlayers.map(p => p.capCost).sort((a, b) => b - a),
+    capShape: openingPlayers.map(p => p.draftCost ?? p.capCost).sort((a, b) => b - a),
     style: fit.style,
     turningPoint: state.roundResults.at(-1)?.games?.at(-1)?.diagnostic || null,
     fit: {
@@ -480,8 +501,8 @@ export function publicDynastyV3Attempt(state) {
     totalWins: state.totalWins,
     totalLosses: state.totalLosses,
     continuity: state.continuity,
-    coach: state.coach ? ALL_MODIFIER_LOOKUP.get(state.coach) || null : null,
-    systems: state.systems.map(id => ALL_MODIFIER_LOOKUP.get(id)).filter(Boolean),
+    coach: cardForRules(ALL_MODIFIER_LOOKUP.get(state.coach), state.strategy) || null,
+    systems: state.systems.map(id => cardForRules(ALL_MODIFIER_LOOKUP.get(id), state.strategy)).filter(Boolean),
     keysActive: state.keysActive ? { playerId: state.keysActive.playerId, originalCost: state.keysActive.originalCost } : null,
     evolvedKeys: state.evolvedKeys,
     lastLineupIds: state.lastLineupIds,
@@ -498,10 +519,11 @@ export function publicDynastyV3Attempt(state) {
       cardOffers: locker.cardOffers,
       keysOffered: locker.keysOffered,
       eligibleKeysIds: locker.eligibleKeysIds,
+      keysLeadIds: locker.keysLeadIds || [],
       suggestedCard: suggestCard(locker.cardOffers, state.lastLineupIds.map(id => resolveCatalogPlayer(state, id, board)).filter(Boolean), state.coach),
       cardPicked: locker.cardPicked,
       faPicked: locker.faPicked,
-      freeAgents: locker.freeAgents.map(fa => publicDynastyPlayer({ ...findDynastyPlayer(fa.id), capCost: fa.capCost })),
+      freeAgents: locker.freeAgents.map(fa => ({ ...publicDynastyPlayer({ ...findDynastyPlayer(fa.id), capCost: fa.capCost }), need: fa.need })),
       boss: nextBossPub,
       nextRound: locker.nextRound,
     } : null,
@@ -517,7 +539,7 @@ export function publicDynastyV3Attempt(state) {
     } : null,
     roundResults: state.roundResults,
     report: state.status === 'complete' ? finishReportV3(state, board) : null,
-    rankedBoard: publicV3Board(board),
+    rankedBoard: publicV3Board(board, state),
   };
 }
 
@@ -530,9 +552,10 @@ function tipOffSeries(state, action, board, env) {
   const stopperId = starterSet.has(action.stopperId) ? action.stopperId : state.hierarchy.stopperId;
   const coverage = ['drop', 'switch', 'blitz'].includes(action.coverage) ? action.coverage : state.hierarchy.coverage;
   const closingSwapOutId = state.sixthManId && starterSet.has(action.closingSwapOutId) ? action.closingSwapOutId : null;
-  const secondaryId = state.hierarchy.secondaryId === primaryId
+  const wantedSecond = starterSet.has(action.secondaryId) ? action.secondaryId : state.hierarchy.secondaryId;
+  const secondaryId = wantedSecond === primaryId
     ? (state.lastLineupIds.find(id => id !== primaryId) || primaryId)
-    : state.hierarchy.secondaryId;
+    : wantedSecond;
   state.hierarchy = { primaryId, stopperId, secondaryId, coverage };
   state.closingSwapOutId = closingSwapOutId;
 
@@ -558,7 +581,7 @@ function tipOffSeries(state, action, board, env) {
   const starters = state.lastLineupIds.map(id => resolveCatalogPlayer(state, id, board)).filter(Boolean);
   const sixth = state.sixthManId ? resolveCatalogPlayer(state, state.sixthManId, board) : null;
   const boss = getBoss(state, board);
-  state.log.push({ type: 'tip', round: state.round, primaryId, stopperId, coverage });
+  state.log.push({ type: 'tip', round: state.round, primaryId, stopperId, secondaryId, coverage });
   advanceSeriesToTurningPoint(state, board, starters, sixth, boss, env, action.simSeries === true);
 }
 
@@ -592,7 +615,7 @@ export function applyDynastyV3Action(state, action, env) {
 
     // Auto-compute strictly ZERO-OVR smart post-lock defaults!
     const pubStarters = valid.starters.map(p => publicDynastyPlayer(p));
-    const defaults = computePublicDefaults(pubStarters, publicV22Opponent(boss), state.continuity);
+    const defaults = computePublicDefaults(pubStarters, publicV22Opponent(boss), state.continuity, { strategy: state.strategy });
     // If Hand Him the Keys is active, FORCE that player as #1 Option!
     if (state.keysActive && state.lastLineupIds.includes(state.keysActive.playerId)) {
       defaults.primaryId = state.keysActive.playerId;
@@ -643,7 +666,7 @@ export function applyDynastyV3Action(state, action, env) {
         const p = resolveCatalogPlayer(state, targetPlayerId, board);
         const targetId = EVOLUTION_PAIRS[targetPlayerId];
         if (!p || !targetId) return null;
-        state.keysActive = { playerId: targetPlayerId, targetId, originalCost: p.capCost };
+        state.keysActive = { playerId: targetPlayerId, targetId, originalCost: p.draftCost ?? p.capCost };
       } else if (ALL_COACH_IDS.has(offer.id)) {
         state.coach = offer.id;
       } else if (ALL_SYSTEM_IDS.has(offer.id)) {

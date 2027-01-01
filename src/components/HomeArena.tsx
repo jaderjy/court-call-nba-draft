@@ -136,8 +136,8 @@ export function HomeArena({ children }: { children: ReactNode }) {
   return (
     <section ref={rootRef} className="hd-arena" aria-labelledby="draft-heading" onPointerMove={onPointerMove}>
       <div className="hd-arena-scene">
-        <div className="hd-arena-wing is-left" aria-hidden="true" />
-        <div className="hd-arena-wing is-right" aria-hidden="true" />
+        <div className="hd-arena-far is-outer" aria-hidden="true" />
+        <div className="hd-arena-far is-near" aria-hidden="true" />
         <div className="hd-arena-sign" aria-hidden="true" />
         <img className="hd-arena-img" src="/night-court/draft-day-stage.jpg" alt="" width={1920} height={1092} fetchPriority="high" />
         <div

@@ -1,6 +1,8 @@
 // Pure-JS Dynasty v3 Basketball Profile & Zero-OVR Smart Defaults
 // Zero Node-only imports; runs identically in Node and browser.
 
+import { isOnBall } from './dynastyStarTiers.js';
+import { draftPrice } from './dynastyLineup.js';
 import { OPPONENT_STYLE_LABELS } from './dynastyV3Catalog.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -177,7 +179,7 @@ export function buildSimProfile(player) {
 }
 
 // STRICTLY ZERO-OVR smart post-lock defaults (uses public stats, contract cost, continuity, traits ONLY!)
-export function computePublicDefaults(starters, bossPreview = null, continuity = {}) {
+export function computePublicDefaults(starters, bossPreview = null, continuity = {}, { strategy = false } = {}) {
   const list = (starters || []).filter(Boolean);
   if (!list.length) return { primaryId: '', stopperId: '', secondaryId: '', coverage: 'switch' };
 
@@ -188,8 +190,8 @@ export function computePublicDefaults(starters, bossPreview = null, continuity =
     const traits = Array.isArray(player.traits) ? player.traits : [];
     const cost = Number(player.capCost ?? 3);
     const cont = Number(continuity?.[player.basePlayerKey || player.id] || 0);
-    const scoring = pp * 1.45 + ap * 0.5 + cost * 1.8;
-    const creation = ap * 2.4 + pp * 0.45 + (traits.includes('Creation') ? 4 : 0) + cost * 0.6 + cont * 0.25;
+    const scoring = strategy ? pp : pp * 1.45 + ap * 0.5 + cost * 1.8;
+    const creation = strategy ? pp : ap * 2.4 + pp * 0.45 + (traits.includes('Creation') ? 4 : 0) + cost * 0.6 + cont * 0.25;
     const defense = (traits.includes('Wing defense') ? 10 : 0) + (traits.includes('Rim protection') ? 6 : 0) +
       (['SG', 'SF', 'PF'].includes(player.primaryPos) ? 3.5 : 0) + rp * 0.25 + (player.publicDefense ?? 0) * 0.2;
     return { player, idx, cost, cont, scoring, creation, defense, traits };
@@ -227,8 +229,25 @@ export function computePublicDefaults(starters, bossPreview = null, continuity =
   };
 }
 
+// Value the second and each later ball-dominant star keeps without Spurs Motion, and how much of the rating lost
+// turns into fit penalty. Each later star adds less to the total, so a stacked five can still win an early round.
+// Measured: two cost about 4 points a game, three about 9.
+const SHARED_BALL_VALUE = [1, 0.78, 0.58];
+const CROWDED_SCALE = [0, 0.42, 0.24];
+const NO_LEAD_PENALTY = 0.7; // about 1 point a game
+
+function touchesIssue(players, hasSpurs, hasCreator) {
+  const stars = players.filter(isOnBall).sort((a, b) => b.ovr - a.ovr);
+  if (!stars.length) {
+    return { label: 'Needs a primary creator', penalty: hasCreator ? NO_LEAD_PENALTY : 1.1, copy: 'No starter runs the offense, so more possessions end in tough shots.' };
+  }
+  if (stars.length < 2 || hasSpurs) return null;
+  const lost = stars.reduce((sum, p, i) => sum + (p.ovr - 72) * (1 - SHARED_BALL_VALUE[Math.min(i, 2)]) * CROWDED_SCALE[Math.min(i, 2)], 0);
+  return { label: 'Crowded touches', penalty: lost, copy: 'Your stars had to share the ball, which slowed the offense.' };
+}
+
 // Compute hidden fit combos / traps for simulation & post-run autopsy (never shown live during draft!)
-export function evaluateV3Fit(players, { coaches = [], systems = [] } = {}) {
+export function evaluateV3Fit(players, { coaches = [], systems = [], strategy = false } = {}) {
   const profiles = (players || []).map(classifyDynastyProfile);
   const counts = {
     shooter: profiles.filter(p => p.shooter).length,
@@ -252,12 +271,14 @@ export function evaluateV3Fit(players, { coaches = [], systems = [] } = {}) {
   const hasMotion = coaches.includes('motion-read');
   const hasSpurs = systems.includes('spurs-motion');
   const hasHelioSys = systems.includes('heliocentric-iso');
-  const starsFivePlus = (players || []).filter(p => Number(p?.capCost ?? 0) >= 5).length;
-  const cheapOneToThree = (players || []).filter(p => Number(p?.capCost ?? 0) <= 3).length;
+  const starsFivePlus = (players || []).filter(p => draftPrice(p) >= 5).length;
+  const cheapOneToThree = (players || []).filter(p => draftPrice(p) <= 3).length;
   const helioSysActive = hasHelioSys && starsFivePlus === 1 && cheapOneToThree === (players || []).length - 1;
 
   const issues = [];
-  if (counts.usage >= 3 && !helioSysActive && !hasSpurs) {
+  const touches = strategy ? touchesIssue(players || [], hasSpurs, counts.creator > 0) : null;
+  if (touches) issues.push(touches);
+  if (!strategy && counts.usage >= 3 && !helioSysActive && !hasSpurs) {
     const mult = hasMotion ? 0.5 : 1;
     issues.push({ label: 'Usage Clash', penalty: 1.5 * mult, copy: 'Too many high-usage scorers fighting for one ball.' });
   }
@@ -267,7 +288,7 @@ export function evaluateV3Fit(players, { coaches = [], systems = [] } = {}) {
   if (!counts.anchor) {
     issues.push({ label: 'No Rim Anchor', penalty: 1.15, copy: 'No true shot-blocker protecting the paint.' });
   }
-  if (!counts.creator) {
+  if (!counts.creator && touches?.label !== 'Needs a primary creator') {
     issues.push({ label: 'No Floor General', penalty: 1.1, copy: 'Nobody sets up easy half-court looks for teammates.' });
   }
 

@@ -2744,3 +2744,11 @@
   .dv-rafter-hero[data-has-banners="true"] :is(.dv-rafter-brand, .dv-rafter-controls) { padding-top: 0; }
   .dv-rafter-hero[data-has-banners="true"] .dv-rafter-center { position: absolute; top: -20px; left: .85rem; width: max-content; scale: .54; transform-origin: 0 0; }
 }
+
+/* Strategy rules */
+.dv-section-head .dv-touch-rule { flex-basis: 100%; color: var(--text-secondary); font-size: .8rem; line-height: 1.35; }
+.dv-price-was { display: block; color: var(--text-secondary); font: 600 .68rem var(--font-mono); text-align: center; }
+.dv-need { color: var(--accent-gold); font-size: .74rem; font-style: normal; font-weight: 700; }
+.dv-pretip .role-slots { padding: 0; border-top: 0; margin: .6rem 0; }
+.dv-touches strong { color: var(--accent-court-hi); }
+@media (max-width: 767px) { .dv-section-head .dv-touch-rule[data-retool="true"] { display: none; } }

@@ -1,3 +1,4 @@
+import type { TeamRoles } from '../shared/teamRoles.js';
 export type DraftMode =
   | 'blind-clue'
   | 'open-auction'
@@ -234,6 +235,7 @@ export interface ManagerState {
   hasLockedCap: boolean;
   prepReady?: boolean;
   gameplan?: GameplanId;
+  roles?: TeamRoles | null;
   closingSlots?: number[];
   roster: RosterSlot[];
   metrics: TeamMetrics | null;
@@ -844,6 +846,7 @@ export interface RoomState {
     expiresSeats: boolean;
   } | null;
   pendingTrades?: PendingTrade[];
+  prepTimeLeft?: number | null;
   feed: FeedItem[];
   chat?: RoomChatMessage[];
   chatPolicy?: ChatPolicy;

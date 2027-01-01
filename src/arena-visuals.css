@@ -14,8 +14,8 @@ main.eb-home.eb-home--arena {
 .eb-home--arena > .hd-arena { grid-column: 1 / -1; }
 
 .hd-arena {
-  /* Uses the window height too, so the draft buttons stay on the first screen. The 74vw keeps the
-     mirrored sides narrow enough that they only ever show seats. */
+  /* Uses the window height too, so the draft buttons stay on the first screen. The 74vw keeps
+     the picture itself across most of a wide window. */
   --scene: min(100vw, max(1000px, 120vh, min(74vw, 1500px)));
   position: relative;
   isolation: isolate;
@@ -39,20 +39,25 @@ main.eb-home.eb-home--arena {
   height: 100%;
 }
 
-/* Mirrored copies carry the seats out to the edges on wide windows, so nothing is stretched */
-.hd-arena-wing {
+/* Wide windows need more arena than the picture holds. Enlarged copies behind it, scaled about the
+   point its balcony lines run to, carry the stands outward without mirroring or stretching them. */
+.hd-arena-far {
   position: absolute;
-  top: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   background: url('/night-court/draft-day-stage.jpg') center / 100% 100% no-repeat;
-  transform: scaleX(-1);
-  /* 17.5% is where the draft board starts in the picture */
-  -webkit-mask-image: linear-gradient(var(--fade), #000 13%, transparent 17.5%);
-  mask-image: linear-gradient(var(--fade), #000 13%, transparent 17.5%);
+  transform: scale(var(--far));
+  transform-origin: 50% 40.5%;
+  /* Ends level with the picture instead of running on below it */
+  clip-path: inset(0 0 calc(59.5% - 59.5% / var(--far)) 0);
 }
-.hd-arena-wing.is-left { --fade: 90deg; right: calc(100% - 1px); }
-.hd-arena-wing.is-right { --fade: 270deg; left: calc(100% - 1px); }
+.hd-arena-far.is-near { --far: 1.4; }
+/* Only ultrawide windows reach this one */
+.hd-arena-far.is-outer { --far: 1.96; }
+.hd-arena-far,
+.hd-arena-img {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
 
 /* Shades the crowd under the copy; the board and stage above stay clear */
 .hd-arena::after {
@@ -70,15 +75,16 @@ main.eb-home.eb-home--arena {
   left: 18.9%;
   top: 11.3%;
   width: 62.2%;
-  height: 26.6%;
+  height: 27%;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.55cqw;
-  padding: 2.3cqw 1.1cqw 1.1cqw;
+  /* Leaves the same room between the names and the frame on every side, the curved top included */
+  padding: 3.5cqw 2cqw 1.9cqw;
   background: #0A2157;
   clip-path: polygon(0 17%, 12% 10.5%, 25% 5%, 38% 1.5%, 50% 0, 62% 1.5%, 75% 5%, 88% 10.5%, 100% 17%, 100% 100%, 0 100%);
 }
-.hd-arena-board > div { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.4cqw; }
+.hd-arena-board > div { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.35cqw; }
 /* Each column tilts a little less toward the middle, following the curve of the sign */
 .hd-arena-board > div:nth-child(1) { transform: translateY(0.38cqw) skewY(-2.4deg); }
 .hd-arena-board > div:nth-child(2) { transform: translateY(0.02cqw) skewY(-1.2deg); }
@@ -102,7 +108,7 @@ main.eb-home.eb-home--arena {
   cursor: pointer;
   transition: background-color 150ms ease;
 }
-.hd-arena-board button { gap: 0.55cqw; font-size: max(12px, 1.36cqw); }
+.hd-arena-board button { gap: 0.55cqw; font-size: max(12px, 1.3cqw); }
 .hd-arena-board i {
   flex: none;
   align-self: stretch;
@@ -182,6 +188,21 @@ main.eb-home.eb-home--arena {
 .eb-home .hd-modes .eb-fmt:hover { background: #1D2943; }
 :root .eb-home.eb-home--arena .hd-modes .eb-fmt.is-preview { border-color: #3A4761; background: #1D2943; box-shadow: inset 3px 0 0 #FF5A1F; }
 .eb-home .hd-modes .eb-icon-well { width: 38px; height: 38px; }
+/* On touch screens a tap opens the lobby, so no tile lights up. Some Samsung phones claim to
+   support hover, hence the pointer check. Keyboard focus keeps the highlight. */
+@media (hover: none), (pointer: coarse) {
+  :root .eb-home.eb-home--arena .hd-modes .eb-fmt:not(:focus-visible) {
+    border-color: var(--border-subtle);
+    background: rgba(21, 30, 50, 0.92);
+    box-shadow: none;
+  }
+  :root .eb-home.eb-home--arena .hd-modes .eb-fmt:not(:focus-visible) .eb-icon-well {
+    color: var(--text-secondary);
+    background: var(--surface-hover);
+    border-color: var(--border-subtle);
+  }
+  :root .eb-home.eb-home--arena .hd-modes .eb-fmt:not(:focus-visible) .eb-icon-well svg { transform: none; }
+}
 
 .hd-arena-spot {
   position: absolute;
@@ -215,7 +236,7 @@ main.eb-home.eb-home--arena {
 @media (max-width: 639px) {
   .hd-arena-scene { width: 100%; margin: 0; aspect-ratio: auto; }
   .hd-arena-img,
-  .hd-arena-wing,
+  .hd-arena-far,
   .hd-arena::after { display: none; }
   .hd-arena-sign {
     display: block;
@@ -231,14 +252,14 @@ main.eb-home.eb-home--arena {
     gap: 5px;
     /* Climbs over the team rows in the picture, up to the curved edge of the sign */
     margin-top: -4.6vw;
-    padding: calc(4.6vw + 2px) 8px 9px;
+    padding: calc(4.6vw + 12px) 3.8vw 3.8vw;
     clip-path: polygon(0 4.3vw, 12% 2.8vw, 25% 1.4vw, 38% 0.5vw, 50% 0.2vw, 62% 0.5vw, 75% 1.4vw, 88% 2.8vw, 100% 4.3vw, 100% 100%, 0 100%);
   }
   .hd-arena-board > div { gap: 5px; grid-auto-rows: 42px; }
   .hd-arena-board > div:nth-child(n) { transform: none; }
   .hd-arena-board > div:nth-child(n + 4) { display: none; }
-  .hd-arena-board button { gap: 7px; font-size: min(17px, 4vw); }
-  .hd-arena-board i { width: 25px; border-right-width: 4px; }
+  .hd-arena-board button { gap: 6px; font-size: min(17px, 3.7vw); }
+  .hd-arena-board i { width: 24px; border-right-width: 4px; }
 
   .hd-arena-screens {
     position: relative;
@@ -500,4 +521,11 @@ main.eb-home.eb-home--arena {
 /* The smallest phones have no room for this beside Log in, and the Daily tab goes to the same games */
 @media (max-width: 379px) {
   .eb-daily-pill-wrap { display: none; }
+}
+
+/* The title and the played count don't fit side by side on the smallest phones */
+@media (max-width: 339px) {
+  .eb-home .hd-dailies-strip .hd-dailies-strip-title { font-size: 12px; letter-spacing: 0; }
+  .eb-home .hd-dailies-strip .hd-dailies-counter { padding-inline: 7px; letter-spacing: 0; }
+  .eb-home .hd-dailies-strip a, .eb-home .hd-dailies-strip button { padding-inline: 7px; }
 }

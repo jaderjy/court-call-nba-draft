@@ -1,7 +1,8 @@
 import { getPlayerArchetype, getPlayerBallProfile } from '../shared/gameEngine.js';
 import { BOSS_ARCHETYPES, DYNASTY_PERKS, DYNASTY_SCHEMES, seededShuffleV2 } from '../shared/dynastyEngine.js';
 import { canCompleteDynastyRoster, dynastyIdentity, DYNASTY_POSITIONS, pureCentre } from '../shared/dynastyLineup.js';
-import { COACHES_V3, HAND_HIM_THE_KEYS_CARD, isKeysEligibleId, OPPONENT_STYLE_LABELS, SYSTEMS_V3 } from '../shared/dynastyV3Catalog.js';
+import { isOnBall } from '../shared/dynastyStarTiers.js';
+import { COACHES_V3, cardForRules, EVOLUTION_PAIRS, HAND_HIM_THE_KEYS_CARD, isKeysEligibleId, OPPONENT_STYLE_LABELS, SYSTEMS_V3, usesStrategyRules } from '../shared/dynastyV3Catalog.js';
 import { classifyDynastyProfile } from '../shared/dynastyV3Profile.js';
 import { dynastyOpponentMetrics } from './dynastyBreakdown.js';
 import { DYNASTY_CATALOG, DYNASTY_CATALOG_BY_ID } from './dynastyChapters.js';
@@ -105,7 +106,7 @@ function chooseDistinct(choices, excluded) {
   return fill(0) ? picked : null;
 }
 
-function generateBoard(schedule, seed) {
+function generateBoard(schedule, seed, strategy) {
   const { board, rule } = schedule;
   const eligible = BASE_POOL.filter(p => !rule.noPureCentre || !pureCentre(p));
   const rng = dynastyRandom(seed, 'pantheon-count');
@@ -122,7 +123,7 @@ function generateBoard(schedule, seed) {
   }
   const rows = [];
   // Lower rows depend most on position specialists, so reserve those cards first.
-  const targets = { 1: 77, 2: 80, 3: 84, 4: 89, 5: 94 };
+  const targets = strategy ? { 1: 76, 2: 78, 3: 82, 4: 87, 5: 91 } : { 1: 77, 2: 80, 3: 84, 4: 89, 5: 94 };
   for (let price = 1; price <= 5; price++) {
     const target = targets[price];
     const cols = DYNASTY_POSITIONS.filter(pos => price !== 5 || !premiumBySlot.has(pos));
@@ -134,7 +135,9 @@ function generateBoard(schedule, seed) {
         !excluded.has(dynastyIdentity(p)));
       const candidates = cols.map(pos => weightedOrder(band.filter(p => p.primaryPos === pos || p.eligiblePos.includes(pos)),
         dynastyRandom(seed, `row-${price}-${pos}-${center}`), p => themeAffinity(p, board) *
-          (p.primaryPos === pos ? 1.8 : .85) * (p.seasonLabel ? 1.25 : 1)));
+          (p.primaryPos === pos ? 1.8 : .85) * (p.seasonLabel ? 1.25 : 1) *
+          // A $2 player should do one thing well.
+          (strategy && price === 2 && dynastyPlayerProfile(p).publicTraits.length ? 3 : 1)));
       selected = chooseDistinct(candidates, excluded);
       if (selected) { rowTarget = center; break; }
     }
@@ -148,13 +151,15 @@ function generateBoard(schedule, seed) {
   }
   const flat = rows.flatMap(row => row.players);
   if (!canCompleteDynastyRoster([], flat, rule, rule.budget)) throw new Error('Generated board has no legal opening lineup');
-  return { schedule, rows, players: flat, seed };
+  return { schedule, rows, players: flat, seed, strategy };
 }
 
-export function getDynastyV22Board(mode, seed) {
-  const key = `${mode === 'random' ? 'random' : 'daily'}:${seed}`;
+// A daily's seed is its date, so the date alone decides which rules its board follows.
+export function getDynastyV22Board(mode, seed, strategy = usesStrategyRules(mode === 'random' ? 'random' : 'daily', seed)) {
+  const boardSeed = `${mode === 'random' ? 'random' : 'daily'}:${seed}`;
+  const key = `${boardSeed}:${strategy}`;
   if (boardCache.has(key)) return boardCache.get(key);
-  const value = generateBoard(getDynastySchedule(mode, seed), key);
+  const value = generateBoard(getDynastySchedule(mode, seed), boardSeed, strategy);
   if (boardCache.size >= 192) boardCache.delete(boardCache.keys().next().value);
   boardCache.set(key, value);
   return value;
@@ -165,13 +170,15 @@ export function publicDynastyPlayer(player, slot) {
   const { id, basePlayerKey, name, nbaId, seasonLabel, team, teamName, teamColor, secondaryColor, jersey, primaryPos, eligiblePos } = player;
   return {
     id, basePlayerKey, name, nbaId, seasonLabel, team, teamName, teamColor, secondaryColor, jersey, primaryPos, eligiblePos,
-    capCost: player.capCost ?? 0, boardPos: player.boardPos, slot,
+    capCost: player.capCost ?? 0, ...(player.draftCost ? { draftCost: player.draftCost } : {}), boardPos: player.boardPos, slot,
     era: Number.isFinite(fit.era) ? `${fit.era * 10}s` : '',
     traits: fit.publicTraits || [],
     publicCreation: fit.publicCreation ?? 0,
     publicDefense: fit.publicDefense ?? 0,
     keysEligible: isKeysEligibleId(id),
-    statLine: { points: player.stats?.ppg ?? null, rebounds: player.stats?.rpg ?? null, assists: player.stats?.apg ?? null },
+    statLine: { points: player.stats?.ppg ?? null, rebounds: player.stats?.rpg ?? null, assists: player.stats?.apg ?? null,
+      // Real season numbers only. Most cards don't have them, and an estimate must not look like a stat.
+      usage: player.stats?.usage ?? null, threesAttempted: player.stats?.threesAttempted ?? null },
   };
 }
 
@@ -212,16 +219,25 @@ import { FINALS_SIGNATURES as V22_FINALE } from './dynastyVariety.js';
 // 82 or an 88, and the soft draws were where easy sweeps came from.
 const V3_OPPONENT_OVR = [87.5, 90.5, 92.5, 95];
 const V3_OPPONENT_DRAWS = 10;
+// Strategy rules: opponents come down with the boards and avoid starting two ball-dominant stars.
+const STRATEGY_OPPONENT_OVR = [84.5, 87.5, 90, 92.5];
+const STRATEGY_OPPONENT_DRAWS = 30;
+const EXTRA_ON_BALL_GAP = 3;
 const opponentCache = new Map();
 
 export function buildV3Opponent(board, seed, round, extraExcluded = []) {
-  const key = `${seed}:${round}:${extraExcluded.map(dynastyIdentity).sort().join(',')}`;
+  const { strategy } = board;
+  const key = `${strategy}:${seed}:${round}:${extraExcluded.map(dynastyIdentity).sort().join(',')}`;
   let variant = opponentCache.get(key);
   if (variant === undefined) {
-    const target = V3_OPPONENT_OVR[round - 1] ?? Math.min(97.5, 95 + (round - 4) * 0.5);
+    const targets = strategy ? STRATEGY_OPPONENT_OVR : V3_OPPONENT_OVR;
+    const target = targets[round - 1] ?? Math.min(targets[3] + 2.5, targets[3] + (round - 4) * 0.5);
+    const draws = strategy ? STRATEGY_OPPONENT_DRAWS : V3_OPPONENT_DRAWS;
     let bestGap = Infinity;
-    for (let v = 0; v < V3_OPPONENT_DRAWS && bestGap > 0.3; v++) {
-      const gap = Math.abs(dynastyOpponentMetrics(buildV22Opponent(board, seed, round, extraExcluded, v).players).teamOvr - target);
+    for (let v = 0; v < draws && bestGap > 0.3; v++) {
+      const { players } = buildV22Opponent(board, seed, round, extraExcluded, v);
+      const gap = Math.abs(dynastyOpponentMetrics(players, strategy).teamOvr - target)
+        + (strategy ? EXTRA_ON_BALL_GAP * Math.max(0, players.filter(isOnBall).length - 1) : 0);
       if (gap < bestGap) { bestGap = gap; variant = v; }
     }
     if (opponentCache.size >= 2048) opponentCache.delete(opponentCache.keys().next().value);
@@ -254,6 +270,35 @@ export function buildV3BracketPreview(board, seed, startRound, extraExcluded = [
       signature: opp.signature ? { id: opp.signature.id, name: opp.signature.name } : null,
     };
   });
+}
+
+const FA_NEEDS = [
+  ['3&D Wing', f => f.wing && f.stopper && f.shooter],
+  ['Rim Protector', f => f.anchor],
+  ['POA Stopper', f => f.stopper && f.height <= 80],
+  ['Stretch Big', f => f.big && f.shooter],
+  ['Floor General', f => f.floorGeneral || (f.guard && f.creator)],
+  ['Microwave 6th Man', f => !f.big && f.ppg >= 14 && f.ppg < 22],
+];
+
+// Strategy rules: each free agent fills a different need at $1 to $3. About one market in seven has one $4 player.
+function specialistFreeAgents(eligible, unseen, blocked, rng, count, market) {
+  const withFour = rng() < 0.15;
+  const used = new Set(blocked);
+  const out = [];
+  for (const [need, fits] of seededShuffleV2(FA_NEEDS, rng)) {
+    if (out.length === count) break;
+    const [low, high] = withFour && !out.length ? [85, 88] : [76, 84];
+    for (const source of [unseen, eligible]) {
+      const pool = source.filter(p => p.ovr >= low && p.ovr <= high && !used.has(dynastyIdentity(p)) && fits(dynastyPlayerProfile(p)));
+      if (!pool.length) continue;
+      const pick = weightedOrder(pool, rng, p => (p.ovr >= 81 ? 2 : 1) * (market.themes.some(t => dynastyPlayerProfile(p)[t]) ? 1.5 : 1))[0];
+      used.add(dynastyIdentity(pick));
+      out.push({ id: pick.id, capCost: pick.ovr >= 85 ? 4 : pick.ovr >= 81 ? 3 : pick.ovr >= 78 ? 2 : 1, need });
+      break;
+    }
+  }
+  return out;
 }
 
 export function v3LockerOffers(board, seed, nextRound, { recruited = [], evolvedKeys = [], seen = [], activeCoach = null, activeSystems = [], activeLineup = [], boss = null, keysOfferedAlready = false } = {}) {
@@ -297,14 +342,16 @@ export function v3LockerOffers(board, seed, nextRound, { recruited = [], evolved
   const reserve = eligible.filter(p => p.ovr >= 80).sort((a, b) => b.ovr - a.ovr);
   const selected = chooseDistinct(options, blocked) ||
     chooseDistinct(options.map(pool => pool.concat(fresh, reserve)), blocked);
-  const freeAgents = (selected || []).map(p => ({
+  const freeAgents = board.strategy ? specialistFreeAgents(eligible, unseen, blocked, rng, count, schedule.market) : (selected || []).map(p => ({
     id: p.id,
     capCost: p.pantheon ? 6 : p.ovr >= 91 ? 5 : p.ovr >= 86 ? 4 : p.ovr >= 82 ? 3 : 2,
   }));
   return {
-    cardOffers: offers,
+    cardOffers: offers.map(card => cardForRules(card, board.strategy)),
     keysOffered: rollKeys,
     eligibleKeysIds: rollKeys ? eligibleKeysPlayers.map(p => p.id) : [],
+    // Players whose prime season runs the offense when this one doesn't: say so before the gamble.
+    keysLeadIds: rollKeys && board.strategy ? eligibleKeysPlayers.filter(p => !isOnBall(p) && isOnBall(findDynastyPlayer(EVOLUTION_PAIRS[p.id]))).map(p => p.id) : [],
     freeAgents,
     cardPicked: false,
     faPicked: false,

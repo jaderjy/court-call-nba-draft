@@ -19,7 +19,8 @@ export interface DynastyPlayer extends DynastyRosterPlayer {
   publicCreation?: number;
   publicDefense?: number;
   keysEligible?: boolean;
-  statLine?: { points: number | null; rebounds: number | null; assists: number | null };
+  statLine?: { points: number | null; rebounds: number | null; assists: number | null; usage?: number | null; threesAttempted?: number | null };
+  need?: string;
 }
 
 export interface Choice {
@@ -64,6 +65,8 @@ export interface Boss {
 
 export interface Board {
   version?: number;
+  strategy?: boolean;
+  curveId?: string;
   rows: { cost: number; players: DynastyPlayer[] }[];
   archetype: { id: string; name: string };
   rule: DynastyRosterRule & { id: string; name: string; desc: string; budget: number; slots: string[]; preScheme?: boolean; smallerRaise?: boolean };
@@ -122,6 +125,7 @@ export interface PostG2Analysis {
   yourChips: Record<string, PlayerChip>;
   theirChips: Record<string, PlayerChip>;
   adaptation: { coverage: 'drop' | 'switch' | 'blitz'; chyron: string };
+  touches?: { label: string; copy: string } | null;
 }
 
 export interface Game {
@@ -233,6 +237,7 @@ export interface Attempt {
     cardOffers: Choice[];
     keysOffered: boolean;
     eligibleKeysIds: string[];
+    keysLeadIds?: string[];
     suggestedCard?: { id: string; reason: string } | null;
   cardPicked: boolean;
     faPicked: boolean;

@@ -6,6 +6,7 @@ export interface DynastyRosterPlayer {
   primaryPos: string;
   eligiblePos?: string[];
   capCost: number;
+  draftCost?: number;
 }
 export interface DynastyRosterRule {
   slots?: readonly string[];
@@ -16,6 +17,7 @@ export interface DynastyRosterRule {
 }
 export function sortByCourtPosition<T extends { boardPos?: string; primaryPos: string }>(players: readonly T[]): T[];
 export function dynastyIdentity(player: DynastyRosterPlayer): string;
+export function draftPrice(player: DynastyRosterPlayer): number;
 export function pureCentre(player: DynastyRosterPlayer): boolean;
 export function slotDynastyPlayers<T extends DynastyRosterPlayer>(players: T[], rule: DynastyRosterRule, wire?: number, systems?: readonly string[]): ({player: T; slot: string; penalty: number} | null)[] | null;
 export function dynastyRosterAllowed<T extends DynastyRosterPlayer>(players: T[], rule: DynastyRosterRule, cap: number, wire?: number, systems?: readonly string[]): boolean;

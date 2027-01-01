@@ -10,13 +10,25 @@ export const OPPONENT_STYLE_LABELS = Object.freeze({
   'small-ball-chaos': 'Push the Pace',
 });
 
+// First US Eastern daily on the strategy rules: star clashes, smaller boards, specialist free agents
+// and the $22 Act II cap. Earlier dailies, and runs already started on them, keep the old rules.
+// Free Play uses the new rules for every new run. The start date must be in the future on release day.
+export const DYNASTY_STRATEGY_START = '2027-01-02';
+export const usesStrategyRules = (mode, dateKey) => mode === 'random' || String(dateKey || '') >= DYNASTY_STRATEGY_START;
+
 export const CAP_CURVES = Object.freeze({
   A_FLAT_18: Object.freeze({ id: 'A_FLAT_18', label: 'Flat $18', act1: [15, 16, 17, 18], act2: () => 18 }),
   B_SOFT_20: Object.freeze({ id: 'B_SOFT_20', label: 'Soft Ceiling $20', act1: [15, 16, 17, 18], act2: round => (round === 5 ? 19 : 20) }),
   C_TRICKLE_21: Object.freeze({ id: 'C_TRICKLE_21', label: 'Slow Trickle $21', act1: [15, 16, 17, 18], act2: round => (round <= 6 ? 19 : round <= 8 ? 20 : 21) }),
+  D_RETAIN_22: Object.freeze({ id: 'D_RETAIN_22', label: 'Act II $22 with raises', act1: [15, 16, 17, 18], act2: () => 22 }),
 });
 
 export const DEFAULT_CAP_CURVE = 'B_SOFT_20';
+export const STRATEGY_CAP_CURVE = 'D_RETAIN_22';
+
+// What a player from your first title team costs from Round 5 on.
+const RETURN_RAISE = { 3: 1, 4: 1, 5: 2, 6: 2 };
+export const returningPrice = price => price + (RETURN_RAISE[price] || 0);
 
 export function capForRound(round, rule, curveId = DEFAULT_CAP_CURVE) {
   const curve = CAP_CURVES[curveId] || CAP_CURVES[DEFAULT_CAP_CURVE];
@@ -156,6 +168,35 @@ export const SYSTEMS_V3 = Object.freeze([
     short: 'Your bench spot stays locked while you hold this card.',
   },
 ]);
+
+// Under the strategy rules only Spurs Motion lets several ball-dominant stars share the floor.
+const STRATEGY_CARD_TEXT = {
+  'motion-read': {
+    tagline: 'Better threes, fewer turnovers',
+    desc: '2+ creators boost 3PT% and cut turnovers, slightly lower #1 clutch usage',
+    gains: ['3PT% up', 'Turnovers down'],
+    short: 'Both boosts need 2+ creators.',
+  },
+  'heliocentric-iso': {
+    tagline: '#1 option shoots better',
+    desc: 'One $5+ star + four $1–$3 teammates: your #1 option shoots better',
+    gains: ['#1 option shoots better'],
+  },
+  'spurs-motion': {
+    tagline: 'Ball-dominant stars can play together',
+    desc: 'The only system that lets several ball-dominant stars play together. Better rim/3PT shooting and 2× Continuity',
+    gains: ['No crowded touches', 'Rim and 3PT up', '2× Continuity'],
+    short: 'The only system that lets several ball-dominant stars play together. Touches are shared evenly, with no #1 option.',
+  },
+};
+export const cardForRules = (card, strategy) => (card && strategy && STRATEGY_CARD_TEXT[card.id] ? { ...card, ...STRATEGY_CARD_TEXT[card.id] } : card);
+
+const STRATEGY_RULE_TEXT = {
+  R06: '-$2 cap every round (starts $13, max $20); tougher opponents',
+  R07: '+$1 cap every round (starts $16, max $23); tougher opponents',
+  R19: '2× continuity gain; cap rises +$1 every other round, then $20 in Act II',
+};
+export const ruleText = (rule, strategy) => (strategy && STRATEGY_RULE_TEXT[rule.id]) || rule.desc;
 
 export const HAND_HIM_THE_KEYS_CARD = Object.freeze({
   id: 'hand-him-the-keys',

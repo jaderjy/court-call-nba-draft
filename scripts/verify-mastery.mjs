@@ -8,7 +8,7 @@ import { LeaderboardStore } from '../server/leaderboardStore.js';
 import { applyFinal24Action, newFinal24Attempt } from '../server/final24Attempt.js';
 import { buildMasteryLedgers, getMasteryToday } from '../server/masteryLedgers.js';
 import { BOARDS, RULES, getDynastySchedule } from '../server/dynastyVariety.js';
-import { FINAL24_STRONG_CLEAR_WIN_PROB, HISTORICAL_DEFENSES } from '../shared/final24Engine.js';
+import { FINAL24_DOWN2_START, FINAL24_STRONG_CLEAR_WIN_PROB, HISTORICAL_DEFENSES } from '../shared/final24Engine.js';
 
 const stampedIds = (ledger) => ledger.items.filter((i) => i.stampedOn).map((i) => i.id);
 
@@ -26,6 +26,14 @@ const stampedIds = (ledger) => ledger.items.filter((i) => i.stampedOn).map((i) =
     seen.rules.add(t.houseRuleId); seen.boards.add(t.boardLayoutId); seen.defenses.add(t.defenseId);
   }
   assert.deepEqual([seen.rules.size, seen.boards.size, seen.defenses.size], [RULES.length, BOARDS.length, HISTORICAL_DEFENSES.length]);
+}
+
+// The bar players see is the one that day's run is judged by
+{
+  const shownBar = (dateKey) => buildMasteryLedgers({ dateKey }).strongClearWinProb;
+  const dayBefore = new Date(Date.parse(FINAL24_DOWN2_START) - 86_400_000).toISOString().slice(0, 10);
+  assert.equal(shownBar(dayBefore), 70);
+  assert.equal(shownBar(FINAL24_DOWN2_START), FINAL24_STRONG_CLEAR_WIN_PROB);
 }
 
 // 2. Stamps: ids first, then old display names, then the date's schedule; repeats count once

@@ -2,9 +2,13 @@
 // Strictly matches locked spec: NO "/ 100", status + tries, optional forfeited tag,
 // 3 stat boxes (WIN PROB, UNDERDOG, RESULT), zero player names spoiled.
 
+import { getFinal24ResultLabel, type Final24Outcome } from '../../shared/final24Engine';
+
 export interface Final24CardInput {
   challengeNumber: number;
   defenseName: string;
+  scenarioLabel: string;
+  targetWinProb: number;
   playName: string;
   winProb: number;
   multiplierDisplay: string;
@@ -12,6 +16,7 @@ export interface Final24CardInput {
   status?: 'CLEARED' | 'SHORT';
   triesUsed: number;
   made: boolean;
+  outcome?: Final24Outcome;
   clockLeft: number;
   forfeitedScore?: number | null;
 }
@@ -49,7 +54,7 @@ export async function downloadFinal24Card(data: Final24CardInput) {
 
   // Header row
   text(`HOOPDUEL · FINAL 24 #${data.challengeNumber}`, 76, 98, '600 22px IBM Plex Mono, monospace', '#E85D22');
-  text(`VS. ${data.defenseName.toUpperCase()}`, 884, 98, '600 22px IBM Plex Mono, monospace', '#E5A93C', 'right');
+  text(`${data.scenarioLabel.toUpperCase()} · VS. ${data.defenseName.toUpperCase()}`, 884, 98, '600 22px IBM Plex Mono, monospace', '#E5A93C', 'right');
 
   // Big score (1 decimal, NO / 100)
   text(data.score.toFixed(1), 76, 244, '800 132px Barlow Condensed, sans-serif', '#F0F2F5');
@@ -76,12 +81,12 @@ export async function downloadFinal24Card(data: Final24CardInput) {
   const gap = 20;
   const boxW = (808 - gap * 2) / 3;
   const boxes = [
-    { label: 'WIN CHANCE', value: `${data.winProb}%`, color: data.winProb >= 75 ? '#34D399' : '#F5F1EA' },
+    { label: data.targetWinProb === 50 ? 'WIN CHANCE' : `WIN CHANCE · PAR ${data.targetWinProb}%`, value: `${data.winProb}%`, color: data.winProb >= data.targetWinProb * 1.5 ? '#34D399' : '#F5F1EA' },
     { label: 'UNDERDOG', value: `${data.multiplierDisplay}×`, color: '#E5B54F' },
     {
       label: 'RESULT',
-      value: data.made ? `✓ MADE · ${data.clockLeft.toFixed(1)}s` : '✕ MISS',
-      color: data.made ? '#34D399' : '#EF4444',
+      value: getFinal24ResultLabel(data),
+      color: data.outcome === 'overtime' ? '#E5B54F' : data.made ? '#34D399' : '#EF4444',
     },
   ];
   boxes.forEach((b, idx) => {

@@ -106,12 +106,12 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
   },
   'final-24': {
     title: 'Final 24 — Daily NBA Clutch Play & 5v5 Simulation | HoopDuel',
-    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
+    description: '24.0 seconds left against a classic NBA defense, in a new situation each day: tied, down 1, down 2 or down 3. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
     canonicalPath: '/final-24',
   },
   'deep-cut': {
     title: 'Final 24 — Daily NBA Clutch Play & 5v5 Simulation | HoopDuel',
-    description: 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
+    description: '24.0 seconds left against a classic NBA defense, in a new situation each day: tied, down 1, down 2 or down 3. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic simulations.',
     canonicalPath: '/final-24',
     robots: 'noindex, follow',
   },

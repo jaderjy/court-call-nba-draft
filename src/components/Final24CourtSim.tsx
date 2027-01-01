@@ -88,6 +88,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
           : result.playId === 'pnr' ? 'Driving downhill'
           : 'Attacking 1-on-1'
       : beat === 3 ? 'Shot in the air'
+      : replay.outcome === 'overtime' ? (replay.made ? 'Tied it — headed to overtime' : 'Miss — headed to overtime')
       : replay.made ? 'Bucket — play resolved' : 'Miss — play resolved';
 
   const progressPct = beat === 0 ? 12 : beat === 1 ? 42 : beat === 2 ? 74 : beat === 3 ? 92 : 100;
@@ -148,7 +149,7 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
         <div className="f24-backboard-wrap">
           <div className="f24-backboard-head font-mono-num">
             <span>FINAL POSSESSION · {replay.shooterName.toUpperCase()}</span>
-            <span>{replay.zone === 'three' ? 'FOR THE WIN (3PT)' : 'FOR THE LEAD (2PT)'}</span>
+            <span>{replay.tiesOnMake ? 'TO TIE' : replay.zone === 'three' ? 'FOR THE WIN' : 'FOR THE LEAD'} ({replay.zone === 'three' ? '3PT' : '2PT'})</span>
           </div>
           <ShotclockBackboard
             secondsLeft={replay.clockLeft}
@@ -165,11 +166,11 @@ export function Final24CourtSim({ puzzle, result, onComplete, replayNonce = 1 }:
       ) : (
         <div className="f24-sim-grid">
           {/* Left: True-scale 500x350 open-bottom NBA half-court */}
-          <div className={`f24-court-card ${beat === 4 ? (replay.made ? 'is-made' : 'is-miss') : ''}`}>
+          <div className={`f24-court-card ${beat === 4 ? (replay.outcome === 'overtime' ? 'is-overtime' : replay.made ? 'is-made' : 'is-miss') : ''}`}>
             <div className="f24-court-head font-mono-num">
               <span>5v5 Half-Court Action</span>
               <span className="f24-court-stage">
-                {beat === 0 ? 'Inbound' : beat === 1 ? 'Initiating action' : beat === 2 ? 'Advantage created' : replay.made ? '✓ BUCKET' : '✕ MISS'}
+                {beat === 0 ? 'Inbound' : beat === 1 ? 'Initiating action' : beat === 2 ? 'Advantage created' : `${replay.made ? '✓ BUCKET' : '✕ MISS'}${replay.outcome === 'overtime' ? ' · OT' : ''}`}
               </span>
             </div>
             <svg viewBox="0 0 500 350" className="f24-court-svg" role="img" aria-label="True-scale 5-on-5 NBA half-court">

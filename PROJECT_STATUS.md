@@ -11,6 +11,11 @@
 
 ## 1. Shipped & Live Right Now
 
+### Final 24 Situations — Tied, Down 1, Down 2, Down 3 (Ready to Ship, in PR)
+- **Rotation (`shared/final24Engine.js`):** From `FINAL24_SITUATIONS_START` (`2027-01-04`), each 5-day block plays Down 1 twice and Tied, Down 2 and Down 3 once, in an order seeded per block (same for everyone). Earlier dates stay Down 1. **If this merges after that date, move the constant to a future day first**, or the live daily changes mid-day. Free Play picks a situation from its seed.
+- **Par scoring:** Every situation has a par win chance (`70 / 50 / 35 / 20`). Hitting par is worth 50 points, and `score = situationPoints × underdog`. Down 1 scores are unchanged. `EV_CALIBRATION` keeps average points equal across situations.
+- **Results:** `replay.outcome` is `win | overtime | loss`; a tying shot or a tied miss goes to OT. Down 3 always shoots a three. Checked by `scripts/verify-final24-situations.mjs`.
+
 ### Stage 2 — Public GM Profiles, Permanent Arena Rafters, Spoiler-Free Compare, Cached PNG OG Cards & 5 Calm Account Soft Prompts (Ready to Ship)
 - **Handle, Jersey Config & `/gm/:handle` (`shared/authValidation.js`, `server/auth.js`, `server/leaderboardStore.js`, `src/components/AccountSettingsPage.tsx`, `src/components/GmProfilePage.tsx`, `src/components/TopBar.tsx`, `server/seoPrerender.js`):** Added `validateHandle` (`3–20` chars, `[a-zA-Z0-9_]`, reserved route denylist), `sanitizeJerseyConfig` (`00`–`99` + 8 editorial hex colors), and `sanitizePinnedBanners` (max 3). `PATCH /api/account/profile` updates handle/jersey/visibility/pins with `409` case-insensitive uniqueness; `GET /api/gm/:handle` aggregates **3 numbers per mode** (`Final 24`, `$15 Dynasty`, Live Drafts), real **Signature Players** (most-picked `Final 24` player + winningest `$15 Dynasty` cornerstone), streak ribbon, and rafters (`404` + `noindex` when private except owner preview; `index, follow` when public). Added `@handle`/jersey/public/pin settings to `/account` and GM link to `TopBar`.
 - **Permanent Arena Rafters (`user_milestones`):** Added idempotent `user_milestones` table (+ local JSON fallback parity), auto-awarded on `$15 Dynasty` daily runs for Ring #1 (`dynasty_ring_1`), Back-to-Back (`dynasty_back_to_back`), 3-Peat (`dynasty_3peat`), and 5-Ring (`dynasty_5ring`), claimed atomically inside `POST /api/auth/claim-guest`, and exposed via `/api/me`, `/api/daily-status`, and `Dynasty` responses. `HomeScreen.tsx` merges synced rafters with local runs and makes banners clickable to inspect winning 5-man lineups, House Rule, Board Layout, rings, record, and date.
@@ -92,7 +97,7 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
-- **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, `Final 24` scenario expansion, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
+- **Stage 3 — Mastery, Expansion & Friend Crews:** 3 finite Mastery Ledgers, Socket.IO career binding + `/league/:code` Friend Crews, and `"Beat My Draft"` (`/challenge/:id`) links.
 - **Stage 4 — Wave 5 Polish, PWA & Branding:** Wave 5 Home/Lobby/Multiplayer/Rankings audit polish (`11–16`, `19–22`, `24–25`, `27–29`, `31–32`, `44–46`, `52–53`, `55`, `57–59`) + selective copy pass, PWA manifest, and optional free direct Google OIDC callback (`hoopduel.app` branding instead of `vsfmeirhnivfhmzscwwa.supabase.co`).
 
 ---

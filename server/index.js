@@ -563,6 +563,7 @@ app.get('/api/daily-feature', (_req, res) => {
     },
     final24: {
       ruleSummary: f24Daily.ruleSummary,
+      scenarioLabel: f24Daily.scenario.label,
       defenseName: f24Daily.defense.name,
       defenseHeadline: f24Daily.defense.headline,
     },
@@ -1303,7 +1304,7 @@ app.get('/api/og.svg', (req, res) => {
     opts = {
       badge: 'DAILY CLUTCH',
       title: 'FINAL 24',
-      subtitle: 'Down 1 with 24.0s left. Name 3 players and run the final possession.',
+      subtitle: 'One possession, 24.0s left. Name 3 players and run the final possession.',
       footerLeft: '100 SIMULATIONS',
       footerRight: 'DAILY + FREE PLAY',
     };

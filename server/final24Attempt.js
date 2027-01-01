@@ -51,6 +51,7 @@ function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
     bestTryNumber: resultEntry.tryNumber ?? state.triesUsed,
     forfeitedScore: lastForfeit,
     made: Boolean(resultEntry.made),
+    outcome: resultEntry.replay?.outcome,
     clockLeft: resultEntry.clockLeft ?? 0.4,
     takeaway: resultEntry.takeaway,
     targetWinProb: resultEntry.targetWinProb,
@@ -199,6 +200,7 @@ export function verifyFinal24Leaderboard(dateKey, attemptState) {
       triesUsed: Math.max(1, Math.min(3, Math.round(Number(r.triesUsed || 1)))),
       forfeitedScore: r.forfeitedScore != null ? Math.round(Number(r.forfeitedScore) * 10) / 10 : null,
       made: Boolean(r.made),
+      outcome: r.outcome,
       clockLeft: Number(r.clockLeft ?? 0.4),
     },
   };

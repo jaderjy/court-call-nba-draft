@@ -172,7 +172,7 @@ export function HowToPlayPage({
                   Final 24
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  24.0 seconds left against a classic NBA defense, in a new situation each day: tied, down 1, down 2 or down 3. Pair 3 recalled players with 2 locked teammates on G / G / F / F / FLEX, call the play, and chase the highest composite score across 3 tries with multiplicative underdog upside. If the last shot leaves the game tied, it is settled in overtime.
+                  24.0 seconds left against a classic NBA defense, in a new situation each day: tied, down 1, down 2 or down 3. Pair 3 recalled players with 2 locked teammates on G / G / F / F / FLEX, call the play, and chase the highest composite score across 3 tries with multiplicative underdog upside. If the last shot leaves the game tied, it goes to overtime, where a stronger lineup is more likely to win.
                 </p>
               </div>
               <div className="hd-guide-box p-4">

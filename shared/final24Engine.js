@@ -1212,16 +1212,17 @@ export function evaluateFinal24(puzzle, recalledIds, playId = 'flare', opts = {}
     : h;
   const repZone = play.id === 'flare' || deficit >= 3 ? 'three' : play.id === 'pnr' ? 'rim' : 'mid';
   const repPts = repZone === 'three' ? 3 : 2;
-  // Chance this one shot falls, given the win chance. Overtime is a coin flip, so a shot that only
-  // ties must fall twice as often, and a miss while tied still wins half the time.
+  // Overtime goes to the better team: an average five wins half, an elite one about three in four.
+  const otWinChance = 50 + (execution - 50) * 0.6;
+  // Chance this one shot falls, chosen so shot + overtime together add up to the win chance
   const tiesOnMake = repPts === deficit;
   const makeChance = tiesOnMake
-    ? Math.min(95, scoring.winProb * 2)
-    : deficit === 0 ? clamp(scoring.winProb * 2 - 100, 5, 95) : scoring.winProb;
+    ? (rawWinProb / otWinChance) * 100
+    : deficit === 0 ? ((rawWinProb - otWinChance) / (100 - otWinChance)) * 100 : scoring.winProb;
   const made = makeRoll < makeChance;
   const finalMargin = (made ? repPts : 0) - deficit;
   // A tie is played out in overtime, so every run ends in a win or a loss
-  const wonOvertime = finalMargin === 0 && repRng() < 0.5;
+  const wonOvertime = finalMargin === 0 && repRng() * 100 < otWinChance;
   const outcome = finalMargin > 0 ? 'win' : finalMargin < 0 ? 'loss' : wonOvertime ? 'ot-win' : 'ot-loss';
   const otPoints = finalMargin !== 0 ? [0, 0] : wonOvertime ? [9, 6] : [6, 9];
   const clockLeft = Number((0.2 + repRng() * 1.4).toFixed(1));

@@ -50,7 +50,7 @@ const pool = ALL_NBA_DIRECTORY.filter((p) => p.ppg >= 8).map((p) => p.id);
 const best = Object.fromEntries(IDS.map((id) => [id, []]));
 const seen = new Set();
 const zero = () => Object.fromEntries(IDS.map((id) => [id, 0]));
-const won = zero(), expected = zero(), runs = zero();
+const ot = [], won = zero(), expected = zero(), runs = zero();
 for (let i = 0; i < 240; i++) {
   const base = getFinal24PracticePuzzle(`fair${i}`);
   const trio = [0, 1, 2].map(() => pool[Math.floor(rnd() * pool.length)]);
@@ -73,6 +73,10 @@ for (let i = 0; i < 240; i++) {
       assert.ok(replay.playByPlay.every((l) => l.wp <= r.winProb));
       assert.equal(r.score, Math.round(r.winProb * r.multiplier * 10) / 10, 'Score is always win chance × underdog');
       assert.ok(r.formulaText.startsWith(`${r.winProb}% × `));
+      if (replay.outcome.startsWith('ot-')) {
+        const { targetWinProb: avg, winProbFloor: floor } = scenario;
+        ot.push({ strength: (r.winProb - floor) / (avg - floor), won: replay.outcome === 'ot-win' });
+      }
       if (replay.outcome.endsWith('win')) won[id]++;
       expected[id] += r.winProb / 100;
       runs[id]++;
@@ -93,6 +97,12 @@ for (const id of IDS) {
   assert.ok(gap <= 0.06, `${id}: shown results must win about as often as the win chance says (gap ${gap})`);
 }
 console.log(`✓ Results (${best.down1.length} lineups): ${IDS.map((id) => `${FINAL24_SCENARIOS[id].label} ${wins[id].toFixed(0)}% average win chance, won ${((100 * won[id]) / runs[id]).toFixed(0)}% vs ${((100 * expected[id]) / runs[id]).toFixed(0)}% expected`).join(' · ')}.`);
+
+const otRate = (rows) => rows.filter((r) => r.won).length / rows.length;
+const strongOt = otRate(ot.filter((r) => r.strength >= 1.3));
+const weakOt = otRate(ot.filter((r) => r.strength <= 0.7));
+assert.ok(strongOt > 0.58 && weakOt < 0.42, `Overtime must favour stronger lineups: strong ${strongOt}, weak ${weakOt}`);
+console.log(`✓ Overtime (${ot.length} games): strong lineups won ${(strongOt * 100).toFixed(0)}%, weak lineups ${(weakOt * 100).toFixed(0)}%.`);
 
 // 3. Scoring and wording
 assert.equal(computeFinal24Score({ winProb: 20, targetWinProb: 20, recalledTiers: [80, 80, 80] }).formulaText, '20% × 1.32 = 26.4');

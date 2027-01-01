@@ -533,3 +533,7 @@ button[class*="bg-[#D9480F]"][class*="text-white"]:hover, a[class*="bg-[#D9480F]
 @media (max-width: 767px) {
   .live-room main button:not([aria-hidden="true"]) { min-height: 44px; }
 }
+
+::selection {
+  background: rgba(59, 130, 246, 0.35);
+}

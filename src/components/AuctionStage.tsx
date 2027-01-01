@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import {
+  Bell,
+  BellOff,
   Bot,
   ChevronDown,
   Flame,
@@ -21,10 +23,16 @@ import {
   Trophy,
   Wallet,
 } from 'lucide-react';
-import { ManagerState, POOL_LABELS, RoomState } from '../types';
+import { AutoSetScope, ManagerState, POOL_LABELS, RoomState } from '../types';
 import { shouldIgnoreGlobalShortcut } from '../../shared/keyboardGuards.js';
 import { PlayerAvatar, PlayerCard } from './PlayerCard';
-import { DraftStageShell } from './DraftStageShell';
+import { DraftStageShell, StageFeed } from './DraftStageShell';
+import { BidSlider, ManagerRail, PhoneSheet, PhoneTicker } from './PhoneDraft';
+import { RosterBoard } from './RosterBoard';
+import { usePhoneLayout } from '../utils/usePhoneLayout';
+import { getAuctionTurn, isWaitingOpponent } from '../utils/draftTurn';
+import { isTurnChimeOn, setTurnChimeOn } from '../utils/turnChime';
+import { formatPositions } from '../utils/positions';
 import { preloadPostDraft, scheduleIdlePreload } from '../utils/preloadRoutes';
 
 interface AuctionStageProps {
@@ -47,6 +55,8 @@ interface AuctionStageProps {
   onPickSnake: (playerId: string, slotIndex?: number | null) => void;
   onWildcard: () => void;
   onSwapSlots?: (managerId: string, idxA: number, idxB: number) => void;
+  onAutoOptimize?: (managerId: string, scope?: AutoSetScope) => void;
+  onSetMinutes?: (managerId: string, minutesBySlot: number[]) => void;
   onSendChat?: (text: string) => void;
   onSendReaction?: (emoji: string) => void;
   fullStageLayout?: boolean;
@@ -75,6 +85,8 @@ export function AuctionStage({
   onPickSnake,
   onWildcard,
   onSwapSlots,
+  onAutoOptimize,
+  onSetMinutes,
   onSendChat,
   onSendReaction,
   fullStageLayout = false,
@@ -110,6 +122,11 @@ export function AuctionStage({
   const [floatEmoji, setFloatEmoji] = useState<{ id: number; emoji: string } | null>(null);
   const lastChatCountRef = useRef((room.chat || []).length);
   const floatSeqRef = useRef(0);
+  const isPhone = usePhoneLayout();
+  // Phone drawer: 'feed' for the bid log and chat, otherwise the manager whose roster is open
+  const [phoneSheet, setPhoneSheet] = useState<string | null>(null);
+  const [seenChatId, setSeenChatId] = useState<string | null>(() => room.chat?.[room.chat.length - 1]?.id ?? null);
+  const [chimeOn, setChimeOn] = useState(isTurnChimeOn);
 
   const auction = room.auction;
   const snake = room.snake;
@@ -299,6 +316,8 @@ export function AuctionStage({
     const isLeading = room.auction?.highBidderId === m.id && room.auction.status === 'open';
     const isForcing = isLeading && room.auction?.bidIntent === 'force';
     const filledCount = m.roster.length - m.openSlots;
+    const turn = getAuctionTurn(room);
+    const isWaitingOpp = isWaitingOpponent(room, m);
 
     return (
       <div
@@ -307,6 +326,8 @@ export function AuctionStage({
             ? 'hd-mgr-panel--active'
             : isForcing
             ? 'hd-mgr-panel--forcing'
+            : isWaitingOpp
+            ? `hd-mgr-panel--waiting ${isLeading ? 'hd-mgr-panel--leading' : ''}`
             : isLeading
             ? 'hd-mgr-panel--leading'
             : ''
@@ -324,9 +345,7 @@ export function AuctionStage({
                 </span>
               )}
               {isOnClock && (
-                <span className="shrink-0 rounded border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[var(--accent-gold)]">
-                  On Clock
-                </span>
+                <span className="hd-turn-pill">{turn?.isYours ? 'Your Turn' : 'On Clock'}</span>
               )}
             </div>
             <div className="font-mono-num text-[10px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
@@ -394,6 +413,96 @@ export function AuctionStage({
     );
   };
 
+  const renderChatControls = () => {
+    const chimeLabel = chimeOn ? 'Turn chime on' : 'Turn chime off';
+    return (
+      <div className="relative flex w-full items-center gap-1.5 sm:w-auto">
+        {floatEmoji && (
+          <span key={floatEmoji.id} className="hd-float-reaction" aria-hidden="true">
+            {floatEmoji.emoji}
+          </span>
+        )}
+
+        <form onSubmit={handleChatSubmit} className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial">
+          <input
+            type="text"
+            maxLength={120}
+            value={chatText}
+            onFocus={() => {
+              setChatFocused(true);
+              setHasUnreadChat(false);
+            }}
+            onBlur={() => setChatFocused(false)}
+            onChange={(e) => setChatText(e.target.value)}
+            placeholder={
+              !onSendChat
+                ? 'Chat unavailable'
+                : !chatPolicy.canChat
+                ? chatPolicy.reason || 'Chat muted'
+                : 'Message room...'
+            }
+            title={!chatPolicy.canChat ? chatPolicy.reason || 'Chat muted' : undefined}
+            disabled={!onSendChat || !chatPolicy.canChat}
+            aria-label="Message room"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none disabled:opacity-60 sm:w-52"
+          />
+          <button
+            type="submit"
+            disabled={!onSendChat || !chatPolicy.canChat || !chatText.trim()}
+            className="hd-tactile-btn inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-court)] px-3 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[var(--accent-court-hi)] disabled:opacity-40"
+          >
+            <Send className="h-3 w-3" />
+            <span className="hidden sm:inline">Send</span>
+          </button>
+        </form>
+
+        <button
+          type="button"
+          onClick={() => {
+            setTurnChimeOn(!chimeOn);
+            setChimeOn(!chimeOn);
+          }}
+          aria-pressed={chimeOn}
+          aria-label={chimeLabel}
+          title={chimeLabel}
+          className="hd-tactile-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-pill)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          {chimeOn ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+        </button>
+
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            disabled={!onSendReaction || !chatPolicy.canReact}
+            title={!chatPolicy.canReact ? chatPolicy.reason || 'Reactions muted' : 'Send quick reaction'}
+            aria-label="Send quick reaction"
+            aria-expanded={reactionsOpen}
+            onClick={() => setReactionsOpen((v) => !v)}
+            className="hd-tactile-btn inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-pill)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          >
+            <MessageSquare className="h-4 w-4" />
+          </button>
+
+          {reactionsOpen && (
+            <div className="hd-reaction-popover" role="menu" aria-label="Quick reactions">
+              {QUICK_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleReactionPick(emoji)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-base transition hover:bg-[var(--surface-hover)]"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   // Bottom utility bar: left expandable Draft Log + right inline chat & speech-bubble reactions
   const renderUtilityBar = () => {
     const latestFeed = room.feed?.[0];
@@ -436,7 +545,7 @@ export function AuctionStage({
           type="button"
           onClick={() => setLogOpen((v) => !v)}
           aria-expanded={logOpen}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-[var(--surface-hover)]"
+          className="flex min-w-0 flex-1 basis-52 items-center gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-[var(--surface-hover)]"
         >
           <span className="shrink-0 rounded bg-[var(--surface-pill)] px-1.5 py-0.5 font-mono-num text-[9.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Draft Log
@@ -452,76 +561,7 @@ export function AuctionStage({
         </button>
 
         {/* Right: Inline Chat Input + Send + Speech-bubble Reactions */}
-        <div className="relative flex w-full items-center gap-1.5 sm:w-auto">
-          {floatEmoji && (
-            <span key={floatEmoji.id} className="hd-float-reaction" aria-hidden="true">
-              {floatEmoji.emoji}
-            </span>
-          )}
-
-          <form onSubmit={handleChatSubmit} className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial">
-            <input
-              type="text"
-              maxLength={120}
-              value={chatText}
-              onFocus={() => {
-                setChatFocused(true);
-                setHasUnreadChat(false);
-              }}
-              onBlur={() => setChatFocused(false)}
-              onChange={(e) => setChatText(e.target.value)}
-              placeholder={
-                !onSendChat
-                  ? 'Chat unavailable'
-                  : !chatPolicy.canChat
-                  ? chatPolicy.reason || 'Chat muted'
-                  : 'Message room...'
-              }
-              title={!chatPolicy.canChat ? chatPolicy.reason || 'Chat muted' : undefined}
-              disabled={!onSendChat || !chatPolicy.canChat}
-              aria-label="Message room"
-              className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none disabled:opacity-60 sm:w-52"
-            />
-            <button
-              type="submit"
-              disabled={!onSendChat || !chatPolicy.canChat || !chatText.trim()}
-              className="hd-tactile-btn inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-court)] px-3 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[var(--accent-court-hi)] disabled:opacity-40"
-            >
-              <Send className="h-3 w-3" />
-              <span className="hidden sm:inline">Send</span>
-            </button>
-          </form>
-
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              disabled={!onSendReaction || !chatPolicy.canReact}
-              title={!chatPolicy.canReact ? chatPolicy.reason || 'Reactions muted' : 'Send quick reaction'}
-              aria-label="Send quick reaction"
-              aria-expanded={reactionsOpen}
-              onClick={() => setReactionsOpen((v) => !v)}
-              className="hd-tactile-btn inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-pill)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
-            >
-              <MessageSquare className="h-4 w-4" />
-            </button>
-
-            {reactionsOpen && (
-              <div className="hd-reaction-popover" role="menu" aria-label="Quick reactions">
-                {QUICK_REACTIONS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleReactionPick(emoji)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-base transition hover:bg-[var(--surface-hover)]"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        {renderChatControls()}
       </div>
     );
   };
@@ -905,7 +945,7 @@ export function AuctionStage({
                       {p.name}
                     </div>
                     <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                      {(p.eligiblePos || [p.primaryPos]).join('/')}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG` : ''}
+                      {formatPositions(p)}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG` : ''}
                     </div>
                   </div>
                   {showRatings && p.ovr !== undefined && (
@@ -1048,6 +1088,12 @@ export function AuctionStage({
   const urgent =
     ((auction.status === 'open' && !isWaitingOnline) || auction.status === 'sealed-open') &&
     auction.timeLeft < 5;
+  const turn = getAuctionTurn(room);
+  const clockLabel = !turn
+    ? 'ON THE CLOCK'
+    : turn.isYours
+    ? 'YOUR TURN'
+    : `${turn.name.toUpperCase()}'S TURN`;
   const isForceActive = auction.bidIntent === 'force' && Boolean(auction.forceTargetName);
   const nextMinBid = Math.max(1, auction.highBid + 1);
   const isSealed = room.settings.mode === 'sealed-bid';
@@ -1139,13 +1185,21 @@ export function AuctionStage({
             <PlayerCard player={auction.player} variant="stage" hideRatings={!showRatings} hideStats={!showStats} />
           ) : (() => {
             const pl = auction.player;
-            const posList = (pl.eligiblePos && pl.eligiblePos.length > 0 ? pl.eligiblePos : [pl.primaryPos]).filter(Boolean).join('/');
+            // Season labels such as "2016-17 BOS" repeat the team code, which is shown on its own.
+            const season = (pl.seasonLabel || pl.statsSeason || '').replace(/\s+[A-Z]{3}$/, '');
+            const metaParts = [
+              pl.team,
+              pl.jersey ? `#${pl.jersey}` : '',
+              season,
+              formatPositions(pl),
+              showRatings && pl.tier ? `TIER\u00a0${pl.tier}` : '',
+            ].filter(Boolean);
             return (
               <div className="hd-jumbotron-player">
                 <div className="hd-jumbotron-info">
                   <div className="hd-jumbotron-name eb-display">{pl.name}</div>
-                  <div className="hd-jumbotron-meta font-mono-num">
-                    {pl.jersey ? `#${pl.jersey}` : pl.team || ''}{posList ? ` · ${posList}` : ''}{showRatings && pl.tier ? ` · TIER ${pl.tier}` : ''}
+                  <div className="hd-jumbotron-meta font-mono-num" title={pl.teamName}>
+                    {metaParts.join(' · ')}
                   </div>
                   {showRatings && pl.ovr !== undefined && (
                     <div className="hd-jumbotron-ovr font-mono-num">
@@ -1271,7 +1325,7 @@ export function AuctionStage({
                         {p.name}
                       </div>
                       <div className="text-[10px] font-semibold text-[#C7BEB1]">
-                        {(p.eligiblePos || [p.primaryPos]).join('/')}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG • ${p.stats.rings}R` : ''}
+                        {formatPositions(p)}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG • ${p.stats.rings}R` : ''}
                       </div>
                     </div>
                     <div className="text-right">
@@ -1295,7 +1349,7 @@ export function AuctionStage({
   const leftDesk = (
     <div className="hd-desk-inner">
       <div className="hd-desk-line">
-        <span className="hd-desk-lbl">ON THE CLOCK</span>
+        <span className={`hd-desk-lbl ${turn?.isYours ? 'hd-desk-lbl--you' : ''}`}>{clockLabel}</span>
         <span
           className={`hd-desk-clock font-mono-num tabular-nums ${
             urgent ? 'hd-urgent-pulse text-[var(--accent-led-red)]' : ''
@@ -1320,7 +1374,13 @@ export function AuctionStage({
   const rightDesk = (
     <div className="hd-desk-inner">
       <div className="hd-desk-line">
-        <span className="hd-desk-lbl font-mono-num">CURRENT BID</span>
+        {isForceActive ? (
+          <span className="hd-force-badge">
+            <Flame className="h-2.5 w-2.5" aria-hidden="true" /> FORCE BID
+          </span>
+        ) : (
+          <span className="hd-desk-lbl font-mono-num">CURRENT BID</span>
+        )}
         <span
           key={`bid_${auction.roundNumber}_${auction.highBid}`}
           className={`hd-desk-bid font-mono-num tabular-nums ${
@@ -1331,8 +1391,8 @@ export function AuctionStage({
         </span>
       </div>
       {auction.highBidderName && (
-        <span className="hd-desk-sub truncate font-mono-num">
-          {isForceActive ? `${auction.highBidderName} → ${auction.forceTargetName}` : auction.highBidderName}
+        <span className={`hd-desk-sub ${isForceActive ? 'hd-desk-sub--force' : 'truncate font-mono-num'}`}>
+          {isForceActive ? `${auction.highBidderName} forcing onto ${auction.forceTargetName}` : auction.highBidderName}
         </span>
       )}
     </div>
@@ -1431,7 +1491,7 @@ export function AuctionStage({
                           onChange={(e) => setSealedInputs((prev) => ({ ...prev, [m.id]: e.target.value }))}
                           placeholder="Amount"
                           aria-label={`Bid amount for ${m.name}`}
-                          className="w-24 rounded-md border border-[var(--border-strong)] bg-[var(--surface-card)] px-2.5 py-2 text-center font-mono-num text-sm font-bold text-[var(--text-primary)] focus:border-[var(--accent-court)] focus:outline-none"
+                          className="hd-num-input w-24 rounded-md border border-[var(--border-strong)] bg-[var(--surface-card)] px-2.5 py-2 text-center font-mono-num text-sm font-bold text-[var(--text-primary)] focus:border-[var(--accent-court)] focus:outline-none"
                         />
                         <button
                           type="submit"
@@ -1660,9 +1720,9 @@ export function AuctionStage({
     };
 
     return (
-      <div className="hd-dock-card">
+      <div className={`hd-dock-card ${turn?.isYours ? 'hd-dock-card--your-turn' : ''}`}>
         {/* Mobile-only expandable My Squad drawer (hidden when fullStageLayout shows cards directly) */}
-        {!fullStageLayout && deskMgr && (
+        {!fullStageLayout && !isPhone && deskMgr && (
           <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-hover)] px-3 py-2 lg:hidden">
             <button
               type="button"
@@ -1721,7 +1781,7 @@ export function AuctionStage({
         )}
 
         {/* Local seat budget strip (when local pass-and-play) */}
-        {room.playStyle === 'local' && (
+        {room.playStyle === 'local' && !isPhone && (
           <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--surface-hover)] px-3.5 py-2">
             {room.managers
               .filter((m) => !m.isBot && !m.isHostOnly)
@@ -1746,14 +1806,14 @@ export function AuctionStage({
         {/* Dock body */}
         {auction.status === 'open' && deskMgr && (
           <div className="flex flex-1 flex-col justify-between gap-3 p-3.5 sm:p-4">
-            {beingTargeted && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-crimson)]/45 bg-[var(--accent-crimson)]/12 px-3 py-2 text-xs font-semibold text-[var(--accent-crimson)]">
+            {beingTargeted && !(isPhone && !isWaitingOnline && !showAcceptBanner) && (
+              <div className="flex sm:flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-crimson)]/45 bg-[var(--accent-crimson)]/12 px-3 py-2 text-xs font-semibold text-[var(--accent-crimson)]">
                 <span>{auction.highBidderName} is forcing this player onto your team.</span>
                 <button
                   type="button"
                   disabled={!canBlockForce}
                   onClick={() => onRejectForce(deskMgr.id)}
-                  className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-crimson)] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase text-white disabled:opacity-40"
+                  className="inline-flex shrink-0 max-sm:min-h-9 items-center gap-1 rounded-md bg-[var(--accent-crimson)] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase text-white disabled:opacity-40"
                 >
                   <ShieldAlert className="h-3.5 w-3.5" /> Block (${bailoutCost})
                 </button>
@@ -1773,7 +1833,7 @@ export function AuctionStage({
             )}
 
             {isWaitingOnline ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-1 py-6 text-center">
+              <div className="hd-dock-waiting flex flex-1 flex-col items-center justify-center gap-1 py-6 text-center">
                 <div className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
                   Waiting on opponent
                 </div>
@@ -1889,7 +1949,16 @@ export function AuctionStage({
                   }}
                   className="space-y-2.5"
                 >
-                  {/* Stepper + bump chips */}
+                  {/* Stepper + bump chips (phones get one slider instead) */}
+                  {isPhone ? (
+                    <BidSlider
+                      value={safeAmt}
+                      min={nextMinBid}
+                      max={Math.max(nextMinBid, maxAllowed)}
+                      disabled={Boolean(room.clockPaused)}
+                      onChange={setBidAmount}
+                    />
+                  ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div
                       key={isShaking ? `shake_${shakeTick}` : 'stepper'}
@@ -1906,8 +1975,8 @@ export function AuctionStage({
                       >
                         −
                       </button>
-                      <div className="flex items-center border-x border-[var(--border-subtle)] px-2">
-                        <span className="font-mono-num text-xs font-bold text-[var(--text-tertiary)]">$</span>
+                      <label className="hd-bid-amount">
+                        <span aria-hidden="true">$</span>
                         <input
                           aria-label="Bid amount"
                           inputMode="numeric"
@@ -1916,9 +1985,10 @@ export function AuctionStage({
                           max={Math.max(nextMinBid, maxAllowed)}
                           value={safeAmt}
                           onChange={(e) => setBidAmount(Math.floor(Number(e.target.value) || nextMinBid))}
-                          className="w-11 bg-transparent py-2 text-center font-mono-num text-sm font-bold text-[var(--text-primary)] focus:outline-none"
+                          className="hd-bid-amount-input hd-num-input"
+                          style={{ width: `${String(safeAmt).length}ch` }}
                         />
-                      </div>
+                      </label>
                       <button
                         type="button"
                         onClick={() => bumpBid(1)}
@@ -1960,6 +2030,7 @@ export function AuctionStage({
                       </div>
                     )}
                   </div>
+                  )}
 
                   {/* Primary CTA + Pass */}
                   <div className="flex items-stretch gap-2">
@@ -1972,6 +2043,8 @@ export function AuctionStage({
                     >
                       {effectiveTab === 'force' && targetOpp
                         ? `Force on ${targetOpp.name} · $${safeAmt}`
+                        : isPhone && beingTargeted
+                        ? `Bid $${safeAmt}`
                         : `Bid $${safeAmt} to Take`}
                     </button>
                     <button
@@ -1982,10 +2055,21 @@ export function AuctionStage({
                     >
                       <Hand className="h-3.5 w-3.5" /> Pass
                     </button>
+                    {/* The clock bar above already says who is forcing, so phones only need the action */}
+                    {isPhone && beingTargeted && (
+                      <button
+                        type="button"
+                        disabled={!canBlockForce}
+                        onClick={() => onRejectForce(deskMgr.id)}
+                        className="inline-flex min-h-[48px] shrink-0 items-center gap-1 rounded-xl bg-[var(--accent-crimson)] px-3 text-xs font-bold text-white disabled:opacity-40"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" /> Block ${bailoutCost}
+                      </button>
+                    )}
                   </div>
 
                   {/* Helper consequence line neatly underneath button */}
-                  <div className="text-center font-sans text-[11.5px] font-medium text-[var(--text-secondary)]">
+                  <div className="hd-bid-helper text-center font-sans text-[11.5px] font-medium text-[var(--text-secondary)]">
                     {effectiveTab === 'force' && targetOpp
                       ? `$${submitBudgetLeft} budget left · ${deskMgr.openSlots} open · ${targetOpp.name} can reject for $${forceRejectCost}`
                       : submitNextSpots === 0
@@ -2049,9 +2133,7 @@ export function AuctionStage({
       : drafters.find((m) => m.id === activeTurnId) || drafters[0];
   const oppSeat = drafters.find((m) => m.id !== localSeat?.id);
 
-  return (
-    <div className="space-y-0">
-      {room.clockPaused && (
+  const pausedBanner = room.clockPaused && (
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 px-3 py-2 font-mono-num text-xs font-bold uppercase text-[var(--text-primary)]">
           <span className="flex items-center gap-1.5">
             <Pause className="h-3.5 w-3.5" /> Clock Paused by Host
@@ -2066,22 +2148,111 @@ export function AuctionStage({
             </button>
           )}
         </div>
-      )}
+      );
 
-      <DraftStageShell
-        marqueeTitle="HOOPDUEL DRAFT NIGHT"
-        lotLabel={lotLabel}
-        teamAccentColor={teamAccent}
-        leftWingTitle="LIVE BID TAPE"
-        leftWingContent={leftWingContent}
-        centerContent={centerContent}
-        rightWingTitle={rightWingTitle}
-        rightWingContent={rightWingContent}
-        leftDesk={leftDesk}
-        rightDesk={rightDesk}
-        progressPct={pct}
-        urgent={urgent}
-      />
+  const stage = (
+    <DraftStageShell
+      marqueeTitle="HOOPDUEL DRAFT NIGHT"
+      lotLabel={lotLabel}
+      teamAccentColor={teamAccent}
+      leftWingTitle="LIVE BID TAPE"
+      leftWingContent={leftWingContent}
+      centerContent={centerContent}
+      rightWingTitle={rightWingTitle}
+      rightWingContent={rightWingContent}
+      leftDesk={leftDesk}
+      rightDesk={rightDesk}
+      progressPct={pct}
+      countdown={{
+        timeLeft: auction.timeLeft,
+        maxTime: auction.maxTime,
+        running:
+          !room.clockPaused &&
+          (auction.status === 'open' || auction.status === 'sealed-open' || auction.status === 'team-picking'),
+        // Every one of these changes restarts the server clock.
+        resetKey: [
+          auction.roundNumber,
+          auction.status,
+          activeTurnId,
+          auction.highBid,
+          auction.highBidderId,
+          auction.bidIntent,
+        ].join('|'),
+      }}
+      urgent={urgent}
+      forced={isForceActive}
+      hideFeeds={isPhone || !fullStageLayout}
+    />
+  );
+
+  if (isPhone) {
+    const railManagers = [...drafters].sort((a, b) =>
+      room.playStyle === 'online' ? Number(Boolean(b.isYou)) - Number(Boolean(a.isYou)) : 0
+    );
+    const seenIdx = chatList.findIndex((c) => c.id === seenChatId);
+    const unread = phoneSheet === 'feed' ? 0 : chatList.slice(seenIdx + 1).filter((c) => !c.isYou).length;
+    const lastChatId = chatList[chatList.length - 1]?.id ?? null;
+    const sheetManager = drafters.find((m) => m.id === phoneSheet);
+    const closeSheet = () => {
+      if (phoneSheet === 'feed') setSeenChatId(lastChatId);
+      setPhoneSheet(null);
+    };
+    const turnNote = turn?.isYours ? `Your turn · ${auction.timeLeft}s · Back to bidding` : null;
+
+    return (
+      <div className="hd-phone">
+        {pausedBanner}
+        {stage}
+        <ManagerRail room={room} managers={railManagers} onOpen={setPhoneSheet} />
+        <PhoneTicker latest={room.feed?.[0]?.text} unread={unread} onOpen={() => setPhoneSheet('feed')} />
+        <div className="hd-phone-dock">{renderBiddingDock()}</div>
+
+        {phoneSheet === 'feed' && (
+          <PhoneSheet title="Bid log and chat" turnNote={turnNote} onClose={closeSheet}>
+            <div className="hd-sheet-feed">
+              {room.feed.slice(0, 12).map((item) => (
+                <div key={item.id}>{item.text}</div>
+              ))}
+            </div>
+            <div className="hd-chat-wing-list">
+              {chatList.length === 0 ? (
+                <div className="text-xs text-[var(--text-tertiary)]">No messages yet</div>
+              ) : (
+                chatList.slice(-20).map((msg) => (
+                  <div key={msg.id} className={`hd-chat-wing-msg ${msg.isYou ? 'hd-chat-wing-msg--you' : ''}`}>
+                    <div className={`hd-chat-wing-sender ${msg.isYou ? 'hd-chat-wing-sender--you' : ''}`}>
+                      {msg.senderName}
+                    </div>
+                    <div>{msg.text}</div>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="hd-sheet-chatbar">{renderChatControls()}</div>
+          </PhoneSheet>
+        )}
+
+        {sheetManager && (
+          <PhoneSheet title="Roster" turnNote={turnNote} onClose={closeSheet}>
+            {/* Without the auction the card shows only the roster, with no turn highlight or dimming */}
+            <RosterBoard
+              room={{ ...room, managers: [sheetManager], auction: null }}
+              onSwapSlots={onSwapSlots}
+              onAutoOptimize={onAutoOptimize}
+              onSetMinutes={onSetMinutes}
+              compact
+            />
+          </PhoneSheet>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-0">
+      {pausedBanner}
+
+      {stage}
 
       {fullStageLayout ? (
         <div className="hd-stage-lower-grid">
@@ -2090,7 +2261,14 @@ export function AuctionStage({
           {renderStageManagerCard(oppSeat, oppSeat?.isBot ? 'Opponent · CPU' : 'Opponent', auction.player)}
         </div>
       ) : (
-        <div className="mt-3">{renderBiddingDock()}</div>
+        // Rooms of 3+ share the width with the rosters, so bidding comes before the feeds to stay on screen.
+        <>
+          <div className="mt-3">{renderBiddingDock()}</div>
+          <div className="hd-stage-feeds-below">
+            <StageFeed side="left" title="LIVE BID TAPE">{leftWingContent}</StageFeed>
+            <StageFeed side="right" title={rightWingTitle}>{rightWingContent}</StageFeed>
+          </div>
+        </>
       )}
 
       {renderUtilityBar()}

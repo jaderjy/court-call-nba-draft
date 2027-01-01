@@ -109,7 +109,7 @@ function BannerBasketballGlyph() {
 
 function EditorialDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); return () => ref.current?.close(); }, []);
+  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus(); return () => ref.current?.close(); }, []);
   return (
     <dialog
       ref={ref}
@@ -319,6 +319,7 @@ export function HomeScreen({
         value={name}
         placeholder="Guest"
         autoComplete="nickname"
+        data-dialog-focus
         onChange={e => { setName(e.target.value); local.setItem('cc_name', e.target.value); }}
       />
     </label>
@@ -600,15 +601,15 @@ export function HomeScreen({
           </div>
           {unifiedStreak && (
             <div className="hd-streak-strip font-mono-num" aria-label="Daily streak status">
-              <span className="hd-streak-count">{displayStreak}-day streak</span>
+              <span className="hd-streak-count">{displayStreak > 0 ? `${displayStreak}-day streak` : 'Start a streak today'}</span>
               <span className={`hd-streak-pip${f24Done ? ' is-done' : ''}`}>Final 24 {f24Done ? '✓' : '○'}</span>
               <span className={`hd-streak-pip${dynastyDone ? ' is-done' : ''}`}>$15 Dynasty {dynastyDone ? '✓' : '○'}</span>
               {unifiedStreak.todayStatus.dailyDouble && (
                 <span className="hd-dd-inline-stamp">DAILY DOUBLE</span>
               )}
               <span className="hd-timeout-pill" title="Coach's Timeouts automatically protect your streak for 1 missed day">
-                {unifiedStreak.timeoutsAvailable}/2 Timeouts
-                {unifiedStreak.timeoutsAvailable < 2 ? ` · ${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold}` : ''}
+                {unifiedStreak.timeoutsAvailable} {unifiedStreak.timeoutsAvailable === 1 ? 'timeout' : 'timeouts'} left
+                {unifiedStreak.timeoutsAvailable < 2 ? ` · ${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold} to next` : ''}
               </span>
             </div>
           )}

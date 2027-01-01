@@ -15,6 +15,14 @@ export function RankingsScreen({ onNavigateSolo }: RankingsScreenProps) {
     new URLSearchParams(location.search).get('game') === 'dynasty' ? 'dynasty' : 'final24'
   );
 
+  // Keep the picked game in the URL so refreshing or sharing opens the same board.
+  const selectGame = (next: 'final24' | 'dynasty') => {
+    setGame(next);
+    const url = new URL(location.href);
+    url.searchParams.set('game', next);
+    history.replaceState(history.state, '', url);
+  };
+
   const targetView: 'final-24' | 'daily-cap' = game === 'dynasty' ? 'daily-cap' : 'final-24';
 
   return (
@@ -30,14 +38,14 @@ export function RankingsScreen({ onNavigateSolo }: RankingsScreenProps) {
         <SegmentedToggle
           ariaLabel="Select daily leaderboard game"
           value={game}
-          onChange={(id) => setGame(id === 'dynasty' ? 'dynasty' : 'final24')}
+          onChange={(id) => selectGame(id === 'dynasty' ? 'dynasty' : 'final24')}
           options={[
             { id: 'final24', label: 'Final 24' },
             { id: 'dynasty', label: '$15 Dynasty' },
           ]}
         />
         <span className="font-mono-num text-xs" style={{ color: 'var(--text-tertiary)' }}>
-          Resets midnight ET
+          Resets at midnight ET
         </span>
       </div>
 

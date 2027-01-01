@@ -6,6 +6,7 @@ import { normalizeSeasonLabel, normalizeTeamCode } from '../../utils/teamCode';
 import { PlayerAvatar } from '../PlayerCard';
 import type { Attempt, Board, Boss, BracketPreviewItem, DynastyPlayer } from './types';
 import { formatPositions } from '../../utils/positions';
+import { lastNameOf } from '../../utils/playerName';
 
 function shortSeason(label?: string) {
   if (!label) return '';
@@ -47,7 +48,7 @@ export function DynastyScout({ boss, preview = [], expanded = true }: { boss: Bo
               <div key={item.round} className="dv-peek-chip">
                 <strong>{item.stage}</strong>
                 <span>{item.styleLabel}</span>
-                <small>{item.keyPlayers.map((k) => k.name.split(' ').at(-1)).join(' · ')}</small>
+                <small>{item.keyPlayers.map((k) => lastNameOf(k.name)).join(' · ')}</small>
               </div>
             ))}
           </div>
@@ -404,7 +405,7 @@ export function DynastyDraftBoard({
           <ul aria-label="Selected lineup" data-has-sixth={sixthUnlocked}>
             {board.rule.slots.map((slot, index) => {
               const assigned = slotted[index];
-              const lastName = assigned ? assigned.player.name.split(' ').at(-1) : '';
+              const lastName = assigned ? lastNameOf(assigned.player.name) : '';
               return (
                 <li key={index} data-filled={Boolean(assigned)}>
                   <span>{slot}</span>
@@ -428,7 +429,7 @@ export function DynastyDraftBoard({
                 <span>6TH</span>
                 {effectiveSixth ? (
                   <button type="button" onClick={() => onSelectSixth(null)} title={effectiveSixth.name}>
-                    <span className="truncate">{effectiveSixth.name.split(' ').at(-1)}</span>
+                    <span className="truncate">{lastNameOf(effectiveSixth.name)}</span>
                     <X size={11} aria-hidden="true" />
                   </button>
                 ) : (

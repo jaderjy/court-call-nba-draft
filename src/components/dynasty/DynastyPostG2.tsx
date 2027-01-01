@@ -5,6 +5,7 @@ import { PlayerAvatar } from '../PlayerCard';
 import { DynastyCoverageSelector, buildGameReadCoverageNote } from './DynastyCoverageSelector';
 import { DynastyRoleStrip } from './DynastyRoleStrip';
 import type { Attempt, BoxRow, Zones } from './types';
+import { firstNameOf, lastNameOf } from '../../utils/playerName';
 
 function pctOrNull(m: number, a: number): number | null {
   return a > 0 ? Math.round((m / a) * 100) : null;
@@ -296,7 +297,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
                   <PlayerAvatar player={p} size="xs" />
                   <div className="dv-g2-opp-copy">
                     <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
-                    <strong title={p.name}><span>{p.name.split(' ').slice(0, -1).join(' ')} </span>{p.name.split(' ').at(-1)}</strong>
+                    <strong title={p.name}><span>{firstNameOf(p.name)} </span>{lastNameOf(p.name)}</strong>
                     {chip?.statLine && <small>{chip.statLine}</small>}
                     {(chip?.label || chip?.wearBadge) && (
                       <div className="dv-g2-opp-badges">
@@ -335,7 +336,7 @@ export function DynastyPostG2({ attempt, busy, moveError = '', onSimRest }: {
         {sixth && (
           <div className="dv-closer-pill">
             <span className="dv-meta">Closing 5</span>
-            <label htmlFor="dv-g2-closer">Swap for {sixth.name.split(' ').at(-1)}:</label>
+            <label htmlFor="dv-g2-closer">Swap for {lastNameOf(sixth.name)}:</label>
             <select id="dv-g2-closer" value={closingOutId || ''} onChange={(e) => setClosingOutId(e.target.value || null)}>
               <option value="">Keep starters</option>
               {starters.map((p) => <option key={p.id} value={p.id}>Swap out {p.name}</option>)}

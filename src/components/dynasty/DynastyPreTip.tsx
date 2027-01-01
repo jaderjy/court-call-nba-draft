@@ -6,6 +6,7 @@ import { PlayerAvatar } from '../PlayerCard';
 import { DynastyCoverageSelector } from './DynastyCoverageSelector';
 import { DynastyRoleStrip } from './DynastyRoleStrip';
 import type { Attempt } from './types';
+import { firstNameOf, lastNameOf } from '../../utils/playerName';
 
 export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
   attempt: Attempt;
@@ -54,7 +55,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
                 <PlayerAvatar player={p} size="xs" />
                 <div>
                   <span className="dv-locker-pos">{p.slot || p.boardPos || p.primaryPos || '—'}</span>
-                  <strong title={p.name}><span>{p.name.split(' ').slice(0, -1).join(' ')} </span>{p.name.split(' ').at(-1)}</strong>
+                  <strong title={p.name}><span>{firstNameOf(p.name)} </span>{lastNameOf(p.name)}</strong>
                   <small>{normalizeSeasonLabel(p.seasonLabel || normalizeTeamCode(p.team))}</small>
                 </div>
               </li>
@@ -84,7 +85,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
         <div className="dv-closer-pill">
           <span className="dv-meta">Closing 5</span>
           <label>
-            Swap out for {sixth.name.split(' ').at(-1)}:
+            Swap out for {lastNameOf(sixth.name)}:
             <select value={closingOutId || ''} onChange={(e) => setClosingOutId(e.target.value || null)}>
               <option value="">Keep starters</option>
               {starters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

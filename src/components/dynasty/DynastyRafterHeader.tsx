@@ -5,6 +5,7 @@ import { PlayerAvatar } from '../PlayerCard';
 import { SegmentedToggle } from '../SegmentedToggle';
 import type { Board, Boss, BracketPreviewItem, Mode, Round } from './types';
 import type { UnifiedStreak } from '../../../shared/streakEngine.js';
+import { firstNameOf, lastNameOf } from '../../utils/playerName';
 
 function BasketballGlyph() {
   return (
@@ -459,7 +460,7 @@ export function DynastyRafterHeader({
                   <PlayerAvatar player={p} size="xs" />
                   <div className="dv-opp-expanded-copy">
                     <span className="dv-opp-expanded-pos">{p.slot || p.primaryPos}</span>
-                    <strong title={p.name}><span>{p.name.split(' ').slice(0, -1).join(' ')} </span>{p.name.split(' ').at(-1)}</strong>
+                    <strong title={p.name}><span>{firstNameOf(p.name)} </span>{lastNameOf(p.name)}</strong>
                     <small>{normalizeSeasonLabel(p.seasonLabel || normalizeTeamCode(p.team))}</small>
                   </div>
                 </li>
@@ -473,7 +474,7 @@ export function DynastyRafterHeader({
                     <span key={item.round} className="dv-opp-expanded-chip">
                       <strong>{item.stage}</strong>
                       <span>{item.styleLabel}</span>
-                      <small>{item.keyPlayers.map((k) => k.name.split(' ').at(-1)).join(' · ')}</small>
+                      <small>{item.keyPlayers.map((k) => lastNameOf(k.name)).join(' · ')}</small>
                     </span>
                   ))}
                 </div>

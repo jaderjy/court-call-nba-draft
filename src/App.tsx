@@ -1299,7 +1299,7 @@ export default function App() {
         <Suspense fallback={<LazyFallback />}>
         <div className="hd-draft-arena">
         <div className="hd-draft-arena-bg" aria-hidden="true"><div /></div>
-        <main className={`${CONTAINER} overflow-x-clip py-4 sm:py-5 ${onePhoneScreen ? 'max-sm:px-3 max-sm:py-2' : 'pb-24'}`}>
+        <main className={`${CONTAINER} overflow-x-clip py-4 sm:py-5 ${onePhoneScreen ? 'max-sm:px-3 max-sm:py-2' : 'pb-24 sm:pb-24'}`}>
           <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
             <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' || useFullStage ? 'lg:col-span-12' : 'lg:col-span-5'}`}>

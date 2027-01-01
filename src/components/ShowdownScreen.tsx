@@ -1350,9 +1350,9 @@ export function ShowdownScreen({
             if (!met) return null;
             const bars = [
               { label: 'Offense', val: met.offense, color: 'bg-[#D9480F]' },
-              { label: 'Defense', val: met.defense, color: 'bg-[#141413]' },
+              { label: 'Defense', val: met.defense, color: 'bg-[#3B82F6]' },
               { label: 'Playmaking', val: met.playmaking, color: 'bg-[#16A34A]' },
-              { label: 'Rebounding', val: met.rebounding, color: 'bg-[#FEF3C7]' },
+              { label: 'Rebounding', val: met.rebounding, color: 'bg-[#EAB308]' },
               { label: 'Clutch', val: met.clutch, color: 'bg-[#B91C1C]' },
             ];
             return (

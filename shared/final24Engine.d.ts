@@ -124,6 +124,7 @@ export interface Final24EvalResult {
   replay: Final24Replay;
 }
 
+export const FINAL24_STRONG_CLEAR_WIN_PROB: number;
 export const FINAL24_VERSION: string;
 export const UNDERDOG_WEIGHT: number;
 export const FINAL24_STRONG_CLEAR_WIN_PROB: number;

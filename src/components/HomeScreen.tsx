@@ -10,8 +10,10 @@ import { useDailyStatus } from '../utils/dailyStatus';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
+import { useMastery } from '../utils/mastery';
 import { Final24BuzzerIcon, FormatDuotoneIcon } from './EditorialGraphics';
 import { HeroPreviewCard, type HeroPreviewTab } from './HeroPreviewCard';
+import { MasteryCallout, MasteryLedgers } from './MasteryLedgers';
 import { PlayerAvatar } from './PlayerCard';
 import {
   loadDailyCap,
@@ -173,6 +175,7 @@ export function HomeScreen({
     unifiedStreak,
     milestones,
   } = useDailyStatus();
+  const mastery = useMastery();
   const [inspectedBanner, setInspectedBanner] = useState<{
     dateKey: string;
     challengeNum: number;
@@ -754,6 +757,12 @@ export function HomeScreen({
                   })()}
                 </div>
               </a>
+              {mastery && (
+                <MasteryCallout lines={[
+                  { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: mastery.today.houseRuleId },
+                  { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: mastery.today.boardLayoutId },
+                ]} />
+              )}
             </div>
 
             <div className="hd-daily-card-foot">
@@ -895,6 +904,11 @@ export function HomeScreen({
               <div className="hd-f24-defense-strip">
                 TODAY&apos;S DEFENSE: VS. {f24DefenseText}
               </div>
+              {mastery && (
+                <MasteryCallout lines={[
+                  { label: 'Defense', ledger: mastery.ledgers.defenses, id: mastery.today.defenseId },
+                ]} />
+              )}
             </div>
 
             <div className="hd-daily-card-foot">
@@ -935,6 +949,8 @@ export function HomeScreen({
           </article>
         </div>
       </section>
+
+      {mastery && <MasteryLedgers ledgers={mastery.ledgers} />}
 
       {/* Compact, collapsed crawlable accordion just above footer */}
       <section className="eb-guide-accordion-wrap" aria-label="How to Play HoopDuel">

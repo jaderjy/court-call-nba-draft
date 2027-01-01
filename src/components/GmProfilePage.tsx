@@ -5,6 +5,8 @@ import type { JerseyConfig } from '../../shared/authValidation.js';
 import type { ArenaMilestone } from '../utils/authContext';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
+import type { MasteryLedgerSet } from '../utils/mastery';
+import { MasteryLedgers } from './MasteryLedgers';
 import { PlayerAvatar } from './PlayerCard';
 
 interface SignatureFinal24 {
@@ -56,6 +58,7 @@ interface GmProfilePayload {
     pinned: ArenaMilestone[];
     all: ArenaMilestone[];
   };
+  mastery: MasteryLedgerSet;
 }
 
 const MILESTONE_TITLE: Record<string, { top: string; bot: string }> = {
@@ -343,6 +346,8 @@ export function GmProfilePage({
           </>
         )}
       </section>
+
+      <MasteryLedgers ledgers={data.mastery} />
 
       {/* Career Ledger — Strictly 3 numbers per mode */}
       <section className="grid gap-4 md:grid-cols-3" aria-label="Career numbers">

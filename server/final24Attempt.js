@@ -7,6 +7,7 @@ import {
   getFinal24DailyPuzzle,
   validateFinal24Submission,
 } from '../shared/final24Engine.js';
+import { isFinal24StrongClear } from './masteryLedgers.js';
 
 export const MAX_FINAL24_TRIES = 3;
 
@@ -41,6 +42,10 @@ function finalizeAttempt(state, resultEntry, lastTryEntry = null) {
     cleared: true,
     score: resultEntry.score,
     winProb: resultEntry.winProb,
+    // Saved with the run so later changes to the rotation or the bar never move a mastery stamp
+    defenseId: getFinal24DailyPuzzle(state.dateKey).defenseId,
+    // Any counted (not forfeited) try earns it, even when a riskier try scores higher
+    strongClear: state.tries.slice(state.lastForfeitTryIndex || 0).some(isFinal24StrongClear),
     avgUnderdog: resultEntry.avgUnderdog,
     multiplier: resultEntry.multiplier,
     multiplierDisplay: resultEntry.multiplierDisplay,

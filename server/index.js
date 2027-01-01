@@ -32,6 +32,7 @@ import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js
 import { renderCompareOgPng, renderDefaultOgPng, renderGmOgPng, renderMatchOgPng } from './ogRenderer.js';
 
 import { getDynastyV22Board } from './dynastyDraft.js';
+import { getMasteryToday } from './masteryLedgers.js';
 import { applyDynastyV22Action, blendDynastyDistribution, newDynastyV22Attempt, publicV22Board,
   RUN_VERSION, updatePracticeV22, V22_ACTIONS, verifyDynastyV22Result } from './dynastyRun22.js';
 import { applyDynastyV3Action, newDynastyV3Attempt, publicV3Board,
@@ -621,6 +622,20 @@ app.get('/api/daily-status', auth.attachAuthUser, async (req, res) => {
   }
 });
 
+app.get('/api/mastery', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const ledgers = await leaderboardStore.getMasteryLedgers({
+      userId: req.authUser?.id || null,
+      clientId: req.guestClientId || null,
+    });
+    return res.json({ ok: true, today: getMasteryToday(getTodayDateKey()), ledgers });
+  } catch (err) {
+    console.error('GET /api/mastery error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Mastery ledgers are temporarily unavailable.' });
+  }
+});
+
 app.get('/api/gm/:handle', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const check = validateHandle(req.params.handle);
@@ -939,6 +954,8 @@ async function awardDynastyMilestonesSafe({ userId, clientId, dateKey, attempt }
       lineup,
       houseRule: board.schedule?.rule?.name || '',
       boardLayout: board.schedule?.board?.name || '',
+      houseRuleId: board.schedule?.rule?.id || '',
+      boardLayoutId: board.schedule?.board?.id || '',
       challengeNumber: getDailyChallengeNumber(dateKey),
     });
   } catch {

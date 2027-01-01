@@ -126,53 +126,37 @@ const read = (p) => readFileSync(p, 'utf8');
 }
 
 // =========================================================================
-// 3. Bank / forfeit decision after Try 1 & Try 2, then Try 3 auto-lock metadata
+// 3. Best of 3 tries counts automatically, and no try is accepted after the run is finished
 // =========================================================================
 {
   const dateKey = getTodayDateKey();
   const puz = getFinal24DailyPuzzle(dateKey);
   const act = (state, action) => applyFinal24Action(state, action, { dateKey });
-
-  // A forfeit blocks all 3 recalled players, so three tries need three disjoint legal trios.
   const trios = findLegalTrios(puz, 3);
+  const playId = puz.plays[0].id;
 
-  // Forfeit path: Try 1 -> forfeit -> Try 2 -> forfeit -> Try 3 locks automatically.
   const state = newFinal24Attempt(dateKey);
   const scores = [];
-  for (const [i, playId] of ['flare', 'pnr', 'iso'].entries()) {
-    const res = act(state, { type: 'submit', recalledIds: trios[i], playId });
+  for (const [i, recalledIds] of trios.entries()) {
+    const res = act(state, { type: 'submit', recalledIds, playId });
     assert.equal(res.ok, true, res.error);
     scores.push(res.latestTry.score);
-    if (i === 2) break;
-
-    assert.equal(state.status, 'pending_decision', `Try ${i + 1} must wait for bank or forfeit`);
-    const early = act(state, { type: 'submit', recalledIds: trios[i + 1], playId });
-    assert.equal(early.ok, false, 'A new try must be refused until the current one is banked or forfeited');
+    assert.equal(state.status, 'complete');
+    assert.equal(state.finished, i === 2);
+    assert.equal(state.officialResult.score, Math.max(...scores), 'The best try so far must be official');
+    if (i < 2) assert.equal(act(state, { type: 'submit', recalledIds, playId }).ok, false, 'The same lineup and call must be refused');
     assert.equal(state.triesUsed, i + 1, 'A refused submit must not use a try');
-
-    assert.equal(act(state, { type: 'forfeit' }).ok, true);
-    assert.equal(state.status, 'active');
-    const reuse = act(state, { type: 'submit', recalledIds: trios[i], playId });
-    assert.equal(reuse.ok, false, 'Forfeited players must stay blocked');
   }
-  assert.equal(state.status, 'complete');
-  assert.equal(state.triesUsed, 3);
-  assert.deepEqual(state.forfeitedScores, scores.slice(0, 2));
-  assert.equal(state.lastTry.tryNumber, 3);
-  assert.equal(state.officialResult.bestTryNumber, 3, 'Forfeited tries must never become the official result');
-  assert.equal(state.officialResult.score, scores[2]);
-  assert.equal(state.officialResult.forfeitedScore, scores[1]);
+  assert.equal(act(state, { type: 'submit', recalledIds: trios[0], playId }).ok, false, 'A fourth try must be refused');
 
-  // Bank path: banking Try 1 ends the run with that score.
-  const banked = newFinal24Attempt(dateKey);
-  const first = act(banked, { type: 'submit', recalledIds: trios[0], playId: 'flare' });
-  assert.equal(act(banked, { type: 'bank' }).ok, true);
-  assert.equal(banked.status, 'complete');
-  assert.equal(banked.officialResult.bestTryNumber, 1);
-  assert.equal(banked.officialResult.score, first.latestTry.score);
-  assert.equal(act(banked, { type: 'submit', recalledIds: trios[1], playId: 'pnr' }).ok, false, 'A banked run must stay locked');
+  const stopped = newFinal24Attempt(dateKey);
+  assert.equal(act(stopped, { type: 'finish' }).ok, false, 'Stopping needs at least one try');
+  const first = act(stopped, { type: 'submit', recalledIds: trios[0], playId });
+  assert.equal(act(stopped, { type: 'finish' }).ok, true);
+  assert.equal(stopped.officialResult.score, first.latestTry.score);
+  assert.equal(act(stopped, { type: 'submit', recalledIds: trios[1], playId }).ok, false, 'A finished run must stay locked');
 
-  console.log(`✓ Final 24 bank / forfeit flow and Try 3 auto-lock verified (scores=${scores.join('/')}).`);
+  console.log(`✓ Final 24 best-of-3 flow verified (scores=${scores.join('/')}).`);
 }
 
 // =========================================================================

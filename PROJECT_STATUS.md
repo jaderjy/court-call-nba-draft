@@ -1,7 +1,8 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Latest verified code commit:** Update 1, the January 2027 playtest fixes (see section 1)
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, rafters, wording, phone install, direct Google sign-in) is combined on `claude/project-thread-sh9yjq` (PR 10) and **NOT live yet**. The owner wants one release once everything is done. Live code is `af2b68ab`.
+- **Before releasing:** go live before 2027-01-09 US Eastern (that day's old Final 24 puzzle is nearly impossible). Pick a day whose Final 24 puzzle the player-data fix does not change.
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
 - **Account System:** Option A — Supabase Auth (`vsfmeirhnivfhmzscwwa`, Auth-only behind Express `HttpOnly` cookie adapter) + `profiles` table in Neon Postgres. **Fully LIVE** on Cloud Run (`https://hoopduel.app`, `authConfigured: true`, Email instant signup with `mailer_autoconfirm: true`, **Google OAuth**, **Discord OAuth**, and **Resend Custom SMTP** enabled).
@@ -11,7 +12,7 @@
 
 ## 1. Shipped & Live Right Now
 
-### Update 1: January 2027 playtest fixes (21 issues, owner approved 2027-01-01)
+### Update 1: January 2027 playtest fixes (21 issues)
 - **Live draft (`AuctionStage.tsx`, `DraftStageShell.tsx`, `PhoneDraft.tsx`, `stage-overhaul.css`):** draft day arena background, `YOUR TURN` / `FORCE BID` states, smooth timer, one-screen phone layout, team codes on cards, shared `formatPositions` order.
 - **Sim (`shared/gameEngine.js`):** expected margin follows Team OVR, including small gaps; less random swing; Finals MVP uses full-series impact; Team OVR always shows one decimal (`formatTeamOvr`).
 - **Blitz fix (`shared/possessionKernel.js`):** beating a blitz used to send every shot to the tallest opponent, giving 60 to 130 point games. Escapes now spread to teammates. Affects live drafts and `$15 Dynasty`, not `Final 24`.

@@ -61,6 +61,7 @@ const stampedIds = (ledger) => ledger.items.filter((i) => i.stampedOn).map((i) =
     const state = newFinal24Attempt(date);
     state.tries = winProbs.map((winProb, i) => ({ tryNumber: i + 1, winProb, targetWinProb, score: 50 + i }));
     state.lastForfeitTryIndex = forfeited;
+    state.version = 'f24-attempt-v1'; // an undecided run from the old bank-or-forfeit rules is finalized on its next action
     state.status = 'pending_decision';
     state.pendingTry = state.tries.at(-1);
     applyFinal24Action(state, { type: 'bank' }, { dateKey: date });

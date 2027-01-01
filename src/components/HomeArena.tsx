@@ -4,7 +4,6 @@ import { HOME_BOARD, type BoardPlayer } from '../utils/homeBoard';
 import { useAvatarMode } from '../utils/avatarPrefs';
 import { PlayerAvatar } from './PlayerCard';
 
-const BUDGET = 20;
 const CONFETTI = ['#FF5A1F', '#FFD27A', '#FFFFFF', '#2F6DF2', '#D21F38'];
 const COLUMNS = [0, 1, 2, 3, 4];
 const ROWS = 4;
@@ -33,7 +32,6 @@ const asPlayer = (p: BoardPlayer): PublicPlayer => ({
 /** Draft night backdrop for the homepage: tap a name on the board to bring that player on stage. */
 export function HomeArena({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState(0);
-  const [bid, setBid] = useState(5);
   const [avatarMode] = useAvatarMode();
   const rootRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -96,12 +94,11 @@ export function HomeArena({ children }: { children: ReactNode }) {
 
   const pick = (index: number) => {
     setSelected(index);
-    setBid(5);
     burst();
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>, rowStep: number, colStep: number) => {
-    const step = { ArrowDown: rowStep, ArrowUp: -rowStep, ArrowRight: colStep, ArrowLeft: -colStep }[e.key];
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: ROWS, ArrowLeft: -ROWS }[e.key];
     if (!step) return;
     e.preventDefault();
     const next = (selected + step + HOME_BOARD.length) % HOME_BOARD.length;
@@ -119,7 +116,6 @@ export function HomeArena({ children }: { children: ReactNode }) {
 
   const nameButton = (index: number) => {
     const p = HOME_BOARD[index];
-    const label = shortName(p.name);
     return (
       <button
         key={p.id}
@@ -128,34 +124,36 @@ export function HomeArena({ children }: { children: ReactNode }) {
         aria-label={p.name}
         aria-pressed={index === selected}
         tabIndex={index === selected ? 0 : -1}
-        className={label.length > 13 ? 'is-long' : undefined}
         style={teamVar(p.color)}
         onClick={() => pick(index)}
       >
         <i aria-hidden="true">{index + 1}</i>
-        <span>{label}</span>
+        <span>{p.label ?? shortName(p.name)}</span>
       </button>
     );
   };
 
   return (
     <section ref={rootRef} className="hd-arena" aria-labelledby="draft-heading" onPointerMove={onPointerMove}>
-      <div className="hd-arena-blur" aria-hidden="true" />
       <div className="hd-arena-scene">
+        <div className="hd-arena-wing is-left" aria-hidden="true" />
+        <div className="hd-arena-wing is-right" aria-hidden="true" />
+        <div className="hd-arena-sign" aria-hidden="true" />
         <img className="hd-arena-img" src="/night-court/draft-day-stage.jpg" alt="" width={1920} height={1092} fetchPriority="high" />
         <div
           className="hd-arena-board"
           role="group"
           aria-label="Draft board. Pick a player to bring them on stage."
-          onKeyDown={(e) => onKeyDown(e, 1, ROWS)}
+          onKeyDown={onKeyDown}
         >
           {COLUMNS.map((c) => (
             <div key={c}>{Array.from({ length: ROWS }, (_, r) => nameButton(c * ROWS + r))}</div>
           ))}
         </div>
         <div ref={stageRef} className="hd-arena-screens" aria-live="polite">
-          <div className="hd-arena-face">
+          <div className="hd-arena-face" style={teamVar(player.color)}>
             <div key={player.id} className="hd-arena-in">
+              <strong aria-hidden="true">{player.jersey}</strong>
               {avatarMode === 'caricatures'
                 ? <img src={`/caricatures/${player.id}.jpg`} alt="" />
                 : <PlayerAvatar player={asPlayer(player)} size="lg" />}
@@ -163,7 +161,7 @@ export function HomeArena({ children }: { children: ReactNode }) {
           </div>
           <div className="hd-arena-stats" style={teamVar(player.color)}>
             <div key={player.id} className="hd-arena-in">
-              <h2>{player.name}</h2>
+              <h2 style={{ '--len': Math.max(...player.name.split(' ').map((w) => w.length)) } as CSSProperties}>{player.name}</h2>
               <p className="font-mono-num">{player.team} · {player.pos}</p>
               <p>{player.ppg} points, {player.rpg} rebounds, {player.apg} assists</p>
             </div>
@@ -171,30 +169,8 @@ export function HomeArena({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      <div
-        className="hd-arena-chips"
-        role="group"
-        aria-label="Pick a player to bring them on stage"
-        onKeyDown={(e) => onKeyDown(e, 1, 1)}
-      >
-        {HOME_BOARD.map((_, i) => nameButton(i))}
-      </div>
-
       <div className="hd-arena-front">
         {children}
-        <div className="hd-arena-pay">
-          <strong id="arena-pay-label">What would you pay for {player.name}?</strong>
-          <div className="hd-arena-bid" role="group" aria-labelledby="arena-pay-label">
-            <button type="button" aria-label="Lower bid" disabled={bid <= 1} onClick={() => setBid((b) => b - 1)}>−</button>
-            <output className="eb-display">${bid}</output>
-            <button type="button" aria-label="Raise bid" disabled={bid >= BUDGET} onClick={() => setBid((b) => b + 1)}>+</button>
-          </div>
-          <p>
-            {bid === BUDGET
-              ? 'All in. Nothing left for your other four spots.'
-              : `Leaves $${BUDGET - bid} for four more players.`}
-          </p>
-        </div>
       </div>
 
       <div className="hd-arena-spot" aria-hidden="true" />

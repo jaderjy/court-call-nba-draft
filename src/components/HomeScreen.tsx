@@ -159,7 +159,6 @@ export function HomeScreen({
   const [f24Teaser, setF24Teaser] = useState<Final24Teaser | null>(null);
   const [storageAvailable] = useState(hasLocalStorage);
   const [copied, setCopied] = useState('');
-  const [formatsOpen, setFormatsOpen] = useState(true);
 
   const {
     today,
@@ -453,7 +452,7 @@ export function HomeScreen({
       {/* 1. Draft-First Hero over the draft night arena */}
       <HomeArena>
         <div className="eb-hero-copy">
-          <div className="eb-eyebrow">8 DRAFT MODES · 2 DAILY GAMES</div>
+          <div className="eb-eyebrow">LIVE WITH FRIENDS OR VS CPU</div>
           <h1 className="eb-display" id="draft-heading">
             {isDraftRoute ? '1V1 NBA AUCTION DRAFT' : 'THE $20 NBA DRAFT'}
           </h1>
@@ -549,22 +548,10 @@ export function HomeScreen({
             )}
           </aside>
         </div>
-      </HomeArena>
 
-      {/* 2. 8 Draft Formats — Warm-paper 2×4 grid */}
-      <section id="formats-section" className="hd-formats-section" aria-labelledby="formats-heading">
-        <details className="eb-formats-disclosure" open={formatsOpen}>
-          <summary
-            className="eb-sec-head eb-formats-summary"
-            onClick={(e) => {
-              e.preventDefault();
-              setFormatsOpen(v => !v);
-            }}
-          >
-            <h2 id="formats-heading">8 Draft Formats</h2>
-            <span className="eb-sec-meta">Pick a format to start a lobby · 2–6 players or vs CPU</span>
-            <span className="eb-format-toggle">{formatsOpen ? 'Hide formats' : 'Show formats'}</span>
-          </summary>
+        <section id="formats-section" className="hd-modes" aria-labelledby="formats-heading">
+          <h2 id="formats-heading" className="eb-display"><b>8</b> ways to draft</h2>
+          <p>Pick one to see how it works and start a draft.</p>
           <div className="eb-formats">
             {FORMATS.map(f => (
               <button
@@ -587,8 +574,8 @@ export function HomeScreen({
               </button>
             ))}
           </div>
-        </details>
-      </section>
+        </section>
+      </HomeArena>
 
       {/* Interactive draft stage preview */}
       <section className="hd-tryout" aria-labelledby="tryout-heading">

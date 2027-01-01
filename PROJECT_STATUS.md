@@ -145,6 +145,10 @@
 
 ## 2. Pending Roadmap (Not Yet Started)
 
+### Opt out of browser-forced dark mode (ready, not live)
+- **What:** `color-scheme: only dark` in `src/night-court.css`, plus the `color-scheme` meta tag in `index.html`. Keep the word `only`: with plain `dark`, Chromium still recolors the page when the phone theme is light and forced dark is on.
+- **Known gap:** Samsung Internet uses its own recoloring, which may ignore this. Not tested on a real Samsung phone.
+
 ### Decade drafts use decade players (live 2027-01-01, second release)
 - **80s/90s, 2000s and 2010s pools (`getPoolPlayers`, `shared/decadeProfiles.js`):** each player is one real season from that decade: team, number, stats, trophies won then, and a lower rating if it was not their peak. A 2010s Towns is the 2018-19 Timberwolf. `PLAYERS` is unchanged, so `Final 24` and `$15 Dynasty` dailies are too.
 - **Rebuild:** `node scripts/build-decade-profiles.mjs`. Jersey numbers are typed by hand in `scripts/lib/decade-jerseys.mjs`. **Check:** `verify-decade-pools.mjs`.

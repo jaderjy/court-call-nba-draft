@@ -195,6 +195,8 @@ export function getRouteSeoData({
   origin = CANONICAL_ORIGIN,
   canonicalOrigin = CANONICAL_ORIGIN,
   matchRecap = null,
+  gmProfile = null,
+  compareRecord = null,
   dailyNumber = 1,
   isStaging = false,
 }) {
@@ -204,19 +206,21 @@ export function getRouteSeoData({
 
   let status = 200;
   let title = 'HoopDuel — 1v1 NBA Draft Game & Multiplayer Basketball Battle';
-  let description = 'Play HoopDuel, a fast 1v1 NBA auction draft and daily basketball trivia game. Outbid friends or the CPU across 8 formats, play Shotclock, or build a $15 Dynasty.';
+  let description = 'Play HoopDuel, a fast 1v1 NBA auction draft and daily basketball trivia game. Outbid friends or the CPU across 8 formats, play Final 24, or build a $15 Dynasty.';
   let canonicalUrl = `${cleanCanonical}/`;
-  let imageUrl = `${baseOrigin}/previews/home.jpg`;
+  let imageUrl = `${baseOrigin}/api/og/default.png`;
   let robots = null;
   let rootHtml = '';
 
   const matchHit = cleanPath.match(/^\/match\/([A-Za-z0-9]+)$/);
+  const gmHit = cleanPath.match(/^\/gm\/([^/]+)$/);
+  const compareHit = cleanPath.match(/^\/c\/([A-Za-z0-9_-]+)$/);
 
   if (roomCode) {
     title = 'Join a HoopDuel 1v1 NBA Draft Room';
     description = 'Enter this live 1v1 NBA auction draft room on HoopDuel and simulate a Best-of-7 playoff bracket.';
     canonicalUrl = `${cleanCanonical}/`;
-    imageUrl = `${baseOrigin}/previews/room.jpg`;
+    imageUrl = `${baseOrigin}/api/og/default.png?room=${encodeURIComponent(roomCode)}`;
     robots = 'noindex, follow';
     rootHtml = renderShell({
       dailyNumber,
@@ -230,10 +234,73 @@ export function getRouteSeoData({
       </section>
     </main>`,
     });
+  } else if (gmHit) {
+    const rawHandle = decodeURIComponent(gmHit[1] || '').replace(/^@/, '');
+    canonicalUrl = `${cleanCanonical}/gm/${encodeURIComponent(rawHandle)}`;
+    if (gmProfile?.profile?.handle && gmProfile.profile.isPublic) {
+      const h = gmProfile.profile.handle;
+      const rings = gmProfile.stats?.dynasty?.totalRings ?? 0;
+      const bestF24 = Number(gmProfile.stats?.final24?.bestScore || 0).toFixed(1);
+      title = `${gmProfile.profile.displayName} (@${h}) — GM Profile | HoopDuel`;
+      description = `Final 24 best ${bestF24} pts · ${rings} Dynasty ${rings === 1 ? 'ring' : 'rings'} · ${gmProfile.streak?.currentStreak ?? 0}-day streak on HoopDuel.`;
+      imageUrl = `${baseOrigin}/api/og/gm/${encodeURIComponent(h)}.png`;
+      robots = 'index, follow';
+      rootHtml = renderShell({
+        dailyNumber,
+        activePath: '/rankings',
+        mainHtml: `<main class="eb-home"><section class="eb-hero-copy"><div class="eb-eyebrow">GM Profile</div><h1 class="eb-display">${escapeHtml(gmProfile.profile.displayName)} (@${escapeHtml(h)})</h1><p>${escapeHtml(description)}</p></section></main>`,
+      });
+    } else {
+      status = 404;
+      robots = 'noindex, nofollow';
+      title = 'GM profile unavailable | HoopDuel';
+      description = 'This GM profile does not exist or is set to private.';
+      imageUrl = `${baseOrigin}/api/og/default.png`;
+      rootHtml = renderShell({
+        dailyNumber,
+        activePath: '/',
+        mainHtml: `<main class="eb-home"><h1 class="eb-display">GM profile unavailable</h1><p>This GM profile does not exist or is private.</p><a href="/">Back to HoopDuel</a></main>`,
+      });
+    }
+  } else if (compareHit) {
+    const tok = compareHit[1];
+    canonicalUrl = `${cleanCanonical}/c/${encodeURIComponent(tok)}`;
+    if (compareRecord?.payload?.summary) {
+      const isDyn = compareRecord.mode === 'dynasty';
+      const sum = compareRecord.payload.summary;
+      const senderLabel = compareRecord.sender?.handle
+        ? `@${compareRecord.sender.handle}`
+        : (compareRecord.sender?.displayName || 'A friend');
+      const gameLabel = isDyn ? `$15 Dynasty #${sum.challengeNumber}` : `Final 24 #${sum.challengeNumber}`;
+      const scoreText = isDyn
+        ? `${sum.rings} ${sum.rings === 1 ? 'ring' : 'rings'} (${sum.totalWins}-${sum.totalLosses})`
+        : `${Number(sum.score || 0).toFixed(1)} pts`;
+      // Strictly spoiler-free metadata — zero picks, plays, or lineups!
+      title = `${senderLabel} challenged you on ${gameLabel} | HoopDuel`;
+      description = `${senderLabel} posted ${scoreText} on ${gameLabel}. Finish today’s run to unlock their picks and compare side-by-side.`;
+      imageUrl = `${baseOrigin}/api/og/compare/${encodeURIComponent(tok)}.png`;
+      robots = 'noindex, follow';
+      rootHtml = renderShell({
+        dailyNumber,
+        activePath: isDyn ? '/15-dollar-dynasty' : '/final-24',
+        mainHtml: `<main class="eb-home"><section class="eb-hero-copy"><div class="eb-eyebrow">Spoiler-Free Compare</div><h1 class="eb-display">${escapeHtml(gameLabel)}</h1><p>${escapeHtml(description)}</p><div class="eb-hero-ctas"><a href="${isDyn ? '/15-dollar-dynasty' : '/final-24'}" class="eb-btn eb-btn-primary">Play ${escapeHtml(gameLabel)}</a></div></section></main>`,
+      });
+    } else {
+      status = 404;
+      robots = 'noindex, nofollow';
+      title = 'Compare link not found | HoopDuel';
+      description = 'This compare link does not exist or may have been removed.';
+      imageUrl = `${baseOrigin}/api/og/default.png`;
+      rootHtml = renderShell({
+        dailyNumber,
+        activePath: '/',
+        mainHtml: `<main class="eb-home"><h1 class="eb-display">Compare link not found</h1><p>This link may have expired or been removed.</p><a href="/">Back to HoopDuel</a></main>`,
+      });
+    }
   } else if (matchHit) {
     const id = matchHit[1].toUpperCase();
     canonicalUrl = `${cleanCanonical}/match/${id}`;
-    imageUrl = `${baseOrigin}/previews/recap.jpg`;
+    imageUrl = `${baseOrigin}/api/og/match/${encodeURIComponent(id)}.png`;
     const p = matchRecap?.payload;
     if (p?.series) {
       const a = p.series.teamA?.name || 'Team A';
@@ -281,7 +348,7 @@ export function getRouteSeoData({
     title = 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel';
     description = 'Down 1 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, call the play, and run 5v5 live across 100 deterministic sims.';
     canonicalUrl = `${cleanCanonical}/final-24`;
-    imageUrl = `${baseOrigin}/previews/home.jpg`;
+    imageUrl = `${baseOrigin}/api/og/default.png?view=final-24`;
     rootHtml = renderShell({
       dailyNumber,
       activePath: '/final-24',
@@ -303,7 +370,7 @@ export function getRouteSeoData({
     title = 'Shotclock (Archived) — Play Final 24 | HoopDuel';
     description = 'Shotclock has been replaced by Final 24, a daily 24-second 5v5 NBA clutch simulation on HoopDuel.';
     canonicalUrl = `${cleanCanonical}/final-24`;
-    imageUrl = `${baseOrigin}/previews/home.jpg`;
+    imageUrl = `${baseOrigin}/api/og/default.png?view=final-24`;
     rootHtml = renderShell({
       dailyNumber,
       activePath: '/final-24',
@@ -313,7 +380,7 @@ export function getRouteSeoData({
     title = '$15 Dynasty — $15 NBA Team Builder & Playoff Coaching Game | HoopDuel';
     description = 'Build a 5-man NBA team under a $15 salary cap in $15 Dynasty. Draft legends with hidden ratings, set pre-tip roles and coverage, adjust mid-series, and coach a 4-round playoff run.';
     canonicalUrl = `${cleanCanonical}/15-dollar-dynasty`;
-    imageUrl = `${baseOrigin}/previews/dynasty.jpg`;
+    imageUrl = `${baseOrigin}/api/og/default.png?view=daily`;
     rootHtml = renderShell({
       dailyNumber,
       activePath: '/15-dollar-dynasty',

@@ -99,8 +99,27 @@ export async function downloadFinal24Card(data: Final24CardInput) {
   text('No names spoiled · Can you beat this score?', 76, 518, '500 20px Inter, sans-serif', '#958D81');
   text('hoopduel.app/final-24', 884, 518, '600 20px IBM Plex Mono, monospace', '#9BA3B0', 'right');
 
+  const filename = `hoopduel-final-24-${data.challengeNumber}.png`;
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (blob && typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File === 'function') {
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          text: `HoopDuel Final 24 #${data.challengeNumber}: ${data.score.toFixed(1)} pts (${data.winProb}% · ${data.multiplierDisplay}×)`,
+          url: `${window.location.origin}/final-24`,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      }
+    }
+  }
+
   const link = document.createElement('a');
-  link.download = `hoopduel-final-24-${data.challengeNumber}.png`;
-  link.href = canvas.toDataURL('image/png');
+  link.download = filename;
+  link.href = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
   link.click();
+  if (blob) window.setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }

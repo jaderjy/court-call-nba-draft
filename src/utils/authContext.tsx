@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { UnifiedStreak } from '../../shared/streakEngine.js';
+import type { JerseyConfig } from '../../shared/authValidation.js';
 import { setAvatarMode, type AvatarMode } from './avatarPrefs';
 import { local, session } from './browserStorage';
 import { getOrCreateClientId } from './challengeLink';
@@ -17,11 +18,43 @@ export interface UserPreferences {
   avatarMode?: AvatarMode;
 }
 
+export interface ArenaMilestonePlayer {
+  id: string;
+  name: string;
+  seasonLabel?: string;
+  pos?: string;
+  capCost?: number | null;
+  team?: string;
+  teamColor?: string;
+  secondaryColor?: string;
+  jersey?: string;
+}
+
+export interface ArenaMilestone {
+  id: string;
+  userId?: string | null;
+  clientId?: string | null;
+  kind: 'dynasty_ring_1' | 'dynasty_back_to_back' | 'dynasty_3peat' | 'dynasty_5ring' | string;
+  dateKey: string;
+  meta: {
+    rings?: number;
+    record?: string;
+    houseRule?: string;
+    boardLayout?: string;
+    challengeNumber?: number;
+    lineup?: ArenaMilestonePlayer[];
+  };
+  createdAt: number;
+}
+
 export interface UserProfile {
   userId: string;
   displayName: string;
   avatarUrl: string;
   handle?: string | null;
+  jerseyConfig?: JerseyConfig;
+  pinnedBanners?: string[];
+  isPublic?: boolean;
   preferences?: UserPreferences;
   createdAt: number;
   updatedAt: number;
@@ -31,6 +64,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   profile: UserProfile | null;
   streak: UnifiedStreak | null;
+  milestones: ArenaMilestone[];
   loading: boolean;
   authConfigured: boolean;
   mergeNotice: string | null;
@@ -38,6 +72,7 @@ interface AuthContextValue {
   refresh: () => Promise<void>;
   refreshDailyStatus: () => Promise<void>;
   updateStreak: (next: UnifiedStreak | null | undefined) => void;
+  updateMilestones: (next: ArenaMilestone[] | null | undefined) => void;
   setSessionData: (user: AuthUser | null, profile: UserProfile | null, streak?: UnifiedStreak | null) => void;
   logout: () => Promise<void>;
 }
@@ -75,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [streak, setStreak] = useState<UnifiedStreak | null>(null);
+  const [milestones, setMilestones] = useState<ArenaMilestone[]>([]);
   const [loading, setLoading] = useState(true);
   const [authConfigured, setAuthConfigured] = useState(true);
   const [mergeNotice, setMergeNotice] = useState<string | null>(null);
@@ -87,6 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateStreak = useCallback((next: UnifiedStreak | null | undefined) => {
     if (next) setStreak(next);
+  }, []);
+
+  const updateMilestones = useCallback((next: ArenaMilestone[] | null | undefined) => {
+    if (Array.isArray(next)) setMilestones(next);
   }, []);
 
   const runClaimGuestOnce = useCallback(async (userId: string) => {
@@ -107,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.ok && data?.ok) {
         try { session.setItem(CLAIMED_UID_KEY, userId); } catch {}
         if (data.streak) setStreak(data.streak);
+        if (Array.isArray(data.milestones)) setMilestones(data.milestones);
         if (data.mergedConflict) {
           setMergeNotice('Signed in — kept your account’s official run for today.');
         }
@@ -138,8 +179,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
-      if (mountedRef.current && data?.ok && data.streak) {
-        setStreak(data.streak);
+      if (mountedRef.current && data?.ok) {
+        if (data.streak) setStreak(data.streak);
+        if (Array.isArray(data.milestones)) setMilestones(data.milestones);
       }
     } catch {}
   }, []);
@@ -156,6 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mountedRef.current || !data) return;
       setAuthConfigured(data.authConfigured !== false);
       if (data.streak) setStreak(data.streak);
+      if (Array.isArray(data.milestones)) setMilestones(data.milestones);
       if (data.authenticated && data.user) {
         setSessionData(data.user, data.profile || null, data.streak ?? undefined);
       } else {
@@ -214,6 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMergeNotice(null);
     setUser(null);
     setProfile(null);
+    setMilestones([]);
     void refreshDailyStatus();
   }, [refreshDailyStatus]);
 
@@ -223,6 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         profile,
         streak,
+        milestones,
         loading,
         authConfigured,
         mergeNotice,
@@ -230,6 +275,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refresh,
         refreshDailyStatus,
         updateStreak,
+        updateMilestones,
         setSessionData,
         logout,
       }}

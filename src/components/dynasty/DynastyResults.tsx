@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { Copy, Download, Trophy } from 'lucide-react';
+import { Copy, Download, Share2, Trophy } from 'lucide-react';
+import { useAuth } from '../../utils/authContext';
+import { session } from '../../utils/browserStorage';
 import { copyText } from '../../utils/copyText';
 import { downloadDynastyV22Card } from '../../utils/dynastyCard';
 import { DYNASTY_BAND_LABELS, buildDynastyShareRounds, buildDynastyShareText, ordinal } from '../../utils/dynastyShare';
 import { normalizeSeasonLabel } from '../../utils/teamCode';
+import { AccountSoftPrompt } from '../AccountSoftPrompt';
+import { COMPARE_RETURN_KEY } from '../ComparePage';
 import { DynastyRoundStrip } from './DynastySeries';
 import type { Attempt, Board, DynastyPlayer, Mode } from './types';
 
@@ -49,22 +53,39 @@ export function DynastyResults({
   result,
   board,
   mode,
+  dateKey,
   stamp,
   shareLink,
   countdown,
   onPractice,
   onNewBoard,
+  onNavigatePath,
 }: {
   result: Result;
   board: Board;
   mode: Mode;
+  dateKey?: string;
   stamp: string;
   shareLink: string;
   countdown: string;
   onPractice: (players?: DynastyPlayer[]) => void;
   onNewBoard?: () => void;
+  onNavigatePath?: (path: string) => void;
 }) {
+  const { user, streak: unifiedStreak } = useAuth();
   const [notice, setNotice] = useState('');
+  const [showComparePrompt, setShowComparePrompt] = useState(false);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [compareReturnToken] = useState<string | null>(() => {
+    try {
+      const raw = session.getItem(COMPARE_RETURN_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed?.mode === 'dynasty' && parsed?.token ? String(parsed.token) : null;
+    } catch {
+      return null;
+    }
+  });
   const report = result.report;
   const record = `${result.totalWins}–${result.totalLosses}`;
   const lastRound = result.roundResults.at(-1);
@@ -88,6 +109,35 @@ export function DynastyResults({
   async function copy(message: string, confirmation: string) {
     if (await copyText(message)) setNotice(confirmation);
     else setNotice('Copy was unavailable. You can download the card.');
+  }
+
+  async function handleSendCompare() {
+    if (compareBusy) return;
+    if (!user) {
+      setShowComparePrompt(true);
+      return;
+    }
+    if (!dateKey) return;
+    setCompareBusy(true);
+    try {
+      const res = await fetch('/api/compare', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'dynasty', dateKey }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data.url) {
+        setNotice(data?.error || 'Could not create compare link.');
+        return;
+      }
+      const ok = await copyText(data.url);
+      setNotice(ok ? 'Compare link copied!' : data.url);
+    } catch {
+      setNotice('Network error creating compare link.');
+    } finally {
+      setCompareBusy(false);
+    }
   }
 
   return (
@@ -115,7 +165,46 @@ export function DynastyResults({
           >
             {mode === 'random' ? 'Copy board link' : 'Copy challenge link'}
           </button>
+          {mode === 'daily' && dateKey && (
+            <button
+              type="button"
+              disabled={compareBusy}
+              className="dv-secondary min-w-[158px] justify-center"
+              onClick={() => void handleSendCompare()}
+            >
+              <Share2 size={15} aria-hidden="true" />
+              {compareBusy ? 'Creating…' : 'Send Compare Link'}
+            </button>
+          )}
         </div>
+        {compareReturnToken && onNavigatePath && (
+          <button
+            type="button"
+            onClick={() => {
+              try { session.removeItem(COMPARE_RETURN_KEY); } catch {}
+              onNavigatePath(`/c/${encodeURIComponent(compareReturnToken)}`);
+            }}
+            className="mt-2 inline-flex items-center gap-1 font-mono-num text-xs font-semibold text-[#E5B54F] underline underline-offset-2"
+          >
+            Return to Compare →
+          </button>
+        )}
+        {showComparePrompt && (
+          <AccountSoftPrompt
+            trigger="compare_link"
+            returnTo="/15-dollar-dynasty"
+            bypassCooldown
+            onDismiss={() => setShowComparePrompt(false)}
+            className="mt-3 text-left"
+          />
+        )}
+        {mode === 'daily' && (unifiedStreak?.currentStreak ?? 0) >= 3 && (
+          <AccountSoftPrompt
+            trigger="streak_3"
+            returnTo="/15-dollar-dynasty"
+            className="mt-3 text-left"
+          />
+        )}
         <div className="dv-result-replay-row">
           <button type="button" className="dv-secondary" onClick={() => onPractice()}>
             Replay this board

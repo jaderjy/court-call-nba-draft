@@ -27,7 +27,9 @@ import {
   setGuestCookie,
 } from './authCookies.js';
 import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
+import { validateHandle } from '../shared/authValidation.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
+import { renderCompareOgPng, renderDefaultOgPng, renderGmOgPng, renderMatchOgPng } from './ogRenderer.js';
 
 import { getDynastyV22Board } from './dynastyDraft.js';
 import { applyDynastyV22Action, blendDynastyDistribution, newDynastyV22Attempt, publicV22Board,
@@ -230,6 +232,26 @@ const chatRateMap = new Map();
 const shotclockRateMap = new Map();
 const final24RateMap = new Map();
 const dynastyRateMap = new Map();
+const compareRateMap = new Map();
+
+function checkCompareRateLimit(ip) {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const maxReqs = 20;
+  const key = String(ip || 'unknown');
+  const prev = (compareRateMap.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (prev.length >= maxReqs) return false;
+  prev.push(now);
+  compareRateMap.set(key, prev);
+  if (compareRateMap.size > 1000) {
+    for (const [k, list] of compareRateMap.entries()) {
+      const fresh = list.filter((ts) => now - ts < windowMs);
+      if (fresh.length === 0) compareRateMap.delete(k);
+      else compareRateMap.set(k, fresh);
+    }
+  }
+  return true;
+}
 
 function allowFinal24Action(ip, starting, now) {
   const window = Math.floor(now / 60_000);
@@ -571,12 +593,18 @@ app.get('/api/daily-status', auth.attachAuthUser, async (req, res) => {
   const graceDate = getEasternGraceDate();
   try {
     await leaderboardStore.ensureReady();
-    const streak = await leaderboardStore.getDailyStreak({
-      userId: req.authUser?.id || null,
-      clientId: req.guestClientId || null,
-      todayDate,
-      graceDate,
-    });
+    const [streak, milestones] = await Promise.all([
+      leaderboardStore.getDailyStreak({
+        userId: req.authUser?.id || null,
+        clientId: req.guestClientId || null,
+        todayDate,
+        graceDate,
+      }),
+      leaderboardStore.listMilestones({
+        userId: req.authUser?.id || null,
+        clientId: req.guestClientId || null,
+      }).catch(() => []),
+    ]);
     return res.json({
       ok: true,
       dateKey: todayDate,
@@ -584,10 +612,132 @@ app.get('/api/daily-status', auth.attachAuthUser, async (req, res) => {
       challengeNumber: getDailyChallengeNumber(todayDate),
       authenticated: Boolean(req.authUser),
       streak,
+      milestones,
     });
   } catch (err) {
     console.error('GET /api/daily-status error:', err?.message || err);
     return res.status(503).json({ ok: false, error: 'Daily streak status is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/gm/:handle', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const check = validateHandle(req.params.handle);
+  if (!check.ok || !check.handle) {
+    return res.status(404).json({ ok: false, error: 'GM profile not found.' });
+  }
+  try {
+    await leaderboardStore.ensureReady();
+    const gm = await leaderboardStore.getGmProfile(check.handle, {
+      viewerUserId: req.authUser?.id || null,
+    });
+    if (!gm) return res.status(404).json({ ok: false, error: 'GM profile not found.' });
+    return res.json({ ok: true, ...gm });
+  } catch (err) {
+    console.error('GET /api/gm error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'GM profile is temporarily unavailable.' });
+  }
+});
+
+app.post('/api/compare', auth.requireAuth, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!checkCompareRateLimit(req.ip)) {
+    return res.status(429).json({ ok: false, error: 'Too many compare links created. Please wait a bit.' });
+  }
+  const mode = String(req.body?.mode || '').toLowerCase();
+  if (mode !== 'final24' && mode !== 'dynasty') {
+    return res.status(400).json({ ok: false, error: 'Invalid compare mode.' });
+  }
+  const today = getTodayDateKey();
+  const dateKey = String(req.body?.dateKey || today).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || dateKey > today || Date.parse(today) - Date.parse(dateKey) > 31 * 86_400_000) {
+    return res.status(400).json({ ok: false, error: 'Choose a valid recent daily date.' });
+  }
+  try {
+    await leaderboardStore.ensureReady();
+    const snapshot = await leaderboardStore.getCompletedRunSnapshot({
+      mode,
+      dateKey,
+      userId: req.authUser.id,
+      clientId: req.guestClientId || null,
+    });
+    if (!snapshot) {
+      return res.status(409).json({ ok: false, error: 'Finish this daily run before creating a Compare link.' });
+    }
+    const row = await leaderboardStore.createOrGetCompareToken({
+      userId: req.authUser.id,
+      mode,
+      dateKey,
+      payload: snapshot,
+    });
+    const url = `${getSiteOrigin(req)}/c/${row.token}`;
+    return res.json({ ok: true, token: row.token, url });
+  } catch (err) {
+    console.error('POST /api/compare error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Could not create compare link right now.' });
+  }
+});
+
+app.get('/api/compare/:token', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await leaderboardStore.ensureReady();
+    const rec = await leaderboardStore.getCompareToken(req.params.token);
+    if (!rec) return res.status(404).json({ ok: false, error: 'Compare link not found.' });
+    const isSender = Boolean(req.authUser?.id && req.authUser.id === rec.userId);
+    const viewerRun = await leaderboardStore.getCompletedRunSnapshot({
+      mode: rec.mode,
+      dateKey: rec.dateKey,
+      userId: req.authUser?.id || null,
+      clientId: req.guestClientId || null,
+    });
+    const unlocked = isSender || Boolean(viewerRun);
+    const playPath = rec.mode === 'final24' ? '/final-24' : '/15-dollar-dynasty';
+    const summary = rec.payload?.summary || {};
+
+    if (!unlocked) {
+      // Strictly spoiler-free response: NEVER include senderFull, picks, play calls, or lineups.
+      return res.json({
+        ok: true,
+        token: rec.token,
+        mode: rec.mode,
+        dateKey: rec.dateKey,
+        challengeNumber: summary.challengeNumber || getDailyChallengeNumber(rec.dateKey),
+        unlocked: false,
+        isSender: false,
+        sender: {
+          displayName: rec.sender?.displayName || 'Hooper',
+          handle: rec.sender?.handle || null,
+          jerseyConfig: rec.sender?.jerseyConfig || {},
+          isPublic: Boolean(rec.sender?.isPublic),
+        },
+        senderSummary: summary,
+        playPath,
+      });
+    }
+
+    return res.json({
+      ok: true,
+      token: rec.token,
+      mode: rec.mode,
+      dateKey: rec.dateKey,
+      challengeNumber: summary.challengeNumber || getDailyChallengeNumber(rec.dateKey),
+      unlocked: true,
+      isSender,
+      sender: {
+        displayName: rec.sender?.displayName || 'Hooper',
+        handle: rec.sender?.handle || null,
+        jerseyConfig: rec.sender?.jerseyConfig || {},
+        isPublic: Boolean(rec.sender?.isPublic),
+      },
+      senderSummary: summary,
+      senderFull: rec.payload?.full || null,
+      viewerFull: viewerRun?.full || null,
+      playPath,
+    });
+  } catch (err) {
+    console.error('GET /api/compare error:', err?.message || err);
+    return res.status(503).json({ ok: false, error: 'Compare link is temporarily unavailable.' });
   }
 });
 
@@ -769,6 +919,32 @@ app.get('/api/dynasty/v22/board', (req, res) => {
   }
 });
 
+async function awardDynastyMilestonesSafe({ userId, clientId, dateKey, attempt }) {
+  if (!attempt || (Number(attempt.rings) || 0) < 1) return null;
+  try {
+    const board = getDynastyV22Board('daily', dateKey);
+    const lineup = Array.isArray(attempt.activeStarters) && attempt.activeStarters.length > 0
+      ? attempt.activeStarters
+      : (Array.isArray(attempt.lastLineupIds) ? attempt.lastLineupIds : [])
+          .map((id) => board.players.find((p) => p.id === id) || (attempt.recruited || []).find((p) => p.id === id))
+          .filter(Boolean);
+    return await leaderboardStore.recordDynastyMilestones({
+      userId: userId || null,
+      clientId: clientId || null,
+      dateKey,
+      rings: attempt.rings,
+      totalWins: attempt.totalWins || 0,
+      totalLosses: attempt.totalLosses || 0,
+      lineup,
+      houseRule: board.schedule?.rule?.name || '',
+      boardLayout: board.schedule?.board?.name || '',
+      challengeNumber: getDailyChallengeNumber(dateKey),
+    });
+  } catch {
+    return null;
+  }
+}
+
 app.post('/api/dynasty/v22/attempt', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const action = req.body || {};
@@ -807,6 +983,7 @@ app.post('/api/dynasty/v22/attempt', auth.attachAuthUser, async (req, res) => {
       attempt.report = blendDynastyDistribution(attempt.report, counts);
     }
     let streak = null;
+    let milestones = null;
     if (context.mode === 'daily' && isDynastyR1Won(attempt)) {
       streak = await leaderboardStore.recordDailyActivity({
         userId,
@@ -817,7 +994,10 @@ app.post('/api/dynasty/v22/attempt', auth.attachAuthUser, async (req, res) => {
         graceDate: grace,
       }).catch(() => null);
     }
-    return res.json({ ok: true, attempt, streak });
+    if (context.mode === 'daily' && (Number(attempt?.rings) || 0) >= 1) {
+      milestones = await awardDynastyMilestonesSafe({ userId, clientId: effectiveClientId, dateKey: context.dateKey, attempt });
+    }
+    return res.json({ ok: true, attempt, streak, ...(milestones ? { milestones } : {}) });
   } catch (error) {
     console.warn('Dynasty v2.2 action unavailable:', error?.name || 'Error');
     return res.status(503).json({ ok: false, error: 'Dynasty is temporarily unavailable. Reconnect to resume.' });
@@ -878,6 +1058,7 @@ app.post('/api/dynasty/v3/attempt', auth.attachAuthUser, async (req, res) => {
       attempt.report = blendDynastyDistribution(attempt.report, counts);
     }
     let streak = null;
+    let milestones = null;
     if (context.mode === 'daily' && isDynastyR1Won(attempt)) {
       streak = await leaderboardStore.recordDailyActivity({
         userId,
@@ -888,7 +1069,10 @@ app.post('/api/dynasty/v3/attempt', auth.attachAuthUser, async (req, res) => {
         graceDate: grace,
       }).catch(() => null);
     }
-    return res.json({ ok: true, attempt, streak });
+    if (context.mode === 'daily' && (Number(attempt?.rings) || 0) >= 1) {
+      milestones = await awardDynastyMilestonesSafe({ userId, clientId: effectiveClientId, dateKey: context.dateKey, attempt });
+    }
+    return res.json({ ok: true, attempt, streak, ...(milestones ? { milestones } : {}) });
   } catch (error) {
     console.warn('Dynasty v3 action unavailable:', error?.name || 'Error');
     return res.status(503).json({ ok: false, error: 'Dynasty is temporarily unavailable. Reconnect to resume.' });
@@ -1137,6 +1321,85 @@ app.get('/api/og.svg', (req, res) => {
   res.send(buildOgPosterSvg(opts));
 });
 
+app.get('/api/og/default.png', async (req, res) => {
+  try {
+    const view = String(req.query.view || '').toLowerCase();
+    const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const buf = await renderDefaultOgPng({
+      view,
+      roomCode,
+      dailyNumber: getDailyChallengeNumber(getTodayDateKey()),
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(buf);
+  } catch (err) {
+    console.error('GET /api/og/default.png error:', err?.message || err);
+    return res.redirect(302, '/api/og.svg');
+  }
+});
+
+app.get('/api/og/compare/:token.png', async (req, res) => {
+  try {
+    await leaderboardStore.ensureReady();
+    const rec = await leaderboardStore.getCompareToken(req.params.token);
+    if (!rec) {
+      const buf = await renderDefaultOgPng({ dailyNumber: getDailyChallengeNumber(getTodayDateKey()) });
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.send(buf);
+    }
+    const summary = rec.payload?.summary || {};
+    const buf = await renderCompareOgPng({
+      token: rec.token,
+      mode: rec.mode,
+      challengeNumber: summary.challengeNumber || getDailyChallengeNumber(rec.dateKey),
+      senderName: rec.sender?.displayName || 'Hooper',
+      senderHandle: rec.sender?.handle || null,
+      summary,
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(buf);
+  } catch (err) {
+    console.error('GET /api/og/compare.png error:', err?.message || err);
+    return res.redirect(302, '/api/og/default.png');
+  }
+});
+
+app.get('/api/og/match/:id.png', async (req, res) => {
+  try {
+    await leaderboardStore.ensureReady();
+    const id = String(req.params.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    const recap = id ? await leaderboardStore.getMatchRecap(id) : null;
+    const buf = await renderMatchOgPng({ id, recap });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(buf);
+  } catch (err) {
+    console.error('GET /api/og/match.png error:', err?.message || err);
+    return res.redirect(302, '/api/og/default.png');
+  }
+});
+
+app.get('/api/og/gm/:handle.png', async (req, res) => {
+  try {
+    await leaderboardStore.ensureReady();
+    const check = validateHandle(req.params.handle);
+    // Strictly public-only for crawlers/OG cards
+    const gm = check.ok && check.handle
+      ? await leaderboardStore.getGmProfile(check.handle, { viewerUserId: null })
+      : null;
+    const buf = await renderGmOgPng({ gm });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(buf);
+  } catch (err) {
+    console.error('GET /api/og/gm.png error:', err?.message || err);
+    return res.redirect(302, '/api/og/default.png');
+  }
+});
+
 app.get('/api/og/match/:id.svg', async (req, res) => {
   const id = String(req.params.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
   let opts = {
@@ -1276,14 +1539,26 @@ if (fs.existsSync(DIST)) {
       const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
       const runtimeConfig = getRuntimePublicConfig();
       const matchHit = pathname.match(/^\/match\/([A-Za-z0-9]+)$/);
+      const gmHit = pathname.match(/^\/gm\/([^/]+)$/);
+      const compareHit = pathname.match(/^\/c\/([A-Za-z0-9_-]+)$/);
       const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
       const matchRecap = matchHit ? await leaderboardStore.getMatchRecap(matchHit[1].toUpperCase()) : null;
+      let gmProfile = null;
+      if (gmHit) {
+        const hCheck = validateHandle(decodeURIComponent(gmHit[1] || ''));
+        if (hCheck.ok && hCheck.handle) {
+          gmProfile = await leaderboardStore.getGmProfile(hCheck.handle, { viewerUserId: null }).catch(() => null);
+        }
+      }
+      const compareRecord = compareHit ? await leaderboardStore.getCompareToken(compareHit[1]).catch(() => null) : null;
       const seoData = getRouteSeoData({
         pathname,
         roomCode,
         origin,
         canonicalOrigin: CANONICAL_ORIGIN,
         matchRecap,
+        gmProfile,
+        compareRecord,
         dailyNumber: getDailyChallengeNumber(getTodayDateKey()),
         isStaging: isStagingHost(req),
       });

@@ -19,6 +19,7 @@ import { downloadMatchupCard } from '../utils/matchupCard';
 import { PlayerAvatar } from './PlayerCard';
 import { RosterBoard } from './RosterBoard';
 import { AdSlot } from './AdSlot';
+import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { RematchControls } from './RematchControls';
 
 const COACHING_PLANS: { id: GameplanId; label: string }[] = [
@@ -1773,6 +1774,13 @@ export function ShowdownScreen({
           onSetMinutes={official ? undefined : onSetMinutes}
         />
       </div>
+
+      {seriesFinished && (
+        <AccountSoftPrompt
+          trigger="match_recap"
+          returnTo={room.showdownPlayback?.matchId ? `/match/${encodeURIComponent(room.showdownPlayback.matchId)}` : '/'}
+        />
+      )}
 
       {seriesFinished && <AdSlot slotKey="showdownBanner" />}
     </div>

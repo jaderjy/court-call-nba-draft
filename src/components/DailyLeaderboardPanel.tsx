@@ -2,6 +2,7 @@ import { local } from '../utils/browserStorage';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { ArrowRight, RefreshCw, Trophy } from 'lucide-react';
 import { getOrCreateClientId } from '../utils/challengeLink';
+import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { SegmentedToggle } from './SegmentedToggle';
 
 export interface LeaderboardSubmission {
@@ -380,6 +381,14 @@ export function DailyLeaderboardPanel({
             </div>
           ) : null}
         </div>
+      )}
+
+      {scope === 'group' && Boolean(groupCode) && (
+        <AccountSoftPrompt
+          trigger="friend_group"
+          returnTo={typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/rankings'}
+          className="mb-3"
+        />
       )}
 
       {scope === 'group' && !groupCode ? (

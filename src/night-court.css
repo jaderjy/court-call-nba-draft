@@ -5348,3 +5348,231 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
 .hd-merge-notice-inner button:hover {
   color: var(--text-primary);
 }
+
+/* ===========================
+   STAGE 2: SOFT PROMPTS, GM PROFILE, COMPARE & CLICKABLE RAFTERS
+   =========================== */
+.hd-soft-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-pill);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.hd-soft-prompt-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.hd-soft-prompt-copy strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.hd-soft-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hd-soft-prompt-oauth {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.hd-soft-prompt-oauth:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-blue);
+}
+
+.hd-soft-prompt-email {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 9px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.hd-soft-prompt-email:hover {
+  color: var(--text-primary);
+}
+
+.hd-soft-prompt-later {
+  min-height: 30px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hd-soft-prompt-later:hover {
+  color: var(--text-primary);
+}
+
+.hd-rafter-banner--btn {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.hd-rafter-banner--btn:hover,
+.hd-rafter-banner--btn.is-selected {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px #E5B54F;
+}
+
+.hd-rafter-banner-sub {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #E5B54F;
+}
+
+.hd-gm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hd-gm-hero {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  border-radius: 14px;
+  padding: 22px 24px;
+}
+
+.hd-gm-streak-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.hd-gm-streak-row strong {
+  color: var(--text-primary);
+}
+
+.hd-gm-card {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.hd-gm-card.is-accent {
+  border-color: rgba(255, 90, 31, 0.45);
+}
+
+.hd-gm-mode-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
+}
+
+.hd-gm-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.hd-gm-trio dt {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.hd-gm-trio dd {
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+.hd-gm-rafters {
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, #161412 0%, var(--surface-card) 100%);
+  border-radius: 14px;
+  padding: 20px 24px;
+}
+
+.hd-gm-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.hd-gm-sec-head h2 {
+  font-size: 26px;
+  color: var(--text-primary);
+}
+
+.hd-gm-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 3px solid rgba(148, 163, 184, 0.25);
+}
+
+.hd-gm-banner-detail {
+  margin-top: 16px;
+  border: 1px solid rgba(229, 181, 79, 0.35);
+  background: var(--surface-input);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.hd-compare-lock-card {
+  margin-top: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  border-radius: 14px;
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

@@ -1,9 +1,13 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
+import { getDailyChallengeNumber, getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
+import { getFinal24DailyPuzzle, resolveFinal24Player } from '../shared/final24Engine.js';
 import { computeUnifiedStreak, isDynastyR1Won } from '../shared/streakEngine.js';
+import { ALL_MODIFIER_LOOKUP } from '../shared/dynastyV3Catalog.js';
+import { findDynastyPlayer, getDynastyV22Board } from './dynastyDraft.js';
 
 const { Pool } = pg;
 
@@ -154,6 +158,8 @@ export class LeaderboardStore {
              AND to_regclass('public.user_client_links') IS NOT NULL
              AND to_regclass('public.user_daily_activity') IS NOT NULL
              AND to_regclass('public.user_streaks') IS NOT NULL
+             AND to_regclass('public.user_milestones') IS NOT NULL
+             AND to_regclass('public.share_compare_tokens') IS NOT NULL
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'preferences')
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'handle')
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ranked_final24_attempts' AND column_name = 'superseded_by_merge')
@@ -311,6 +317,29 @@ export class LeaderboardStore {
               computed_for_date TEXT NOT NULL DEFAULT '',
               updated_at BIGINT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS user_milestones (
+              id TEXT PRIMARY KEY,
+              user_id TEXT,
+              client_id TEXT,
+              kind TEXT NOT NULL,
+              date_key TEXT NOT NULL,
+              meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+              created_at BIGINT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_user_milestones_user
+              ON user_milestones (user_id, created_at DESC) WHERE user_id IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS idx_user_milestones_client
+              ON user_milestones (client_id, created_at DESC) WHERE user_id IS NULL AND client_id IS NOT NULL;
+            CREATE TABLE IF NOT EXISTS share_compare_tokens (
+              token TEXT PRIMARY KEY,
+              mode TEXT NOT NULL,
+              date_key TEXT NOT NULL,
+              user_id TEXT NOT NULL REFERENCES profiles(user_id) ON DELETE CASCADE,
+              payload JSONB NOT NULL,
+              created_at BIGINT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_share_compare_user_mode_date
+              ON share_compare_tokens (user_id, mode, date_key);
           `);
         }
         this.pool = pool;
@@ -1616,42 +1645,112 @@ export class LeaderboardStore {
     return this._mapProfileRow(row, false);
   }
 
-  async updateProfile({ userId: rawUserId, displayName, avatarUrl }) {
+  async getProfileByHandle(rawHandle) {
+    await this.ensureReady();
+    this.requireStorage();
+    const handle = String(rawHandle || '').replace(/^@/, '').trim();
+    if (!handle || !/^[a-zA-Z0-9_]{3,20}$/.test(handle)) return null;
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT user_id, display_name, avatar_url, handle, jersey_config, pinned_banners, preferences, is_public, created_at, updated_at
+         FROM profiles WHERE LOWER(handle) = LOWER($1) LIMIT 1`,
+        [handle]
+      );
+      return this._mapProfileRow(res.rows[0], true);
+    }
+
+    const target = handle.toLowerCase();
+    const profiles = Object.values(this.data.__profiles || {});
+    const found = profiles.find((p) => typeof p?.handle === 'string' && p.handle.toLowerCase() === target);
+    return this._mapProfileRow(found, false);
+  }
+
+  async updateProfile({
+    userId: rawUserId,
+    displayName,
+    avatarUrl,
+    handle,
+    jerseyConfig,
+    isPublic,
+    pinnedBanners,
+  }) {
     await this.ensureReady();
     this.requireStorage();
     const userId = String(rawUserId || '').trim();
     if (!userId) throw new Error('Missing userId for profile update.');
     const cleanName = String(displayName || 'Hooper').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Hooper';
     const cleanAvatar = String(avatarUrl || '').trim().slice(0, 500);
+    const hasHandle = handle !== undefined;
+    const hasJersey = jerseyConfig !== undefined;
+    const hasPublic = isPublic !== undefined;
+    const hasPinned = pinnedBanners !== undefined;
     const now = Date.now();
 
     if (this.pool) {
-      const res = await this.pool.query(
-        `INSERT INTO profiles (user_id, display_name, avatar_url, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $4)
-         ON CONFLICT (user_id) DO UPDATE
-           SET display_name = EXCLUDED.display_name,
-               avatar_url = EXCLUDED.avatar_url,
-               updated_at = EXCLUDED.updated_at
-         RETURNING user_id, display_name, avatar_url, handle, jersey_config, pinned_banners, preferences, is_public, created_at, updated_at`,
-        [userId, cleanName, cleanAvatar, now]
-      );
-      return this._mapProfileRow(res.rows[0], true);
+      const existing = await this.getProfile(userId);
+      const nextHandle = hasHandle ? (handle || null) : (existing?.handle || null);
+      const nextJersey = hasJersey ? (jerseyConfig || {}) : (existing?.jerseyConfig || {});
+      const nextPublic = hasPublic ? Boolean(isPublic) : Boolean(existing?.isPublic);
+      const nextPinned = hasPinned ? (Array.isArray(pinnedBanners) ? pinnedBanners : []) : (existing?.pinnedBanners || []);
+
+      if (nextHandle) {
+        const dup = await this.pool.query(
+          `SELECT user_id FROM profiles WHERE LOWER(handle) = LOWER($1) AND user_id <> $2 LIMIT 1`,
+          [nextHandle, userId]
+        );
+        if (dup.rowCount > 0) {
+          return { conflict: true, error: 'That @handle is already taken.' };
+        }
+      }
+
+      try {
+        const res = await this.pool.query(
+          `INSERT INTO profiles (user_id, display_name, avatar_url, handle, jersey_config, pinned_banners, is_public, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $8)
+           ON CONFLICT (user_id) DO UPDATE
+             SET display_name = EXCLUDED.display_name,
+                 avatar_url = EXCLUDED.avatar_url,
+                 handle = EXCLUDED.handle,
+                 jersey_config = EXCLUDED.jersey_config,
+                 pinned_banners = EXCLUDED.pinned_banners,
+                 is_public = EXCLUDED.is_public,
+                 updated_at = EXCLUDED.updated_at
+           RETURNING user_id, display_name, avatar_url, handle, jersey_config, pinned_banners, preferences, is_public, created_at, updated_at`,
+          [userId, cleanName, cleanAvatar, nextHandle, JSON.stringify(nextJersey), JSON.stringify(nextPinned), nextPublic, now]
+        );
+        return this._mapProfileRow(res.rows[0], true);
+      } catch (err) {
+        if (err?.code === '23505') {
+          return { conflict: true, error: 'That @handle is already taken.' };
+        }
+        throw err;
+      }
     }
 
     if (!this.data.__profiles || typeof this.data.__profiles !== 'object') {
       this.data.__profiles = {};
     }
-    const prev = this.data.__profiles[userId] ? { ...this.data.__profiles[userId] } : null;
+    const prev = this.data.__profiles[userId] ? structuredClone(this.data.__profiles[userId]) : null;
+    const nextHandle = hasHandle ? (handle || null) : (prev?.handle || null);
+    if (nextHandle) {
+      const target = nextHandle.toLowerCase();
+      const dup = Object.values(this.data.__profiles).find(
+        (p) => p && p.userId !== userId && typeof p.handle === 'string' && p.handle.toLowerCase() === target
+      );
+      if (dup) {
+        return { conflict: true, error: 'That @handle is already taken.' };
+      }
+    }
     const row = {
       userId,
       displayName: cleanName,
       avatarUrl: cleanAvatar,
-      handle: prev?.handle || null,
-      jerseyConfig: prev?.jerseyConfig || {},
-      pinnedBanners: prev?.pinnedBanners || [],
+      handle: nextHandle,
+      jerseyConfig: hasJersey ? (jerseyConfig || {}) : (prev?.jerseyConfig || {}),
+      pinnedBanners: hasPinned ? (Array.isArray(pinnedBanners) ? pinnedBanners : []) : (prev?.pinnedBanners || []),
       preferences: prev?.preferences || {},
-      isPublic: Boolean(prev?.isPublic),
+      isPublic: hasPublic ? Boolean(isPublic) : Boolean(prev?.isPublic),
       createdAt: prev?.createdAt || now,
       updatedAt: now,
     };
@@ -1725,6 +1824,8 @@ export class LeaderboardStore {
       const res = await this.pool.query(`DELETE FROM profiles WHERE user_id = $1`, [userId]);
       await this.pool.query(`DELETE FROM user_daily_activity WHERE user_id = $1`, [userId]).catch(() => {});
       await this.pool.query(`DELETE FROM user_streaks WHERE user_id = $1`, [userId]).catch(() => {});
+      await this.pool.query(`DELETE FROM user_milestones WHERE user_id = $1`, [userId]).catch(() => {});
+      await this.pool.query(`DELETE FROM share_compare_tokens WHERE user_id = $1`, [userId]).catch(() => {});
       return (res.rowCount || 0) > 0;
     }
 
@@ -1738,6 +1839,16 @@ export class LeaderboardStore {
     }
     if (this.data.__userDailyActivity) delete this.data.__userDailyActivity[`u:${userId}`];
     if (this.data.__userStreaks) delete this.data.__userStreaks[`u:${userId}`];
+    if (this.data.__userMilestones) {
+      for (const [mid, m] of Object.entries(this.data.__userMilestones)) {
+        if (m?.userId === userId) delete this.data.__userMilestones[mid];
+      }
+    }
+    if (this.data.__shareCompareTokens) {
+      for (const [tok, row] of Object.entries(this.data.__shareCompareTokens)) {
+        if (row?.userId === userId) delete this.data.__shareCompareTokens[tok];
+      }
+    }
     try {
       this._save();
     } catch (err) {
@@ -2134,7 +2245,24 @@ export class LeaderboardStore {
           }
         }
 
-        // 6. Union user_daily_activity (past days union all; active days skip superseded modes)
+        // 6. Claim unclaimed guest milestones (skip duplicates of same kind+date_key)
+        const guestMilestones = await connection.query(
+          `SELECT id, kind, date_key FROM user_milestones WHERE client_id = $1 AND user_id IS NULL FOR UPDATE`,
+          [clientId]
+        );
+        for (const row of guestMilestones.rows) {
+          const existsForUser = await connection.query(
+            `SELECT 1 FROM user_milestones WHERE user_id = $1 AND kind = $2 AND date_key = $3 LIMIT 1`,
+            [userId, row.kind, row.date_key]
+          );
+          if (existsForUser.rowCount > 0) {
+            await connection.query(`DELETE FROM user_milestones WHERE id = $1`, [row.id]);
+          } else {
+            await connection.query(`UPDATE user_milestones SET user_id = $1 WHERE id = $2`, [userId, row.id]);
+          }
+        }
+
+        // 7. Union user_daily_activity (past days union all; active days skip superseded modes)
         const guestActivity = await connection.query(
           `SELECT date_key, did_final24, did_dynasty, did_live_draft FROM user_daily_activity WHERE owner_key = $1`,
           [guestOwnerKey]
@@ -2179,8 +2307,15 @@ export class LeaderboardStore {
         const streak = computeUnifiedStreak(finalAct, { todayDate: todayDateKey, graceDate: graceDateKey });
         await this._upsertStreakCachePg(connection, { ownerKey: userOwnerKey, userId, clientId, streak, todayDate: todayDateKey });
 
+        const { rows: msRows } = await connection.query(
+          `SELECT id, user_id, client_id, kind, date_key, meta, created_at
+           FROM user_milestones WHERE user_id = $1 ORDER BY created_at DESC`,
+          [userId]
+        );
+        const milestones = msRows.map((r) => this._mapMilestoneRow(r, true));
+
         await connection.query('COMMIT');
-        return { ok: true, claimed: !wasAlreadyLinked, mergedConflict, streak };
+        return { ok: true, claimed: !wasAlreadyLinked, mergedConflict, streak, milestones };
       } catch (err) {
         await connection.query('ROLLBACK');
         throw err;
@@ -2333,7 +2468,21 @@ export class LeaderboardStore {
       }
     }
 
-    // 6. Union activity
+    // 6. Claim unclaimed guest milestones
+    this.data.__userMilestones ??= {};
+    for (const [mid, m] of Object.entries(this.data.__userMilestones)) {
+      if (!m || m.userId || m.clientId !== clientId) continue;
+      const dup = Object.values(this.data.__userMilestones).some(
+        (other) => other && other.userId === userId && other.kind === m.kind && other.dateKey === m.dateKey
+      );
+      if (dup) {
+        delete this.data.__userMilestones[mid];
+      } else {
+        m.userId = userId;
+      }
+    }
+
+    // 7. Union activity
     this.data.__userDailyActivity[userOwnerKey] ??= {};
     const guestAct = this.data.__userDailyActivity[guestOwnerKey] || {};
     for (const row of Object.values(guestAct)) {
@@ -2382,6 +2531,725 @@ export class LeaderboardStore {
     };
 
     try { this._save(); } catch (err) { this.data = snapshot; throw err; }
-    return { ok: true, claimed: !wasAlreadyLinked, mergedConflict, streak };
+    const milestones = Object.values(this.data.__userMilestones || {})
+      .filter((m) => m && m.userId === userId)
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .map((m) => this._mapMilestoneRow(m, false));
+    return { ok: true, claimed: !wasAlreadyLinked, mergedConflict, streak, milestones };
+  }
+
+  _mapMilestoneRow(row, fromPg = false) {
+    if (!row) return null;
+    const meta = row.meta && typeof row.meta === 'object' && !Array.isArray(row.meta) ? row.meta : {};
+    return {
+      id: row.id,
+      userId: (fromPg ? row.user_id : row.userId) || null,
+      clientId: (fromPg ? row.client_id : row.clientId) || null,
+      kind: row.kind,
+      dateKey: fromPg ? row.date_key : row.dateKey,
+      meta,
+      createdAt: Number((fromPg ? row.created_at : row.createdAt) || 0),
+    };
+  }
+
+  async listMilestones({ userId = null, clientId = null } = {}) {
+    await this.ensureReady();
+    this.requireStorage();
+    const cleanUid = userId ? String(userId).trim() : '';
+    const cleanCid = clientId ? sanitizeClientId(clientId) : '';
+    if (!cleanUid && !cleanCid) return [];
+
+    if (this.pool) {
+      if (cleanUid) {
+        const res = await this.pool.query(
+          `SELECT id, user_id, client_id, kind, date_key, meta, created_at
+           FROM user_milestones WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
+          [cleanUid]
+        );
+        return res.rows.map((r) => this._mapMilestoneRow(r, true));
+      }
+      const res = await this.pool.query(
+        `SELECT id, user_id, client_id, kind, date_key, meta, created_at
+         FROM user_milestones WHERE client_id = $1 AND user_id IS NULL ORDER BY created_at DESC LIMIT 100`,
+        [cleanCid]
+      );
+      return res.rows.map((r) => this._mapMilestoneRow(r, true));
+    }
+
+    const all = Object.values(this.data.__userMilestones || {});
+    return all
+      .filter((m) => {
+        if (!m) return false;
+        if (cleanUid) return m.userId === cleanUid;
+        return !m.userId && m.clientId === cleanCid;
+      })
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .slice(0, 100)
+      .map((m) => this._mapMilestoneRow(m, false));
+  }
+
+  async recordDynastyMilestones({
+    userId = null,
+    clientId = null,
+    dateKey,
+    rings = 0,
+    totalWins = 0,
+    totalLosses = 0,
+    lineup = [],
+    houseRule = '',
+    boardLayout = '',
+    challengeNumber = 0,
+  }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const ringCount = Math.max(0, Math.round(Number(rings) || 0));
+    if (ringCount < 1) return this.listMilestones({ userId, clientId });
+    const cleanUid = userId ? String(userId).trim() : null;
+    const cleanCid = clientId ? sanitizeClientId(clientId) : null;
+    if (!cleanUid && !cleanCid) return [];
+    const cleanDate = sanitizeDateKey(dateKey);
+
+    const kinds = [];
+    if (ringCount >= 1) kinds.push('dynasty_ring_1');
+    if (ringCount >= 2) kinds.push('dynasty_back_to_back');
+    if (ringCount >= 3) kinds.push('dynasty_3peat');
+    if (ringCount >= 5) kinds.push('dynasty_5ring');
+
+    const safeLineup = Array.isArray(lineup)
+      ? lineup.slice(0, 5).map((p) => ({
+          id: String(p?.id || '').slice(0, 64),
+          name: String(p?.name || '').slice(0, 48),
+          seasonLabel: p?.seasonLabel ? String(p.seasonLabel).slice(0, 24) : '',
+          pos: String(p?.slot || p?.boardPos || p?.primaryPos || p?.pos || '').slice(0, 8),
+          capCost: Number.isFinite(Number(p?.capCost)) ? Math.max(0, Math.round(Number(p.capCost))) : null,
+          team: String(p?.team || '').slice(0, 8),
+          teamColor: String(p?.teamColor || '#1D4ED8').slice(0, 16),
+          secondaryColor: String(p?.secondaryColor || '#111827').slice(0, 16),
+          jersey: String(p?.jersey || '0').slice(0, 4),
+        }))
+      : [];
+
+    const meta = {
+      rings: ringCount,
+      record: `${Math.max(0, Math.round(Number(totalWins) || 0))}-${Math.max(0, Math.round(Number(totalLosses) || 0))}`,
+      houseRule: String(houseRule || '').slice(0, 64),
+      boardLayout: String(boardLayout || '').slice(0, 64),
+      challengeNumber: Number(challengeNumber) || getDailyChallengeNumber(cleanDate),
+      lineup: safeLineup,
+    };
+    const now = Date.now();
+    const ownerSuffix = cleanUid ? `u_${cleanUid}` : `g_${cleanCid}`;
+
+    if (this.pool) {
+      for (let i = 0; i < kinds.length; i++) {
+        const kind = kinds[i];
+        const exists = cleanUid
+          ? await this.pool.query(
+              `SELECT id FROM user_milestones WHERE user_id = $1 AND kind = $2 AND date_key = $3 LIMIT 1`,
+              [cleanUid, kind, cleanDate]
+            )
+          : await this.pool.query(
+              `SELECT id FROM user_milestones WHERE user_id IS NULL AND client_id = $1 AND kind = $2 AND date_key = $3 LIMIT 1`,
+              [cleanCid, kind, cleanDate]
+            );
+        if (exists.rowCount > 0) {
+          await this.pool.query(
+            `UPDATE user_milestones SET meta = $2::jsonb WHERE id = $1 AND COALESCE((meta->>'rings')::int, 0) < $3`,
+            [exists.rows[0].id, JSON.stringify(meta), ringCount]
+          );
+          continue;
+        }
+        const id = `${kind}:${cleanDate}:${ownerSuffix}`.slice(0, 80);
+        await this.pool.query(
+          `INSERT INTO user_milestones (id, user_id, client_id, kind, date_key, meta, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+           ON CONFLICT (id) DO NOTHING`,
+          [id, cleanUid, cleanCid, kind, cleanDate, JSON.stringify(meta), now + i]
+        );
+      }
+      return this.listMilestones({ userId: cleanUid, clientId: cleanCid });
+    }
+
+    const snapshot = structuredClone(this.data);
+    this.data.__userMilestones ??= {};
+    let dirty = false;
+    for (let i = 0; i < kinds.length; i++) {
+      const kind = kinds[i];
+      const existing = Object.values(this.data.__userMilestones).find((m) =>
+        m &&
+        m.kind === kind &&
+        m.dateKey === cleanDate &&
+        (cleanUid ? m.userId === cleanUid : (!m.userId && m.clientId === cleanCid))
+      );
+      if (existing) {
+        if ((Number(existing.meta?.rings) || 0) < ringCount) {
+          existing.meta = meta;
+          dirty = true;
+        }
+        continue;
+      }
+      const id = `${kind}:${cleanDate}:${ownerSuffix}`.slice(0, 80);
+      if (!this.data.__userMilestones[id]) {
+        this.data.__userMilestones[id] = {
+          id,
+          userId: cleanUid,
+          clientId: cleanCid,
+          kind,
+          dateKey: cleanDate,
+          meta,
+          createdAt: now + i,
+        };
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      try { this._save(); } catch (err) { this.data = snapshot; throw err; }
+    }
+    return this.listMilestones({ userId: cleanUid, clientId: cleanCid });
+  }
+
+  _extractFinal24OfficialTry(state) {
+    if (!state || state.status !== 'complete') return null;
+    const bestNum = state.officialResult?.bestTryNumber;
+    const fromTries = Array.isArray(state.tries)
+      ? state.tries.find((t) => t && t.tryNumber === bestNum)
+      : null;
+    return fromTries || state.lastTry || (Array.isArray(state.tries) ? state.tries[state.tries.length - 1] : null);
+  }
+
+  async getGmProfile(rawHandle, { viewerUserId = null } = {}) {
+    await this.ensureReady();
+    this.requireStorage();
+    const profile = await this.getProfileByHandle(rawHandle);
+    if (!profile) return null;
+    const isOwner = Boolean(viewerUserId && viewerUserId === profile.userId);
+    if (!profile.isPublic && !isOwner) return null;
+
+    const uid = profile.userId;
+    const todayDate = getTodayDateKey();
+    const graceDate = getEasternGraceDate();
+    const [streak, milestones] = await Promise.all([
+      this.getDailyStreak({ userId: uid, todayDate, graceDate }),
+      this.listMilestones({ userId: uid }),
+    ]);
+
+    let f24States = [];
+    let f24LbScores = [];
+    let dynastyStates = [];
+    let linkedClientIds = [];
+    let liveDraftDays = 0;
+    let leagueDrafts = 0;
+    let leagueTitles = 0;
+    let leagueBestOvr = 0;
+
+    if (this.pool) {
+      const [f24Res, f24LbRes, dynRes, linksRes, actLiveRes] = await Promise.all([
+        this.pool.query(
+          `SELECT date_key, state FROM ranked_final24_attempts
+           WHERE user_id = $1 AND superseded_by_merge = FALSE`,
+          [uid]
+        ),
+        this.pool.query(
+          `SELECT date_key, score FROM final24_leaderboard_entries
+           WHERE user_id = $1 AND scope_key = '' AND superseded_by_merge = FALSE`,
+          [uid]
+        ),
+        this.pool.query(
+          `SELECT date_key, state FROM ranked_dynasty_attempts
+           WHERE user_id = $1 AND superseded_by_merge = FALSE`,
+          [uid]
+        ),
+        this.pool.query(`SELECT client_id FROM user_client_links WHERE user_id = $1`, [uid]),
+        this.pool.query(
+          `SELECT count(*)::int AS cnt FROM user_daily_activity WHERE owner_key = $1 AND did_live_draft = TRUE`,
+          [`u:${uid}`]
+        ),
+      ]);
+      f24States = f24Res.rows.map((r) => ({ dateKey: r.date_key, state: r.state })).filter((x) => x.state?.status === 'complete');
+      f24LbScores = f24LbRes.rows.map((r) => ({ dateKey: r.date_key, score: Number(r.score || 0) }));
+      dynastyStates = dynRes.rows
+        .map((r) => ({ dateKey: r.date_key, state: r.state }))
+        .filter((x) => x.state && (x.state.status === 'complete' || (Number(x.state.rings) || 0) > 0));
+      linkedClientIds = linksRes.rows.map((r) => r.client_id).filter(Boolean);
+      liveDraftDays = Number(actLiveRes.rows[0]?.cnt || 0);
+
+      if (linkedClientIds.length > 0) {
+        const playerKeys = linkedClientIds.map((cid) => `member:${sanitizeClientId(cid)}`);
+        const lgRes = await this.pool.query(
+          `SELECT COALESCE(SUM(drafts_played), 0)::int AS drafts,
+                  COALESCE(SUM(titles), 0)::int AS titles,
+                  COALESCE(MAX(best_ovr), 0)::double precision AS best_ovr
+           FROM league_standings WHERE player_key = ANY($1::text[])`,
+          [playerKeys]
+        );
+        leagueDrafts = Number(lgRes.rows[0]?.drafts || 0);
+        leagueTitles = Number(lgRes.rows[0]?.titles || 0);
+        leagueBestOvr = Number(lgRes.rows[0]?.best_ovr || 0);
+      }
+    } else {
+      const f24Meta = this.data._final24Meta || {};
+      for (const [k, st] of Object.entries(this.data._final24Attempts || {})) {
+        const meta = f24Meta[k];
+        if (meta?.userId === uid && !meta?.supersededByMerge && st?.status === 'complete') {
+          f24States.push({ dateKey: k.slice(0, k.indexOf(':')), state: st });
+        }
+      }
+      for (const [dk, scopes] of Object.entries(this.data.final24 || {})) {
+        const list = scopes?.[''] || [];
+        const own = list.find((e) => !e.seeded && !e.supersededByMerge && e.userId === uid);
+        if (own) f24LbScores.push({ dateKey: dk, score: Number(own.score || 0) });
+      }
+      const dynMeta = this.data._dynastyMeta || {};
+      for (const [k, st] of Object.entries(this.data._dynastyAttempts || {})) {
+        const meta = dynMeta[k];
+        if (meta?.userId === uid && !meta?.supersededByMerge && st && (st.status === 'complete' || (Number(st.rings) || 0) > 0)) {
+          dynastyStates.push({ dateKey: k.slice(0, k.indexOf(':')), state: st });
+        }
+      }
+      for (const [cid, link] of Object.entries(this.data.__userClientLinks || {})) {
+        if (link?.userId === uid) linkedClientIds.push(cid);
+      }
+      const actMap = this.data.__userDailyActivity?.[`u:${uid}`] || {};
+      liveDraftDays = Object.values(actMap).filter((a) => a?.didLiveDraft).length;
+
+      const keySet = new Set(linkedClientIds.map((cid) => `member:${sanitizeClientId(cid)}`));
+      for (const league of Object.values(this.data._leagues || {})) {
+        for (const row of Object.values(league || {})) {
+          if (row && keySet.has(row.playerKey)) {
+            leagueDrafts += Number(row.draftsPlayed || 0);
+            leagueTitles += Number(row.titles || 0);
+            leagueBestOvr = Math.max(leagueBestOvr, Number(row.bestOvr || 0));
+          }
+        }
+      }
+    }
+
+    // Final 24: 3 numbers + most-picked Signature Player
+    const f24ScoreByDate = new Map();
+    const f24PickCounts = new Map();
+    for (const item of f24States) {
+      const score = Number(item.state.officialResult?.score ?? 0);
+      f24ScoreByDate.set(item.dateKey, score);
+      const tryEntry = this._extractFinal24OfficialTry(item.state);
+      const recalled = Array.isArray(tryEntry?.recalledIds) ? tryEntry.recalledIds : [];
+      for (const pid of recalled) {
+        if (pid) f24PickCounts.set(pid, (f24PickCounts.get(pid) || 0) + 1);
+      }
+    }
+    for (const lb of f24LbScores) {
+      if (!f24ScoreByDate.has(lb.dateKey)) f24ScoreByDate.set(lb.dateKey, lb.score);
+    }
+    const f24Scores = Array.from(f24ScoreByDate.values());
+    const f24Runs = f24Scores.length;
+    const f24Best = f24Runs ? Math.round(Math.max(...f24Scores) * 10) / 10 : 0;
+    const f24Avg = f24Runs ? Math.round((f24Scores.reduce((a, b) => a + b, 0) / f24Runs) * 10) / 10 : 0;
+
+    let sigFinal24 = null;
+    if (f24PickCounts.size > 0) {
+      const [topId, picks] = Array.from(f24PickCounts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+      const p = resolveFinal24Player(topId);
+      if (p) {
+        sigFinal24 = {
+          id: p.id,
+          name: p.name,
+          team: p.team || '',
+          teamColor: p.teamColor || '#1D4ED8',
+          secondaryColor: p.secondaryColor || '#111827',
+          jersey: p.jersey || '0',
+          nbaId: p.nbaId || null,
+          picks,
+        };
+      }
+    }
+
+    // $15 Dynasty: 3 numbers + winningest Signature Cornerstone
+    let totalRings = 0;
+    let bestRunRings = 0;
+    let dynWins = 0;
+    let dynLosses = 0;
+    const cornerStats = new Map();
+    for (const item of dynastyStates) {
+      const st = item.state;
+      const r = Math.max(0, Math.round(Number(st.rings) || 0));
+      const w = Math.max(0, Math.round(Number(st.totalWins) || 0));
+      const l = Math.max(0, Math.round(Number(st.totalLosses) || 0));
+      totalRings += r;
+      if (r > bestRunRings) bestRunRings = r;
+      dynWins += w;
+      dynLosses += l;
+      const ids = Array.isArray(st.lastLineupIds) ? st.lastLineupIds : [];
+      for (const pid of new Set(ids)) {
+        if (!pid) continue;
+        const prev = cornerStats.get(pid) || { runs: 0, rings: 0, wins: 0 };
+        prev.runs += 1;
+        prev.rings += r;
+        prev.wins += w;
+        cornerStats.set(pid, prev);
+      }
+    }
+
+    let sigDynasty = null;
+    if (cornerStats.size > 0) {
+      const [topId, stat] = Array.from(cornerStats.entries()).sort((a, b) => {
+        const sa = a[1].rings * 100 + a[1].wins * 5 + a[1].runs;
+        const sb = b[1].rings * 100 + b[1].wins * 5 + b[1].runs;
+        return sb - sa || a[0].localeCompare(b[0]);
+      })[0];
+      const p = findDynastyPlayer(topId);
+      if (p) {
+        sigDynasty = {
+          id: p.id,
+          name: p.name,
+          seasonLabel: p.seasonLabel || '',
+          team: p.team || '',
+          teamColor: p.teamColor || '#98002E',
+          secondaryColor: p.secondaryColor || '#111827',
+          jersey: p.jersey || '0',
+          nbaId: p.nbaId || null,
+          rings: stat.rings,
+          wins: stat.wins,
+          runs: stat.runs,
+        };
+      }
+    }
+
+    const pinnedIds = Array.isArray(profile.pinnedBanners) ? profile.pinnedBanners : [];
+    const pinned = pinnedIds
+      .map((id) => milestones.find((m) => m.id === id))
+      .filter(Boolean)
+      .slice(0, 3);
+
+    return {
+      profile: {
+        displayName: profile.displayName,
+        avatarUrl: profile.avatarUrl,
+        handle: profile.handle,
+        jerseyConfig: profile.jerseyConfig || {},
+        isPublic: profile.isPublic,
+        createdAt: profile.createdAt,
+      },
+      isOwner,
+      streak,
+      stats: {
+        final24: {
+          runsCompleted: f24Runs,
+          bestScore: f24Best,
+          avgScore: f24Avg,
+        },
+        dynasty: {
+          totalRings,
+          bestRunRings,
+          runsCompleted: dynastyStates.length,
+          record: `${dynWins}-${dynLosses}`,
+        },
+        liveDrafts: {
+          draftsPlayed: Math.max(leagueDrafts, liveDraftDays),
+          titles: leagueTitles,
+          bestOvr: Math.round(leagueBestOvr * 10) / 10,
+        },
+      },
+      signaturePlayers: {
+        final24: sigFinal24,
+        dynasty: sigDynasty,
+      },
+      rafters: {
+        pinned,
+        all: milestones,
+      },
+    };
+  }
+
+  async getCompletedRunSnapshot({ mode, dateKey, userId = null, clientId = null }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const cleanDate = sanitizeDateKey(dateKey);
+    const cleanUid = userId ? String(userId).trim() : '';
+    const cleanCid = clientId ? sanitizeClientId(clientId) : '';
+    if (!cleanUid && !cleanCid) return null;
+
+    let state = null;
+    if (mode === 'final24') {
+      if (this.pool) {
+        if (cleanUid) {
+          const r = await this.pool.query(
+            `SELECT state FROM ranked_final24_attempts
+             WHERE date_key = $1 AND user_id = $2 AND superseded_by_merge = FALSE LIMIT 1`,
+            [cleanDate, cleanUid]
+          );
+          state = r.rows[0]?.state || null;
+        }
+        if (!state && cleanCid) {
+          const r = await this.pool.query(
+            `SELECT state FROM ranked_final24_attempts
+             WHERE date_key = $1 AND client_id = $2 AND superseded_by_merge = FALSE LIMIT 1`,
+            [cleanDate, cleanCid]
+          );
+          state = r.rows[0]?.state || null;
+        }
+      } else {
+        const metaMap = this.data._final24Meta || {};
+        for (const [k, st] of Object.entries(this.data._final24Attempts || {})) {
+          if (!k.startsWith(`${cleanDate}:`)) continue;
+          const m = metaMap[k];
+          if (m?.supersededByMerge) continue;
+          if (cleanUid && m?.userId === cleanUid) { state = st; break; }
+          if (!state && cleanCid && k === `${cleanDate}:${cleanCid}`) state = st;
+        }
+      }
+      if (!state || state.status !== 'complete' || !state.officialResult) return null;
+      const puzzle = getFinal24DailyPuzzle(cleanDate);
+      const off = state.officialResult;
+      const tryEntry = this._extractFinal24OfficialTry(state);
+      const recalledPlayers = Array.isArray(tryEntry?.recalledBreakdown) && tryEntry.recalledBreakdown.length > 0
+        ? tryEntry.recalledBreakdown.map((p) => ({
+            id: p.id,
+            name: p.name,
+            role: p.role || '',
+            primaryStrength: p.primaryStrength || '',
+            underdogTier: p.underdogTier ?? null,
+          }))
+        : (Array.isArray(tryEntry?.recalledIds) ? tryEntry.recalledIds : []).map((id) => {
+            const p = resolveFinal24Player(id);
+            return { id, name: p?.name || id, role: '', primaryStrength: '', underdogTier: null };
+          });
+      const summary = {
+        score: Math.round(Number(off.score || 0) * 10) / 10,
+        winProb: Math.round(Number(off.winProb || 0)),
+        multiplierDisplay: String(off.multiplierDisplay || Number(off.multiplier || 1).toFixed(2)),
+        triesUsed: Math.max(1, Math.min(3, Math.round(Number(off.triesUsed || 1)))),
+        made: Boolean(off.made),
+        clockLeft: Number(off.clockLeft ?? 0.4),
+        defenseName: puzzle.defense?.name || 'Classic Defense',
+        challengeNumber: puzzle.challengeNumber,
+      };
+      const full = {
+        ...summary,
+        playId: off.playId || 'flare',
+        playName: off.playName || 'Flare Screen 3',
+        formulaText: off.formulaText || '',
+        takeaway: off.takeaway || '',
+        lockedPair: (puzzle.lockedPair || []).map((p) => ({
+          id: p.id,
+          name: p.name,
+          pos: p.pos || '',
+          team: p.team || '',
+          teamColor: p.teamColor || '#1D4ED8',
+          secondaryColor: p.secondaryColor || '#111827',
+          jersey: p.jersey || '0',
+        })),
+        recalledPlayers,
+      };
+      return { summary, full };
+    }
+
+    if (mode === 'dynasty') {
+      if (this.pool) {
+        if (cleanUid) {
+          const r = await this.pool.query(
+            `SELECT state FROM ranked_dynasty_attempts
+             WHERE date_key = $1 AND user_id = $2 AND superseded_by_merge = FALSE LIMIT 1`,
+            [cleanDate, cleanUid]
+          );
+          state = r.rows[0]?.state || null;
+        }
+        if (!state && cleanCid) {
+          const r = await this.pool.query(
+            `SELECT state FROM ranked_dynasty_attempts
+             WHERE date_key = $1 AND client_id = $2 AND superseded_by_merge = FALSE LIMIT 1`,
+            [cleanDate, cleanCid]
+          );
+          state = r.rows[0]?.state || null;
+        }
+      } else {
+        const metaMap = this.data._dynastyMeta || {};
+        for (const [k, st] of Object.entries(this.data._dynastyAttempts || {})) {
+          if (!k.startsWith(`${cleanDate}:`)) continue;
+          const m = metaMap[k];
+          if (m?.supersededByMerge) continue;
+          if (cleanUid && m?.userId === cleanUid) { state = st; break; }
+          if (!state && cleanCid && k === `${cleanDate}:${cleanCid}`) state = st;
+        }
+      }
+      if (!state || state.status !== 'complete') return null;
+      const board = getDynastyV22Board('daily', cleanDate);
+      const lastRound = Array.isArray(state.roundResults) ? state.roundResults[state.roundResults.length - 1] : null;
+      const rings = Math.max(0, Math.round(Number(state.rings) || 0));
+      const summary = {
+        rings,
+        totalWins: Math.max(0, Math.round(Number(state.totalWins) || 0)),
+        totalLosses: Math.max(0, Math.round(Number(state.totalLosses) || 0)),
+        round: Math.max(1, Math.round(Number(state.round) || 1)),
+        stageLabel: rings >= 1 ? `${rings} ${rings === 1 ? 'Ring' : 'Rings'}` : String(lastRound?.stage || `Round ${state.round || 1}`),
+        houseRule: board.schedule?.rule?.name || '',
+        boardLayout: board.schedule?.board?.name || '',
+        challengeNumber: getDailyChallengeNumber(cleanDate),
+      };
+      const lineup = (Array.isArray(state.lastLineupIds) ? state.lastLineupIds : []).slice(0, 5).map((id) => {
+        const p = board.players.find((bp) => bp.id === id) || findDynastyPlayer(id);
+        return {
+          id,
+          name: p?.name || id,
+          seasonLabel: p?.seasonLabel || '',
+          capCost: Number.isFinite(Number(p?.capCost)) ? Math.round(Number(p.capCost)) : null,
+          pos: p?.slot || p?.boardPos || p?.primaryPos || '',
+          team: p?.team || '',
+          teamColor: p?.teamColor || '#98002E',
+          secondaryColor: p?.secondaryColor || '#111827',
+          jersey: p?.jersey || '0',
+        };
+      });
+      const coachObj = state.coach ? ALL_MODIFIER_LOOKUP.get(state.coach) : null;
+      const systemNames = Array.isArray(state.systems)
+        ? state.systems.map((sid) => ALL_MODIFIER_LOOKUP.get(sid)?.name || sid).filter(Boolean)
+        : [];
+      const full = {
+        ...summary,
+        signature: board.schedule?.finals?.signature?.name || '',
+        coachName: coachObj?.name || null,
+        systemNames,
+        lineup,
+        roundResults: (Array.isArray(state.roundResults) ? state.roundResults : []).map((rr) => ({
+          round: rr.round,
+          stage: rr.stage,
+          wins: rr.wins,
+          losses: rr.losses,
+          won: Boolean(rr.won),
+        })),
+      };
+      return { summary, full };
+    }
+
+    return null;
+  }
+
+  _mintCompareToken() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    const bytes = crypto.randomBytes(10);
+    let out = '';
+    for (let i = 0; i < 10; i++) out += alphabet[bytes[i] % alphabet.length];
+    return out;
+  }
+
+  async createOrGetCompareToken({ userId: rawUserId, mode, dateKey, payload }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const userId = String(rawUserId || '').trim();
+    const cleanDate = sanitizeDateKey(dateKey);
+    if (!userId || (mode !== 'final24' && mode !== 'dynasty')) {
+      throw new Error('Invalid compare token parameters.');
+    }
+    const now = Date.now();
+
+    if (this.pool) {
+      const existing = await this.pool.query(
+        `SELECT token, mode, date_key, user_id, payload, created_at
+         FROM share_compare_tokens WHERE user_id = $1 AND mode = $2 AND date_key = $3 LIMIT 1`,
+        [userId, mode, cleanDate]
+      );
+      if (existing.rows[0]) {
+        const tok = existing.rows[0].token;
+        await this.pool.query(
+          `UPDATE share_compare_tokens SET payload = $2::jsonb WHERE token = $1`,
+          [tok, JSON.stringify(payload)]
+        );
+        return {
+          token: tok,
+          mode,
+          dateKey: cleanDate,
+          userId,
+          payload,
+          createdAt: Number(existing.rows[0].created_at || now),
+        };
+      }
+      const token = this._mintCompareToken();
+      await this.pool.query(
+        `INSERT INTO share_compare_tokens (token, mode, date_key, user_id, payload, created_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+         ON CONFLICT (user_id, mode, date_key) DO UPDATE SET payload = EXCLUDED.payload`,
+        [token, mode, cleanDate, userId, JSON.stringify(payload), now]
+      );
+      const saved = await this.pool.query(
+        `SELECT token, mode, date_key, user_id, payload, created_at
+         FROM share_compare_tokens WHERE user_id = $1 AND mode = $2 AND date_key = $3 LIMIT 1`,
+        [userId, mode, cleanDate]
+      );
+      const row = saved.rows[0];
+      return {
+        token: row.token,
+        mode: row.mode,
+        dateKey: row.date_key,
+        userId: row.user_id,
+        payload: row.payload,
+        createdAt: Number(row.created_at || now),
+      };
+    }
+
+    const snapshot = structuredClone(this.data);
+    this.data.__shareCompareTokens ??= {};
+    const existing = Object.values(this.data.__shareCompareTokens).find(
+      (r) => r && r.userId === userId && r.mode === mode && r.dateKey === cleanDate
+    );
+    if (existing) {
+      existing.payload = payload;
+      try { this._save(); } catch (err) { this.data = snapshot; throw err; }
+      return structuredClone(existing);
+    }
+    const token = this._mintCompareToken();
+    const row = { token, mode, dateKey: cleanDate, userId, payload, createdAt: now };
+    this.data.__shareCompareTokens[token] = row;
+    try { this._save(); } catch (err) { this.data = snapshot; throw err; }
+    return structuredClone(row);
+  }
+
+  async getCompareToken(rawToken) {
+    await this.ensureReady();
+    this.requireStorage();
+    const token = String(rawToken || '').trim();
+    if (!token || !/^[a-zA-Z0-9_-]{6,32}$/.test(token)) return null;
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT t.token, t.mode, t.date_key, t.user_id, t.payload, t.created_at,
+                p.display_name, p.handle, p.jersey_config, p.is_public
+         FROM share_compare_tokens t
+         LEFT JOIN profiles p ON p.user_id = t.user_id
+         WHERE t.token = $1 LIMIT 1`,
+        [token]
+      );
+      const r = res.rows[0];
+      if (!r) return null;
+      return {
+        token: r.token,
+        mode: r.mode,
+        dateKey: r.date_key,
+        userId: r.user_id,
+        payload: r.payload,
+        createdAt: Number(r.created_at || 0),
+        sender: {
+          displayName: r.display_name || 'Hooper',
+          handle: r.handle || null,
+          jerseyConfig: r.jersey_config && typeof r.jersey_config === 'object' ? r.jersey_config : {},
+          isPublic: Boolean(r.is_public),
+        },
+      };
+    }
+
+    const row = this.data.__shareCompareTokens?.[token];
+    if (!row) return null;
+    const p = this.data.__profiles?.[row.userId] || null;
+    return {
+      token: row.token,
+      mode: row.mode,
+      dateKey: row.dateKey,
+      userId: row.userId,
+      payload: row.payload,
+      createdAt: Number(row.createdAt || 0),
+      sender: {
+        displayName: p?.displayName || 'Hooper',
+        handle: p?.handle || null,
+        jerseyConfig: p?.jerseyConfig && typeof p.jerseyConfig === 'object' ? p.jerseyConfig : {},
+        isPublic: Boolean(p?.isPublic),
+      },
+    };
   }
 }

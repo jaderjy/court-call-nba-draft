@@ -64,3 +64,97 @@ export function sanitizeAvatarUrl(raw) {
   }
   return { ok: true, avatarUrl: parsed.toString() };
 }
+
+export const RESERVED_HANDLES = new Set([
+  'admin', 'administrator', 'api', 'app', 'auth', 'account', 'accounts', 'about',
+  'billing', 'blog', 'c', 'challenge', 'compare', 'contact', 'daily',
+  'deep-cut', 'deep_cut', 'deepcut', 'draft', 'dynasty',
+  '15-dollar-dynasty', '15_dollar_dynasty', '1v1-nba-draft', '1v1_nba_draft',
+  'final-24', 'final_24', 'final24', 'forgot-password', 'forgot_password',
+  'gm', 'guest', 'help', 'home', 'hoopduel', 'hoopduelapp',
+  'how-to-play', 'how_to_play', 'league', 'leagues', 'legal', 'live',
+  'lobby', 'login', 'logout', 'match', 'matches', 'me', 'mod', 'moderator',
+  'official', 'play', 'privacy', 'pro', 'profile', 'profiles', 'rankings',
+  'reset-password', 'reset_password', 'robots', 'root', 'room', 'rooms',
+  'settings', 'shotclock', 'signin', 'signout', 'signup', 'sitemap',
+  'staff', 'status', 'support', 'system', 'terms', 'user', 'users', 'www',
+]);
+
+export const JERSEY_COLOR_PRESETS = [
+  '#D24B0C',
+  '#1D4ED8',
+  '#98002E',
+  '#15803D',
+  '#552583',
+  '#E5B54F',
+  '#0F766E',
+  '#27272A',
+];
+
+const HANDLE_RE = /^[a-zA-Z0-9_]{3,20}$/;
+const JERSEY_NUMBER_RE = /^(?:00|[0-9]{1,2})$/;
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+const BANNER_ID_RE = /^[a-zA-Z0-9_:-]{1,80}$/;
+
+export function validateHandle(raw) {
+  if (raw == null) return { ok: true, handle: null };
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Handles must be 3–20 characters using letters, numbers, or underscores.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, handle: null };
+  const handle = trimmed.startsWith('@') ? trimmed.slice(1).trim() : trimmed;
+  if (!HANDLE_RE.test(handle)) {
+    return { ok: false, error: 'Handles must be 3–20 characters using letters, numbers, or underscores.' };
+  }
+  if (RESERVED_HANDLES.has(handle.toLowerCase())) {
+    return { ok: false, error: 'That handle is reserved. Please choose another.' };
+  }
+  return { ok: true, handle };
+}
+
+export function sanitizeJerseyConfig(raw) {
+  if (raw == null || raw === '') return { ok: true, jerseyConfig: {} };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'Invalid jersey configuration.' };
+  }
+  const rawNum = raw.number == null ? '' : String(raw.number).trim();
+  const rawColor = raw.color == null ? '' : String(raw.color).trim();
+  if (rawNum && !JERSEY_NUMBER_RE.test(rawNum)) {
+    return { ok: false, error: 'Jersey number must be 00 or 0–99.' };
+  }
+  if (rawColor && !HEX_COLOR_RE.test(rawColor)) {
+    return { ok: false, error: 'Jersey color must be a valid 6-digit hex color.' };
+  }
+  if (!rawNum && !rawColor) return { ok: true, jerseyConfig: {} };
+  const color = rawColor ? rawColor.toUpperCase() : '#D24B0C';
+  return {
+    ok: true,
+    jerseyConfig: rawNum ? { number: rawNum, color } : { color },
+  };
+}
+
+export function sanitizePinnedBanners(raw) {
+  if (raw == null) return { ok: true, pinnedBanners: [] };
+  if (!Array.isArray(raw)) {
+    return { ok: false, error: 'Pinned banners must be a list.' };
+  }
+  const seen = new Set();
+  const unique = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const id = item.trim();
+    if (!id) continue;
+    if (!BANNER_ID_RE.test(id)) {
+      return { ok: false, error: 'Invalid banner identifier.' };
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      unique.push(id);
+    }
+  }
+  if (unique.length > 3) {
+    return { ok: false, error: 'You can pin at most 3 championship banners.' };
+  }
+  return { ok: true, pinnedBanners: unique };
+}

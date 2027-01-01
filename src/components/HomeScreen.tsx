@@ -4,7 +4,7 @@ import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCale
 import { parseRoomCodeInput } from '../../shared/roomCode.js';
 import { DraftMode, MODE_META, PublicPlayer, QuickMatchQueueKey } from '../types';
 import { useStreamerMode } from '../utils/avatarPrefs';
-import { useAuth } from '../utils/authContext';
+import { useAuth, type ArenaMilestone } from '../utils/authContext';
 import { hasLocalStorage, local } from '../utils/browserStorage';
 import { useEasternDate } from '../utils/useEasternDate';
 import { buildChallengeUrl } from '../utils/challengeLink';
@@ -220,7 +220,16 @@ export function HomeScreen({
   const [formatsOpen, setFormatsOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth > 430));
 
   const today = useEasternDate();
-  const { streak: unifiedStreak } = useAuth();
+  const { streak: unifiedStreak, milestones } = useAuth();
+  const [inspectedBanner, setInspectedBanner] = useState<{
+    dateKey: string;
+    challengeNum: number;
+    rings: number;
+    record: string;
+    houseRule: string;
+    boardLayout: string;
+    lineup: NonNullable<ArenaMilestone['meta']['lineup']>;
+  } | null>(null);
   const number = getDailyChallengeNumber(today);
   const dynastyStats = readLocal<DailyStats>('hd_dynasty_v1', readLocal('hd_gauntlet_v1', {}));
   const f24Stats = readLocal<{ streak?: number; todayScore?: number; todayStatus?: string; lastPlayedDate?: string }>('hd_final24_v1', {});
@@ -232,12 +241,52 @@ export function HomeScreen({
   const dynastyDone = Boolean(unifiedStreak?.todayStatus.dynasty) || dynastyStats.lastPlayedDate === today || Boolean(dynastyRun);
   const displayStreak = unifiedStreak ? unifiedStreak.currentStreak : (dynastyStats.streak ?? f24Stats.streak ?? 0);
 
-  // Up to 3 real saved ring banners — strictly rectangular, flat-bottomed, scoreless.
-  const rafterBanners = Object.entries(savedDynastyRuns)
-    .filter(([, run]) => (run?.rings || 0) > 0)
-    .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
-    .slice(0, 3)
-    .map(([dateKey]) => ({ dateKey, challengeNum: getDailyChallengeNumber(dateKey) }));
+  // Up to 3 real saved ring banners — merged from synced server milestones + local runs, strictly rectangular & scoreless.
+  const rafterBanners = (() => {
+    const byDate = new Map<string, {
+      dateKey: string;
+      challengeNum: number;
+      rings: number;
+      record: string;
+      houseRule: string;
+      boardLayout: string;
+      lineup: NonNullable<ArenaMilestone['meta']['lineup']>;
+    }>();
+    for (const m of milestones || []) {
+      if (!m?.dateKey) continue;
+      const existing = byDate.get(m.dateKey);
+      const mRings = Number(m.meta?.rings) || 1;
+      if (!existing || mRings >= existing.rings) {
+        byDate.set(m.dateKey, {
+          dateKey: m.dateKey,
+          challengeNum: Number(m.meta?.challengeNumber) || getDailyChallengeNumber(m.dateKey),
+          rings: mRings,
+          record: String(m.meta?.record || '—'),
+          houseRule: String(m.meta?.houseRule || 'Championship Run'),
+          boardLayout: String(m.meta?.boardLayout || ''),
+          lineup: Array.isArray(m.meta?.lineup) ? m.meta.lineup : [],
+        });
+      }
+    }
+    for (const [dateKey, run] of Object.entries(savedDynastyRuns)) {
+      if ((run?.rings || 0) <= 0 || byDate.has(dateKey)) continue;
+      const rounds = run?.roundResults || run?.snapshot?.roundResults || [];
+      const wins = run?.totalWins ?? rounds.reduce((s, r) => s + (('wins' in r ? r.wins : r.userWins) ?? 0), 0);
+      const losses = run?.totalLosses ?? rounds.reduce((s, r) => s + (('losses' in r ? r.losses : r.bossWins) ?? 0), 0);
+      byDate.set(dateKey, {
+        dateKey,
+        challengeNum: getDailyChallengeNumber(dateKey),
+        rings: run?.rings || 1,
+        record: `${wins}-${losses}`,
+        houseRule: run?.board?.rule?.name || 'Championship Run',
+        boardLayout: run?.board?.archetype?.name || '',
+        lineup: [],
+      });
+    }
+    return Array.from(byDate.values())
+      .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
+      .slice(0, 3);
+  })();
 
   const displayName = name.trim() || 'Guest';
   const queueKeyFor = (mode: 'open-auction' | 'blind-clue', ruleset: 'standard' | 'ball-knower'): QuickMatchQueueKey =>
@@ -724,11 +773,18 @@ export function HomeScreen({
                 {rafterBanners.length > 0 && (
                   <div className="hd-rafters-banners" aria-label="Championship banners">
                     {rafterBanners.map(banner => (
-                      <div key={banner.dateKey} className="hd-rafter-banner">
+                      <button
+                        key={banner.dateKey}
+                        type="button"
+                        onClick={() => setInspectedBanner(banner)}
+                        className="hd-rafter-banner hd-rafter-banner--btn"
+                        aria-label={`Inspect championship banner Daily #${banner.challengeNum}`}
+                        title={`Inspect Daily #${banner.challengeNum}`}
+                      >
                         <span className="hd-rafter-banner-num">DAILY #{banner.challengeNum}</span>
                         <BannerBasketballGlyph />
                         <span className="hd-rafter-banner-lbl">CHAMPS</span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -1125,7 +1181,56 @@ export function HomeScreen({
             </>
           ) : (
             <>
-              {dialog === 'format' && selected && (
+              {inspectedBanner && (
+        <EditorialDialog
+          title={`Daily #${inspectedBanner.challengeNum} · Champs`}
+          close={() => setInspectedBanner(null)}
+        >
+          <div className="space-y-3 text-xs text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center gap-2 font-mono-num text-[11px] font-semibold text-[#E5B54F]">
+              <span>{inspectedBanner.dateKey}</span>
+              <span>·</span>
+              <span>{inspectedBanner.rings} {inspectedBanner.rings === 1 ? 'Ring' : 'Rings'}</span>
+              <span>·</span>
+              <span>{inspectedBanner.record}</span>
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-[var(--text-primary)]">{inspectedBanner.houseRule}</div>
+              {inspectedBanner.boardLayout && <div>{inspectedBanner.boardLayout}</div>}
+            </div>
+            {inspectedBanner.lineup.length > 0 && (
+              <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
+                <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                  Winning Five
+                </div>
+                {inspectedBanner.lineup.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2.5 py-1.5">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <PlayerAvatar
+                        player={{
+                          id: p.id,
+                          name: p.name,
+                          team: p.team,
+                          teamColor: p.teamColor,
+                          secondaryColor: p.secondaryColor,
+                          jersey: p.jersey,
+                        }}
+                        size="xs"
+                      />
+                      <span className="truncate font-semibold text-[var(--text-primary)]">{p.name}</span>
+                    </div>
+                    <span className="font-mono-num text-[10px] text-[var(--text-tertiary)]">
+                      {p.pos}{p.capCost != null ? ` · $${p.capCost}` : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </EditorialDialog>
+      )}
+
+      {dialog === 'format' && selected && (
                 <div className="eb-format-detail">
                   <span className="eb-icon-well eb-icon-well-lg">
                     <FormatDuotoneIcon mode={selected.id} />

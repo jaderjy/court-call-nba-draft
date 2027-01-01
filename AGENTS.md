@@ -66,7 +66,10 @@ src/
     PlayerCaricature.tsx   # Set 2 JPG lookup + synthesized #F4F2EC editorial ink SVG fallback
     PlayerCard.tsx         # Player card & <PlayerAvatar /> (caricatures | jerseys only)
     AuthPages.tsx          # /login, /signup, /forgot-password, /reset-password (Google/Discord + Email)
-    AccountSettingsPage.tsx # Protected /account settings (profile, email, password, logout, delete)
+    AccountSettingsPage.tsx # Protected /account settings (@handle, jersey, public resume, pins, email, password)
+    AccountSoftPrompt.tsx  # Calm inline account prompts (72h cooldown, OAuth returnTo)
+    GmProfilePage.tsx      # Public /gm/:handle Basketball-Reference-style GM resume & rafters
+    ComparePage.tsx        # Spoiler-free /c/:token comparison page
     GuidePages.tsx         # /how-to-play, /about, /contact
     LegalFooter.tsx        # Unified brand mark + /privacy, /terms
   utils/
@@ -83,6 +86,8 @@ server/
   dynastyRun30.js          # $15 Dynasty v3 run/series orchestration & Finals signature wiring
   dynastyVariety.js        # 25 house rules, 15 board layouts, weekly rotation
   leaderboardStore.js      # Neon Postgres / local JSON fallback store (America/New_York keys)
+  ogRenderer.js            # Cached 1200x630 Night Court PNG OG renderer (satori + @resvg/resvg-js)
+  assets/fonts/            # Bundled OFL .woff fonts for satori (copied into Cloud Run runner)
 shared/
   players.js               # 362 curated draft players + era/theme pools
   allPlayers.js            # 5,203 historical & active NBA directory (code-split)
@@ -93,10 +98,12 @@ shared/
   soloEngine.js            # Shotclock prompts/rarity/mismatch copy + $15 Dynasty bosses & simulation
   dailyCalendar.js         # Eastern Time date keys & streak helpers
   streakEngine.js          # Unified daily streak, Daily Double, Coach's Timeouts & Play-In Redemption (+ .d.ts)
+  softPromptCooldown.js    # 72h inline account soft-prompt cooldown helper (+ .d.ts)
 scripts/
   verify-engine.mjs        # 24 engine + Socket.IO E2E suites
   verify-auth.mjs          # Account system verification (AUTH_TEST_MODE=1 isolated server)
   verify-stage1-retention.mjs # Stage 1 hd_gid, fast auth, claim-guest, streaks & preference sync checks
+  verify-stage2-identity.mjs  # Stage 2 @handle, /gm/:handle, rafters, compare & PNG OG checks
   verify-dynasty-v3.mjs    # $15 Dynasty v3 verification suite
   soak-dynasty-v3.mjs      # $15 Dynasty v3 balance & win-rate soak suite
   verify-remediation.mjs   # Multiplayer remediation checks

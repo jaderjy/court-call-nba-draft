@@ -29,7 +29,7 @@ import { LIGHT_THEME_ENABLED, useThemeMode } from '../utils/themePrefs';
 import { useAuth } from '../utils/authContext';
 import { HoopBrandMark } from './EditorialGraphics';
 import { CONTAINER } from '../utils/layout';
-import { loadAccountSettings, loadAuthPages, loadDailyCap, loadFinal24, loadGuidePages, loadRankings } from '../utils/preloadRoutes';
+import { loadAccountSettings, loadAuthPages, loadDailyCap, loadFinal24, loadGmProfile, loadGuidePages, loadRankings } from '../utils/preloadRoutes';
 
 interface TopBarProps {
   room: RoomState | null;
@@ -42,6 +42,7 @@ interface TopBarProps {
   soloView?: string;
   presence?: PresenceInfo | null;
   onNavigateSolo?: (view: 'home' | 'rankings' | 'final-24' | 'deep-cut' | 'daily-cap' | 'how-to-play' | 'login' | 'account') => void;
+  onNavigatePath?: (path: string) => void;
 }
 
 function HoopLogoMark() { return <HoopBrandMark className="eb-brandmark" />; }
@@ -56,6 +57,7 @@ export function TopBar({
   soloView = 'home',
   presence,
   onNavigateSolo,
+  onNavigatePath,
 }: TopBarProps) {
   const [copied, setCopied] = useState<'ok' | 'blocked' | false>(false);
   const [avatarMode, setAvatarMode] = useAvatarMode();
@@ -519,9 +521,27 @@ export function TopBar({
                         {profile?.displayName || 'Hooper'}
                       </div>
                       <div className="truncate text-[11px] text-[var(--text-tertiary)]">
-                        {user.email}
+                        {profile?.handle ? `@${profile.handle}` : user.email}
                       </div>
                     </div>
+                    {profile?.handle && onNavigatePath && (
+                      <a
+                        href={`/gm/${encodeURIComponent(profile.handle)}`}
+                        role="menuitem"
+                        onPointerEnter={() => { void loadGmProfile().catch(() => {}); }}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                            e.preventDefault();
+                            setAccountMenuOpen(false);
+                            onNavigatePath(`/gm/${encodeURIComponent(profile.handle!)}`);
+                          }
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                      >
+                        <Shirt className="h-3.5 w-3.5 text-[var(--accent-gold)]" />
+                        GM Profile (@{profile.handle})
+                      </a>
+                    )}
                     <button
                       type="button"
                       role="menuitem"

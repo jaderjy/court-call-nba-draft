@@ -19,12 +19,14 @@ import {
   type Final24Puzzle,
 } from '../../shared/final24Engine.js';
 import { nextDailyStreak } from '../../shared/dailyCalendar.js';
-import { local } from '../utils/browserStorage';
+import { local, session } from '../utils/browserStorage';
 import { useAuth } from '../utils/authContext';
 import { copyText } from '../utils/copyText';
 import { getOrCreateClientId } from '../utils/challengeLink';
 import { downloadFinal24Card } from '../utils/final24Card';
 import { useEasternDate } from '../utils/useEasternDate';
+import { AccountSoftPrompt } from './AccountSoftPrompt';
+import { COMPARE_RETURN_KEY } from './ComparePage';
 import { PlayerAvatar } from './PlayerCard';
 import { Final24CourtSim } from './Final24CourtSim';
 import { DailyLeaderboardPanel } from './DailyLeaderboardPanel';
@@ -106,6 +108,7 @@ interface Final24GameProps {
   onSyncSearch?: (search: string) => void;
   onBackHome?: () => void;
   onOpenDynasty?: () => void;
+  onNavigatePath?: (path: string) => void;
 }
 
 function makePracticeSeed() {
@@ -167,11 +170,24 @@ function writeLocalRunCache(dateKey: string, attempt: ServerAttempt) {
   } catch {}
 }
 
-export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynasty }: Final24GameProps) {
+export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynasty, onNavigatePath }: Final24GameProps) {
   const dateKey = useEasternDate();
-  const { streak: unifiedStreak, updateStreak } = useAuth();
+  const { user, streak: unifiedStreak, updateStreak } = useAuth();
   const clientId = useMemo(() => getOrCreateClientId(), []);
   const [dynastyTeaser, setDynastyTeaser] = useState<{ rule: string; board: string; budget: number } | null>(null);
+  const [showComparePrompt, setShowComparePrompt] = useState(false);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [compareStatus, setCompareStatus] = useState<string | null>(null);
+  const [compareReturnToken] = useState<string | null>(() => {
+    try {
+      const raw = session.getItem(COMPARE_RETURN_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed?.mode === 'final24' && parsed?.token ? String(parsed.token) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const [tab, setTab] = useState<'daily' | 'practice'>(initialPractice ? 'practice' : 'daily');
   const [practiceSeed, setPracticeSeed] = useState(() => makePracticeSeed());
@@ -875,6 +891,35 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
     });
   };
 
+  const handleSendCompare = async () => {
+    if (!official || compareBusy) return;
+    setCompareStatus(null);
+    if (!user) {
+      setShowComparePrompt(true);
+      return;
+    }
+    setCompareBusy(true);
+    try {
+      const res = await fetch('/api/compare', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'final24', dateKey }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data.url) {
+        setCompareStatus(data?.error || 'Could not create compare link.');
+        return;
+      }
+      const ok = await copyText(data.url);
+      setCompareStatus(ok ? 'Compare link copied!' : data.url);
+    } catch {
+      setCompareStatus('Network error creating compare link.');
+    } finally {
+      setCompareBusy(false);
+    }
+  };
+
   const defenseCard = (
     <section className={`f24-defense-card${activePhase === 'builder' ? ' is-compact-builder' : ''}`} aria-label="Opposing defense">
       <div className="f24-defense-head">
@@ -1099,10 +1144,44 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
                     {copied ? 'Copied' : 'Copy'}
                   </button>
                   <button type="button" onClick={handleDownloadShare} className="eb-btn eb-btn-secondary">
-                    <Download className="h-3.5 w-3.5" /> Download
+                    <Download className="h-3.5 w-3.5" /> Share PNG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={compareBusy}
+                    onClick={() => void handleSendCompare()}
+                    className="eb-btn eb-btn-secondary"
+                  >
+                    {compareBusy ? 'Creating…' : 'Send Compare Link'}
                   </button>
                 </div>
               </div>
+              {compareStatus && (
+                <p role="status" className="mb-2 font-mono-num text-[11px] font-semibold text-[#2EE59D]">
+                  {compareStatus}
+                </p>
+              )}
+              {showComparePrompt && (
+                <AccountSoftPrompt
+                  trigger="compare_link"
+                  returnTo="/final-24"
+                  bypassCooldown
+                  onDismiss={() => setShowComparePrompt(false)}
+                  className="mb-3"
+                />
+              )}
+              {compareReturnToken && onNavigatePath && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { session.removeItem(COMPARE_RETURN_KEY); } catch {}
+                    onNavigatePath(`/c/${encodeURIComponent(compareReturnToken)}`);
+                  }}
+                  className="mb-3 inline-flex items-center gap-1 font-mono-num text-xs font-semibold text-[#E5B54F] underline underline-offset-2"
+                >
+                  Return to Compare →
+                </button>
+              )}
               <div className="f24-share-card">
                 <div className="f24-share-card-top font-mono-num">
                   <span>HOOPDUEL · FINAL 24 #{puzzle.challengeNumber}</span>
@@ -1175,6 +1254,10 @@ export function Final24Game({ initialPractice = false, onSyncSearch, onOpenDynas
               </>
             )}
           </div>
+
+          {(unifiedStreak?.currentStreak ?? 0) >= 3 && (
+            <AccountSoftPrompt trigger="streak_3" returnTo="/final-24" className="mb-3" />
+          )}
 
           <div id="f24-leaderboard" className="scroll-mt-20">
             <DailyLeaderboardPanel

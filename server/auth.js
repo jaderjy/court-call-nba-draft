@@ -4,8 +4,11 @@ import { createClient } from '@supabase/supabase-js';
 import {
   sanitizeAvatarUrl,
   sanitizeDisplayName,
+  sanitizeJerseyConfig,
+  sanitizePinnedBanners,
   sanitizeReturnTo,
   validateEmail,
+  validateHandle,
   validatePassword,
 } from '../shared/authValidation.js';
 import {
@@ -755,24 +758,42 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     }
   }
 
+  async function fetchMilestonesSafe(userId, clientId) {
+    try {
+      return await leaderboardStore.listMilestones({
+        userId: userId || null,
+        clientId: clientId || null,
+      });
+    } catch {
+      return [];
+    }
+  }
+
   router.get('/api/me', noStore, attachAuthUser, async (req, res) => {
     const guestClientId = req.guestClientId || null;
     if (!adapter) {
-      const streak = await fetchStreakSafe(null, guestClientId);
-      return res.json({ ok: true, authConfigured: false, authenticated: false, user: null, profile: null, streak });
+      const [streak, milestones] = await Promise.all([
+        fetchStreakSafe(null, guestClientId),
+        fetchMilestonesSafe(null, guestClientId),
+      ]);
+      return res.json({ ok: true, authConfigured: false, authenticated: false, user: null, profile: null, streak, milestones });
     }
     if (!req.authUser) {
-      const streak = await fetchStreakSafe(null, guestClientId);
-      return res.json({ ok: true, authConfigured: true, authenticated: false, user: null, profile: null, streak });
+      const [streak, milestones] = await Promise.all([
+        fetchStreakSafe(null, guestClientId),
+        fetchMilestonesSafe(null, guestClientId),
+      ]);
+      return res.json({ ok: true, authConfigured: true, authenticated: false, user: null, profile: null, streak, milestones });
     }
     try {
-      const [profile, streak] = await Promise.all([
+      const [profile, streak, milestones] = await Promise.all([
         leaderboardStore.ensureProfile({
           userId: req.authUser.id,
           displayName: sanitizeDisplayName('', req.authUser.email),
           avatarUrl: '',
         }),
         fetchStreakSafe(req.authUser.id, guestClientId),
+        fetchMilestonesSafe(req.authUser.id, guestClientId),
       ]);
       return res.json({
         ok: true,
@@ -781,10 +802,14 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         user: req.authUser,
         profile,
         streak,
+        milestones,
       });
     } catch (err) {
       console.error('GET /api/me profile error:', err?.message || err);
-      const streak = await fetchStreakSafe(req.authUser.id, guestClientId);
+      const [streak, milestones] = await Promise.all([
+        fetchStreakSafe(req.authUser.id, guestClientId),
+        fetchMilestonesSafe(req.authUser.id, guestClientId),
+      ]);
       return res.json({
         ok: true,
         authConfigured: true,
@@ -794,11 +819,16 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
           userId: req.authUser.id,
           displayName: sanitizeDisplayName('', req.authUser.email),
           avatarUrl: '',
+          handle: null,
+          jerseyConfig: {},
+          pinnedBanners: [],
           preferences: {},
+          isPublic: false,
           createdAt: Date.now(),
           updatedAt: Date.now(),
         },
         streak,
+        milestones,
       });
     }
   });
@@ -1014,12 +1044,53 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
     const avatarRes = sanitizeAvatarUrl(req.body?.avatarUrl);
     if (!avatarRes.ok) return res.status(400).json({ ok: false, error: avatarRes.error });
 
+    let handle;
+    if (req.body?.handle !== undefined) {
+      const handleRes = validateHandle(req.body.handle);
+      if (!handleRes.ok) return res.status(400).json({ ok: false, error: handleRes.error });
+      handle = handleRes.handle;
+    }
+
+    let jerseyConfig;
+    if (req.body?.jerseyConfig !== undefined) {
+      const jcRes = sanitizeJerseyConfig(req.body.jerseyConfig);
+      if (!jcRes.ok) return res.status(400).json({ ok: false, error: jcRes.error });
+      jerseyConfig = jcRes.jerseyConfig;
+    }
+
+    let isPublic;
+    if (req.body?.isPublic !== undefined) {
+      isPublic = Boolean(req.body.isPublic);
+    }
+
+    let pinnedBanners;
+    if (req.body?.pinnedBanners !== undefined) {
+      const pinRes = sanitizePinnedBanners(req.body.pinnedBanners);
+      if (!pinRes.ok) return res.status(400).json({ ok: false, error: pinRes.error });
+      if (pinRes.pinnedBanners.length > 0) {
+        const earned = await leaderboardStore.listMilestones({ userId: req.authUser.id });
+        const earnedIds = new Set(earned.map((m) => m.id));
+        const unknown = pinRes.pinnedBanners.find((id) => !earnedIds.has(id));
+        if (unknown) {
+          return res.status(400).json({ ok: false, error: 'You can only pin banners you have earned.' });
+        }
+      }
+      pinnedBanners = pinRes.pinnedBanners;
+    }
+
     try {
       const profile = await leaderboardStore.updateProfile({
         userId: req.authUser.id,
         displayName,
         avatarUrl: avatarRes.avatarUrl,
+        handle,
+        jerseyConfig,
+        isPublic,
+        pinnedBanners,
       });
+      if (profile?.conflict) {
+        return res.status(409).json({ ok: false, error: profile.error || 'That @handle is already taken.' });
+      }
       return res.json({ ok: true, profile });
     } catch (err) {
       console.error('PATCH /api/account/profile error:', err?.message || err);
@@ -1148,6 +1219,7 @@ export function createAuthRouter({ leaderboardStore, getSiteOrigin }) {
         mergedConflict: Boolean(outcome.mergedConflict),
         alreadyClaimedByOther: Boolean(outcome.alreadyClaimedByOther),
         streak: outcome.streak,
+        milestones: outcome.milestones || [],
       });
     } catch (err) {
       console.error('POST /api/auth/claim-guest error:', err?.message || err);

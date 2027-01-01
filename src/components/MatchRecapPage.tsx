@@ -3,6 +3,7 @@ import { copyText } from '../utils/copyText';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Copy, ThumbsUp, Trophy } from 'lucide-react';
 import { BoxScoreRow } from '../types';
+import { AccountSoftPrompt } from './AccountSoftPrompt';
 import { PlayerAvatar } from './PlayerCard';
 
 interface RecapRosterSlot {
@@ -462,6 +463,11 @@ export function MatchRecapPage({
           );
         })}
       </section>
+
+      <AccountSoftPrompt
+        trigger="match_recap"
+        returnTo={`/match/${encodeURIComponent(recap.id)}`}
+      />
     </main>
   );
 }

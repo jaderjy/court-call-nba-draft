@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Eye, EyeOff, Loader2, LogOut, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Eye, EyeOff, Loader2, LogOut, Trash2 } from 'lucide-react';
+import { JERSEY_COLOR_PRESETS } from '../../shared/authValidation.js';
 import { useAuth } from '../utils/authContext';
 import { CONTAINER } from '../utils/layout';
 
@@ -7,6 +8,38 @@ type AccountNavView = 'home' | 'login' | 'account';
 
 interface AccountSettingsPageProps {
   onNavigate: (view: AccountNavView, search?: URLSearchParams) => void;
+  onNavigatePath?: (path: string) => void;
+}
+
+const MILESTONE_LABELS: Record<string, string> = {
+  dynasty_ring_1: 'Ring #1',
+  dynasty_back_to_back: 'Back-to-Back',
+  dynasty_3peat: '3-Peat',
+  dynasty_5ring: '5-Ring Dynasty',
+};
+
+function MiniJerseyBadge({ number, color }: { number: string; color: string }) {
+  return (
+    <svg width="44" height="48" viewBox="0 0 44 48" aria-hidden="true" className="shrink-0">
+      <path
+        d="M11 4h6l5 6 5-6h6l5 10-4 4v26H10V18l-4-4 5-10Z"
+        fill={color || '#D24B0C'}
+        stroke="rgba(255,244,228,0.28)"
+        strokeWidth="1.5"
+      />
+      <text
+        x="22"
+        y="31"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontFamily="Barlow Condensed, sans-serif"
+        fontWeight="700"
+        fontSize="16"
+      >
+        {number || 'HD'}
+      </text>
+    </svg>
+  );
 }
 
 function getInitials(name: string, email: string): string {
@@ -16,11 +49,16 @@ function getInitials(name: string, email: string): string {
   return src.slice(0, 2).toUpperCase();
 }
 
-export function AccountSettingsPage({ onNavigate }: AccountSettingsPageProps) {
-  const { user, profile, loading, setSessionData, logout, refresh } = useAuth();
+export function AccountSettingsPage({ onNavigate, onNavigatePath }: AccountSettingsPageProps) {
+  const { user, profile, milestones, loading, setSessionData, logout, refresh } = useAuth();
 
   const [displayName, setDisplayName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [handle, setHandle] = useState('');
+  const [jerseyNumber, setJerseyNumber] = useState('');
+  const [jerseyColor, setJerseyColor] = useState(JERSEY_COLOR_PRESETS[0]);
+  const [isPublic, setIsPublic] = useState(false);
+  const [pinnedBanners, setPinnedBanners] = useState<string[]>([]);
   const [avatarBroken, setAvatarBroken] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
@@ -52,6 +90,11 @@ export function AccountSettingsPage({ onNavigate }: AccountSettingsPageProps) {
     if (profile) {
       setDisplayName(profile.displayName || '');
       setAvatarUrl(profile.avatarUrl || '');
+      setHandle(profile.handle || '');
+      setJerseyNumber(profile.jerseyConfig?.number || '');
+      setJerseyColor(profile.jerseyConfig?.color || JERSEY_COLOR_PRESETS[0]);
+      setIsPublic(Boolean(profile.isPublic));
+      setPinnedBanners(Array.isArray(profile.pinnedBanners) ? profile.pinnedBanners : []);
       setAvatarBroken(false);
     }
     if (user) {
@@ -69,16 +112,34 @@ export function AccountSettingsPage({ onNavigate }: AccountSettingsPageProps) {
     );
   }
 
+  const togglePinnedBanner = (id: string) => {
+    setPinnedBanners((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length >= 3) return prev;
+      return [...prev, id];
+    });
+  };
+
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setProfileMsg(null);
     setProfileSaving(true);
     try {
+      const payload: Record<string, unknown> = {
+        displayName: displayName.trim(),
+        avatarUrl: avatarUrl.trim(),
+        handle: handle.trim().replace(/^@/, ''),
+        jerseyConfig: jerseyNumber.trim()
+          ? { number: jerseyNumber.trim(), color: jerseyColor }
+          : { color: jerseyColor },
+        isPublic,
+        pinnedBanners,
+      };
       const res = await fetch('/api/account/profile', {
         method: 'PATCH',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: displayName.trim(), avatarUrl: avatarUrl.trim() }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.ok) {
@@ -286,6 +347,148 @@ export function AccountSettingsPage({ onNavigate }: AccountSettingsPageProps) {
               </div>
             </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="acct-handle" className="block text-xs font-semibold text-[var(--text-primary)]">
+                  @handle <span className="font-normal text-[var(--text-tertiary)]">(3–20 chars, letters/numbers/_)</span>
+                </label>
+                <div className="relative mt-1.5">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono-num text-sm text-[var(--text-tertiary)]">@</span>
+                  <input
+                    id="acct-handle"
+                    type="text"
+                    maxLength={20}
+                    value={handle}
+                    onChange={(e) => setHandle(e.target.value.replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, ''))}
+                    placeholder="court_gm"
+                    className="min-h-[42px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] pl-7 pr-3 font-mono-num text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-end">
+                {profile?.handle ? (
+                  <a
+                    href={`/gm/${encodeURIComponent(profile.handle)}`}
+                    onClick={(e) => {
+                      if (onNavigatePath && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        onNavigatePath(`/gm/${encodeURIComponent(profile.handle!)}`);
+                      }
+                    }}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-pill)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                  >
+                    View GM Profile →
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  </a>
+                ) : (
+                  <p className="pb-2 text-xs text-[var(--text-tertiary)]">
+                    Claim a handle to unlock your <span className="font-mono-num">/gm/:handle</span> resume.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Jersey badge config */}
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] p-3.5">
+              <div className="flex flex-wrap items-center gap-4">
+                <MiniJerseyBadge number={jerseyNumber} color={jerseyColor} />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label htmlFor="acct-jersey-num" className="text-xs font-semibold text-[var(--text-primary)]">
+                      Jersey #
+                    </label>
+                    <input
+                      id="acct-jersey-num"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={2}
+                      value={jerseyNumber}
+                      onChange={(e) => setJerseyNumber(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
+                      placeholder="23"
+                      className="min-h-[34px] w-16 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 text-center font-mono-num text-sm text-[var(--text-primary)] focus:border-[var(--accent-court)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Jersey color">
+                    {JERSEY_COLOR_PRESETS.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Select jersey color ${hex}`}
+                        aria-pressed={jerseyColor.toUpperCase() === hex.toUpperCase()}
+                        onClick={() => setJerseyColor(hex)}
+                        className={`h-6 w-6 rounded-full border-2 transition ${
+                          jerseyColor.toUpperCase() === hex.toUpperCase()
+                            ? 'scale-110 border-white'
+                            : 'border-transparent opacity-80 hover:opacity-100'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Public GM Resume toggle */}
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-3">
+              <div>
+                <div className="text-xs font-semibold text-[var(--text-primary)]">Public GM Resume</div>
+                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                  Let anyone view your career stats, signature players, and rafters at <span className="font-mono-num">/gm/{handle || 'handle'}</span>.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPublic}
+                onClick={() => setIsPublic((v) => !v)}
+                className={`relative h-6 w-11 shrink-0 rounded-full border transition ${
+                  isPublic
+                    ? 'border-[var(--accent-court)] bg-[var(--accent-court)]'
+                    : 'border-[var(--border-strong)] bg-[var(--surface-pill)]'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white transition ${
+                    isPublic ? 'left-[22px]' : 'left-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Pinned Arena Rafters (max 3) */}
+            {milestones.length > 0 && (
+              <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">Pinned Arena Rafters</span>
+                  <span className="font-mono-num text-[11px] text-[var(--text-tertiary)]">{pinnedBanners.length}/3 pinned</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {milestones.map((m) => {
+                    const active = pinnedBanners.includes(m.id);
+                    const disabled = !active && pinnedBanners.length >= 3;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={disabled}
+                        aria-pressed={active}
+                        onClick={() => togglePinnedBanner(m.id)}
+                        className={`rounded-md border px-2.5 py-1.5 font-mono-num text-[11px] font-semibold transition ${
+                          active
+                            ? 'border-[#E5B54F] bg-[#821D24]/80 text-[#F5F1EA]'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40'
+                        }`}
+                      >
+                        #{m.meta?.challengeNumber || m.dateKey} · {MILESTONE_LABELS[m.kind] || m.kind}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"
@@ -398,6 +601,148 @@ export function AccountSettingsPage({ onNavigate }: AccountSettingsPageProps) {
                 </button>
               </div>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="acct-handle" className="block text-xs font-semibold text-[var(--text-primary)]">
+                  @handle <span className="font-normal text-[var(--text-tertiary)]">(3–20 chars, letters/numbers/_)</span>
+                </label>
+                <div className="relative mt-1.5">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono-num text-sm text-[var(--text-tertiary)]">@</span>
+                  <input
+                    id="acct-handle"
+                    type="text"
+                    maxLength={20}
+                    value={handle}
+                    onChange={(e) => setHandle(e.target.value.replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, ''))}
+                    placeholder="court_gm"
+                    className="min-h-[42px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] pl-7 pr-3 font-mono-num text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-end">
+                {profile?.handle ? (
+                  <a
+                    href={`/gm/${encodeURIComponent(profile.handle)}`}
+                    onClick={(e) => {
+                      if (onNavigatePath && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        onNavigatePath(`/gm/${encodeURIComponent(profile.handle!)}`);
+                      }
+                    }}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-pill)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--surface-hover)]"
+                  >
+                    View GM Profile →
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  </a>
+                ) : (
+                  <p className="pb-2 text-xs text-[var(--text-tertiary)]">
+                    Claim a handle to unlock your <span className="font-mono-num">/gm/:handle</span> resume.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Jersey badge config */}
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] p-3.5">
+              <div className="flex flex-wrap items-center gap-4">
+                <MiniJerseyBadge number={jerseyNumber} color={jerseyColor} />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label htmlFor="acct-jersey-num" className="text-xs font-semibold text-[var(--text-primary)]">
+                      Jersey #
+                    </label>
+                    <input
+                      id="acct-jersey-num"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={2}
+                      value={jerseyNumber}
+                      onChange={(e) => setJerseyNumber(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
+                      placeholder="23"
+                      className="min-h-[34px] w-16 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 text-center font-mono-num text-sm text-[var(--text-primary)] focus:border-[var(--accent-court)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Jersey color">
+                    {JERSEY_COLOR_PRESETS.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Select jersey color ${hex}`}
+                        aria-pressed={jerseyColor.toUpperCase() === hex.toUpperCase()}
+                        onClick={() => setJerseyColor(hex)}
+                        className={`h-6 w-6 rounded-full border-2 transition ${
+                          jerseyColor.toUpperCase() === hex.toUpperCase()
+                            ? 'scale-110 border-white'
+                            : 'border-transparent opacity-80 hover:opacity-100'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Public GM Resume toggle */}
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-3">
+              <div>
+                <div className="text-xs font-semibold text-[var(--text-primary)]">Public GM Resume</div>
+                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                  Let anyone view your career stats, signature players, and rafters at <span className="font-mono-num">/gm/{handle || 'handle'}</span>.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPublic}
+                onClick={() => setIsPublic((v) => !v)}
+                className={`relative h-6 w-11 shrink-0 rounded-full border transition ${
+                  isPublic
+                    ? 'border-[var(--accent-court)] bg-[var(--accent-court)]'
+                    : 'border-[var(--border-strong)] bg-[var(--surface-pill)]'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white transition ${
+                    isPublic ? 'left-[22px]' : 'left-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Pinned Arena Rafters (max 3) */}
+            {milestones.length > 0 && (
+              <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">Pinned Arena Rafters</span>
+                  <span className="font-mono-num text-[11px] text-[var(--text-tertiary)]">{pinnedBanners.length}/3 pinned</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {milestones.map((m) => {
+                    const active = pinnedBanners.includes(m.id);
+                    const disabled = !active && pinnedBanners.length >= 3;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={disabled}
+                        aria-pressed={active}
+                        onClick={() => togglePinnedBanner(m.id)}
+                        className={`rounded-md border px-2.5 py-1.5 font-mono-num text-[11px] font-semibold transition ${
+                          active
+                            ? 'border-[#E5B54F] bg-[#821D24]/80 text-[#F5F1EA]'
+                            : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40'
+                        }`}
+                      >
+                        #{m.meta?.challengeNumber || m.dateKey} · {MILESTONE_LABELS[m.kind] || m.kind}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="submit"

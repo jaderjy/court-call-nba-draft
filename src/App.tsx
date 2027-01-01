@@ -20,9 +20,11 @@ import {
   loadAccountSettings,
   loadAuctionStage,
   loadAuthPages,
+  loadComparePage,
   loadDailyCap,
   loadDeepCutDuel,
   loadFinal24,
+  loadGmProfile,
   loadGuidePages,
   loadLiveShowdown,
   loadLobby,
@@ -54,6 +56,8 @@ const AuthPage = lazy(() => loadAuthPages().then((m) => ({ default: m.AuthPage }
 const ForgotPasswordPage = lazy(() => loadAuthPages().then((m) => ({ default: m.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => loadAuthPages().then((m) => ({ default: m.ResetPasswordPage })));
 const AccountSettingsPage = lazy(loadAccountSettings);
+const GmProfilePage = lazy(loadGmProfile);
+const ComparePage = lazy(loadComparePage);
 
 function LazyFallback() {
   return (
@@ -83,6 +87,8 @@ type SoloView =
   | 'forgot-password'
   | 'reset-password'
   | 'account'
+  | 'gm-profile'
+  | 'compare'
   | 'missing';
 
 const CANONICAL_ORIGIN = 'https://hoopduel.app';
@@ -174,6 +180,17 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
     canonicalPath: '/account',
     robots: 'noindex, nofollow',
   },
+  'gm-profile': {
+    title: 'GM Profile | HoopDuel',
+    description: 'Career resume, Arena Rafters, and Signature Players on HoopDuel.',
+    canonicalPath: '/',
+  },
+  compare: {
+    title: 'Spoiler-Free Compare | HoopDuel',
+    description: 'Finish today’s challenge to unlock picks and compare side-by-side.',
+    canonicalPath: '/',
+    robots: 'noindex, follow',
+  },
   'match-recap': {
     title: 'Match Recap | HoopDuel',
     description: 'See full squads, box scores, and vote who drafted better on HoopDuel.',
@@ -236,6 +253,18 @@ function getInitialMatchId(): string | null {
   return m ? m[1].toUpperCase() : null;
 }
 
+function getInitialGmHandle(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = window.location.pathname.match(/^\/gm\/([^/]+)$/);
+  return m ? decodeURIComponent(m[1]).replace(/^@/, '') : null;
+}
+
+function getInitialCompareToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = window.location.pathname.match(/^\/c\/([A-Za-z0-9_-]+)$/);
+  return m ? m[1] : null;
+}
+
 function getInitialSoloView(): SoloView {
   if (typeof window === 'undefined') return 'home';
   const p = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -258,6 +287,8 @@ function getInitialSoloView(): SoloView {
   }
   if (p === '/15-dollar-dynasty' || p === '/daily') return 'daily-cap';
   if (/^\/match\/[A-Za-z0-9]+$/.test(p)) return 'match-recap';
+  if (/^\/gm\/[^/]+$/.test(p)) return 'gm-profile';
+  if (/^\/c\/[A-Za-z0-9_-]+$/.test(p)) return 'compare';
   return p === '/' ? 'home' : 'missing';
 }
 
@@ -267,6 +298,8 @@ export default function App() {
   const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
   const [routeSearch, setRouteSearch] = useState(() => (typeof window === 'undefined' ? '' : window.location.search));
   const [matchRecapId, setMatchRecapId] = useState<string | null>(() => getInitialMatchId());
+  const [gmHandle, setGmHandle] = useState<string | null>(() => getInitialGmHandle());
+  const [compareToken, setCompareToken] = useState<string | null>(() => getInitialCompareToken());
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: 'gold' | 'red' | 'emerald' } | null>(null);
@@ -634,6 +667,8 @@ export default function App() {
       setSoloView(next);
       setRouteSearch(window.location.search);
       setMatchRecapId(getInitialMatchId());
+      setGmHandle(getInitialGmHandle());
+      setCompareToken(getInitialCompareToken());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -660,6 +695,8 @@ export default function App() {
       'forgot-password': '/forgot-password',
       'reset-password': '/reset-password',
       account: '/account',
+      'gm-profile': gmHandle ? `/gm/${encodeURIComponent(gmHandle)}` : '/',
+      compare: compareToken ? `/c/${encodeURIComponent(compareToken)}` : '/',
       missing: window.location.pathname,
     };
     const nextPath = pathMap[view];
@@ -669,6 +706,20 @@ export default function App() {
       window.history.pushState({}, '', targetUrl);
     }
     setRouteSearch(currentSearch);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigatePath = (relativePath: string) => {
+    const target = relativePath.startsWith('/') ? relativePath : `/${relativePath}`;
+    if (queueWantedRef.current) void handleCancelMatch();
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      window.history.pushState({}, '', target);
+    }
+    setSoloView(getInitialSoloView());
+    setRouteSearch(window.location.search);
+    setMatchRecapId(getInitialMatchId());
+    setGmHandle(getInitialGmHandle());
+    setCompareToken(getInitialCompareToken());
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -739,6 +790,10 @@ export default function App() {
       ? '/'
       : soloView === 'match-recap' && matchRecapId
       ? `/match/${matchRecapId}`
+      : soloView === 'gm-profile' && gmHandle
+      ? `/gm/${encodeURIComponent(gmHandle)}`
+      : soloView === 'compare' && compareToken
+      ? `/c/${encodeURIComponent(compareToken)}`
       : meta.canonicalPath;
     const robots = isStaging ? 'noindex, nofollow' : hasRoom ? 'noindex, follow' : meta.robots || null;
 
@@ -832,6 +887,7 @@ export default function App() {
         soloView={soloView}
         presence={connected ? presence : null}
         onNavigateSolo={navigateSolo}
+        onNavigatePath={navigatePath}
       />
 
       {room && !connected && (
@@ -926,6 +982,7 @@ export default function App() {
               onSyncSearch={(search: string) => setRouteSearch(search)}
               onBackHome={() => navigateSolo('home')}
               onOpenDynasty={() => navigateSolo('daily-cap')}
+              onNavigatePath={navigatePath}
             />
           </Suspense>
           <LegalFooter {...footerProps} />
@@ -935,7 +992,7 @@ export default function App() {
       {!room && soloView === 'daily-cap' && (
         <>
           <Suspense fallback={<LazyFallback />}>
-            <DailyCapGame onBackHome={() => navigateSolo('home')} />
+            <DailyCapGame onBackHome={() => navigateSolo('home')} onNavigatePath={navigatePath} />
           </Suspense>
           <LegalFooter {...footerProps} />
         </>
@@ -1010,6 +1067,8 @@ export default function App() {
                 setSoloView(getInitialSoloView());
                 setRouteSearch(window.location.search);
                 setMatchRecapId(getInitialMatchId());
+                setGmHandle(getInitialGmHandle());
+                setCompareToken(getInitialCompareToken());
                 window.scrollTo({ top: 0, behavior: 'auto' });
               }}
             />
@@ -1039,7 +1098,33 @@ export default function App() {
       {!room && soloView === 'account' && (
         <>
           <Suspense fallback={<LazyFallback />}>
-            <AccountSettingsPage onNavigate={(view, search) => navigateSolo(view, search)} />
+            <AccountSettingsPage onNavigate={(view, search) => navigateSolo(view, search)} onNavigatePath={navigatePath} />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'gm-profile' && gmHandle && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <GmProfilePage
+              handle={gmHandle}
+              onBackHome={() => navigateSolo('home')}
+              onOpenSettings={() => navigateSolo('account')}
+            />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
+      )}
+
+      {!room && soloView === 'compare' && compareToken && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <ComparePage
+              token={compareToken}
+              onBackHome={() => navigateSolo('home')}
+              onNavigatePath={navigatePath}
+            />
           </Suspense>
           <LegalFooter {...footerProps} />
         </>

@@ -53,8 +53,27 @@ export async function downloadDynastyV22Card(share: ShareResult) {
     line(share.source, 70, 568, '400 17px IBM Plex Mono, monospace', '#9BA3B0');
   }
 
+  const filename = 'hoopduel-dynasty.png';
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (blob && typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File === 'function') {
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          text: `HoopDuel $15 Dynasty ${share.stamp}: ${share.rings} ${share.rings === 1 ? 'ring' : 'rings'} (${share.record})`,
+          url: `${window.location.origin}/15-dollar-dynasty`,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      }
+    }
+  }
+
   const link = document.createElement('a');
-  link.download = 'hoopduel-dynasty.png';
-  link.href = canvas.toDataURL('image/png');
+  link.download = filename;
+  link.href = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
   link.click();
+  if (blob) window.setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }

@@ -59,6 +59,12 @@ export const loadAuthPages = memoizeLoader(() =>
 export const loadAccountSettings = memoizeLoader(() =>
   import('../components/AccountSettingsPage').then((m) => ({ default: m.AccountSettingsPage }))
 );
+export const loadGmProfile = memoizeLoader(() =>
+  import('../components/GmProfilePage').then((m) => ({ default: m.GmProfilePage }))
+);
+export const loadComparePage = memoizeLoader(() =>
+  import('../components/ComparePage').then((m) => ({ default: m.ComparePage }))
+);
 
 export function canIdlePreload(): boolean {
   if (typeof window === 'undefined') return false;

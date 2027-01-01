@@ -1324,7 +1324,8 @@ export class RoomManager {
         this.checkSeasonVotes(room);
         this.emit(room);
       }
-    }, SEAT_GRACE_MS);
+    // Node timers can fire 1ms early, and hasAbsentSeat would then say no with nothing left to retry.
+    }, SEAT_GRACE_MS + 50);
     grace.unref?.();
   }
 

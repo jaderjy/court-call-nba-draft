@@ -113,7 +113,7 @@ const read = (p) => readFileSync(p, 'utf8');
 // 3. Non-Blocking Server Startup with Unreachable Postgres
 // =========================================================================
 {
-  const port = 41971;
+  const port = 21971;
   const origin = `http://127.0.0.1:${port}`;
   const t0 = Date.now();
   const server = spawn(
@@ -162,7 +162,7 @@ const read = (p) => readFileSync(p, 'utf8');
 // =========================================================================
 {
   const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-wave3-srv-'));
-  const port = 41972;
+  const port = 21972;
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn(
     process.execPath,

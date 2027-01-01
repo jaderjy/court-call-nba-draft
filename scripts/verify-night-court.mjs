@@ -9,7 +9,7 @@ import { getDynastyV22Board } from '../server/dynastyDraft.js';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
 
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-nightcourt-'));
-const port = 41937;
+const port = 21937;
 const origin = 'http://127.0.0.1:' + port;
 const server = spawn(process.execPath, ['--input-type=module','-e',
   "import net from 'node:net';const old=net.Server.prototype.listen;net.Server.prototype.listen=function(p,h,...args){return old.call(this,p,'127.0.0.1',...args)};await import('./server/index.js')"],

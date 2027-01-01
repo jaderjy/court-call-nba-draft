@@ -207,7 +207,7 @@ console.log(`✓ Determinism, HOT/COLD chip hygiene, and full v3 state-machine r
 
 // 5. HTTP Ranked Integrity & Lifecycle Test (isolated temp file, loopback only)
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-v3-'));
-const port = 41958;
+const port = 21958;
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ['server/index.js'], {
   env: { ...process.env, PORT: String(port), DATABASE_URL: '', SUPABASE_DB_URL: '', HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json'), NODE_ENV: 'test' },

@@ -201,7 +201,7 @@ try {
 
 // 8. Isolated HTTP Server API + Best-Try Persistence + Redirect Check
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-srv-'));
-const port = 41951;
+const port = 21951;
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(
   process.execPath,

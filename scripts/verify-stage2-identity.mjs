@@ -158,7 +158,7 @@ const sampleLineup = board.players.slice(0, 5);
   });
 }
 
-const port = 41952;
+const port = 21952;
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(
   process.execPath,

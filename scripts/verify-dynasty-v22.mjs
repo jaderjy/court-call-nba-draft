@@ -116,7 +116,7 @@ assert.equal(nextEasternMidnight(new Date('2027-11-07T04:00:00Z')), Date.parse('
 console.log('Midnight and 3 AM Eastern passed both DST transitions.');
 
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-dynasty-v22-'));
-const port = 41948;
+const port = 21948;
 const origin = `http://127.0.0.1:${port}`;
 const pgTestUrl = process.env.HOOPDUEL_PG_TEST_URL;
 if (pgTestUrl) {

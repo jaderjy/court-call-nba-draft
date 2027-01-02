@@ -21,7 +21,7 @@ import { buildFrontOffice } from './frontOffice.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, upgradeFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
 import { FINAL24_DRAFT_VERSION, buildPracticePuzzle, isFinal24DraftDay } from './final24Draft.js';
-import { applyFinal24DraftAction, newFinal24DraftRun, verifyFinal24DraftLeaderboard, viewRun } from './final24DraftRun.js';
+import { applyFinal24DraftAction, isFinal24DraftRun, newFinal24DraftRun, verifyFinal24DraftLeaderboard, viewRun } from './final24DraftRun.js';
 import { createAuthRouter } from './auth.js';
 import {
   isValidGuestClientId,
@@ -948,7 +948,7 @@ app.get('/api/final24/daily', auth.attachAuthUser, async (req, res) => {
           dateKey,
           effectiveClientId,
           null,
-          (state) => state,
+          (state) => (isFinal24DraftRun(state) ? state : null),
           { userId }
         );
       }

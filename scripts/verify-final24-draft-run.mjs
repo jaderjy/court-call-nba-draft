@@ -12,7 +12,7 @@ import { LeaderboardStore } from '../server/leaderboardStore.js';
 import { buildFrontOffice } from '../server/frontOffice.js';
 import { FINAL24_SEASON_STATS } from '../server/final24SeasonStats.js';
 import { FINAL24_DRAFT_START, buildDailyPuzzle, publicCard } from '../server/final24Draft.js';
-import { playerSeasonStats } from '../server/final24DraftRun.js';
+import { applyFinal24DraftAction, playerSeasonStats } from '../server/final24DraftRun.js';
 import { ALL_NBA_DIRECTORY } from '../shared/soloEngine.js';
 
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-draft-run-'));
@@ -636,6 +636,16 @@ try {
   assert.deepEqual(afterRestart.json.run.options, beforeRestart.json.run.options);
   console.log('✓ Server restart returns the exact same saved puzzle.');
   await srv.stop();
+
+  // --- An old-game attempt saved earlier the same day restarts under the new rules ---
+  {
+    const puzzle = buildDailyPuzzle(today);
+    const old = { dateKey: today, status: 'active', tries: [{ tryNumber: 1 }], revision: 3 };
+    assert.equal(applyFinal24DraftAction(puzzle, old, { type: 'keep' }), null);
+    const out = applyFinal24DraftAction(puzzle, old, { type: 'start' });
+    assert.ok(out.ok && out.run === old && old.stage === 'round1' && old.revision === 4 && !('tries' in old));
+    console.log('✓ An old-game attempt from earlier the same day restarts cleanly.');
+  }
 
   // --- Day before start date still gets the old puzzle, old daily-feature, and old SSR ---
   srv = startServer(21963, { FINAL24_DRAFT_START_TEST: '2099-01-01' });

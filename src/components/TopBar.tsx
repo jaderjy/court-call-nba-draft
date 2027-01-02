@@ -203,7 +203,7 @@ export function TopBar({
   };
 
   return (
-    <header ref={headerRef} className="app-masthead nc-masthead sticky top-0 z-40 w-full">
+    <header ref={headerRef} className={`app-masthead nc-masthead sticky top-0 z-40 w-full${room ? ' is-room' : ''}`}>
       <div className={`${CONTAINER} nc-nav-inner flex h-16 items-center justify-between gap-2`}>
         {/* Brand + Mode Tabs */}
         <div className="eb-nav-left flex min-w-0 items-center">
@@ -340,12 +340,13 @@ export function TopBar({
 
         {/* Right Controls */}
         <div className="eb-nav-controls flex shrink-0 items-center">
-          {showPresenceCount ? (
+          {showPresenceCount && (
             <span className={room ? 'eb-presence nc-room-presence' : 'eb-presence'} role="status" aria-live="polite">
               <span className="eb-online-dot" aria-hidden="true" />
               <span className="font-mono-num">{presence?.online} online</span>
             </span>
-          ) : !room ? (
+          )}
+          {!room && (
             <div ref={dailyMenuRef} className="eb-daily-pill-wrap">
               <button
                 type="button"
@@ -429,7 +430,7 @@ export function TopBar({
                 </div>
               )}
             </div>
-          ) : null}
+          )}
           {room && (
             <button
               onClick={handleCopyInvite}
@@ -565,8 +566,17 @@ export function TopBar({
             {muted ? <VolumeX className="h-4 w-4 text-[#EF4444]" /> : <Volume2 className="h-4 w-4" />}
           </button>
 
-          {!room && onNavigateSolo && !authLoading && (
-            user ? (
+          {!room && onNavigateSolo && (
+            authLoading ? (
+              <span
+                className="eb-login-btn"
+                style={{ visibility: 'hidden' }}
+                aria-hidden="true"
+              >
+                <LogIn className="eb-login-btn-icon h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Log in</span>
+              </span>
+            ) : user ? (
               <div ref={accountMenuRef} className="relative">
                 <button
                   type="button"

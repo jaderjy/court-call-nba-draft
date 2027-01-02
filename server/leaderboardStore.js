@@ -9,6 +9,7 @@ import { getFinal24DailyPuzzle, resolveFinal24Player } from '../shared/final24En
 import { computeUnifiedStreak, isDynastyR1Won } from '../shared/streakEngine.js';
 import { ALL_MODIFIER_LOOKUP } from '../shared/dynastyV3Catalog.js';
 import { findDynastyPlayer, getDynastyV22Board } from './dynastyDraft.js';
+import { buildDailyPuzzle } from './final24Draft.js';
 import { buildMasteryLedgers } from './masteryLedgers.js';
 
 const { Pool } = pg;
@@ -111,6 +112,7 @@ export class LeaderboardStore {
     this.pool = null;
     this._initPromise = null;
     this._lastInitAttemptAt = 0;
+    this._final24DraftPuzzleCache = new Map();
     this.data = {};
     if (!this.databaseUrl) this._load();
   }
@@ -156,6 +158,7 @@ export class LeaderboardStore {
              AND to_regclass('public.ranked_shotclock_attempts') IS NOT NULL
              AND to_regclass('public.ranked_dynasty_attempts') IS NOT NULL
              AND to_regclass('public.ranked_final24_attempts') IS NOT NULL
+             AND to_regclass('public.final24_draft_puzzles') IS NOT NULL
              AND to_regclass('public.final24_leaderboard_entries') IS NOT NULL
              AND to_regclass('public.profiles') IS NOT NULL
              AND to_regclass('public.user_client_links') IS NOT NULL
@@ -239,6 +242,11 @@ export class LeaderboardStore {
               client_id TEXT NOT NULL,
               state JSONB NOT NULL,
               PRIMARY KEY (date_key, client_id)
+            );
+            CREATE TABLE IF NOT EXISTS final24_draft_puzzles (
+              date_key TEXT PRIMARY KEY,
+              version TEXT NOT NULL,
+              puzzle JSONB NOT NULL
             );
             CREATE TABLE IF NOT EXISTS final24_leaderboard_entries (
               date_key TEXT NOT NULL,
@@ -1023,6 +1031,58 @@ export class LeaderboardStore {
     return { entry: board.myEntry, improved: true, ...board };
   }
 
+  async getFinal24DraftPuzzle(dateKey) {
+    const cleanDate = sanitizeDateKey(dateKey);
+    const cached = this._final24DraftPuzzleCache.get(cleanDate);
+    if (cached) return cached;
+
+    await this.ensureReady();
+    this.requireStorage();
+
+    if (this.pool) {
+      const existing = await this.pool.query(
+        'SELECT puzzle FROM final24_draft_puzzles WHERE date_key = $1',
+        [cleanDate]
+      );
+      if (existing.rows[0]?.puzzle) {
+        this._final24DraftPuzzleCache.set(cleanDate, existing.rows[0].puzzle);
+        return existing.rows[0].puzzle;
+      }
+      const built = buildDailyPuzzle(cleanDate);
+      await this.pool.query(
+        `INSERT INTO final24_draft_puzzles (date_key, version, puzzle)
+         VALUES ($1, $2, $3::jsonb)
+         ON CONFLICT (date_key) DO NOTHING`,
+        [cleanDate, built.version, JSON.stringify(built)]
+      );
+      const reread = await this.pool.query(
+        'SELECT puzzle FROM final24_draft_puzzles WHERE date_key = $1',
+        [cleanDate]
+      );
+      const stored = reread.rows[0]?.puzzle || built;
+      this._final24DraftPuzzleCache.set(cleanDate, stored);
+      return stored;
+    }
+
+    this.data._final24DraftPuzzles ??= {};
+    if (this.data._final24DraftPuzzles[cleanDate]?.puzzle) {
+      const stored = this.data._final24DraftPuzzles[cleanDate].puzzle;
+      this._final24DraftPuzzleCache.set(cleanDate, stored);
+      return stored;
+    }
+    const snapshot = structuredClone(this.data);
+    const built = buildDailyPuzzle(cleanDate);
+    this.data._final24DraftPuzzles[cleanDate] = { version: built.version, puzzle: built };
+    try {
+      this._save();
+    } catch (error) {
+      this.data = snapshot;
+      throw error;
+    }
+    this._final24DraftPuzzleCache.set(cleanDate, built);
+    return built;
+  }
+
   async updateFinal24Attempt(dateKey, clientId, initial, update, opts = {}) {
     await this.ensureReady();
     this.requireStorage();
@@ -1066,8 +1126,9 @@ export class LeaderboardStore {
             }
           }
         }
+        const prevRevision = current?.revision;
         const result = update(current);
-        if (current) {
+        if (current && (prevRevision === undefined || current.revision !== prevRevision)) {
           await connection.query(
             `UPDATE ranked_final24_attempts SET state=$3, user_id=COALESCE(user_id, $4)
              WHERE date_key=$1 AND client_id=$2`,
@@ -1097,21 +1158,29 @@ export class LeaderboardStore {
       if (existingKey) key = existingKey;
     }
     const existingMeta = this.data._final24Meta[key];
+    let created = false;
     if (initial && (!this.data._final24Attempts[key] || existingMeta?.supersededByMerge)) {
       this.data._final24Attempts[key] = structuredClone(initial);
       this.data._final24Meta[key] = { userId, supersededByMerge: false };
+      created = true;
     }
     const isSuperseded = Boolean(this.data._final24Meta[key]?.supersededByMerge);
     const current = isSuperseded ? null : (this.data._final24Attempts[key] ?? null);
+    const prevRevision = current?.revision;
     const result = update(current);
-    if (current && userId) {
+    let metaChanged = false;
+    if (current && userId && !this.data._final24Meta[key]?.userId) {
       this.data._final24Meta[key] = {
         ...(this.data._final24Meta[key] || {}),
-        userId: this.data._final24Meta[key]?.userId || userId,
+        userId,
         supersededByMerge: false,
       };
+      metaChanged = true;
     }
-    try { this._save(); } catch (error) { this.data = snapshot; throw error; }
+    const shouldSave = created || metaChanged || (current != null && (prevRevision === undefined || current.revision !== prevRevision));
+    if (shouldSave) {
+      try { this._save(); } catch (error) { this.data = snapshot; throw error; }
+    }
     return result;
   }
 
@@ -2201,7 +2270,9 @@ export class LeaderboardStore {
               `UPDATE ranked_final24_attempts SET user_id = $3 WHERE date_key = $1 AND client_id = $2`,
               [row.date_key, clientId, userId]
             );
-            if (row.state?.status === 'complete') backfilledActivity.push({ dateKey: row.date_key, mode: 'final24' });
+            if (row.state?.status === 'complete' || (row.state?.version === 'f24-draft-run-v1' && Array.isArray(row.state?.plays) && row.state.plays.length > 0)) {
+              backfilledActivity.push({ dateKey: row.date_key, mode: 'final24' });
+            }
           }
         }
 
@@ -2470,7 +2541,9 @@ export class LeaderboardStore {
         markSuperseded(dk, 'final24');
       } else {
         this.data._final24Meta[k] = { ...meta, userId, supersededByMerge: false };
-        if (state?.status === 'complete') backfilledActivity.push({ dateKey: dk, mode: 'final24' });
+        if (state?.status === 'complete' || (state?.version === 'f24-draft-run-v1' && Array.isArray(state?.plays) && state.plays.length > 0)) {
+          backfilledActivity.push({ dateKey: dk, mode: 'final24' });
+        }
       }
     }
 

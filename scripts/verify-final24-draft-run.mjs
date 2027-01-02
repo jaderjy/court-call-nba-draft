@@ -1,0 +1,470 @@
+// Final 24 card draft server run verification suite
+// Usage: node scripts/verify-final24-draft-run.mjs
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { getTodayDateKey } from '../shared/dailyCalendar.js';
+
+const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-draft-run-'));
+const dataFile = join(fixture, 'data.json');
+const today = getTodayDateKey();
+
+function mergeCookies(jar, res) {
+  const list = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+  for (const raw of list) {
+    const first = raw.split(';')[0];
+    const eq = first.indexOf('=');
+    if (eq <= 0) continue;
+    const key = first.slice(0, eq).trim();
+    const val = first.slice(eq + 1).trim();
+    if (/max-age=0/i.test(raw) || val === '') delete jar[key];
+    else jar[key] = val;
+  }
+}
+
+function cookieHeader(jar) {
+  return Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+}
+
+function startServer(port, extraEnv = {}) {
+  const server = spawn(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "import net from 'node:net';const old=net.Server.prototype.listen;net.Server.prototype.listen=function(p,h,...args){return old.call(this,p,'127.0.0.1',...args)};await import('./server/index.js')",
+    ],
+    {
+      env: {
+        ...process.env,
+        NODE_ENV: 'development',
+        PORT: String(port),
+        AUTH_TEST_MODE: '1',
+        SUPABASE_URL: '',
+        SUPABASE_ANON_KEY: '',
+        SUPABASE_SERVICE_ROLE_KEY: '',
+        DATABASE_URL: '',
+        SUPABASE_DB_URL: '',
+        HOOPDUEL_LOCAL_DATA_FILE: dataFile,
+        ...extraEnv,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  );
+  let log = '';
+  server.stdout.on('data', (d) => (log += d));
+  server.stderr.on('data', (d) => (log += d));
+
+  const origin = `http://127.0.0.1:${port}`;
+  const ready = (async () => {
+    const end = Date.now() + 15000;
+    while (Date.now() < end) {
+      try {
+        const res = await fetch(`${origin}/api/health`);
+        if (res.ok) return;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error(`Timed out waiting for server on ${port}: ${log}`);
+  })();
+
+  const req = async (path, { method = 'GET', body, jar = {} } = {}) => {
+    const headers = { Accept: 'application/json' };
+    const cookie = cookieHeader(jar);
+    if (cookie) headers.Cookie = cookie;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`${origin}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    mergeCookies(jar, res);
+    const json = await res.json().catch(() => null);
+    return { status: res.status, json, jar };
+  };
+
+  const stop = async () => {
+    if (server.exitCode !== null) return;
+    server.kill('SIGTERM');
+    await Promise.race([once(server, 'exit'), new Promise((r) => setTimeout(r, 3000))]);
+    if (server.exitCode === null) server.kill('SIGKILL');
+  };
+
+  return { origin, ready, req, stop, getLog: () => log };
+}
+
+function assertNoLeaks(payload, forbiddenCardIds, stageLabel) {
+  const serialized = JSON.stringify(payload);
+  for (const id of forbiddenCardIds) {
+    assert.ok(!serialized.includes(`"${id}"`), `${stageLabel}: leaked future/unseen card id ${id}`);
+  }
+  assert.ok(!serialized.includes('"grades"'), `${stageLabel}: leaked grades before done`);
+  assert.ok(!serialized.includes('"High"'), `${stageLabel}: leaked High grade before done`);
+  assert.ok(!serialized.includes('"Some"'), `${stageLabel}: leaked Some grade before done`);
+  assert.ok(!serialized.includes('"Low"'), `${stageLabel}: leaked Low grade before done`);
+  assert.ok(!serialized.includes('"bestPlay"'), `${stageLabel}: leaked bestPlay before done`);
+  assert.ok(!serialized.includes('"results"'), `${stageLabel}: leaked puzzle.key.results`);
+  assert.ok(!serialized.includes('"values"'), `${stageLabel}: leaked puzzle.values`);
+  assert.ok(!serialized.includes('"parts"'), `${stageLabel}: leaked parts before done`);
+  assert.ok(!serialized.includes('"averages"'), `${stageLabel}: leaked averages before done`);
+  assert.ok(!serialized.includes('"reason"'), `${stageLabel}: leaked reason before done`);
+  // Check every visible card only has the 5 allowed public fields
+  const checkCards = (cards) => {
+    if (!Array.isArray(cards)) return;
+    for (const c of cards) {
+      assert.deepEqual(Object.keys(c).sort(), ['height', 'id', 'name', 'position', 'season'], `${stageLabel}: extra card keys`);
+    }
+  };
+  checkCards(payload?.run?.locked);
+  checkCards(payload?.run?.picks);
+  checkCards(payload?.run?.options);
+  checkCards(payload?.run?.pack);
+}
+
+let srv = null;
+try {
+  // ---------- Phase 1: New-rules server starting today ----------
+  srv = startServer(21961, { FINAL24_DRAFT_START_TEST: today });
+  await srv.ready;
+
+  // Trigger daily puzzle generation & read stored puzzle to know exact unseen card IDs for leak tests
+  const jar1 = {};
+  const init1 = await srv.req('/api/final24/daily', { jar: jar1 });
+  assert.equal(init1.status, 200);
+  assert.equal(init1.json.version, 'f24-draft-v1');
+  assert.equal(init1.json.dateKey, today);
+  assert.equal(init1.json.run.stage, 'round1');
+
+  const rawStore = JSON.parse(await readFile(dataFile, 'utf8'));
+  const savedPuzzle = rawStore._final24DraftPuzzles?.[today]?.puzzle;
+  assert.ok(savedPuzzle, 'Daily puzzle must be saved to _final24DraftPuzzles');
+  const [r1Ids, r2Ids, r3Ids] = savedPuzzle.rounds;
+  const packIds = savedPuzzle.pack;
+
+  // Leak check at round1
+  assertNoLeaks(init1.json, [...r2Ids, ...r3Ids, ...packIds], 'GET round1');
+
+  // --- Full one-try run + reload at every stage + repeat idempotency + two-tab conflict ---
+  const startRes = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'start', dateKey: today },
+    jar: jar1,
+  });
+  assert.equal(startRes.status, 200);
+  assert.equal(startRes.json.run.stage, 'round1');
+  assertNoLeaks(startRes.json, [...r2Ids, ...r3Ids, ...packIds], 'start round1');
+
+  // Invalid card id in round 1 -> 400
+  const badPick = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 1, playerId: r2Ids[0] },
+    jar: jar1,
+  });
+  assert.equal(badPick.status, 400);
+
+  // Pick round 1
+  const p1 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 1, playerId: r1Ids[0] },
+    jar: jar1,
+  });
+  assert.equal(p1.status, 200);
+  assert.equal(p1.json.run.stage, 'round2');
+  const revAfterP1 = p1.json.run.revision;
+  assertNoLeaks(p1.json, [...r3Ids, ...packIds], 'round2');
+
+  // Repeat same pick -> 200, revision unchanged
+  const p1Repeat = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 1, playerId: r1Ids[0] },
+    jar: jar1,
+  });
+  assert.equal(p1Repeat.status, 200);
+  assert.equal(p1Repeat.json.run.revision, revAfterP1);
+
+  // Second tab sends different pick for round 1 -> 409 with current run, revision unchanged
+  const p1Tab2 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 1, playerId: r1Ids[1] },
+    jar: jar1,
+  });
+  assert.equal(p1Tab2.status, 409);
+  assert.equal(p1Tab2.json.run.stage, 'round2');
+  assert.equal(p1Tab2.json.run.picks[0].id, r1Ids[0]);
+  assert.equal(p1Tab2.json.run.revision, revAfterP1);
+
+  // Reload at round2
+  const reloadR2 = await srv.req('/api/final24/daily', { jar: jar1 });
+  assert.equal(reloadR2.json.run.stage, 'round2');
+  assertNoLeaks(reloadR2.json, [...r3Ids, ...packIds], 'reload round2');
+
+  // Pick round 2 & round 3
+  const p2 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 2, playerId: r2Ids[0] },
+    jar: jar1,
+  });
+  assert.equal(p2.status, 200);
+  assert.equal(p2.json.run.stage, 'round3');
+  assertNoLeaks(p2.json, packIds, 'round3');
+
+  const reloadR3 = await srv.req('/api/final24/daily', { jar: jar1 });
+  assert.equal(reloadR3.json.run.stage, 'round3');
+
+  const p3 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 3, playerId: r3Ids[0] },
+    jar: jar1,
+  });
+  assert.equal(p3.status, 200);
+  assert.equal(p3.json.run.stage, 'setup1');
+  assertNoLeaks(p3.json, packIds, 'setup1');
+
+  const reloadSetup1 = await srv.req('/api/final24/daily', { jar: jar1 });
+  assert.equal(reloadSetup1.json.run.stage, 'setup1');
+
+  // Invalid shooter not in five -> 400
+  const badShooter = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'play', dateKey: today, attempt: 1, shooterId: packIds[0], call: 'three' },
+    jar: jar1,
+  });
+  assert.equal(badShooter.status, 400);
+
+  // Play attempt 1 -> review, and streak counts immediately!
+  const play1 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'play', dateKey: today, attempt: 1, shooterId: r1Ids[0], call: 'three' },
+    jar: jar1,
+  });
+  assert.equal(play1.status, 200);
+  assert.equal(play1.json.run.stage, 'review');
+  assert.equal(play1.json.run.status, 'active');
+  assert.ok(Number.isInteger(play1.json.run.review.score));
+  assert.equal(play1.json.run.review.histogram.length, 20);
+  assert.ok(play1.json.streak?.currentStreak >= 1, 'Daily streak must count from first play');
+  assertNoLeaks(play1.json, packIds, 'review');
+
+  const reloadReview = await srv.req('/api/final24/daily', { jar: jar1 });
+  assert.equal(reloadReview.json.run.stage, 'review');
+  assert.equal(reloadReview.json.run.review.score, play1.json.run.review.score);
+
+  // Keep -> done
+  const keepRes = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'keep', dateKey: today },
+    jar: jar1,
+  });
+  assert.equal(keepRes.status, 200);
+  assert.equal(keepRes.json.run.stage, 'done');
+  assert.equal(keepRes.json.run.status, 'complete');
+  assert.equal(keepRes.json.run.final.score, play1.json.run.review.score);
+  assert.equal(keepRes.json.run.final.triesUsed, 1);
+  assert.equal(keepRes.json.run.final.givenUpScore, null);
+  assert.equal(keepRes.json.run.final.cardsSeen.length, 14, 'One-try run saw 2 locked + 12 round cards');
+  assert.ok(!JSON.stringify(keepRes.json).includes('"results"'), 'Never expose raw formula results at done');
+  assert.ok(!JSON.stringify(keepRes.json).includes('"values"'), 'Never expose raw puzzle values at done');
+  // Repeat keep -> 200 idempotent
+  const keepRepeat = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'keep', dateKey: today },
+    jar: jar1,
+  });
+  assert.equal(keepRepeat.status, 200);
+  assert.equal(keepRepeat.json.run.revision, keepRes.json.run.revision);
+  // Trying giveUp after keep -> 409
+  const badGiveUp = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'giveUp', dateKey: today },
+    jar: jar1,
+  });
+  assert.equal(badGiveUp.status, 409);
+  console.log('✓ Full one-try run, reload at every stage, repeat idempotency, two-tab conflict & zero leaks passed.');
+
+  // --- Full two-try run with giveUp, drop, pack, take, setup2, plus "Change something first." ---
+  const jar2 = {};
+  await srv.req('/api/final24/daily', { jar: jar2 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'pick', dateKey: today, round: 1, playerId: r1Ids[1] }, jar: jar2 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'pick', dateKey: today, round: 2, playerId: r2Ids[1] }, jar: jar2 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'pick', dateKey: today, round: 3, playerId: r3Ids[1] }, jar: jar2 });
+  const p2_1 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'play', dateKey: today, attempt: 1, shooterId: r1Ids[1], call: 'two' },
+    jar: jar2,
+  });
+  const givenUpScore = p2_1.json.run.review.score;
+
+  // Give up -> second; first score must NEVER come back before done
+  const gu = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'giveUp', dateKey: today },
+    jar: jar2,
+  });
+  assert.equal(gu.status, 200);
+  assert.equal(gu.json.run.stage, 'second');
+  assert.equal(gu.json.run.review, undefined, 'Given-up score must not be returned in second');
+  assertNoLeaks(gu.json, packIds, 'second');
+
+  const reloadSecond = await srv.req('/api/final24/daily', { jar: jar2 });
+  assert.equal(reloadSecond.json.run.stage, 'second');
+  assert.equal(reloadSecond.json.run.review, undefined, 'Reload in second must not return given-up score');
+  assert.equal(reloadSecond.json.run.final, undefined);
+
+  // Same five, same shooter, same call -> 400 "Change something first.", revision unchanged
+  const revSecond = reloadSecond.json.run.revision;
+  const samePlay = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'play', dateKey: today, attempt: 2, shooterId: r1Ids[1], call: 'two' },
+    jar: jar2,
+  });
+  assert.equal(samePlay.status, 400);
+  assert.equal(samePlay.json.error, 'Change something first.');
+  assert.equal(samePlay.json.run.stage, 'second');
+  assert.equal(samePlay.json.run.revision, revSecond);
+
+  // Cannot drop a locked teammate -> 400
+  const badDrop = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'drop', dateKey: today, playerId: savedPuzzle.locked[0] },
+    jar: jar2,
+  });
+  assert.equal(badDrop.status, 400);
+
+  // Drop pick -> pack
+  const dropRes = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'drop', dateKey: today, playerId: r3Ids[1] },
+    jar: jar2,
+  });
+  assert.equal(dropRes.status, 200);
+  assert.equal(dropRes.json.run.stage, 'pack');
+  assert.equal(dropRes.json.run.pack.length, 3);
+  assert.equal(dropRes.json.run.review, undefined);
+  assertNoLeaks(dropRes.json, [], 'pack');
+
+  const reloadPack = await srv.req('/api/final24/daily', { jar: jar2 });
+  assert.equal(reloadPack.json.run.stage, 'pack');
+  assert.equal(reloadPack.json.run.review, undefined);
+
+  // Invalid take -> 400
+  const badTake = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'take', dateKey: today, playerId: r3Ids[2] },
+    jar: jar2,
+  });
+  assert.equal(badTake.status, 400);
+
+  // Take from pack -> setup2
+  const takeRes = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'take', dateKey: today, playerId: packIds[0] },
+    jar: jar2,
+  });
+  assert.equal(takeRes.status, 200);
+  assert.equal(takeRes.json.run.stage, 'setup2');
+  assert.equal(takeRes.json.run.review, undefined);
+  assertNoLeaks(takeRes.json, [], 'setup2');
+
+  const reloadSetup2 = await srv.req('/api/final24/daily', { jar: jar2 });
+  assert.equal(reloadSetup2.json.run.stage, 'setup2');
+  assert.equal(reloadSetup2.json.run.review, undefined);
+
+  // Play attempt 2 -> done
+  const play2 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'play', dateKey: today, attempt: 2, shooterId: packIds[0], call: 'three' },
+    jar: jar2,
+  });
+  assert.equal(play2.status, 200);
+  assert.equal(play2.json.run.stage, 'done');
+  assert.equal(play2.json.run.status, 'complete');
+  assert.equal(play2.json.run.final.triesUsed, 2);
+  assert.equal(play2.json.run.final.givenUpScore, givenUpScore);
+  assert.equal(play2.json.run.final.cardsSeen.length, 17, 'Drop+take run saw all 17 cards');
+  assert.equal(play2.json.run.final.plays.length, 2);
+  console.log('✓ Full two-try run (giveUp -> drop -> pack -> take -> setup2 -> done) & given-up score secrecy passed.');
+
+  // --- Two-try keeping the same five, changing only call ---
+  const jar3 = {};
+  await srv.req('/api/final24/daily', { jar: jar3 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'pick', dateKey: today, round: 1, playerId: r1Ids[2] }, jar: jar3 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'pick', dateKey: today, round: 2, playerId: r2Ids[2] }, jar: jar3 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'pick', dateKey: today, round: 3, playerId: r3Ids[2] }, jar: jar3 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'play', dateKey: today, attempt: 1, shooterId: r1Ids[2], call: 'three' }, jar: jar3 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'giveUp', dateKey: today }, jar: jar3 });
+  const sameFivePlay2 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'play', dateKey: today, attempt: 2, shooterId: r1Ids[2], call: 'two' },
+    jar: jar3,
+  });
+  assert.equal(sameFivePlay2.status, 200);
+  assert.equal(sameFivePlay2.json.run.stage, 'done');
+  assert.equal(sameFivePlay2.json.run.final.triesUsed, 2);
+  assert.equal(sameFivePlay2.json.run.final.cardsSeen.length, 14, 'Kept same five without opening pack saw 14 cards');
+  console.log('✓ Two-try run keeping the same five passed.');
+
+  // --- Guest starts halfway, signs up & claims guest -> keeps one run ---
+  const jar4 = {};
+  await srv.req('/api/final24/daily', { jar: jar4 });
+  const gP1 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 1, playerId: r1Ids[3] },
+    jar: jar4,
+  });
+  assert.equal(gP1.json.run.stage, 'round2');
+
+  const signup = await srv.req('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'f24draft@example.com', password: 'password123', displayName: 'DraftTester' },
+    jar: jar4,
+  });
+  assert.equal(signup.status, 200);
+  const claim = await srv.req('/api/auth/claim-guest', { method: 'POST', body: {}, jar: jar4 });
+  assert.equal(claim.status, 200);
+
+  // Reloading now signed in keeps the exact same round2 run with r1Ids[3]
+  const afterSignIn = await srv.req('/api/final24/daily', { jar: jar4 });
+  assert.equal(afterSignIn.json.run.stage, 'round2');
+  assert.equal(afterSignIn.json.run.picks[0].id, r1Ids[3]);
+  // Continue and finish signed in
+  const gP2 = await srv.req('/api/final24/attempt', {
+    method: 'POST',
+    body: { type: 'pick', dateKey: today, round: 2, playerId: r2Ids[3] },
+    jar: jar4,
+  });
+  assert.equal(gP2.status, 200);
+  assert.equal(gP2.json.run.stage, 'round3');
+  console.log('✓ Guest signing in halfway keeps one continuous run.');
+
+  // --- Server restart returns the exact same saved puzzle ---
+  const beforeRestart = await srv.req('/api/final24/daily', { jar: {} });
+  await srv.stop();
+
+  srv = startServer(21962, { FINAL24_DRAFT_START_TEST: today });
+  await srv.ready;
+  const afterRestart = await srv.req('/api/final24/daily', { jar: {} });
+  assert.deepEqual(afterRestart.json.run.defense, beforeRestart.json.run.defense);
+  assert.deepEqual(afterRestart.json.run.locked, beforeRestart.json.run.locked);
+  assert.deepEqual(afterRestart.json.run.options, beforeRestart.json.run.options);
+  console.log('✓ Server restart returns the exact same saved puzzle.');
+  await srv.stop();
+
+  // --- Day before start date still gets the old puzzle ---
+  srv = startServer(21963, { FINAL24_DRAFT_START_TEST: '2099-01-01' });
+  await srv.ready;
+  const oldDaily = await srv.req('/api/final24/daily', { jar: {} });
+  assert.equal(oldDaily.status, 200);
+  assert.notEqual(oldDaily.json.version, 'f24-draft-v1');
+  assert.ok(oldDaily.json.puzzle, 'Day before start date must still return legacy puzzle');
+  assert.ok(oldDaily.json.puzzle.lockedPair?.length === 2, 'Legacy puzzle must include lockedPair');
+  console.log('✓ Day before start date still returns the old Final 24 puzzle.');
+
+  console.log('ALL FINAL 24 DRAFT RUN CHECKS PASSED.');
+} finally {
+  if (srv) await srv.stop();
+  await rm(fixture, { recursive: true, force: true });
+}

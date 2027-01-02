@@ -178,6 +178,12 @@
   overflow-wrap: break-word;
 }
 
+.f24d-mid-head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 /* Two-column main stage */
 .f24d-main {
   display: grid;
@@ -1534,5 +1540,169 @@
 @media (prefers-reduced-motion: reduce) {
   .f24d-court-player {
     transition: none;
+  }
+}
+
+/* Task 2: Short phones (< 600px wide and < 740px tall) */
+@media (max-width: 599px) and (max-height: 739px) {
+  .f24d-wrap {
+    padding: 4px 12px 12px;
+    gap: 6px;
+  }
+
+  .f24d-sb {
+    gap: 8px;
+  }
+
+  .f24d-sc {
+    font-size: 40px;
+  }
+
+  .f24d-sc b {
+    padding: 0 6px;
+  }
+
+  .f24d-mid {
+    font-size: 12px;
+    line-height: 1.22;
+    gap: 1px;
+  }
+
+  .f24d-mid-head {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .f24d-mid strong {
+    font-size: 18px;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .f24d-mid-clock {
+    font-size: 12px;
+    color: #CFC6B8;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .f24d-mid-cov {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .f24d-main {
+    gap: 6px;
+    margin-top: 0;
+  }
+
+  .f24d-court-col {
+    gap: 4px;
+  }
+
+  .f24d-court-wrap {
+    width: 92%;
+    margin: 0 auto;
+  }
+
+  .f24d-teammates-line {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  .f24d-teammates-line.is-setup-stage {
+    display: none;
+  }
+
+  .f24d-se {
+    gap: 6px;
+  }
+
+  .f24d-stage-title {
+    font-size: 22px;
+  }
+
+  .f24d-cards {
+    gap: 6px;
+  }
+
+  .f24d-card {
+    min-height: 84px;
+    padding: 7px 9px;
+  }
+
+  .f24d-card-first {
+    font-size: 13px;
+  }
+
+  .f24d-card-last {
+    font-size: 28px;
+  }
+
+  .f24d-card-meta {
+    padding-top: 4px;
+  }
+
+  .f24d-card-height {
+    font-size: 20px;
+  }
+
+  .f24d-shooters {
+    gap: 6px;
+  }
+
+  .f24d-shooter-btn {
+    min-height: 46px;
+    padding: 3px 7px;
+  }
+
+  .f24d-sh-first {
+    font-size: 12px;
+    line-height: 1.05;
+  }
+
+  .f24d-sh-last {
+    font-size: 19px;
+    line-height: 0.96;
+  }
+
+  .f24d-sh-meta {
+    font-size: 12px;
+    line-height: 1.08;
+  }
+
+  .f24d-calls {
+    gap: 6px;
+  }
+
+  .f24d-call-btn {
+    min-height: 54px;
+    padding: 5px 8px;
+    gap: 0 7px;
+  }
+
+  .f24d-call-num {
+    font-size: 40px;
+  }
+
+  .f24d-call-title {
+    font-size: 17px;
+  }
+
+  .f24d-call-sub {
+    font-size: 12px;
+    line-height: 1.15;
+    margin-top: 1px;
+  }
+
+  .f24d-go {
+    min-height: 46px;
+    padding: 8px 14px;
+    font-size: 22px;
   }
 }

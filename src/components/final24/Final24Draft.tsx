@@ -785,9 +785,11 @@ export function Final24Draft({
                 96<i>–</i><b>98</b>
               </div>
               <div className="f24d-mid">
-                <strong>{run.defense.name}</strong>
-                <span>24 seconds left</span>
-                <span>{coverageInfo.label}: {coverageInfo.note}</span>
+                <div className="f24d-mid-head">
+                  <strong>{run.defense.name}</strong>
+                  <span className="f24d-mid-clock">24 seconds left</span>
+                </div>
+                <span className="f24d-mid-cov">{coverageInfo.label}: {coverageInfo.note}</span>
               </div>
             </section>
 
@@ -811,7 +813,9 @@ export function Final24Draft({
                     shooterId={isSetupStage && shooterId ? shooterId : null}
                   />
                   {run.locked.length > 0 && (
-                    <p className="f24d-teammates-line">{formatTeammateLine(run.locked)}</p>
+                    <p className={`f24d-teammates-line${isSetupStage ? ' is-setup-stage' : ''}`}>
+                      {formatTeammateLine(run.locked)}
+                    </p>
                   )}
                 </div>
 

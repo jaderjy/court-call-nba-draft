@@ -313,14 +313,14 @@ export async function renderDefaultOgPng({ view = '', roomCode = '', hostName = 
     footerLeft = 'ONLINE MULTIPLAYER';
     pills = ['$20 Cap', '362 Legends', 'Best-of-7 Sim'];
   } else if (v === 'final-24' || v === 'final24' || v === 'shotclock' || v === 'deep-cut') {
-    badge = `DAILY #${dailyNumber} · 24.0S`;
+    badge = `DAILY #${dailyNumber} · DOWN 2`;
     badgeColor = C.red;
     accentColor = C.red;
     title = 'FINAL 24';
-    subtitle = 'Down 2 with 24.0 seconds left. Name 3 players to join 2 locked teammates and run the final play.';
-    footerLeft = '100 SIMULATIONS · 3 TRIES';
+    subtitle = 'Down 2 with 24 seconds left. Pick 3 teammates and call the last shot.';
+    footerLeft = 'ONE PUZZLE A DAY';
     footerRight = 'hoopduel.app/final-24';
-    pills = ['2 Locked + Name 3', '5v5 Half-Court Sim', 'Daily + Free Play'];
+    pills = ['3 rounds of 4 cards', 'Call the shot', 'Daily + Free Play'];
   } else if (v === 'daily' || v === 'dynasty' || v === '15-dollar-dynasty') {
     badge = `DAILY #${dailyNumber} · $15 CAP`;
     badgeColor = C.gold;

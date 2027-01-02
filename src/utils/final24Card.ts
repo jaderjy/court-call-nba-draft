@@ -78,19 +78,68 @@ export async function downloadFinal24DraftCard(data: Final24DraftCardInput) {
   const tries = data.triesUsed === 1 ? '1 try' : `${data.triesUsed} tries`;
   const numLabel = data.challengeNumber != null ? ` #${data.challengeNumber}` : '';
 
-  // Warm espresso & paper clipboard card — no bright orange, no red/green, no names/shooter/call
-  ctx.fillStyle = '#120F0D';
+  // Backboard navy, white, and red share card — no player names, shooter, or call
+  ctx.fillStyle = '#080C15';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = '#1B1714';
-  ctx.fillRect(36, 36, 888, 528);
-  ctx.strokeStyle = 'rgba(245, 237, 224, 0.16)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(36, 36, 888, 528);
+  const roundRect = (x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  };
 
-  // Subtle brass top rule
-  ctx.fillStyle = '#D9B76E';
-  ctx.fillRect(36, 36, 888, 6);
+  // Outer metal frame with soft red backboard glow
+  ctx.save();
+  ctx.shadowColor = 'rgba(255, 49, 63, 0.42)';
+  ctx.shadowBlur = 26;
+  const metal = ctx.createLinearGradient(36, 36, 924, 564);
+  metal.addColorStop(0, '#F3F7FF');
+  metal.addColorStop(0.38, '#8D9CBE');
+  metal.addColorStop(0.62, '#D5DEF0');
+  metal.addColorStop(1, '#66769E');
+  ctx.fillStyle = metal;
+  roundRect(36, 36, 888, 528, 18);
+  ctx.fill();
+  ctx.restore();
+
+  // Red LED strip
+  const redStrip = ctx.createLinearGradient(0, 42, 0, 558);
+  redStrip.addColorStop(0, '#FF4552');
+  redStrip.addColorStop(1, '#E3222F');
+  ctx.fillStyle = redStrip;
+  roundRect(42, 42, 876, 516, 13);
+  ctx.fill();
+
+  // Inner white frame
+  ctx.fillStyle = '#F4F7FD';
+  roundRect(49, 49, 862, 502, 8);
+  ctx.fill();
+
+  // Navy glass panel with faint diagonal shines
+  ctx.save();
+  roundRect(54, 54, 852, 492, 5);
+  ctx.clip();
+  const glass = ctx.createLinearGradient(0, 54, 0, 546);
+  glass.addColorStop(0, '#1E3D86');
+  glass.addColorStop(1, '#0C1A42');
+  ctx.fillStyle = glass;
+  ctx.fillRect(54, 54, 852, 492);
+  ctx.fillStyle = 'rgba(214, 228, 255, 0.12)';
+  ctx.beginPath();
+  ctx.moveTo(220, 54);
+  ctx.lineTo(360, 54);
+  ctx.lineTo(160, 546);
+  ctx.lineTo(20, 546);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(214, 228, 255, 0.07)';
+  ctx.beginPath();
+  ctx.moveTo(410, 54);
+  ctx.lineTo(475, 54);
+  ctx.lineTo(275, 546);
+  ctx.lineTo(210, 546);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 
   const text = (str: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left', maxWidth?: number) => {
     ctx.fillStyle = color;
@@ -100,24 +149,24 @@ export async function downloadFinal24DraftCard(data: Final24DraftCardInput) {
     else ctx.fillText(str, x, y);
   };
 
-  text(`HOOPDUEL · FINAL 24${numLabel}`, 76, 98, '600 22px IBM Plex Mono, monospace', '#D9B76E');
-  text(`VS. ${data.defenseName.toUpperCase()}`, 884, 98, '600 22px IBM Plex Mono, monospace', '#BEB5A8', 'right');
+  text(`HOOPDUEL · FINAL 24${numLabel}`, 88, 108, '600 22px IBM Plex Mono, monospace', '#FF7681');
+  text(`VS. ${data.defenseName.toUpperCase()}`, 872, 108, '600 22px IBM Plex Mono, monospace', '#D0DCF4', 'right');
 
   // Big whole-number score
-  text(String(score), 76, 250, '800 148px Barlow Condensed, sans-serif', '#F5F1EA');
-  text(beatsLabel, 270, 200, '600 30px Inter, sans-serif', '#F5F1EA');
-  text(tries, 270, 240, '600 22px IBM Plex Mono, monospace', '#968D80');
+  text(String(score), 88, 254, '800 148px Barlow Condensed, sans-serif', '#FFFFFF');
+  text(beatsLabel, 282, 206, '600 30px Inter, sans-serif', '#FFFFFF');
+  text(tries, 282, 246, '600 22px IBM Plex Mono, monospace', '#D0DCF4');
 
-  // 20-bar distribution curve
+  // 20-bar distribution curve (white up to score, #2B4079 after, red line marked YOU)
   const hist = Array.isArray(data.histogram) && data.histogram.length === 20
     ? data.histogram
     : Array(20).fill(1);
   const maxVal = Math.max(1, ...hist);
   const activeBucket = Math.max(0, Math.min(19, Math.floor(score / 5)));
-  const chartX = 76;
-  const chartY = 310;
-  const chartW = 808;
-  const chartH = 148;
+  const chartX = 88;
+  const chartY = 308;
+  const chartW = 784;
+  const chartH = 144;
   const barGap = 8;
   const barW = (chartW - barGap * 19) / 20;
 
@@ -125,20 +174,33 @@ export async function downloadFinal24DraftCard(data: Final24DraftCardInput) {
     const h = Math.max(10, Math.round((count / maxVal) * chartH));
     const bx = chartX + idx * (barW + barGap);
     const by = chartY + chartH - h;
-    ctx.fillStyle = idx === activeBucket ? '#D9B76E' : 'rgba(245, 241, 234, 0.2)';
+    ctx.fillStyle = idx <= activeBucket ? '#FFFFFF' : '#2B4079';
     ctx.fillRect(bx, by, barW, h);
-    if (idx === activeBucket) {
-      text('YOU', bx + barW / 2, by - 12, '700 16px IBM Plex Mono, monospace', '#D9B76E', 'center');
-    }
   });
 
-  text('0', chartX, chartY + chartH + 24, '500 16px IBM Plex Mono, monospace', '#968D80');
-  text('50', chartX + chartW / 2, chartY + chartH + 24, '500 16px IBM Plex Mono, monospace', '#968D80', 'center');
-  text('100', chartX + chartW, chartY + chartH + 24, '500 16px IBM Plex Mono, monospace', '#968D80', 'right');
+  const youX = chartX + (Math.max(0, Math.min(100, score)) / 100) * chartW;
+  ctx.strokeStyle = '#F0313F';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(youX, chartY - 6);
+  ctx.lineTo(youX, chartY + chartH);
+  ctx.stroke();
+  text(
+    'YOU',
+    youX > chartX + chartW - 56 ? youX - 10 : youX + 10,
+    chartY + 14,
+    '800 18px Barlow Condensed, sans-serif',
+    '#FFFFFF',
+    youX > chartX + chartW - 56 ? 'right' : 'left'
+  );
+
+  text('0', chartX, chartY + chartH + 24, '500 16px IBM Plex Mono, monospace', '#D0DCF4');
+  text('50', chartX + chartW / 2, chartY + chartH + 24, '500 16px IBM Plex Mono, monospace', '#D0DCF4', 'center');
+  text('100', chartX + chartW, chartY + chartH + 24, '500 16px IBM Plex Mono, monospace', '#D0DCF4', 'right');
 
   // Footer
-  text('Down 2 · 24 seconds left', 76, 526, '500 20px Inter, sans-serif', '#968D80');
-  text('hoopduel.app/final-24', 884, 526, '600 20px IBM Plex Mono, monospace', '#BEB5A8', 'right');
+  text('Down 2 · 24 seconds left', 88, 514, '500 20px Inter, sans-serif', '#D0DCF4');
+  text('hoopduel.app/final-24', 872, 514, '600 20px IBM Plex Mono, monospace', '#FFFFFF', 'right');
 
   const filename = `hoopduel-final-24-${data.challengeNumber ?? 'daily'}.png`;
   const shareText = buildFinal24DraftShareText(data);

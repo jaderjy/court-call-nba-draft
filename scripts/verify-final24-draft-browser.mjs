@@ -13,6 +13,60 @@ import { once } from 'node:events';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
 import { publicCard } from '../server/final24Draft.js';
 import { playerSeasonStats } from '../server/final24DraftRun.js';
+import { shotFrame, timing } from '../src/components/final24/rimShotFrame.js';
+
+// Physics & timing invariants from shot.js (must pass for all 4 endings)
+{
+  const endings = ['miss', 'bank', 'roll', 'swish'];
+
+  // 1. On a bank, the ball never rises after the top of its arc (once s > 0.68, y never goes up).
+  let prevY = Infinity;
+  for (let t = 0; t <= 8000; t++) {
+    const f = shotFrame(t, 'bank');
+    if (f.s > 0.68) {
+      assert.ok(f.y <= prevY + 1e-12, `bank rose at t=${t}, s=${f.s}: ${f.y} > ${prevY}`);
+      prevY = f.y;
+    }
+  }
+
+  // 2. For the first 900 ms, all four endings give exactly the same x, y, and z.
+  for (let t = 0; t <= 900; t++) {
+    const base = shotFrame(t, 'miss');
+    for (const k of ['bank', 'roll', 'swish']) {
+      const f = shotFrame(t, k);
+      assert.equal(f.x, base.x, `${k} x diverged from miss at t=${t}`);
+      assert.equal(f.y, base.y, `${k} y diverged from miss at t=${t}`);
+      assert.equal(f.z, base.z, `${k} z diverged from miss at t=${t}`);
+    }
+  }
+
+  // 3. Time never jumps: consecutive ms deltas of s differ by <= 0.00001.
+  // 4. Strip is off before timing(k).lights and fully on at the end.
+  for (const k of endings) {
+    const marks = timing(k);
+    const endT = marks.score + 900;
+    let prevS = shotFrame(0, k).s;
+    let prevDs = shotFrame(1, k).s - prevS;
+    prevS = shotFrame(1, k).s;
+    for (let t = 2; t <= endT; t++) {
+      const f = shotFrame(t, k);
+      if (f.s < 4.08) {
+        const ds = f.s - prevS;
+        assert.ok(
+          Math.abs(ds - prevDs) <= 0.00001,
+          `${k} time jumped at t=${t}: ds=${ds}, prevDs=${prevDs}`
+        );
+        prevDs = ds;
+      }
+      prevS = f.s;
+      if (t < marks.lights) {
+        assert.equal(f.lights, 0, `${k} strip turned on early at t=${t} (lights=${marks.lights})`);
+      }
+    }
+    assert.equal(shotFrame(0, k).lights, 0, `${k} strip must start off`);
+    assert.equal(shotFrame(endT, k).lights, 1, `${k} strip must be fully on at end`);
+  }
+}
 
 function findBrowserBinary() {
   const candidates = process.platform === 'win32'
@@ -357,7 +411,7 @@ try {
   })()`);
   assert.ok(Math.abs(home.f24H - home.dynH) <= 2, `Card height mismatch: ${home.f24H} vs ${home.dynH}`);
   assert.match(home.f24Text, /(better than \d+% of plays|the best play there is today)/i);
-  assert.ok(!/name 3 players|house rule|win chance|underdog|3 tries/i.test(home.f24Text));
+  assert.ok(!/name 3 players|house rule|win chance|underdog|3 tries|24\.0s|clutch situation/i.test(home.f24Text));
 
   console.log('✓ Real-browser Final 24 draft E2E (mobile fit, 320px, zero grades/stats before end, exact give-up wording, focus, RimShot skip, reload, Free Play desktop, zero allPlayers, homepage card) passed.');
   ws.close();

@@ -283,9 +283,9 @@ html, body {
   color: #F5C451;
 }
 .eb-daily-dropdown-ico.is-f24 {
-  background: rgba(255, 90, 31, 0.14);
-  border: 1px solid rgba(255, 90, 31, 0.36);
-  color: #FF7B4A;
+  background: #1B3570;
+  border: 1px solid #F0313F;
+  color: #FF7681;
 }
 .eb-daily-dropdown-title {
   display: block;
@@ -307,6 +307,9 @@ html, body {
   white-space: nowrap;
   color: var(--accent-court);
   flex-shrink: 0;
+}
+.eb-daily-dropdown-state.is-f24:not(.is-done) {
+  color: #FF7681;
 }
 .eb-daily-dropdown-state.is-done {
   color: var(--accent-success);

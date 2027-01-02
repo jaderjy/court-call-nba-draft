@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-02 (Asia/Singapore)
-- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes. A third release on 2027-01-02 (PR 15) added the screen audit fixes, the draft screen pass, the new homepage section and the browser dark colors fix.
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes. A third release on 2027-01-02 (PR 15) added the screen audit fixes, the draft screen pass, the new homepage section and the browser dark colors fix. A fourth release the same day made the setup and coaching boxes easier to notice.
 - **Final 24 start dates:** fair rules 2027-01-09, down 2 on 2027-01-11, more defenses 2027-01-18 (US Eastern).
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
@@ -12,7 +12,7 @@
 
 ## 1. Shipped & Live Right Now
 
-### Setup and coaching boxes easier to notice (NOT live, branch `claude/project-thread-2kz3po`)
+### Setup and coaching boxes easier to notice (live 2027-01-02, fourth release)
 - **Draft setup (`PrepScreen.tsx`, `RoleSlots.tsx`):** `Scouting report` starts open, and the role slots have a `Set player roles` heading above the game plan. `$15 Dynasty` keeps its own heading.
 - **Between games (`LiveShowdown.tsx`, `.bc-move` in `scenes.css`):** for a finalist the plan choice sits above the score with an orange header and a large timer, and scrolls into view. The current plan comes first. `Skip to winner` is a quiet button until a plan is picked. No flashing or pulsing, on the owner's request.
 

@@ -34,7 +34,7 @@ Rules the owner set. Don't soften or work around them:
 
 `server/final24Draft.js` is server only. Importing it, or `shared/final24Engine.js`, from a new screen would download all 5,203 players to the phone.
 
-**The switch:** days before `FINAL24_DRAFT_START` (2027-01-18, US Eastern) keep the old game, old scoring and old screens, working exactly as now. Always choose by the puzzle's date, never by today's date. Claude moves the start date at release if needed.
+**The switch:** days before `FINAL24_DRAFT_START` (2027-01-04, US Eastern) keep the old game, old scoring and old screens, working exactly as now. Always choose by the puzzle's date, never by today's date. Claude moves the start date at release if needed.
 
 ---
 

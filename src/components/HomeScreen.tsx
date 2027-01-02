@@ -52,6 +52,7 @@ interface HomeScreenProps {
   onOpenDraftRoute?: () => void;
   isDraftRoute?: boolean;
   error: string | null;
+  onClearError: () => void;
   busy: boolean;
   resume?: { code: string; name: string } | null;
 }
@@ -138,7 +139,7 @@ function EditorialDialog({ title, close, children }: { title: string; close: () 
 export function HomeScreen({
   onCreateOnline, onCreateLocal, onJoinRoom, onFindMatch, onCancelMatch,
   quickMatchMode, presence, onOpenDeepCut, onOpenDailyCap, onOpenRankings,
-  onOpenHowToPlay, onOpenDraftRoute, isDraftRoute = false, error, busy, resume,
+  onOpenHowToPlay, onOpenDraftRoute, isDraftRoute = false, error, onClearError, busy, resume,
 }: HomeScreenProps) {
   const incoming = new URLSearchParams(window.location.search).get('room');
   const [streamerMode] = useStreamerMode();
@@ -270,12 +271,14 @@ export function HomeScreen({
     const cleaned = raw.replace(/\s+/g, '').toUpperCase();
     setCode(cleaned);
     setCodeError(null);
+    onClearError();
   };
 
   const handleCodePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData('text');
     const parsed = parseRoomCodeInput(pasted, window.location.hostname);
+    onClearError();
     if (parsed.ok) {
       setCode(parsed.code);
       setCodeError(null);
@@ -294,7 +297,12 @@ export function HomeScreen({
     }
     setCode(parsed.code);
     setCodeError(null);
-    setDialog('join');
+    onClearError();
+    if (name.trim()) {
+      void onJoinRoom(parsed.code, displayName);
+    } else {
+      setDialog('join');
+    }
   };
 
   const handleDialogJoinSubmit = (e: React.FormEvent) => {
@@ -309,8 +317,8 @@ export function HomeScreen({
     void onJoinRoom(parsed.code, displayName);
   };
 
-  function choose(mode: DraftMode) { setFormat(mode); setDialog('format'); }
-  function open(intent: 'host' | 'cpu' | 'local') { setFormat('open-auction'); setDialog(intent); }
+  function choose(mode: DraftMode) { onClearError(); setFormat(mode); setDialog('format'); }
+  function open(intent: 'host' | 'cpu' | 'local') { onClearError(); setFormat('open-auction'); setDialog(intent); }
 
   const nameField = (
     <label className="nc-field">
@@ -334,7 +342,7 @@ export function HomeScreen({
       </select>
     </label>
   );
-  const close = () => { if (quickMatchMode) onCancelMatch(); setDialog(null); };
+  const close = () => { if (quickMatchMode) onCancelMatch(); onClearError(); setDialog(null); };
   const launch = (mode: DraftMode, intent: 'host' | 'cpu' | 'local') => {
     if (intent === 'local') void onCreateLocal(displayName, mode);
     else void onCreateOnline(displayName, mode, intent === 'cpu');
@@ -492,7 +500,7 @@ export function HomeScreen({
               onPointerEnter={warmLobby}
               onFocus={warmLobby}
               onTouchStart={warmLobby}
-              onClick={() => setDialog('quick')}
+              onClick={() => { onClearError(); setDialog('quick'); }}
             >
               Quick 1v1 →
             </button>
@@ -544,6 +552,9 @@ export function HomeScreen({
             </div>
             {codeError && !dialog && (
               <p id="room-code-error" role="alert" className="nc-error">{codeError}</p>
+            )}
+            {error && !codeError && !dialog && (
+              <p role="alert" className="nc-error">{error}</p>
             )}
             {resume && (
               <button type="button" className="eb-resume" onClick={() => void onJoinRoom(resume.code, resume.name)}>
@@ -984,7 +995,6 @@ export function HomeScreen({
         </details>
       </section>
 
-      {error && !dialog && <p role="alert" className="nc-error">{error}</p>}
       {!storageAvailable && <p role="status" className="eb-storage-note">Browser storage is unavailable. Progress may be lost when you reload.</p>}
 
       {inspectedBanner && (

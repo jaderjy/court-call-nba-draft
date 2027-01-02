@@ -178,6 +178,9 @@ main.eb-home.eb-home--arena {
 .eb-home .hd-arena .eb-hero-copy h1 { font-size: clamp(min(2.9rem, 11.4vw), 5vw, 4.5rem); text-shadow: 0 3px 18px #000; }
 .eb-home .hd-arena .eb-hero-copy p { max-width: 62ch; color: #E1E7F2; text-shadow: 0 1px 8px #000; }
 .eb-home .hd-arena .eb-join-strip { max-width: 620px; }
+.eb-home .hd-arena .eb-join-strip-form input,
+.eb-home .hd-arena .eb-join-strip-form .eb-join-submit,
+.eb-home .hd-arena .hd-home-same-screen-btn { height: 44px; }
 
 .hd-modes { scroll-margin-top: 84px; }
 .hd-modes h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; text-shadow: 0 2px 14px #000; }

@@ -591,6 +591,24 @@ try {
   assert.ok(gmRes.json.signaturePlayers.final24, 'GM profile must record signature pick from draft run');
   console.log('✓ Posting, mastery stamping, spoiler-free compare, and GM profile checks passed.');
 
+  // 7. Task 7: /api/daily-feature and SSR on new-rules day
+  const featNew = await srv.req('/api/daily-feature', { jar: {} });
+  assert.equal(featNew.status, 200);
+  assert.deepEqual(Object.keys(featNew.json.final24).sort(), ['coverage', 'defenseName', 'scenarioLabel', 'version']);
+  assert.equal(featNew.json.final24.version, 'f24-draft-v1');
+  assert.equal(featNew.json.final24.scenarioLabel, 'Down 2');
+  assert.ok(['drop', 'switch', 'blitz'].includes(featNew.json.final24.coverage));
+  assert.ok(!JSON.stringify(featNew.json.final24).includes('ovr') && !JSON.stringify(featNew.json.final24).includes('ratings'));
+
+  const ssrF24 = await (await fetch(`${srv.origin}/final-24`)).text();
+  assert.ok(ssrF24.includes('"final24DraftActive":true'));
+  assert.ok(!/Recall 3 NBA players|3 tries|win chance/i.test(ssrF24), 'New-rules SSR /final-24 must not mention legacy rules');
+
+  const ssrGuide = await (await fetch(`${srv.origin}/how-to-play`)).text();
+  assert.ok(/Grades stay hidden on purpose/i.test(ssrGuide), 'New-rules SSR /how-to-play must note grades stay hidden');
+  assert.ok(!/Recall 3 NBA players|3 tries/i.test(ssrGuide), 'New-rules SSR /how-to-play must not mention legacy Final 24 rules');
+  console.log('✓ New-rules /api/daily-feature and SSR copy checks passed.');
+
   // --- Server restart returns the exact same saved puzzle ---
   const beforeRestart = await srv.req('/api/final24/daily', { jar: {} });
   await srv.stop();
@@ -604,7 +622,7 @@ try {
   console.log('✓ Server restart returns the exact same saved puzzle.');
   await srv.stop();
 
-  // --- Day before start date still gets the old puzzle ---
+  // --- Day before start date still gets the old puzzle, old daily-feature, and old SSR ---
   srv = startServer(21963, { FINAL24_DRAFT_START_TEST: '2099-01-01' });
   await srv.ready;
   const oldDaily = await srv.req('/api/final24/daily', { jar: {} });
@@ -612,7 +630,11 @@ try {
   assert.notEqual(oldDaily.json.version, 'f24-draft-v1');
   assert.ok(oldDaily.json.puzzle, 'Day before start date must still return legacy puzzle');
   assert.ok(oldDaily.json.puzzle.lockedPair?.length === 2, 'Legacy puzzle must include lockedPair');
-  console.log('✓ Day before start date still returns the old Final 24 puzzle.');
+  const oldFeat = await srv.req('/api/daily-feature', { jar: {} });
+  assert.equal(oldFeat.status, 200);
+  assert.ok(oldFeat.json.final24.ruleSummary, 'Day before start date must keep legacy ruleSummary');
+  assert.equal(oldFeat.json.final24.version, undefined);
+  console.log('✓ Day before start date still returns the old Final 24 puzzle and daily-feature.');
 
   console.log('ALL FINAL 24 DRAFT RUN CHECKS PASSED.');
 } finally {

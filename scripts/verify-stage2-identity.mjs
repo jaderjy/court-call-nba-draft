@@ -171,6 +171,7 @@ const server = spawn(
     env: {
       ...process.env,
       PORT: String(port),
+      FINAL24_DRAFT_START_TEST: '2099-01-01',
       NODE_ENV: 'test',
       AUTH_TEST_MODE: '1',
       DATABASE_URL: '',

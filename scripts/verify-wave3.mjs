@@ -124,7 +124,7 @@ const read = (p) => readFileSync(p, 'utf8');
       "import net from 'node:net';const old=net.Server.prototype.listen;net.Server.prototype.listen=function(p,h,...args){return old.call(this,p,'127.0.0.1',...args)};await import('./server/index.js')",
     ],
     {
-      env: { ...process.env, PORT: String(port), DATABASE_URL: 'postgres://127.0.0.1:1/unreachable', SUPABASE_DB_URL: '' },
+      env: { ...process.env, PORT: String(port), FINAL24_DRAFT_START_TEST: '2099-01-01', DATABASE_URL: 'postgres://127.0.0.1:1/unreachable', SUPABASE_DB_URL: '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     }
   );
@@ -172,7 +172,7 @@ const read = (p) => readFileSync(p, 'utf8');
       "import net from 'node:net';const old=net.Server.prototype.listen;net.Server.prototype.listen=function(p,h,...args){return old.call(this,p,'127.0.0.1',...args)};await import('./server/index.js')",
     ],
     {
-      env: { ...process.env, PORT: String(port), DATABASE_URL: '', SUPABASE_DB_URL: '', HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json') },
+      env: { ...process.env, PORT: String(port), FINAL24_DRAFT_START_TEST: '2099-01-01', DATABASE_URL: '', SUPABASE_DB_URL: '', HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json') },
       stdio: ['ignore', 'pipe', 'pipe'],
     }
   );

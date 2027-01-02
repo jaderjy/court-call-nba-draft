@@ -1,0 +1,307 @@
+// Real-browser end-to-end verification for the Final 24 card draft game.
+// Uses headless Chrome/Chromium over native CDP (zero extra packages).
+// Usage: node scripts/verify-final24-draft-browser.mjs
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { getTodayDateKey } from '../shared/dailyCalendar.js';
+
+function findBrowserBinary() {
+  const candidates = process.platform === 'win32'
+    ? [
+        process.env.CHROME_PATH,
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+      ]
+    : [
+        process.env.CHROME_PATH,
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      ];
+  return candidates.find((p) => p && existsSync(p)) || null;
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForUrl(url, ms = 15000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return res;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  throw new Error(`Timed out waiting for ${url}`);
+}
+
+class CdpClient {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        for (const fn of this.listeners.get(msg.method) || []) fn(msg.params);
+      }
+    });
+  }
+  on(method, fn) {
+    if (!this.listeners.has(method)) this.listeners.set(method, []);
+    this.listeners.get(method).push(fn);
+  }
+  send(method, params = {}) {
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async eval(expression) {
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'Eval failed');
+    }
+    return res.result?.value;
+  }
+  async waitFor(expression, timeout = 12000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      const val = await this.eval(expression);
+      if (val) return val;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error(`waitFor timed out: ${expression}`);
+  }
+  async setViewport(width, height) {
+    await this.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width <= 500,
+    });
+    await new Promise((r) => setTimeout(r, 80));
+  }
+}
+
+const browserBin = findBrowserBinary();
+if (!browserBin) {
+  console.log('SKIP verify-final24-draft-browser: no local Chrome/Chromium binary found.');
+  process.exit(0);
+}
+
+const today = getTodayDateKey();
+const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-browser-'));
+const chromeProfile = await mkdtemp(join(tmpdir(), 'hoopduel-f24-chrome-'));
+const port = await getFreePort();
+const cdpPort = await getFreePort();
+const origin = `http://127.0.0.1:${port}`;
+
+const server = spawn(
+  process.execPath,
+  [
+    '--input-type=module',
+    '-e',
+    "import net from 'node:net';const old=net.Server.prototype.listen;net.Server.prototype.listen=function(p,h,...args){return old.call(this,p,'127.0.0.1',...args)};await import('./server/index.js')",
+  ],
+  {
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(port),
+      FINAL24_DRAFT_START_TEST: today,
+      DATABASE_URL: '',
+      SUPABASE_DB_URL: '',
+      HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json'),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }
+);
+
+const chrome = spawn(
+  browserBin,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    `--remote-debugging-port=${cdpPort}`,
+    `--user-data-dir=${chromeProfile}`,
+    'about:blank',
+  ],
+  { stdio: 'ignore' }
+);
+
+try {
+  await waitForUrl(`${origin}/api/health`);
+  const targets = await (await waitForUrl(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+  const page = targets.find((t) => t.type === 'page');
+  assert.ok(page?.webSocketDebuggerUrl, 'No CDP page target found');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await once(ws, 'open');
+  const cdp = new CdpClient(ws);
+
+  const requestedUrls = [];
+  await cdp.send('Page.enable');
+  await cdp.send('Network.enable');
+  await cdp.send('Runtime.enable');
+  cdp.on('Network.requestWillBeSent', (p) => requestedUrls.push(p.request.url));
+
+  // 1. Mobile 390x844 full two-try draft run + layout + focus + reload checks
+  await cdp.setViewport(390, 844);
+  await cdp.send('Page.navigate', { url: `${origin}/final-24` });
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 1 of 3')`);
+
+  const checkMobileFit = async (label) => {
+    const m = await cdp.eval(`(() => {
+      const board = document.querySelector('.f24d-board');
+      const btns = [...document.querySelectorAll('.f24d-sheet button:not(.f24d-new-puzzle-btn)')]
+        .filter(b => !b.closest('[role="group"][aria-label="Final 24 mode"]'))
+        .map(b => Math.round(b.getBoundingClientRect().height));
+      return {
+        boardBottom: Math.round(board.getBoundingClientRect().bottom),
+        sw: document.documentElement.scrollWidth,
+        cw: document.documentElement.clientWidth,
+        minBtn: Math.min(...btns),
+      };
+    })()`);
+    assert.ok(m.boardBottom <= 844, `${label}: exceeds 390x844 viewport (${m.boardBottom}px)`);
+    assert.ok(m.sw <= m.cw, `${label}: horizontal overflow ${m.sw} > ${m.cw}`);
+    assert.ok(m.minBtn >= 44, `${label}: button shorter than 44px (${m.minBtn}px)`);
+  };
+
+  await checkMobileFit('Round 1');
+
+  // 320px horizontal overflow check
+  await cdp.setViewport(320, 844);
+  const w320 = await cdp.eval(`document.documentElement.scrollWidth`);
+  assert.ok(w320 <= 320, `320px horizontal overflow: ${w320}`);
+  await cdp.setViewport(390, 844);
+
+  // Round 1 -> Round 2 (focus moves)
+  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 2 of 3')`);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(await cdp.eval(`document.activeElement?.textContent?.trim()`), 'Round 2 of 3');
+  await checkMobileFit('Round 2');
+
+  // Round 2 -> Round 3 -> reload stays on Round 3
+  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[1].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 3 of 3')`);
+  await cdp.send('Page.reload');
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 3 of 3')`);
+  await checkMobileFit('Round 3');
+
+  // Round 3 -> Setup 1 -> Finalise Possession disabled until both chosen
+  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[2].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Who takes the shot?')`);
+  await checkMobileFit('Setup 1');
+  assert.equal(await cdp.eval(`document.querySelector('.f24d-primary-btn').disabled`), true);
+
+  await cdp.eval(`document.querySelectorAll('.f24d-shooter-btn')[0].click(); document.querySelectorAll('.f24d-call-btn')[0].click();`);
+  assert.equal(await cdp.eval(`document.querySelector('.f24d-primary-btn').disabled`), false);
+  await cdp.eval(`document.querySelector('.f24d-primary-btn').click()`);
+
+  // RimShot plays once -> skip -> review -> give up confirm -> reload never returns score
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-rimshot'))`);
+  await cdp.eval(`document.querySelector('.f24d-rimshot').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-review-actions'))`);
+  const firstScore = await cdp.eval(`document.querySelector('.f24d-score-num').textContent.trim()`);
+
+  await cdp.eval(`document.querySelector('.f24d-review-actions .f24d-secondary-btn').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-confirm-box'))`);
+  await cdp.eval(`document.querySelector('.f24d-confirm-actions .f24d-secondary-btn').click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Which pick goes?')`);
+  await cdp.send('Page.reload');
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Which pick goes?')`);
+  assert.equal(await cdp.eval(`Boolean(document.querySelector('.f24d-score-num'))`), false);
+
+  // Drop pick -> pack -> take -> setup 2 -> play -> skip -> final result
+  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Take one from the pack')`);
+  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Who takes the shot?')`);
+  await cdp.eval(`document.querySelectorAll('.f24d-shooter-btn')[2].click(); document.querySelectorAll('.f24d-call-btn')[1].click();`);
+  await cdp.eval(`document.querySelector('.f24d-primary-btn').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-rimshot'))`);
+  await cdp.eval(`document.querySelector('.f24d-rimshot').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-result'))`);
+
+  const finalCheck = await cdp.eval(`({
+    reasonBottom: Math.round(document.querySelector('[data-final-part="reason"]').getBoundingClientRect().bottom),
+    subline: document.querySelector('.f24d-score-subline')?.textContent?.trim(),
+    seen: document.querySelectorAll('.f24d-seen-card').length,
+  })`);
+  assert.ok(finalCheck.reasonBottom <= 844, `Final screen top 2 parts exceed 844px: ${finalCheck.reasonBottom}`);
+  assert.equal(finalCheck.subline, `First try: ${firstScore}, given up.`);
+  assert.equal(finalCheck.seen, 17);
+
+  // Reload on done -> RimShot never replays
+  await cdp.send('Page.reload');
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-result'))`);
+  assert.equal(await cdp.eval(`Boolean(document.querySelector('.f24d-rimshot'))`), false);
+
+  // 2. Zero heavy allPlayers / nba-directory / Final24Game chunks downloaded!
+  const heavy = requestedUrls.filter((u) => /allPlayers|nba-directory|sim-profiles|Final24Game/i.test(u));
+  assert.deepEqual(heavy, [], `Unexpected heavy chunks loaded on new-rules day: ${heavy.join(', ')}`);
+
+  // 3. Free Play toggle & sessionStorage reload persistence
+  await cdp.eval(`[...document.querySelectorAll('[aria-label="Final 24 mode"] button')].find(b => b.textContent.includes('Free Play')).click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 1 of 3')`);
+  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 2 of 3')`);
+  await cdp.send('Page.reload');
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 2 of 3')`);
+
+  // 4. Homepage card equal height & post-play summary + How to Play copy
+  await cdp.setViewport(1440, 900);
+  await cdp.send('Page.navigate', { url: `${origin}/` });
+  await cdp.waitFor(`document.querySelector('#daily-card-final24 .hd-f24-desc')?.textContent?.includes('Pick 3 teammates')`);
+  const home = await cdp.eval(`(() => {
+    const f24 = document.querySelector('#daily-card-final24');
+    const dyn = document.querySelector('#daily-card-dynasty');
+    return {
+      f24H: Math.round(f24.getBoundingClientRect().height),
+      dynH: Math.round(dyn.getBoundingClientRect().height),
+      f24Text: f24.textContent,
+    };
+  })()`);
+  assert.ok(Math.abs(home.f24H - home.dynH) <= 2, `Card height mismatch: ${home.f24H} vs ${home.dynH}`);
+  assert.match(home.f24Text, /better than \d+% of plays/i);
+  assert.ok(!/name 3 players|house rule|win chance|underdog|3 tries/i.test(home.f24Text));
+
+  console.log('✓ Real-browser Final 24 draft E2E (mobile fit, 320px, focus, RimShot skip, reload, Free Play, zero allPlayers, homepage card) passed.');
+  ws.close();
+} finally {
+  chrome.kill('SIGTERM');
+  server.kill('SIGTERM');
+  await new Promise((r) => setTimeout(r, 300));
+  await rm(fixture, { recursive: true, force: true }).catch(() => {});
+  await rm(chromeProfile, { recursive: true, force: true }).catch(() => {});
+}

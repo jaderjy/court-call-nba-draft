@@ -63,7 +63,7 @@ const port = await new Promise((resolve) => {
 const origin = `http://127.0.0.1:${port}`;
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-crews-'));
 const server = spawn(process.execPath, ['server/index.js'], {
-  env: { ...process.env, PORT: String(port), DATABASE_URL: pgUrl, SUPABASE_DB_URL: '', SUPABASE_URL: '', AUTH_TEST_MODE: '1', NODE_ENV: 'test',
+  env: { ...process.env, PORT: String(port), FINAL24_DRAFT_START_TEST: '2099-01-01', DATABASE_URL: pgUrl, SUPABASE_DB_URL: '', SUPABASE_URL: '', AUTH_TEST_MODE: '1', NODE_ENV: 'test',
     PUBLIC_URL: '', HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json') },
   stdio: ['ignore', 'pipe', 'pipe'],
 });

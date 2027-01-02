@@ -217,7 +217,18 @@ export function Final24Draft({
       setShooterId('');
       setCall('');
       setLastPickedId(null);
-      onSyncSearch?.(nextPractice ? '?mode=practice' : '');
+      const nextSearch = nextPractice ? '?mode=practice' : '';
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (nextPractice) url.searchParams.set('mode', 'practice');
+        else url.searchParams.delete('mode');
+        const nextHref = `${url.pathname}${url.search}${url.hash}`;
+        const curHref = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (nextHref !== curHref) {
+          window.history.replaceState({}, '', nextHref);
+        }
+      }
+      onSyncSearch?.(nextSearch);
     },
     [isPractice, onSyncSearch]
   );

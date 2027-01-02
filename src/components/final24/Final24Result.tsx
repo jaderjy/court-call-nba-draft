@@ -116,13 +116,13 @@ export function buildDraftShareText(run: Final24DraftRunView, final: Final24Draf
   });
 }
 
-function formatCareerStats(card: Final24DraftSeenCard): string {
+function formatSeasonStatParts(card: Final24DraftSeenCard): string[] {
   const parts: string[] = [];
-  if (typeof card.stats.ppg === 'number' && card.stats.ppg > 0) parts.push(`${card.stats.ppg} pts`);
-  if (typeof card.stats.rpg === 'number' && card.stats.rpg > 0) parts.push(`${card.stats.rpg} reb`);
-  if (typeof card.stats.apg === 'number' && card.stats.apg > 0) parts.push(`${card.stats.apg} ast`);
-  if (parts.length === 0) return '';
-  return `Career: ${parts.join(', ')}`;
+  if (typeof card.stats.ppg === 'number') parts.push(`${card.stats.ppg} pts`);
+  if (typeof card.stats.rpg === 'number') parts.push(`${card.stats.rpg} reb`);
+  if (typeof card.stats.apg === 'number') parts.push(`${card.stats.apg} ast`);
+  if (typeof card.stats.threePct === 'number') parts.push(`${card.stats.threePct}% from three`);
+  return parts;
 }
 
 function buildFinalCourtSpots(final: Final24DraftFinal): Partial<Record<string, PickSpot>> {
@@ -327,7 +327,7 @@ export function Final24Result({
                 {groupCards.map((card) => {
                   const { first, last } = splitCardName(card.name);
                   const isYours = card.picked && card.source !== 'locked';
-                  const careerLine = formatCareerStats(card);
+                  const statParts = formatSeasonStatParts(card);
                   return (
                     <div
                       key={card.id}
@@ -349,7 +349,9 @@ export function Final24Result({
                         <dt>Defense</dt>
                         <dd>{card.grades.defense}</dd>
                       </dl>
-                      {careerLine && <span className="f24d-seen-bio">{careerLine}</span>}
+                      {statParts.length > 0 && (
+                        <span className="f24d-seen-bio f24d-seen-stats">{statParts.join(', ')}</span>
+                      )}
                     </div>
                   );
                 })}

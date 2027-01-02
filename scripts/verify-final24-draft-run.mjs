@@ -10,6 +10,10 @@ import { once } from 'node:events';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
 import { LeaderboardStore } from '../server/leaderboardStore.js';
 import { buildFrontOffice } from '../server/frontOffice.js';
+import { FINAL24_SEASON_STATS } from '../server/final24SeasonStats.js';
+import { FINAL24_DRAFT_START, buildDailyPuzzle, publicCard } from '../server/final24Draft.js';
+import { playerSeasonStats } from '../server/final24DraftRun.js';
+import { ALL_NBA_DIRECTORY } from '../shared/soloEngine.js';
 
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-draft-run-'));
 const dataFile = join(fixture, 'data.json');
@@ -268,8 +272,12 @@ try {
   assert.equal(keepRes.json.run.final.triesUsed, 1);
   assert.equal(keepRes.json.run.final.givenUpScore, null);
   assert.equal(keepRes.json.run.final.cardsSeen.length, 14, 'One-try run saw 2 locked + 12 round cards');
+  assert.ok(!/Career/i.test(JSON.stringify(keepRes.json.run.final.cardsSeen)), 'Season stats must not contain the word Career');
   for (const card of keepRes.json.run.final.cardsSeen) {
-    assert.equal('threePct' in (card.stats || {}), false, 'Career stats must not include threePct');
+    assert.equal(typeof card.stats?.ppg, 'number', `${card.id}: missing ppg`);
+    assert.equal(typeof card.stats?.rpg, 'number', `${card.id}: missing rpg`);
+    assert.equal(typeof card.stats?.apg, 'number', `${card.id}: missing apg`);
+    assert.ok(card.stats?.threePct === null || typeof card.stats?.threePct === 'number', `${card.id}: invalid threePct`);
   }
   assert.ok(!JSON.stringify(keepRes.json).includes('"results"'), 'Never expose raw formula results at done');
   assert.ok(!JSON.stringify(keepRes.json).includes('"values"'), 'Never expose raw puzzle values at done');
@@ -390,6 +398,10 @@ try {
   assert.equal(play2.json.run.final.triesUsed, 2);
   assert.equal(play2.json.run.final.givenUpScore, givenUpScore);
   assert.equal(play2.json.run.final.cardsSeen.length, 17, 'Drop+take run saw all 17 cards');
+  assert.ok(!/Career/i.test(JSON.stringify(play2.json.run.final.cardsSeen)), 'Two-try final cards must not contain Career');
+  for (const card of play2.json.run.final.cardsSeen) {
+    assert.equal(typeof card.stats?.ppg, 'number', `${card.id}: missing ppg on 17-card final screen`);
+  }
   assert.equal(play2.json.run.final.plays.length, 2);
   console.log('✓ Full two-try run (giveUp -> drop -> pack -> take -> setup2 -> done) & given-up score secrecy passed.');
 
@@ -638,6 +650,33 @@ try {
   assert.ok(oldFeat.json.final24.ruleSummary, 'Day before start date must keep legacy ruleSummary');
   assert.equal(oldFeat.json.final24.version, undefined);
   console.log('✓ Day before start date still returns the old Final 24 puzzle and daily-feature.');
+  await srv.stop();
+
+  // --- Andre Iguodala 2007-08 stats & 365-day season stats coverage ---
+  const iggyCard = publicCard('nba_2738');
+  assert.equal(iggyCard.season, '2007–08', 'Andre Iguodala card should show 2007–08');
+  const iggyStats = playerSeasonStats('nba_2738');
+  assert.equal(iggyStats.ppg, 19.9, 'Andre Iguodala 2007–08 ppg must be 19.9');
+  assert.equal(iggyStats.rpg, 5.4, 'Andre Iguodala 2007–08 rpg must be 5.4');
+  assert.equal(iggyStats.apg, 4.8, 'Andre Iguodala 2007–08 apg must be 4.8');
+  const dirById = new Map(ALL_NBA_DIRECTORY.map((entry) => [entry.id, entry]));
+  for (let day = 0; day < 365; day++) {
+    const dateKey = new Date(Date.parse(FINAL24_DRAFT_START) + day * 86400000).toISOString().slice(0, 10);
+    const puzzle = buildDailyPuzzle(dateKey);
+    const allIds = [...puzzle.locked, ...puzzle.rounds.flat(), ...puzzle.pack];
+    for (const id of allIds) {
+      const card = publicCard(id);
+      const nbaId = dirById.get(id)?.nbaId ?? (typeof id === 'string' && id.startsWith('nba_') ? Number(id.slice(4)) : null);
+      const row = nbaId != null ? FINAL24_SEASON_STATS[nbaId] : null;
+      assert.ok(row, `${dateKey}: missing FINAL24_SEASON_STATS row for ${id} (nbaId=${nbaId})`);
+      const rowSeason = `${row[0] - 1}–${String(row[0]).slice(-2)}`;
+      assert.equal(rowSeason, card.season, `${dateKey}: season mismatch for ${id} (${rowSeason} vs ${card.season})`);
+      assert.equal(typeof row[1], 'number', `${dateKey}: missing ppg for ${id}`);
+      assert.equal(typeof row[2], 'number', `${dateKey}: missing rpg for ${id}`);
+      assert.equal(typeof row[3], 'number', `${dateKey}: missing apg for ${id}`);
+    }
+  }
+  console.log('✓ All 365 days of puzzles match server/final24SeasonStats.js for the exact same season.');
 
   console.log('ALL FINAL 24 DRAFT RUN CHECKS PASSED.');
 } finally {

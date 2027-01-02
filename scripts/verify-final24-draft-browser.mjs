@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
+import { publicCard } from '../server/final24Draft.js';
+import { playerSeasonStats } from '../server/final24DraftRun.js';
 
 function findBrowserBinary() {
   const candidates = process.platform === 'win32'
@@ -176,7 +178,7 @@ try {
   const assertNoGradesOrStats = async (stageLabel) => {
     const text = await cdp.eval(`(document.querySelector('.f24d-stage') || document.querySelector('.f24d-shot-stage'))?.innerText || ''`);
     assert.ok(!/\b(High|Some|Low|Shooting|Playmaking|Defense)\b/.test(text), `${stageLabel}: grade leaked before final screen!`);
-    assert.ok(!/\b(PPG|RPG|APG|3P%|Career:)\b/i.test(text), `${stageLabel}: stat leaked before final screen!`);
+    assert.ok(!/\b(PPG|RPG|APG|3P%|from three|Career:?)\b|\d+(?:\.\d+)?\s+pts\b/i.test(text), `${stageLabel}: stat leaked before final screen!`);
   };
 
   const check320NoOverflow = async (stageLabel) => {
@@ -277,20 +279,28 @@ try {
 
   const finalCheck = await cdp.eval(`(() => {
     const cards = [...document.querySelectorAll('.f24d-seen-card')];
-    const careerTexts = cards.map(c => c.innerText);
+    const cardTexts = cards.map(c => c.innerText);
     return {
       reasonTop: Math.round(document.querySelector('[data-final-part="reason"]').getBoundingClientRect().top),
       subline: document.querySelector('.f24d-score-subline')?.textContent?.trim(),
       seen: cards.length,
-      has3p: careerTexts.some(t => /3P%/i.test(t)),
-      missingCareerLabel: careerTexts.some(t => /\bpts\b|\breb\b|\bast\b/.test(t) && !/Career:/.test(t)),
+      hasCareerWord: cardTexts.some(t => /\\bCareer\\b/i.test(t)),
+      missingPtsCount: cardTexts.filter(t => !/\\d+(?:\\.\\d+)?\\s+pts\\b/.test(t)).length,
     };
   })()`);
   assert.ok(finalCheck.reasonTop < 844, `Final screen reason should appear on screen: ${finalCheck.reasonTop}`);
   assert.equal(finalCheck.subline, `First try: ${firstScore}, given up.`);
   assert.equal(finalCheck.seen, 17);
-  assert.equal(finalCheck.has3p, false, 'Final screen cards must not show 3P%');
-  assert.equal(finalCheck.missingCareerLabel, false, 'Every career stat line must include "Career:"');
+  assert.equal(finalCheck.hasCareerWord, false, 'Final screen cards must not contain the word "Career"');
+  assert.equal(finalCheck.missingPtsCount, 0, 'All 17 final screen cards must show points');
+  const iggyCard = publicCard('nba_2738');
+  const iggyStats = playerSeasonStats('nba_2738');
+  assert.equal(iggyCard.season, '2007–08');
+  assert.deepEqual(
+    { ppg: iggyStats.ppg, rpg: iggyStats.rpg, apg: iggyStats.apg },
+    { ppg: 19.9, rpg: 5.4, apg: 4.8 },
+    'Andre Iguodala 2007–08 must read 19.9, 5.4 and 4.8'
+  );
   await check320NoOverflow('Final result');
 
   // Reload on done -> RimShot never replays

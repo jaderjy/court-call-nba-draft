@@ -10,6 +10,7 @@ import {
 } from './final24Draft.js';
 import { resolveDefense } from '../shared/final24Engine.js';
 import { ALL_NBA_DIRECTORY } from '../shared/soloEngine.js';
+import { FINAL24_SEASON_STATS } from './final24SeasonStats.js';
 
 export const FINAL24_DRAFT_RUN_VERSION = 'f24-draft-run-v1';
 
@@ -31,19 +32,13 @@ function publicDefense(defenseId) {
   };
 }
 
-function playerCareerStats(id) {
+export function playerSeasonStats(id) {
   const entry = DIRECTORY_BY_ID.get(id);
-  const stats = {};
-  if (typeof entry?.ppg === 'number' && entry.ppg > 0) {
-    stats.ppg = Math.round(entry.ppg * 10) / 10;
-  }
-  if (typeof entry?.apg === 'number' && entry.apg > 0) {
-    stats.apg = Math.round(entry.apg * 10) / 10;
-  }
-  if (typeof entry?.rpg === 'number' && entry.rpg > 0) {
-    stats.rpg = Math.round(entry.rpg * 10) / 10;
-  }
-  return stats;
+  const nbaId = entry?.nbaId ?? (typeof id === 'string' && id.startsWith('nba_') ? Number(id.slice(4)) : null);
+  const row = nbaId != null ? FINAL24_SEASON_STATS[nbaId] : null;
+  if (!row) return {};
+  const [, ppg, rpg, apg, threePct] = row;
+  return { ppg, rpg, apg, threePct };
 }
 
 function bestScreenerId(puzzle, fiveIds, shooterId, setUpId) {
@@ -387,7 +382,7 @@ export function viewRun(puzzle, run) {
         picked: finalPickSet.has(id),
         dropped: id === effectiveRun.droppedId,
         grades: playerGrades({ values: puzzle.values[id] }),
-        stats: playerCareerStats(id),
+        stats: playerSeasonStats(id),
       })),
     };
   }

@@ -48,6 +48,7 @@ export interface Final24DraftCardStats {
   ppg?: number;
   apg?: number;
   rpg?: number;
+  threePct?: number | null;
 }
 
 export interface Final24DraftSeenCard extends Final24DraftCard {

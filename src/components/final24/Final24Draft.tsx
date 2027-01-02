@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../final24-draft.css';
-import { session } from '../../utils/browserStorage';
+import { local, session } from '../../utils/browserStorage';
 import { SegmentedToggle } from '../SegmentedToggle';
 import { Final24Result } from './Final24Result';
 import { RimShot } from './RimShot';
@@ -19,6 +19,35 @@ export interface Final24DraftProps extends Final24RouteProps {
 }
 
 const PRACTICE_STORAGE_KEY = 'hd_f24_draft_practice_v1';
+const F24_STATS_KEY = 'hd_final24_v1';
+const F24_RUNS_KEY = 'hd_final24_runs_v1';
+
+function writeDraftLocalCache(dateKey: string, final: NonNullable<Final24DraftRunView['final']>): void {
+  try {
+    const rawRuns = JSON.parse(local.getItem(F24_RUNS_KEY) || '{}') || {};
+    rawRuns[dateKey] = {
+      version: 'f24-draft-v1',
+      score: final.score,
+      beats: final.beats,
+      triesUsed: final.triesUsed,
+      status: 'CLEARED',
+    };
+    local.setItem(F24_RUNS_KEY, JSON.stringify(rawRuns));
+    const prevStats = JSON.parse(local.getItem(F24_STATS_KEY) || '{}') || {};
+    local.setItem(
+      F24_STATS_KEY,
+      JSON.stringify({
+        ...prevStats,
+        version: 'f24-draft-v1',
+        lastPlayedDate: dateKey,
+        todayScore: final.score,
+        todayBeats: final.beats,
+        todayTries: final.triesUsed,
+        todayStatus: 'CLEARED',
+      })
+    );
+  } catch {}
+}
 
 interface PracticeAction {
   type: string;
@@ -158,6 +187,12 @@ export function Final24Draft({
       setPracticeLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!isPractice && dailyRun?.stage === 'done' && dailyRun.dateKey && dailyRun.final) {
+      writeDraftLocalCache(dailyRun.dateKey, dailyRun.final);
+    }
+  }, [isPractice, dailyRun]);
 
   useEffect(() => {
     if (!isPractice && !dailyRun) {

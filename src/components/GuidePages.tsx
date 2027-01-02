@@ -1,5 +1,6 @@
 import { copyText } from '../utils/copyText';
-import { useState } from 'react';
+import { isFinal24DraftActiveClient } from '../utils/dailyStatus';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Copy, ExternalLink, Mail } from 'lucide-react';
 import { getRuntimeConfig } from './AdSlot';
 import { CONTAINER } from '../utils/layout';
@@ -17,6 +18,20 @@ export function HowToPlayPage({
   onOpenDeepCut,
   onOpenDailyCap,
 }: HowToPlayPageProps) {
+  const [isDraftF24, setIsDraftF24] = useState<boolean>(() => isFinal24DraftActiveClient());
+
+  useEffect(() => {
+    if (isDraftF24) return;
+    let cancelled = false;
+    fetch('/api/daily-feature')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.final24?.version === 'f24-draft-v1') setIsDraftF24(true);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isDraftF24]);
+
   return (
     <main className={`${CONTAINER} py-8 pb-20 sm:py-10`}>
       <div className="mx-auto max-w-3xl">
@@ -174,9 +189,20 @@ export function HowToPlayPage({
                 >
                   Final 24
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G / G / F / F / FLEX, then choose: shoot a 3 to win, or a 2 to reach overtime, where stronger all-round lineups do better. Your score is win chance × underdog bonus, plus 10 points if you win. You get 3 tries and your best one counts.
-                </p>
+                {isDraftF24 ? (
+                  <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    <li>You’re down 2 (96–98) with 24 seconds left. You see the defense, how it plays, what that gives up, its five players, and your two locked teammates.</li>
+                    <li>Three rounds of four cards. Take one from each — a pick can’t be undone. Cards show only name, position, height, and season while you play; grades are hidden on purpose.</li>
+                    <li>Tap who takes the shot, choose <strong style={{ color: 'var(--text-primary)' }}>Go for the Win (3)</strong> or <strong style={{ color: 'var(--text-primary)' }}>Play for Overtime (2)</strong>, then press <strong style={{ color: 'var(--text-primary)' }}>Finalise Possession</strong>.</li>
+                    <li>Watch the shot and get your score from 0 to 100 on a curve of every possible play today.</li>
+                    <li>Keep your score, or give it up for good and try again — dropping one pick for three new cards, or keeping your five and changing the shooter or the call. Your second score counts, even if it’s lower.</li>
+                    <li>The final screen explains the score and reveals every card’s grades and season stats.</li>
+                  </ol>
+                ) : (
+                  <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G / G / F / F / FLEX, then choose: shoot a 3 to win, or a 2 to reach overtime, where stronger all-round lineups do better. Your score is win chance × underdog bonus, plus 10 points if you win. You get 3 tries and your best one counts.
+                  </p>
+                )}
               </div>
               <div className="hd-guide-box p-4">
                 <h3
@@ -284,7 +310,9 @@ export function AboutPage({ onBack, onOpenContact, onOpenPrivacy }: AboutPagePro
               Games are simulated possession by possession using team ratings, archetype fit, rotation minutes, fatigue, and closing lineups across single games or best-of-3, 5, and 7 series. Play-by-play speed runs from 1x to 8x.
             </p>
             <p>
-              Final 24 pairs historical and active NBA players in a daily late-game challenge, weighting bold underdog choices with higher upside.
+              {isFinal24DraftActiveClient()
+                ? 'Final 24 pairs historical and active NBA players in a daily last-possession card draft, scoring every play on a curve against a classic defense.'
+                : 'Final 24 pairs historical and active NBA players in a daily late-game challenge, weighting bold underdog choices with higher upside.'}
             </p>
             <div className="hd-guide-box p-4">
               <h2 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>

@@ -77,7 +77,7 @@ function renderShell({ dailyNumber, activePath, mainHtml }) {
   </div>`;
 }
 
-function renderHomeMain({ h1, dailyNumber }) {
+function renderHomeMain({ h1, dailyNumber, final24DraftActive = false }) {
   const formatItems = FORMATS_LIST.map(
     (f) => `<article class="eb-fmt">
         <div class="eb-fmt-copy">
@@ -126,7 +126,7 @@ function renderHomeMain({ h1, dailyNumber }) {
               <h3 class="eb-display"><a href="/final-24">Final 24</a></h3>
               <span class="eb-ticket-cap font-mono-num">24.0S</span>
             </div>
-            <p>Down 2 with 24 seconds left. Recall 3 players, call the play, and run 5v5 live against a classic defense.</p>
+            <p>${final24DraftActive ? 'Down 2 · Pick 3 teammates and call the last shot.' : 'Down 2 with 24 seconds left. Recall 3 players, call the play, and run 5v5 live against a classic defense.'}</p>
             <div class="eb-daily-actions">
               <a href="/final-24" class="eb-btn eb-btn-secondary">Play Today</a>
               <a href="/rankings?game=final24" class="eb-lb-link">Leaderboard &rarr;</a>
@@ -172,7 +172,9 @@ function renderHomeMain({ h1, dailyNumber }) {
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 2 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.</p>
+              <p>${final24DraftActive
+                ? 'Down 2 with 24 seconds left against a classic NBA defense. Pick 3 teammates across three rounds of four cards, choose who takes the shot, and call the 3 to win or the 2 for overtime. Grades stay hidden until the final screen.'
+                : 'Down 2 with 24.0 seconds left against a classic NBA defense. Pair 3 recalled players with 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.'}</p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>
@@ -200,6 +202,7 @@ export function getRouteSeoData({
   challengeRecord = null,
   dailyNumber = 1,
   isStaging = false,
+  final24DraftActive = false,
 }) {
   const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
   const cleanCanonical = canonicalOrigin.replace(/\/+$/, '');
@@ -243,9 +246,12 @@ export function getRouteSeoData({
     if (gmProfile?.profile?.handle && gmProfile.profile.isPublic) {
       const h = gmProfile.profile.handle;
       const rings = gmProfile.stats?.dynasty?.totalRings ?? 0;
-      const bestF24 = Number(gmProfile.stats?.final24?.bestScore || 0).toFixed(1);
+      const isDraftStats = gmProfile.stats?.final24?.scoringVersion === 'f24-draft-v1';
+      const bestF24 = isDraftStats
+        ? String(Math.round(Number(gmProfile.stats?.final24?.bestScore || 0)))
+        : `${Number(gmProfile.stats?.final24?.bestScore || 0).toFixed(1)} pts`;
       title = `${gmProfile.profile.displayName} (@${h}) — GM Profile | HoopDuel`;
-      description = `Final 24 best ${bestF24} pts · ${rings} Dynasty ${rings === 1 ? 'ring' : 'rings'} · ${gmProfile.streak?.currentStreak ?? 0}-day streak on HoopDuel.`;
+      description = `Final 24 best ${bestF24} · ${rings} Dynasty ${rings === 1 ? 'ring' : 'rings'} · ${gmProfile.streak?.currentStreak ?? 0}-day streak on HoopDuel.`;
       imageUrl = `${baseOrigin}/api/og/gm/${encodeURIComponent(h)}.png`;
       robots = 'index, follow';
       rootHtml = renderShell({
@@ -277,7 +283,9 @@ export function getRouteSeoData({
       const gameLabel = isDyn ? `$15 Dynasty #${sum.challengeNumber}` : `Final 24 #${sum.challengeNumber}`;
       const scoreText = isDyn
         ? `${sum.rings} ${sum.rings === 1 ? 'ring' : 'rings'} (${sum.totalWins}-${sum.totalLosses})`
-        : `${Number(sum.score || 0).toFixed(1)} pts`;
+        : sum.version === 'f24-draft-v1'
+          ? `${Math.round(Number(sum.score || 0))}`
+          : `${Number(sum.score || 0).toFixed(1)} pts`;
       // Strictly spoiler-free metadata — zero picks, plays, or lineups!
       title = `${senderLabel} challenged you on ${gameLabel} | HoopDuel`;
       description = `${senderLabel} posted ${scoreText} on ${gameLabel}. Finish today’s run to unlock their picks and compare side-by-side.`;
@@ -372,7 +380,7 @@ export function getRouteSeoData({
     rootHtml = renderShell({
       dailyNumber,
       activePath: '/',
-      mainHtml: renderHomeMain({ h1: '1v1 NBA Draft Game', dailyNumber }),
+      mainHtml: renderHomeMain({ h1: '1v1 NBA Draft Game', dailyNumber, final24DraftActive }),
     });
   } else if (cleanPath === '/1v1-nba-draft') {
     title = '1v1 NBA Auction Draft Game — 8 Live Formats | HoopDuel';
@@ -381,11 +389,15 @@ export function getRouteSeoData({
     rootHtml = renderShell({
       dailyNumber,
       activePath: '/1v1-nba-draft',
-      mainHtml: renderHomeMain({ h1: '1v1 NBA Auction Draft', dailyNumber }),
+      mainHtml: renderHomeMain({ h1: '1v1 NBA Auction Draft', dailyNumber, final24DraftActive }),
     });
   } else if (cleanPath === '/final-24') {
-    title = 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel';
-    description = 'Down 2 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, go for the 3 to win or the 2 for overtime, and run 5v5 live across 100 deterministic sims.';
+    title = final24DraftActive
+      ? 'Final 24 — Daily NBA Clutch Card Draft | HoopDuel'
+      : 'Final 24 — Daily NBA Clutch Play & 5v5 Sim | HoopDuel';
+    description = final24DraftActive
+      ? 'Down 2 with 24 seconds left against a classic defense. Pick 3 teammates, choose the shooter, and call the last shot.'
+      : 'Down 2 with 24.0 seconds left against a classic NBA defense. Recall 3 players around 2 locked teammates, go for the 3 to win or the 2 for overtime, and run 5v5 live across 100 deterministic sims.';
     canonicalUrl = `${cleanCanonical}/final-24`;
     imageUrl = `${baseOrigin}/api/og/default.png?view=final-24`;
     rootHtml = renderShell({
@@ -393,9 +405,11 @@ export function getRouteSeoData({
       activePath: '/final-24',
       mainHtml: `<main class="eb-home">
       <section class="eb-hero-copy">
-        <div class="eb-eyebrow">Daily #${escapeHtml(dailyNumber)} &middot; 24.0s</div>
-        <h1 class="eb-display">Final 24 — Daily Clutch Sim</h1>
-        <p>Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. You get 3 tries, and your best one counts.</p>
+        <div class="eb-eyebrow">Daily #${escapeHtml(dailyNumber)} &middot; 24s</div>
+        <h1 class="eb-display">${final24DraftActive ? 'Final 24 — Last Possession Draft' : 'Final 24 — Daily Clutch Sim'}</h1>
+        <p>${final24DraftActive
+          ? 'Down 2 with 24 seconds left. Pick 3 teammates across three rounds of four cards, choose who takes the shot, and call the 3 to win or the 2 for overtime.'
+          : 'Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. You get 3 tries, and your best one counts.'}</p>
         <div class="eb-hero-ctas">
           <a href="/1v1-nba-draft" class="eb-btn eb-btn-secondary">1v1 NBA Draft</a>
           <a href="/15-dollar-dynasty" class="eb-btn eb-btn-secondary">$15 Dynasty</a>
@@ -461,7 +475,9 @@ export function getRouteSeoData({
         </section>
         <section>
           <h2>Final 24 &amp; $15 Dynasty</h2>
-          <p>Final 24 puts you on the last possession with 24 seconds left. Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. You get 3 tries, and your best one counts.</p>
+          <p>${final24DraftActive
+            ? 'Final 24 puts you down 2 with 24 seconds left against a classic NBA defense. Pick 3 teammates from three rounds of four cards, choose who takes the shot, and call the 3 to win or the 2 for overtime. Grades stay hidden on purpose until the final screen.'
+            : 'Final 24 puts you on the last possession with 24 seconds left. Recall 3 NBA players to join 2 locked teammates on G / G / F / F / FLEX, call the play, and run 5v5 live against a classic NBA defense. You get 3 tries, and your best one counts.'}</p>
           <p>$15 Dynasty challenges you to draft a G/G/F/F/FLEX five under $15 with ratings hidden, set pre-tip roles and coverage, adjust after Game 2, and coach through 4 playoff rounds.</p>
         </section>
       </article>

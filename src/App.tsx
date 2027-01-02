@@ -887,10 +887,19 @@ export default function App() {
     const hasRoom = Boolean(room || params.get('room'));
     const meta = CLIENT_HEAD_META[soloView] || CLIENT_HEAD_META.home;
     const isStaging = window.location.hostname.endsWith('.run.app') || window.location.hostname.endsWith('.onrender.com');
-    const title = hasRoom ? 'Join a HoopDuel 1v1 NBA Draft Room' : meta.title;
+    const isDraftF24Active = Boolean(
+      (window as Window & { __HOOPDUEL_CONFIG__?: { final24DraftActive?: boolean } }).__HOOPDUEL_CONFIG__?.final24DraftActive
+    );
+    const title = hasRoom
+      ? 'Join a HoopDuel 1v1 NBA Draft Room'
+      : isDraftF24Active && (soloView === 'final-24' || soloView === 'deep-cut')
+        ? 'Final 24 — Daily NBA Clutch Card Draft | HoopDuel'
+        : meta.title;
     const description = hasRoom
       ? 'Enter this live 1v1 NBA auction draft room on HoopDuel and simulate a Best-of-7 playoff bracket.'
-      : meta.description;
+      : isDraftF24Active && (soloView === 'final-24' || soloView === 'deep-cut')
+        ? 'Down 2 with 24 seconds left against a classic defense. Pick 3 teammates, choose the shooter, and call the last shot.'
+        : meta.description;
     const canonicalPath = hasRoom
       ? '/'
       : soloView === 'match-recap' && matchRecapId

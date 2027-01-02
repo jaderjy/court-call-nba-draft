@@ -6,7 +6,7 @@ import { DraftMode, MODE_META, QuickMatchQueueKey } from '../types';
 import { useStreamerMode } from '../utils/avatarPrefs';
 import { type ArenaMilestone } from '../utils/authContext';
 import { hasLocalStorage, local } from '../utils/browserStorage';
-import { useDailyStatus } from '../utils/dailyStatus';
+import { isFinal24DraftActiveClient, useDailyStatus } from '../utils/dailyStatus';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
 import { CONTAINER } from '../utils/layout';
@@ -65,10 +65,18 @@ type DailyBrief = {
 };
 
 type Final24Teaser = {
+  version?: string;
   ruleSummary?: string;
   scenarioLabel?: string;
   defenseName?: string;
   defenseHeadline?: string;
+  coverage?: 'drop' | 'switch' | 'blitz';
+};
+
+const F24_COVERAGE_COPY: Record<'drop' | 'switch' | 'blitz', { label: string; note: string }> = {
+  drop: { label: 'DROP', note: 'Big man stays back. Pull-ups are open.' },
+  switch: { label: 'SWITCH', note: 'They swap every screen. Beat your man.' },
+  blitz: { label: 'BLITZ', note: 'Two trap the ball. Keep it safe.' },
 };
 
 const FORMATS: { id: DraftMode; title: string; desc: string; example: string; setup: string }[] = [
@@ -406,6 +414,8 @@ export function HomeScreen({
     ? rawDefense.replace(/^vs\.?\s*/i, '').toUpperCase()
     : 'CLASSIC PLAYOFF DEFENSE';
   const f24Situation = f24Teaser?.scenarioLabel || '';
+  const isDraftF24 = isFinal24DraftActiveClient(f24Teaser?.version);
+  const f24CoverageInfo = f24Teaser?.coverage ? F24_COVERAGE_COPY[f24Teaser.coverage] : null;
   const f24RuleText = f24Teaser?.ruleSummary
     || '2 locked teammates · name 3 players · 1 possession to win.';
 
@@ -852,30 +862,67 @@ export function HomeScreen({
               </div>
 
               <p className="hd-f24-desc">
-                {f24Situation ? `${f24Situation} · ` : ''}24.0s left · Name 3 players and run the last possession.
+                {isDraftF24
+                  ? 'Down 2 · Pick 3 teammates and call the last shot.'
+                  : `${f24Situation ? `${f24Situation} · ` : ''}24.0s left · Name 3 players and run the last possession.`}
               </p>
 
-              <div className="hd-f24-rule-strip">
-                <span className="hd-f24-rule-tag">TODAY&apos;S HOUSE RULE</span>
-                <span>{f24RuleText}</span>
-              </div>
+              {isDraftF24 ? (
+                <div className="hd-f24-rule-strip">
+                  <span className="hd-f24-rule-tag">
+                    {f24CoverageInfo ? `COVERAGE · ${f24CoverageInfo.label}` : 'COVERAGE'}
+                  </span>
+                  <span>
+                    {f24CoverageInfo ? f24CoverageInfo.note : 'Read the coverage and build the closing five.'}
+                  </span>
+                </div>
+              ) : (
+                <div className="hd-f24-rule-strip">
+                  <span className="hd-f24-rule-tag">TODAY&apos;S HOUSE RULE</span>
+                  <span>{f24RuleText}</span>
+                </div>
+              )}
 
               {f24Done ? (
                 <div className="hd-f24-result-box" aria-label="Today’s Final 24 result">
-                  <p className="eb-result">
-                    {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} pts · {displayStreak} day streak
-                  </p>
-                  {f24Run && (
-                    <div className="hd-f24-result-grid">
-                      <div className="hd-f24-result-cell">
-                        <span>Win Chance</span>
-                        <strong className="font-mono-num">{f24Run.winProb}%</strong>
+                  {isDraftF24 ? (
+                    <>
+                      <p className="eb-result">
+                        {Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)} · better than {Math.round(f24Run?.beats ?? f24Stats.todayBeats ?? 0)}% of plays
+                      </p>
+                      <div className="hd-f24-result-grid">
+                        <div className="hd-f24-result-cell">
+                          <span>Score</span>
+                          <strong className="font-mono-num">{Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)}</strong>
+                        </div>
+                        <div className="hd-f24-result-cell">
+                          <span>Tries</span>
+                          <strong className="font-mono-num">
+                            {(f24Run?.triesUsed ?? f24Stats.todayTries ?? 1) === 1
+                              ? '1 try'
+                              : `${f24Run?.triesUsed ?? f24Stats.todayTries ?? 2} tries`}
+                          </strong>
+                        </div>
                       </div>
-                      <div className="hd-f24-result-cell">
-                        <span>Underdog</span>
-                        <strong className="font-mono-num">{f24Run.multiplierDisplay}×</strong>
-                      </div>
-                    </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="eb-result">
+                        {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} pts · {displayStreak} day streak
+                      </p>
+                      {f24Run && (
+                        <div className="hd-f24-result-grid">
+                          <div className="hd-f24-result-cell">
+                            <span>Win Chance</span>
+                            <strong className="font-mono-num">{f24Run.winProb}%</strong>
+                          </div>
+                          <div className="hd-f24-result-cell">
+                            <span>Underdog</span>
+                            <strong className="font-mono-num">{f24Run.multiplierDisplay}×</strong>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                   <ResetClock key={today} />
                 </div>
@@ -988,7 +1035,11 @@ export function HomeScreen({
             </div>
             <div>
               <h3>Final 24 Daily Clutch</h3>
-              <p>Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.</p>
+              <p>
+                {isDraftF24
+                  ? 'Down 2 with 24 seconds left against a classic NBA defense. Pick 3 teammates across three rounds of four cards, choose who takes the shot, and call the 3 to win or the 2 for overtime. Grades stay hidden until the final screen.'
+                  : 'Down 2 with 24.0 seconds left against a classic NBA defense. Name 3 players to join 2 locked teammates on G/G/F/F/FLEX, go for the 3 to win or the 2 for overtime, and maximize your win chance across 100 deterministic simulations.'}
+              </p>
             </div>
             <div>
               <h3>$15 Dynasty Mode</h3>

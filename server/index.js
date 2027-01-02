@@ -30,7 +30,7 @@ import {
   readGuestCookieFromHeader,
   setGuestCookie,
 } from './authCookies.js';
-import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
+import { evaluateFinal24, getFinal24DailyPuzzle, getFinal24PracticePuzzle, resolveDefense, sanitizeFinal24PuzzleForClient } from '../shared/final24Engine.js';
 import { validateHandle } from '../shared/authValidation.js';
 import { LeaderboardStore, VALID_LEADERBOARD_MODES } from './leaderboardStore.js';
 import { renderChallengeOgPng, renderCompareOgPng, renderDefaultOgPng, renderGmOgPng, renderMatchOgPng } from './ogRenderer.js';
@@ -586,7 +586,7 @@ app.get('/api/health', async (_req, res) => {
   });
 });
 
-app.get('/api/daily-feature', (_req, res) => {
+app.get('/api/daily-feature', async (_req, res) => {
   const dateKey = getTodayDateKey();
   const fullBoard = getDynastyV22Board('daily', dateKey);
   const board = fullBoard.rows;
@@ -625,7 +625,25 @@ app.get('/api/daily-feature', (_req, res) => {
   })).sort((a, b) => b.cost - a.cost);
   const players = [];
   for (const player of candidates) if (!players.some(p => p.position === player.position || p.id === player.id) && players.length < 3) players.push(player);
-  const f24Daily = getFinal24DailyPuzzle(dateKey);
+  let final24;
+  if (isFinal24DraftDay(dateKey)) {
+    const draftPuzzle = await leaderboardStore.getFinal24DraftPuzzle(dateKey);
+    const def = resolveDefense(draftPuzzle.defense.id);
+    final24 = {
+      version: FINAL24_DRAFT_VERSION,
+      scenarioLabel: 'Down 2',
+      defenseName: def.name,
+      coverage: draftPuzzle.defense.coverage,
+    };
+  } else {
+    const f24Daily = getFinal24DailyPuzzle(dateKey);
+    final24 = {
+      ruleSummary: f24Daily.ruleSummary,
+      scenarioLabel: f24Daily.scenario.label,
+      defenseName: f24Daily.defense.name,
+      defenseHeadline: f24Daily.defense.headline,
+    };
+  }
   res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   res.json({
     dateKey,
@@ -636,12 +654,7 @@ app.get('/api/daily-feature', (_req, res) => {
       budget: fullBoard.schedule.rule.budget,
       finals: fullBoard.schedule.finals.signature.name,
     },
-    final24: {
-      ruleSummary: f24Daily.ruleSummary,
-      scenarioLabel: f24Daily.scenario.label,
-      defenseName: f24Daily.defense.name,
-      defenseHeadline: f24Daily.defense.headline,
-    },
+    final24,
   });
 });
 
@@ -1806,6 +1819,7 @@ function getRuntimePublicConfig() {
     adSlots,
     contactEmail,
     metricsEnabled,
+    final24DraftActive: isFinal24DraftDay(getTodayDateKey()),
   };
 }
 
@@ -1913,6 +1927,7 @@ if (fs.existsSync(DIST)) {
         challengeRecord,
         dailyNumber: getDailyChallengeNumber(getTodayDateKey()),
         isStaging: isStagingHost(req),
+        final24DraftActive: Boolean(runtimeConfig.final24DraftActive),
       });
       if (!cachedIndexHtml) return res.status(seoData.status).sendFile(indexHtmlPath);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');

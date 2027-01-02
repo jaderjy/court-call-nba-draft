@@ -1323,235 +1323,349 @@
   outline-offset: 2px;
 }
 
-/* Final Result Screen */
+/* Task 6: Final Result Screen */
 .f24d-result {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
 }
 
-.f24d-reason {
-  margin: 0;
-  padding: 11px 14px;
-  border-radius: 10px;
-  background: #211D18;
-  border-left: 3px solid var(--f24d-brass);
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1.38;
-  color: var(--f24d-ink);
+.f24d-result-main {
+  align-items: start;
 }
 
-.f24d-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.f24d-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.f24d-subhead {
-  margin: 0;
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--f24d-ink);
-}
-
-.f24d-legend {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.68rem;
-  color: var(--f24d-subtle);
-}
-
-/* Parts bars with today's average tick */
-.f24d-parts-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--f24d-card);
-  border: 1px solid var(--f24d-border);
-}
-
-.f24d-part-row {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  align-items: center;
+.f24d-result-se {
   gap: 10px;
 }
 
-.f24d-part-label {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--f24d-muted);
+.f24d-why {
+  margin: 4px 0 0;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 37px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: #F5F1EA;
+  outline: none;
 }
 
-.f24d-part-row.is-featured .f24d-part-label {
-  color: var(--f24d-ink);
-}
-
-.f24d-part-track {
-  position: relative;
-  height: 12px;
+.f24d-why:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 4px;
   border-radius: 4px;
-  background: rgba(245, 241, 234, 0.1);
 }
 
-.f24d-part-fill {
-  height: 100%;
-  border-radius: 4px;
-  background: rgba(245, 241, 234, 0.5);
+.f24d-fs {
+  display: flex;
+  gap: 16px;
+  align-items: center;
 }
 
-.f24d-part-row.is-featured .f24d-part-fill {
-  background: var(--f24d-brass);
+.f24d-fs-num {
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 118px;
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #F5F1EA;
 }
 
-.f24d-part-tick {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  transform: translateX(-1px);
-  background: var(--f24d-ink);
-  border-radius: 1px;
-}
-
-/* Best play today */
-.f24d-best-box {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--f24d-card);
-  border: 1px solid var(--f24d-border);
-  gap: 4px;
-}
-
-.f24d-best-five {
-  margin: 0;
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--f24d-ink);
-  line-height: 1.4;
-}
-
-.f24d-best-meta {
-  margin: 0;
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.74rem;
-  color: var(--f24d-muted);
-}
-
-.f24d-best-meta strong {
-  color: var(--f24d-brass);
-}
-
-/* Every card seen grid */
-.f24d-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.f24d-seen-card {
-  padding: 10px 12px;
-  border-radius: 9px;
-  background: var(--f24d-card);
-  border: 1px solid var(--f24d-border);
+.f24d-fs-copy {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
-.f24d-seen-card.is-picked {
-  border-color: rgba(217, 183, 110, 0.36);
+.f24d-fs-copy p {
+  margin: 0;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #F5F1EA;
+}
+
+.f24d-fs-copy .f24d-score-subline {
+  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #CFC6B8;
+}
+
+.f24d-result-cv {
+  margin: 2px 0 4px;
+}
+
+.f24d-ba {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 11px 10px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.f24d-ba-row {
+  display: contents;
+}
+
+.f24d-ba-label {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+  color: #F5F1EA;
+}
+
+.f24d-ba-track {
+  position: relative;
+  display: block;
+  height: 16px;
+  background: #3A332D;
+  border-radius: 3px;
+}
+
+.f24d-ba-track::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--v);
+  background: var(--cream);
+  border-radius: 3px;
+}
+
+.f24d-ba-track::after {
+  content: '';
+  position: absolute;
+  left: var(--a);
+  top: -5px;
+  bottom: -5px;
+  width: 3px;
+  transform: translateX(-1.5px);
+  background: var(--team-light);
+  outline: 1.5px solid #12100E;
+}
+
+.f24d-ba-key {
+  margin: 0;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #CFC6B8;
+}
+
+.f24d-best {
+  background: var(--team);
+  border-radius: 6px;
+  padding: 14px 15px;
+  margin-top: 4px;
+  color: #FFFFFF;
+}
+
+.f24d-best h3 {
+  margin: 0;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #FFFFFF;
+}
+
+.f24d-best p {
+  margin: 6px 0 0;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #FFFFFF;
+}
+
+/* Every card today */
+.f24d-every {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.f24d-every > h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #F5F1EA;
+}
+
+.f24d-every-group h3 {
+  margin: 12px 0 8px;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #F5F1EA;
+}
+
+.f24d-every-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.f24d-seen-card {
+  padding: 10px 11px;
+  border-radius: 6px;
+  background: var(--cream);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.f24d-seen-card.is-yours {
+  outline: 3px solid var(--team-light);
+  outline-offset: -3px;
 }
 
 .f24d-seen-card.is-dropped {
   opacity: 0.78;
 }
 
-.f24d-seen-top {
+.f24d-seen-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
-.f24d-seen-name {
+.f24d-seen-first {
   font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 0.86rem;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--f24d-ink);
-  overflow-wrap: break-word;
+  line-height: 1.15;
+  color: #5B5047;
 }
 
-.f24d-seen-tag {
+.f24d-given-up {
   flex-shrink: 0;
   font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.62rem;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--f24d-subtle);
+  color: #1B1613;
+  background: rgba(27, 22, 19, 0.12);
+  padding: 1px 6px;
+  border-radius: 3px;
 }
 
-.f24d-seen-card.is-picked .f24d-seen-tag {
-  color: var(--f24d-brass);
+.f24d-seen-last {
+  display: block;
+  width: 100%;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 0.98;
+  text-transform: uppercase;
+  color: var(--ink);
 }
 
 .f24d-seen-bio {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.68rem;
-  color: var(--f24d-subtle);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #4A4038;
 }
 
-.f24d-seen-grades {
+.f24d-seen-dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 6px;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  margin: 6px 0 5px;
+  color: var(--ink);
+}
+
+.f24d-seen-dl dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.f24d-result-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.7rem;
-  color: var(--f24d-muted);
-}
-
-.f24d-seen-grades strong {
-  color: var(--f24d-ink);
-}
-
-.f24d-seen-stats {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.69rem;
-  color: var(--f24d-subtle);
-  font-variant-numeric: tabular-nums;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .f24d-action-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
 .f24d-action-row > button {
   flex: 1 1 160px;
+  min-height: 48px;
+  font-size: 20px;
 }
 
 .f24d-lb-wrap {
   margin-top: 4px;
+}
+
+@media (min-width: 900px) {
+  .f24d-why {
+    font-size: 54px;
+    margin-top: 0;
+  }
+
+  .f24d-fs-num {
+    font-size: 190px;
+  }
+
+  .f24d-fs-copy p {
+    font-size: 19px;
+  }
+
+  .f24d-ba {
+    grid-template-columns: 110px minmax(0, 1fr);
+    margin-top: 8px;
+  }
+
+  .f24d-ba-label {
+    font-size: 16px;
+  }
+
+  .f24d-every > h2 {
+    font-size: 42px;
+    margin-top: 8px;
+  }
+
+  .f24d-every-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .f24d-seen-card {
+    padding: 12px 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  .f24d-every-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .f24d-fs-num {
+    font-size: 96px;
+  }
 }
 
 @media (max-width: 639px) {

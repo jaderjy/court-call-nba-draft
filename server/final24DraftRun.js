@@ -9,7 +9,6 @@ import {
   scorePlay,
 } from './final24Draft.js';
 import { resolveDefense } from '../shared/final24Engine.js';
-import { COMPILED_SIM_PROFILES_BY_NBA_ID } from '../shared/simProfiles.js';
 import { ALL_NBA_DIRECTORY } from '../shared/soloEngine.js';
 
 export const FINAL24_DRAFT_RUN_VERSION = 'f24-draft-run-v1';
@@ -32,10 +31,8 @@ function publicDefense(defenseId) {
   };
 }
 
-function playerSeasonStats(id) {
+function playerCareerStats(id) {
   const entry = DIRECTORY_BY_ID.get(id);
-  const nbaId = /^nba_\d+$/.test(String(id)) ? Number(String(id).slice(4)) : null;
-  const profile = nbaId ? COMPILED_SIM_PROFILES_BY_NBA_ID.get(nbaId) : null;
   const stats = {};
   if (typeof entry?.ppg === 'number' && entry.ppg > 0) {
     stats.ppg = Math.round(entry.ppg * 10) / 10;
@@ -45,9 +42,6 @@ function playerSeasonStats(id) {
   }
   if (typeof entry?.rpg === 'number' && entry.rpg > 0) {
     stats.rpg = Math.round(entry.rpg * 10) / 10;
-  }
-  if (profile && !(profile.missingMask & 1) && profile.threeShare >= 0.05 && profile.threePct > 0) {
-    stats.threePct = Math.round(profile.threePct * 100);
   }
   return stats;
 }
@@ -393,7 +387,7 @@ export function viewRun(puzzle, run) {
         picked: finalPickSet.has(id),
         dropped: id === effectiveRun.droppedId,
         grades: playerGrades({ values: puzzle.values[id] }),
-        stats: playerSeasonStats(id),
+        stats: playerCareerStats(id),
       })),
     };
   }

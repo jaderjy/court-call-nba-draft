@@ -16,7 +16,7 @@ const GH_CMD = process.env.GH_CLI || (fs.existsSync(DEFAULT_WIN_GH) ? DEFAULT_WI
 const BLOCKED_PREFIXES = ['node_modules/', 'dist/', 'server/data/', '.git/'];
 
 function usage() {
-  console.error('Usage: node push-to-main.mjs [--dry-run] [--message "<msg>"] [--delete <relpath>]... <file1> [file2 ...]');
+  console.error('Usage: node push-to-main.mjs [--dry-run] [--owner-approved] [--message "<msg>"] [--delete <relpath>]... <file1> [file2 ...]');
   process.exit(1);
 }
 
@@ -38,6 +38,7 @@ function normalizeRel(inputPath) {
 
 function parseArgs(argv) {
   let dryRun = false;
+  let ownerApproved = false;
   let message = '';
   const files = [];
   const deletes = [];
@@ -46,6 +47,8 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--dry-run') {
       dryRun = true;
+    } else if (arg === '--owner-approved') {
+      ownerApproved = true;
     } else if (arg === '--message' || arg === '-m') {
       if (i + 1 >= argv.length) throw new Error(`Missing value for ${arg}`);
       message = argv[++i];
@@ -63,6 +66,9 @@ function parseArgs(argv) {
 
   if (files.length === 0 && deletes.length === 0) {
     throw new Error('Provide at least one file path or --delete <path>.');
+  }
+  if (!dryRun && !ownerApproved) {
+    throw new Error('This puts changes on the live site. Pass --owner-approved only when the owner asked for that.');
   }
   if (!dryRun && !message.trim()) {
     throw new Error('Missing --message "<commit message>" (or pass --dry-run).');

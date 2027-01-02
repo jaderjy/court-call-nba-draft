@@ -2,11 +2,13 @@
 name: deploy-hoopduel
 description: >-
   Build, verify, and deploy HoopDuel changes to GitHub main (auto-deploying to Google Cloud Run)
-  using the GitHub Git Data API via gh.cmd without local git or gcloud binaries. Use whenever a
-  task is ready to ship or the user invokes /deploy-hoopduel.
+  using the GitHub Git Data API via gh.cmd. Use ONLY when the owner types /deploy-hoopduel or says
+  to put something live. Finishing a task is never a reason to use it.
 ---
 
 # Deploy HoopDuel
+
+**Stop unless the owner asked, in this chat, to put this on the live site.** Finished tasks go to their own branch (see Saving Work in `AGENTS.md`), and Claude releases them. Pushing needs `--owner-approved`.
 
 HoopDuel auto-deploys to Google Cloud Run (`https://hoopduel-485273708777.us-central1.run.app`) whenever commits land on `jaderjy/court-call-nba-draft` `main`. Local `git.exe` and `gcloud` are not installed — deploy with [push-to-main.mjs](./scripts/push-to-main.mjs) via the GitHub Git Data API.
 
@@ -41,7 +43,7 @@ HoopDuel auto-deploys to Google Cloud Run (`https://hoopduel-485273708777.us-cen
 
 4. **Push changed files to `main`:**
    ```powershell
-   node .agents/skills/deploy-hoopduel/scripts/push-to-main.mjs --message "<concise commit message>" <file1> <file2> ...
+   node .agents/skills/deploy-hoopduel/scripts/push-to-main.mjs --owner-approved --message "<concise commit message>" <file1> <file2> ...
    ```
    - Use `--delete <relpath>` (repeatable) to remove tracked files.
    - The script verifies current `main` HEAD dynamically, asserts exact local-to-remote git blob SHA-1 parity for every uploaded file, and updates `refs/heads/main` with `force: false`.

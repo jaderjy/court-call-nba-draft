@@ -2,10 +2,20 @@
 
 Welcome! This file gives coding agents (Antigravity, Codex, Cursor, etc.) full context to work safely on **HoopDuel** without breaking live multiplayer, daily leaderboards, or auto-deployment.
 
+## Saving Work (owner's rule, 2027-01-02, read this first)
+This replaces every older instruction to deploy when finished.
+- **Never save to `main`.** Anything on `main` goes live at once and ends drafts being played. Claude plans, reviews and releases. You write the code.
+- **One task, one branch.** Start each task from the newest `claude/project-thread-hfplyq`, on a new branch named in the task. Commit and push only that branch. Don't merge it, and don't open a pull request.
+- **Do only what the task says.** List anything else you notice in your final message and leave it alone.
+- **Final 24 is frozen.** Don't change its files, routes, assets, rules, wording or look, including its card on the homepage.
+- **The site is dark only.** The light theme is off in `src/utils/themePrefs.ts`. Where `DESIGN.md` or `.agents/rules/ui-design.md` ask for light mode, skip it.
+- Don't edit `PROJECT_STATUS.md`. Claude updates it at release.
+- Don't run `push-to-main.mjs` unless the owner says to put something live in that same chat.
+
 ## Project State & Continuity (REQUIRED)
 - **Read `PROJECT_STATUS.md` first** at the start of every new conversation or task before planning or assuming what is shipped, pending, or decided.
-- **Update `PROJECT_STATUS.md` before finishing** whenever code changes ship OR product, architecture, roadmap, design, or monetization decisions are settled (also enforced via `.agents/rules/project-state.md`).
-- Keep **Shipped & Live Right Now**, **Pending Roadmap**, and **Discussed Strategy & Open Decisions** strictly separated. Include updated doc files in `push-to-main.mjs` commits.
+- **Claude updates `PROJECT_STATUS.md`** at each release. Report what changed instead of editing it.
+- Keep **Shipped & Live Right Now**, **Pending Roadmap**, and **Discussed Strategy & Open Decisions** strictly separated.
 
 ## Overview
 **HoopDuel** is a full-stack real-time multiplayer + solo daily NBA web game:
@@ -133,8 +143,8 @@ docs/
 
 ## Windows Commands & Standing Workflow Rules
 - **Use `npm.cmd`** (PowerShell ExecutionPolicy blocks `npm.ps1`). In PowerShell 5.1, chain with `;` and check `$LASTEXITCODE` (never `&&` or `||`).
-- **No local `git.exe` or `gcloud`:** Do not install them. Deploy via `.agents/skills/deploy-hoopduel/SKILL.md` (`push-to-main.mjs` using `gh.cmd` + GitHub Git Data API with `--input -`, SHA-1 blob parity, `force: false`).
-- **Auto-deploy when done (standing owner instruction):** Update `PROJECT_STATUS.md` with the latest live state/decisions, verify locally (`npm.cmd run build` + relevant tests), push directly to `main` (including updated docs), wait for Cloud Run check-run `success` (use a scheduled timer, never shell `sleep`), and verify read-only `GET /` (`200`) and `GET /api/health` (`ok: true`, `leaderboardStorage: "postgres"`). Never mutate production data.
+- **Use git.** Git for Windows is installed for this workflow. See Saving Work at the top of this file.
+- **Before you push a task branch:** run `npm.cmd run build` and the checks the task lists. Never mutate production data.
 - **Clean up local test state:** Always remove `server/data/` after running local tests so fallback files never linger.
 - **Verification commands:**
   ```powershell

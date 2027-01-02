@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 export type RimShotOutcome = 'miss' | 'bank' | 'roll' | 'swish';
 
@@ -311,6 +311,13 @@ export function RimShot({ score, initialDone = false, onDone, children }: RimSho
       onDoneRef.current?.();
     }
   }, []);
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [score, startDone]);
 
   useEffect(() => {
     if (startDone) {

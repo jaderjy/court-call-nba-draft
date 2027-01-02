@@ -90,6 +90,30 @@ interface StoredPractice {
   actions: PracticeAction[];
 }
 
+function jumpScrollY(top: number): void {
+  if (typeof window === 'undefined') return;
+  const y = Math.max(0, Math.round(top));
+  window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
+  document.documentElement.scrollTop = y;
+  document.body.scrollTop = y;
+}
+
+function getSiteMenuHeight(): number {
+  if (typeof document === 'undefined') return 0;
+  return Math.round(document.querySelector('.app-masthead')?.getBoundingClientRect().height ?? 0);
+}
+
+function positionForStep(scoreboardEl: HTMLElement | null): void {
+  if (typeof window === 'undefined') return;
+  if (scoreboardEl && window.innerWidth < 600 && window.innerHeight < 740) {
+    const menuH = getSiteMenuHeight();
+    const sbDocTop = scoreboardEl.getBoundingClientRect().top + window.scrollY;
+    jumpScrollY(sbDocTop - menuH);
+    return;
+  }
+  jumpScrollY(0);
+}
+
 function makePracticeSeed(): string {
   return `fp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -250,7 +274,20 @@ export function Final24Draft({
   const loading = isPractice ? practiceLoading : dailyLoading;
 
   const stageHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const prevStageRef = useRef<string | null>(run?.stage ?? null);
+  const scoreboardRef = useRef<HTMLElement | null>(null);
+  const prevStepKeyRef = useRef<string | null>(null);
+  const positionedInitialRef = useRef<boolean>(false);
+  const [menuHeight, setMenuHeight] = useState<number>(() => getSiteMenuHeight() || 101);
+
+  useEffect(() => {
+    const updateMenuHeight = () => {
+      const h = getSiteMenuHeight();
+      if (h > 0) setMenuHeight(h);
+    };
+    updateMenuHeight();
+    window.addEventListener('resize', updateMenuHeight);
+    return () => window.removeEventListener('resize', updateMenuHeight);
+  }, []);
 
   // Sync URL back/forward navigation with initialPractice
   useEffect(() => {
@@ -372,28 +409,53 @@ export function Final24Draft({
     void fetchPractice(fresh.seed, fresh.actions);
   }, [fetchPractice]);
 
-  // Move keyboard focus to each new stage heading when stage advances
+  const isShotView = Boolean(run && (animatingShot || (run.stage === 'review' && run.review)));
+  const stepKey = run ? `${run.stage}:${keepingSameFive ? 'keep5' : 'normal'}` : null;
+
+  // Jump immediately to the top before paint whenever the shot or review screen is shown
+  useLayoutEffect(() => {
+    if (animatingShot || run?.stage === 'review') {
+      jumpScrollY(0);
+    }
+  }, [animatingShot, run?.stage]);
+
+  // Initial step positioning on load/reload (without stealing keyboard focus)
+  useLayoutEffect(() => {
+    if (!run || isShotView || positionedInitialRef.current) return;
+    positionedInitialRef.current = true;
+    const el = scoreboardRef.current;
+    window.requestAnimationFrame(() => {
+      positionForStep(el);
+    });
+  }, [run, isShotView]);
+
+  // Move keyboard focus without scrolling and position each new step
   useEffect(() => {
-    const nextStage = run?.stage ?? null;
-    if (nextStage && prevStageRef.current && nextStage !== prevStageRef.current) {
+    const prevKey = prevStepKeyRef.current;
+    if (stepKey && prevKey && stepKey !== prevKey) {
+      const nextStage = run?.stage ?? null;
       if (nextStage === 'setup1' || nextStage === 'setup2' || nextStage === 'second') {
         setShooterId('');
         setCall('');
       }
       if (nextStage !== 'review') setConfirmingGiveUp(false);
       if (nextStage !== 'second') setKeepingSameFive(false);
+      const isNextShot = Boolean(animatingShot || nextStage === 'review');
       window.requestAnimationFrame(() => {
-        stageHeadingRef.current?.focus();
+        stageHeadingRef.current?.focus({ preventScroll: true });
+        positionForStep(isNextShot ? null : scoreboardRef.current);
       });
     }
-    prevStageRef.current = nextStage;
-  }, [run?.stage]);
+    prevStepKeyRef.current = stepKey;
+  }, [stepKey, run?.stage, animatingShot]);
 
-  // Also move focus once RimShot finishes revealing the review or done stage
+  // Also move focus without scrolling once RimShot finishes revealing the review or done stage
   useEffect(() => {
     if (!animatingShot && (run?.stage === 'review' || run?.stage === 'done')) {
+      const isReviewStage = run.stage === 'review';
       window.requestAnimationFrame(() => {
-        stageHeadingRef.current?.focus();
+        stageHeadingRef.current?.focus({ preventScroll: true });
+        positionForStep(isReviewStage ? null : scoreboardRef.current);
       });
     }
   }, [animatingShot, run?.stage]);
@@ -432,6 +494,7 @@ export function Final24Draft({
               ? data.run.review?.score
               : data.run.final?.score;
             if (typeof nextScore === 'number') {
+              jumpScrollY(0);
               setAnimatingShot({ score: nextScore, attempt: Number(payload.attempt) || 1 });
             }
           }
@@ -478,6 +541,7 @@ export function Final24Draft({
             ? data.run.review?.score
             : data.run.final?.score;
           if (typeof nextScore === 'number') {
+            jumpScrollY(0);
             setAnimatingShot({ score: nextScore, attempt: Number(payload.attempt) || 1 });
           }
         }
@@ -566,7 +630,7 @@ export function Final24Draft({
     return (
       <div
         className="f24d-shot-root"
-        style={{ '--team': teamColor } as CSSProperties}
+        style={{ '--team': teamColor, '--f24d-menu-h': `${menuHeight}px` } as CSSProperties}
       >
         <RimShot
           key={animatingShot ? `shot-${animatingShot.attempt}` : 'review-settled'}
@@ -716,7 +780,7 @@ export function Final24Draft({
 
         {run && coverageInfo && (
           <>
-            <section className="f24d-sb" aria-label="Game situation and defense">
+            <section ref={scoreboardRef} className="f24d-sb" aria-label="Game situation and defense">
               <div className="f24d-sc" aria-label="Score 96 to 98">
                 96<i>–</i><b>98</b>
               </div>

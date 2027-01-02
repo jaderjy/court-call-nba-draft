@@ -1,7 +1,8 @@
 /* Night Court Dark (Default) + Warm Paper Light (Toggle), 3-role sports typography. */
 :root,
 :root[data-theme="dark"] {
-  color-scheme: dark;
+  /* "only" stops Chromium browsers from recoloring the page; plain "dark" does not. */
+  color-scheme: only dark;
   --hd-container-max: 1360px;
   --bg-canvas: #090D16;
   --surface-card: #111827;
@@ -43,7 +44,7 @@
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
+  color-scheme: only light;
   --hd-container-max: 1360px;
   --bg-canvas: #F6F3EC;
   --surface-card: #FFFFFF;
@@ -67,6 +68,12 @@
   --accent-crimson: #821D24;
   --accent-led-red: #EF4444;
   --accent-success: #059669;
+}
+
+/* Samsung documents the color-scheme meta tag (index.html) plus a dark media query as the way
+   for a site to say it has its own dark design. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: only dark; }
 }
 
 html, body {
@@ -1926,6 +1933,9 @@ html, body {
    FOOTER
    =========================== */
 .eb-footer {
+  /* On a short page this rests at the bottom of the screen instead of floating halfway up */
+  position: sticky;
+  top: 100vh;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-canvas);
   width: 100%;
@@ -2065,9 +2075,32 @@ html, body {
   padding-bottom: 12px;
 }
 .nc-dialog-head h2 { font-size: 2rem; line-height: 1.08; }
-.nc-dialog p { color: var(--text-secondary); line-height: 1.5; font-size: 0.92rem; }
+.nc-dialog p:not(.nc-error) { color: var(--text-secondary); line-height: 1.5; font-size: 0.92rem; }
 .nc-dialog form { display: grid; gap: 12px; }
 .nc-dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.nc-dialog-actions > button { flex: 1; min-height: 48px; }
+.nc-dialog-actions > .eb-btn-primary, .hd-return-bar > .eb-btn-primary { border-radius: 10px; font-weight: 600; }
+.hd-return-bar > .eb-btn-primary { min-height: 44px; padding: 0 16px; }
+.hd-leave-btn {
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 0 18px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.hd-leave-btn:hover { border-color: #ef4444; color: #ff9590; }
+.hd-return-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-block: 10px;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+.hd-return-bar > span { flex: 1 1 200px; }
+@media (max-width: 560px) { .hd-return-bar > span { flex-basis: 100%; } .hd-return-bar > .eb-btn-primary { flex: 1; } }
+.hd-return-dismiss { min-height: 44px; padding: 0 8px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
 .nc-icon {
   display: grid;
   place-items: center;
@@ -3768,7 +3801,7 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
 }
 .prep-fit-verdict {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
@@ -3818,7 +3851,7 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   border-color: color-mix(in srgb, var(--accent-gold) 48%, var(--border-subtle));
 }
 .prep-trait-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -3837,7 +3870,7 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   line-height: 1.3;
 }
 .prep-scout-section h4 {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -5691,3 +5724,10 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   flex-direction: column;
   gap: 10px;
 }
+
+/* Lineup and results pages: same card shape as the rest of the site. */
+.prep-trades, .prep-offer { border: 1px solid var(--border-subtle); border-radius: 10px; }
+.prep-layout .prep-team[data-own-team="true"], .prep-layout .prep-team[data-own-team="true"] > :last-child { border-radius: 10px; }
+.prep-layout .prep-team[data-own-team="true"] > :last-child { border-top-left-radius: 0; border-top-right-radius: 0; }
+.result-score-section .result-scoreboard { border-radius: 10px; }
+.result-scoreboard > div:nth-child(2) { border-radius: 8px; }

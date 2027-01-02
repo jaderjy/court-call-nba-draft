@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { canCompleteExclusiveBoard, chooseCapSquad } from './capDraft.js';
 import { selectShowdownHighlights } from './showdownHighlights.js';
 import { capTierIds, createBoardLog, pickBoardSpin, replayCapTiers, replayDeck, replayPackage } from './draftChallenge.js';
+import { MODE_NAMES } from '../shared/modeNames.js';
 import { assignRole, resolveRoles, roleCandidates } from '../shared/teamRoles.js';
 import { PLAYERS, getPoolPlayers, getPlayerBaseKey, buildSalaryCapBoard, getPlayerById, getTeamInfo, getPlayerInjuryRisk, shuffle } from '../shared/players.js';
 import {
@@ -414,6 +415,10 @@ function sanitizePlayerPublic(player, { hideIdentity = false, hideOvr = false, h
     totalClues: cluePool.length,
   };
 }
+
+/** Best rating an unfilled roster spot can be given at the end of a draft. */
+export const LEFTOVER_MAX_OVR = 84;
+const LEFTOVER_TEAM_CHOICES = 3;
 
 export const MAX_ROOMS = 250;
 export const IDLE_ROOM_TTL_MS = 2 * 60 * 60 * 1000;
@@ -1214,6 +1219,10 @@ export class RoomManager {
             room.hostName = existing.name;
           }
         }
+        if (existing.leftAnnounced) {
+          existing.leftAnnounced = false;
+          this.addFeed(room, `${existing.name} is back.`, 'emerald');
+        }
         this.emit(room);
         return { room, manager: existing, role: 'manager', reconnected: true };
       }
@@ -1292,6 +1301,10 @@ export class RoomManager {
       for (const m of room.managers) {
         if (m.socketId === socketId && !m.isBot) {
           this.markDisconnected(room, m);
+          if (this.gameUnderway(room)) {
+            m.leftAnnounced = true;
+            this.addFeed(room, `${m.name} left.${room.phase === 'drafting' ? ' The draft plays on without them until they return.' : ''}`, 'amber');
+          }
           changed = true;
         }
       }
@@ -1314,6 +1327,10 @@ export class RoomManager {
     }
   }
 
+  gameUnderway(room) {
+    return room.playStyle === 'online' && (room.phase === 'drafting' || room.phase === 'prep');
+  }
+
   markDisconnected(room, manager) {
     manager.connected = false;
     manager.disconnectedAt = Date.now();
@@ -1322,6 +1339,11 @@ export class RoomManager {
     const disconnectedAt = manager.disconnectedAt;
     const grace = setTimeout(() => {
       if (manager.connected || manager.disconnectedAt !== disconnectedAt || this.getRoom(room.code) !== room) return;
+      if (this.gameUnderway(room) && !manager.leftAnnounced) {
+        manager.leftAnnounced = true;
+        this.addFeed(room, `${manager.name} lost connection.${room.phase === 'drafting' ? ' The draft plays on without them until they return.' : ''}`, 'amber');
+        this.emit(room);
+      }
       if (room.snake && !room.clockPaused) this.scheduleSnakeBotIfNeeded(room);
       if (room.phase === 'prep') this.readyAbsentManager(room, manager);
       if (room.phase === 'showdown') {
@@ -1731,7 +1753,7 @@ export class RoomManager {
 
     this.addFeed(
       room,
-      `TIP OFF! ${room.settings.rosterSize}-player draft • $${room.settings.startingBudget} budget • ${room.settings.mode.toUpperCase()}`,
+      `TIP OFF! ${room.settings.rosterSize}-player draft • $${room.settings.startingBudget} budget • ${MODE_NAMES[room.settings.mode] || room.settings.mode}`,
       'gold'
     );
 
@@ -1790,6 +1812,21 @@ export class RoomManager {
       (list || []).filter((p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p)))
     )[0];
     return undrafted(room.poolPlayers) || undrafted(PLAYERS) || PLAYERS[0];
+  }
+
+  // Empty spots get bench players. Handing out whoever was next in the deck (often a 95) let
+  // someone who never bid win as often as someone who did.
+  drawLeftoverPlayer(room, manager) {
+    const open = (p) => !room.draftedIds.has(p.id) && !room.draftedBaseKeys?.has(getPlayerBaseKey(p));
+    const bench = (list) => (list || []).filter((p) => p.ovr <= LEFTOVER_MAX_OVR && open(p));
+    // From the top of the deck, so a shared challenge board deals everyone the same ones.
+    const fromDeck = bench(room.deck).reverse();
+    const choices = fromDeck.length ? fromDeck : bench(PLAYERS);
+    const fits = (p) => manager.roster.some((s) => !s.pick && evaluateSlotFit(p, s.slotType, true).fit === 'natural');
+    const player = choices.find(fits) || choices[0];
+    if (!player) return this.drawNextDeckPlayer(room);
+    room.deck = (room.deck || []).filter((p) => p !== player);
+    return player;
   }
 
   awardPlayerToManager(
@@ -2671,9 +2708,11 @@ export class RoomManager {
     const isDraftClass = room.settings.mode === 'draft-class-auction';
     const validOptions = isDraftClass ? this.getValidDraftClassesInPool(room) : this.getValidTeamsInPool(room);
     const spunTeam = pickBoardSpin(room, validOptions, (option) => (isDraftClass ? option.year : option.code));
-    const teamPlayers = isDraftClass
+    const allPlayers = isDraftClass
       ? this.getAvailableDraftClassPlayers(room, spunTeam.year)
       : this.getAvailableTeamPlayers(room, spunTeam.code);
+    // Free picks come from the end of the bench, whoever the wheel lands on
+    const teamPlayers = [...allPlayers].sort((a, b) => a.ovr - b.ovr).slice(0, LEFTOVER_TEAM_CHOICES).reverse();
     const price = room.settings.budgetRule === 'reserve-one' && target.budget > 0 ? Math.min(1, target.budget) : 0;
 
     room.roundNumber += 1;
@@ -2792,7 +2831,7 @@ export class RoomManager {
         ? remaining[0]
         : remaining[(room.leftoverTurnCursor++) % remaining.length];
 
-    const leftoverPlayer = this.drawNextDeckPlayer(room);
+    const leftoverPlayer = this.drawLeftoverPlayer(room, target);
     const price =
       room.settings.budgetRule === 'reserve-one' && target.budget > 0
         ? Math.min(1, target.budget)
@@ -4603,9 +4642,9 @@ export class RoomManager {
 
     const avgBudgetPerSlot = room.settings.startingBudget / room.settings.rosterSize;
     let multiplier =
-      player.ovr >= 96 ? 2.6 :
-      player.ovr >= 93 ? 2.0 :
-      player.ovr >= 90 ? 1.55 :
+      player.ovr >= 96 ? 3.2 :
+      player.ovr >= 93 ? 2.5 :
+      player.ovr >= 90 ? 1.8 :
       player.ovr >= 86 ? 1.05 :
       player.ovr >= 82 ? 0.72 : 0.42;
 
@@ -5297,7 +5336,7 @@ export class RoomManager {
     if (!slot || !slot.pick) return this.revealNextPick(room);
 
     slot.pick.revealed = true;
-    const grade = gradePickValue(slot.pick.player, slot.pick.pricePaid);
+    const grade = gradePickValue(slot.pick.player, slot.pick.pricePaid, { source: slot.pick.source });
     const entry = {
       id: makeId('rev'),
       managerId: mgr.id,
@@ -5339,7 +5378,7 @@ export class RoomManager {
           forcedCost: slot.pick.forcedCost || 0,
           clueShown: slot.pick.clueShown,
           player: slot.pick.player,
-          grade: gradePickValue(slot.pick.player, slot.pick.pricePaid),
+          grade: gradePickValue(slot.pick.player, slot.pick.pricePaid, { source: slot.pick.source }),
         });
       }
     }
@@ -6266,7 +6305,7 @@ export class RoomManager {
       voteCounts,
       totalVotes: Object.keys(room.votes).length,
       awards: room.phase === 'showdown' && (!room.showdownPlayback || room.showdownPlayback.stage === 'final')
-        ? computeDraftAwards(room.managers.filter((m) => !m.isHostOnly), room.settings.oopPenaltyEnabled, effectiveShowRatings, room.settings.mode)
+        ? computeDraftAwards(room.managers.filter((m) => !m.isHostOnly), room.settings.oopPenaltyEnabled, effectiveShowRatings, room.settings.mode, room.settings)
         : [],
       draftReview:
         room.phase === 'showdown' && room.settings.mode !== 'deep-cut-duel' && (!room.showdownPlayback || room.showdownPlayback.stage === 'final')

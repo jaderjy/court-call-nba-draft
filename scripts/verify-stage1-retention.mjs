@@ -172,7 +172,7 @@ const dMinus3 = addDays(today, -3);
 }
 
 // 4-7. Live HTTP server integration tests
-const port = 41957;
+const port = 21957;
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(
   process.execPath,

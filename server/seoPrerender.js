@@ -54,7 +54,7 @@ function renderFooter() {
         <div class="eb-foot-top">
           <div class="eb-foot-left">
             <span class="eb-foot-brand eb-display">HoopDuel</span>
-            <span>&copy; 2026 HoopDuel. All rights reserved.</span>
+            <span>&copy; ${new Date().getFullYear()} HoopDuel. All rights reserved.</span>
           </div>
           <nav aria-label="Footer navigation" class="eb-foot-links">
             <a href="/how-to-play">Rules</a>
@@ -450,8 +450,8 @@ export function getRouteSeoData({
           <p>Complete guide to 1v1 multiplayer NBA auction drafts ($20 cap, 5 roster slots, 362 Legends pool), the Final 24 daily challenge, and $15 Dynasty.</p>
         </header>
         <section>
-          <h2>The $1 Reserve Rule</h2>
-          <p>You have $6 and two roster spots left. With the $1 reserve rule, you can bid up to $5 so you always keep $1 for your final pick.</p>
+          <h2>One Bid, Two Roster Spots</h2>
+          <p>You have $6 and two roster spots left. You can bid all $6 on one player, and a free bench player rated 84 or lower fills your last spot. Hosts can turn on a $1 reserve, which always holds back $1 for each empty spot.</p>
         </section>
         <section>
           <h2>8 Multiplayer Draft Formats</h2>

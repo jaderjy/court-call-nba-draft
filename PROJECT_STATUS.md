@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
-- **Last updated:** 2027-01-01 (Asia/Singapore)
-- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes.
+- **Last updated:** 2027-01-02 (Asia/Singapore)
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes. A third release on 2027-01-02 (PR 15) added the screen audit fixes, the draft screen pass, the new homepage section and the browser dark colors fix.
 - **Final 24 start dates:** fair rules 2027-01-09, down 2 on 2027-01-11, more defenses 2027-01-18 (US Eastern).
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
@@ -11,6 +11,27 @@
 ---
 
 ## 1. Shipped & Live Right Now
+
+### Draft screen pass with Impeccable (live 2027-01-02, third release)
+- **Phones (`AuctionStage.tsx`, `stage-overhaul.css`):** in Team Spin and Draft Class the player list takes only the height left over, so the clock and current bid stay visible. Salary Cap is a five-column board. Draft messages appear at the top, off the bid buttons. Slot buttons are taller.
+- **Salary Cap, every size:** picks, money left and `Lock in` sit in a bar fixed to the bottom.
+- **Rosters (`RosterBoard.tsx`):** in rooms of 3+ on a laptop your spots run in one row; `tiles` shows five spots across on phones. Snake with two managers now shows both rosters (they were missing).
+- **Position labels:** bid buttons show the real loss, -1 one spot away and -3 further (`slotPenalty`, same rule as `evaluateSlotFit`). They always said -3.
+- **Sealed Bid:** the scoreboard says `Your bid` and how many bids are in, in place of an empty current bid.
+
+### Screen audit fixes (live 2027-01-02, third release)
+Branch `claude/project-thread-cdyinx`. Audit list: https://claude.ai/artifact/PX5HcAAfveCQzhpe25kLxd. Homepage items are on `claude/project-thread-tlflom`. Nothing in `Final 24` or `shared/possessionKernel.js` changed.
+- **Live draft:** on laptops the bid box sits beside the player in every format, so it is on screen without scrolling. On phones the clue, clock and bid box fit together. Panels are solid.
+- **Leaving:** `LeaveDialog` confirms during an online draft or setup, the homepage shows a `Return to draft` bar, and the draft log says who left and who came back.
+- **Free players for empty spots:** rated `LEFTOVER_MAX_OVR` (84) or lower, and a Team Spin leftover picks from that team's weakest three. CPU teams bid more for 90+ players. Free players are graded `FREE AGENT`, never a steal. Draft awards now come from `computeDraftReview`, so they match the review. The cap is Claude's choice, not confirmed by the owner. Budget rule stays Spend to $0, with $1 Reserve as the host's option.
+- **Names:** `shared/modeNames.js` and `MODE_META` use one name per format. Mode ids are unchanged.
+- **Portraits:** outside `Final 24`, a player without a portrait or curated drawing shows a plain jersey (`hasOwnPortrait`) instead of a face invented from their name.
+- **Other:** results sections fold on phones, Advanced Rules closed by default and seats first on phones, `$15 Dynasty` button and result wording, 11px minimum text outside the homepage and `Final 24`, one card shape on lineup and results pages, footer stays at the bottom of short pages.
+- **Checks:** `verify-draft-fairness.mjs`.
+
+### Opt out of browser-forced dark mode (live 2027-01-02, third release)
+- **What:** `color-scheme: only dark` in `src/night-court.css`, plus the `color-scheme` meta tag in `index.html`. Keep the word `only`: with plain `dark`, Chromium still recolors the page when the phone theme is light and forced dark is on.
+- **Known gap:** Samsung Internet uses its own recoloring, which may ignore this. Not tested on a real Samsung phone.
 
 ### Draft roles and `$15 Dynasty` strategy rules (live 2027-01-01, second release; new $15 Dynasty dailies from 2027-01-02)
 - **Start date:** `DYNASTY_STRATEGY_START` (`shared/dynastyV3Catalog.js`) is 2027-01-02, US Eastern. Never move it once it has passed. Dailies before it, and runs already started, keep the old rules (`state.strategy` is missing or false). Free Play switches at once. `scripts/verify-dynasty-strategy.mjs` fails if the date isn't safe and compares 12 older dailies with `origin/main`.

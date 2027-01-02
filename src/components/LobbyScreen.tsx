@@ -63,7 +63,7 @@ export function LobbyScreen({
 }: LobbyScreenProps) {
   const [newFriend, setNewFriend] = useState('');
   const [copied, setCopied] = useState<'ok' | 'blocked' | false>(false);
-  const [showAdvanced, setShowAdvanced] = useState(true);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [showLeague, setShowLeague] = useState(() => Boolean(room.settings.leagueCode));
   const [streamerMode] = useStreamerMode();
 
@@ -121,7 +121,7 @@ export function LobbyScreen({
     s.pureBallKnowledge && 'Pro Mode',
     s.showRatings !== false ? 'Ratings' : null,
     s.showStats !== false ? 'Stats' : null,
-    s.oopPenaltyEnabled && 'Out-of-position -3',
+    s.oopPenaltyEnabled && 'Out-of-position -1 to -3',
     s.minutesAllocationEnabled !== false && 'Minutes',
     s.injuriesEnabled && 'Injuries',
     s.powerUpsEnabled && 'Power-Ups',
@@ -216,7 +216,7 @@ export function LobbyScreen({
               >
                 {s.budgetRule === 'reserve-one'
                   ? 'With $6 and two roster spots, a $5 bid leaves $1 for your last player.'
-                  : 'No $1 reserve — you can spend down to $0, and leftover deals fill any open spots.'}
+                  : 'You can spend down to $0. Empty spots get free bench players rated 84 or lower.'}
               </p>
             )}
             {isHost && (
@@ -304,7 +304,7 @@ export function LobbyScreen({
               {isHost && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span
-                    className="mr-0.5 font-mono-num text-[10.5px] font-semibold uppercase tracking-wider"
+                    className="mr-0.5 font-mono-num text-[11px] font-semibold uppercase tracking-wider"
                     style={{ color: 'var(--text-tertiary)' }}
                   >
                     Presets:
@@ -419,7 +419,7 @@ export function LobbyScreen({
                               {val} Players
                             </div>
                             <div
-                              className="text-[10px] font-medium"
+                              className="text-[11px] font-medium"
                               style={{ color: 'var(--text-secondary)' }}
                             >
                               {sub}
@@ -507,7 +507,7 @@ export function LobbyScreen({
                                 </strong>
                                 {minBudget > 10 && (
                                   <span
-                                    className="ml-1.5 text-[10px]"
+                                    className="ml-1.5 text-[11px]"
                                     style={{ color: 'var(--text-tertiary)' }}
                                   >
                                     (min ${minBudget})
@@ -521,7 +521,7 @@ export function LobbyScreen({
                                   onClick={() =>
                                     onUpdateSettings({ startingBudget: recBudget })
                                   }
-                                  className="hd-option-btn px-2 py-0.5 text-[10px] font-bold"
+                                  className="hd-option-btn px-2 py-0.5 text-[11px] font-bold"
                                 >
                                   Use ${recBudget}
                                 </button>
@@ -669,7 +669,7 @@ export function LobbyScreen({
                             </span>
                             {count !== undefined && (
                               <span
-                                className="shrink-0 rounded border px-1.5 py-0.5 font-mono-num text-[9px] font-semibold"
+                                className="shrink-0 rounded border px-1.5 py-0.5 font-mono-num text-[11px] font-semibold"
                                 style={
                                   poolTooSmall
                                     ? {
@@ -689,7 +689,7 @@ export function LobbyScreen({
                             )}
                           </div>
                           <div
-                            className="mt-0.5 line-clamp-2 text-[10px] leading-snug"
+                            className="mt-0.5 line-clamp-2 text-[11px] leading-snug"
                             style={{ color: 'var(--text-secondary)' }}
                           >
                             {poolTooSmall ? (
@@ -712,7 +712,7 @@ export function LobbyScreen({
                 </div>
               </section>
 
-              {/* 3. Collapsible Advanced Rules (OPEN by default) */}
+              {/* 3. Collapsible Advanced Rules; the heading lists what is switched on */}
               <section className="hd-lobby-card overflow-hidden">
                 <button
                   type="button"
@@ -731,7 +731,7 @@ export function LobbyScreen({
                       3. Advanced Rules
                     </span>
                     <span
-                      className="ml-2.5 truncate text-[11px]"
+                      className="ml-2.5 text-xs max-sm:ml-0 max-sm:block"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {activeAdvancedTags.join(' · ') || 'Standard'}
@@ -776,10 +776,10 @@ export function LobbyScreen({
                               Spend to $0
                             </div>
                             <div
-                              className="text-[10px]"
+                              className="text-[11px]"
                               style={{ color: 'var(--text-secondary)' }}
                             >
-                              Leftover deals fill empty spots
+                              Bench players fill empty spots
                             </div>
                           </button>
                           <button
@@ -795,7 +795,7 @@ export function LobbyScreen({
                               $1 Reserve
                             </div>
                             <div
-                              className="text-[10px]"
+                              className="text-[11px]"
                               style={{ color: 'var(--text-secondary)' }}
                             >
                               Keep $1 per open spot
@@ -833,7 +833,7 @@ export function LobbyScreen({
                         </div>
                         <span
                           data-on={Boolean(s.salaryCapExclusive)}
-                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                         >
                           {s.salaryCapExclusive ? 'ON' : 'OFF'}
                         </span>
@@ -878,7 +878,7 @@ export function LobbyScreen({
                         <span
                           data-on={Boolean(s.allowForceDump)}
                           data-tone="force"
-                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                         >
                           {s.allowForceDump ? 'ON' : 'OFF'}
                         </span>
@@ -920,7 +920,7 @@ export function LobbyScreen({
                         </div>
                         <span
                           data-on={Boolean(s.powerUpsEnabled)}
-                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                         >
                           {s.powerUpsEnabled ? 'ON' : 'OFF'}
                         </span>
@@ -964,7 +964,7 @@ export function LobbyScreen({
                         </div>
                         <span
                           data-on={Boolean(s.packageDealsEnabled)}
-                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                         >
                           {s.packageDealsEnabled ? 'ON' : 'OFF'}
                         </span>
@@ -999,7 +999,7 @@ export function LobbyScreen({
                       </div>
                       <span
                         data-on={Boolean(s.pureBallKnowledge)}
-                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                       >
                         {s.pureBallKnowledge ? 'ON' : 'OFF'}
                       </span>
@@ -1034,7 +1034,7 @@ export function LobbyScreen({
                         </div>
                         <span
                           data-on={Boolean(s.seasonVariantsEnabled)}
-                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                         >
                           {s.seasonVariantsEnabled ? 'ON' : 'OFF'}
                         </span>
@@ -1075,7 +1075,7 @@ export function LobbyScreen({
                       </div>
                       <span
                         data-on={s.showRatings !== false}
-                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                       >
                         {s.showRatings !== false ? 'ON' : 'OFF'}
                       </span>
@@ -1115,7 +1115,7 @@ export function LobbyScreen({
                       </div>
                       <span
                         data-on={s.showStats !== false}
-                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                       >
                         {s.showStats !== false ? 'ON' : 'OFF'}
                       </span>
@@ -1155,7 +1155,7 @@ export function LobbyScreen({
                       </div>
                       <span
                         data-on={Boolean(s.oopPenaltyEnabled)}
-                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                       >
                         {s.oopPenaltyEnabled ? 'ON' : 'OFF'}
                       </span>
@@ -1199,7 +1199,7 @@ export function LobbyScreen({
                       </div>
                       <span
                         data-on={s.minutesAllocationEnabled !== false}
-                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                       >
                         {s.minutesAllocationEnabled !== false ? 'ON' : 'OFF'}
                       </span>
@@ -1240,7 +1240,7 @@ export function LobbyScreen({
                       </div>
                       <span
                         data-on={Boolean(s.injuriesEnabled)}
-                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                        className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                       >
                         {s.injuriesEnabled ? 'ON' : 'OFF'}
                       </span>
@@ -1308,7 +1308,7 @@ export function LobbyScreen({
                         </div>
                         <span
                           data-on={Boolean(s.allowSealedTableTalk)}
-                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                         >
                           {s.allowSealedTableTalk ? 'ON' : 'OFF'}
                         </span>
@@ -1345,7 +1345,7 @@ export function LobbyScreen({
                         </div>
                         <span
                           data-on={Boolean(s.allowSpectatorChat)}
-                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[10px] font-extrabold uppercase"
+                          className="hd-toggle-pill shrink-0 px-2.5 py-1 text-[11px] font-extrabold uppercase"
                         >
                           {s.allowSpectatorChat ? 'ON' : 'OFF'}
                         </span>
@@ -1359,7 +1359,7 @@ export function LobbyScreen({
         </div>
 
         {/* Right: Sticky Managers Panel, Tip Off & Live Settings Summary */}
-        <aside className="self-start lg:sticky lg:top-20 lg:col-span-4">
+        <aside className="order-first self-start lg:order-none lg:sticky lg:top-20 lg:col-span-4">
           <div className="lobby-seats">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2
@@ -1412,7 +1412,7 @@ export function LobbyScreen({
                           {m.name}{' '}
                           {m.isYou && room.playStyle === 'online' && (
                             <span
-                              className="hd-accent-text text-[10px] font-bold uppercase"
+                              className="hd-accent-text text-[11px] font-bold uppercase"
                             >
                               (You)
                             </span>
@@ -1420,7 +1420,7 @@ export function LobbyScreen({
                         </div>
                       )}
                       <div
-                        className="text-[10px] font-semibold uppercase tracking-wider"
+                        className="text-[11px] font-semibold uppercase tracking-wider"
                         style={{ color: 'var(--text-tertiary)' }}
                       >
                         {m.isBot
@@ -1532,7 +1532,7 @@ export function LobbyScreen({
               style={{ borderColor: 'var(--border-subtle)' }}
             >
               <div
-                className="mb-2 font-mono-num text-[10px] font-semibold uppercase tracking-wider"
+                className="mb-2 font-mono-num text-[11px] font-semibold uppercase tracking-wider"
                 style={{ color: 'var(--text-tertiary)' }}
               >
                 Current setup
@@ -1541,7 +1541,7 @@ export function LobbyScreen({
                 {summaryItems.map((item) => (
                   <span
                     key={item}
-                    className="hd-summary-chip px-2 py-1 font-mono-num text-[10.5px] font-medium"
+                    className="hd-summary-chip px-2 py-1 font-mono-num text-[11px] font-medium"
                   >
                     {item}
                   </span>
@@ -1576,7 +1576,7 @@ export function LobbyScreen({
                       <button
                         type="button"
                         onClick={() => setShowLeague(false)}
-                        className="text-[10px] hover:underline"
+                        className="text-[11px] hover:underline"
                         style={{ color: 'var(--text-tertiary)' }}
                       >
                         Hide
@@ -1610,7 +1610,7 @@ export function LobbyScreen({
                       style={{ borderColor: 'var(--border-subtle)' }}
                     >
                       <div
-                        className="font-mono-num text-[9px] font-semibold uppercase"
+                        className="font-mono-num text-[11px] font-semibold uppercase"
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         Standings ({s.leagueCode})
@@ -1628,7 +1628,7 @@ export function LobbyScreen({
                             #{idx + 1} {st.name}
                           </span>
                           <span
-                            className="font-mono-num text-[10px]"
+                            className="font-mono-num text-[11px]"
                             style={{ color: 'var(--text-secondary)' }}
                           >
                             {st.titles}W / {st.draftsPlayed}G
@@ -1645,7 +1645,7 @@ export function LobbyScreen({
             {room.sessionLeaderboard && room.sessionLeaderboard.length > 0 && (
               <div className="hd-lobby-subcard mt-4 p-3.5">
                 <div
-                  className="mb-2 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em]"
+                  className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em]"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   <Trophy className="hd-gold-text h-3.5 w-3.5" />
@@ -1694,7 +1694,7 @@ export function LobbyScreen({
               : `${s.rosterSize} players${s.mode === 'random-team-snake' ? '' : ` • $${s.startingBudget}`}`}
           </div>
           <div
-            className="truncate text-[10px] font-medium"
+            className="truncate text-[11px] font-medium"
             style={{ color: 'var(--text-secondary)' }}
           >
             {isHost && !canStart ? 'Invite a friend or add a CPU bot' : MODE_META[s.mode].short}
@@ -1714,7 +1714,7 @@ export function LobbyScreen({
           </button>
         ) : (
           <span
-            className="hd-summary-chip shrink-0 px-3 py-2 font-mono-num text-[10px] font-bold uppercase"
+            className="hd-summary-chip shrink-0 px-3 py-2 font-mono-num text-[11px] font-bold uppercase"
           >
             Waiting...
           </span>

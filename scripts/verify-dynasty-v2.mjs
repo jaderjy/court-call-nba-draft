@@ -195,7 +195,7 @@ console.log('✓ Zero OVR leakage, spoiler-free share card, and fake v1 rejectio
 
 console.log('=== 5. Isolated HTTP Server End-to-End & Anti-Cheat Tests ===');
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-dyv2-'));
-const port = 41952;
+const port = 21952;
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(
   process.execPath,

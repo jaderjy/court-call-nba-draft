@@ -139,7 +139,7 @@ export function HomeArena({ children }: { children: ReactNode }) {
         <div className="hd-arena-far is-outer" aria-hidden="true" />
         <div className="hd-arena-far is-near" aria-hidden="true" />
         <div className="hd-arena-sign" aria-hidden="true" />
-        <img className="hd-arena-img" src="/night-court/draft-day-stage.jpg" alt="" width={1920} height={1092} fetchPriority="high" />
+        <img className="hd-arena-img" src="/night-court/draft-day-stage-v2.jpg" alt="" width={1920} height={1092} fetchPriority="high" />
         <div
           className="hd-arena-board"
           role="group"

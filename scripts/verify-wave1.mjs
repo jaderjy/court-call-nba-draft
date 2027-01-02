@@ -348,7 +348,7 @@ function listFiles(dir, out = []) {
 // =========================================================================
 {
   const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-wave1-'));
-  const port = 41951;
+  const port = 21951;
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn(
     process.execPath,

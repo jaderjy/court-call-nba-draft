@@ -30,11 +30,13 @@ import { DraftStageShell, StageFeed } from './DraftStageShell';
 import { BidSlider, ManagerRail, PhoneSheet, PhoneTicker } from './PhoneDraft';
 import { RosterBoard } from './RosterBoard';
 import { usePhoneLayout } from '../utils/usePhoneLayout';
+import { lastNameOf } from '../utils/playerName';
+import { CONTAINER } from '../utils/layout';
 import { getAuctionTurn, isWaitingOpponent } from '../utils/draftTurn';
 import { useTurnTip } from '../utils/firstDraftTips';
 import { FirstDraftTip } from './FirstDraftTip';
 import { isTurnChimeOn, setTurnChimeOn } from '../utils/turnChime';
-import { formatPositions } from '../utils/positions';
+import { formatPositions, slotPenalty } from '../utils/positions';
 import { preloadPostDraft, scheduleIdlePreload } from '../utils/preloadRoutes';
 import { formatTeamOvr } from '../utils/formatOvr';
 
@@ -253,19 +255,19 @@ export function AuctionStage({
 
     return (
       <div
-        className={`flex flex-wrap items-center gap-1.5 ${
+        className={`hd-slot-row flex flex-wrap items-center gap-1.5 ${
           compact
             ? 'pt-0.5'
             : 'rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-2.5 py-2'
         }`}
       >
-        <span className="mr-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+        <span className="mr-0.5 font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
           Slot
         </span>
         <button
           type="button"
           onClick={() => onSelect(null)}
-          className={`hd-slot-chip rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+          className={`hd-slot-chip rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
             effective === null
               ? 'hd-slot-chip--auto'
               : 'border-[var(--border-subtle)] bg-[var(--surface-pill)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -299,10 +301,14 @@ export function AuctionStage({
               }
             >
               {s.slotType}
-              {fit === 'oop' && room.settings.oopPenaltyEnabled && !active ? ' -3' : ''}
+              {fit === 'oop' && room.settings.oopPenaltyEnabled && !active ? ` ${slotPenalty(previewPlayer, s.slotType)}` : ''}
             </button>
           );
         })}
+        {room.settings.oopPenaltyEnabled &&
+          openSlots.some((s) => slotMatchesPlayer(s.slotType, previewPlayer) === 'oop') && (
+            <span className="hd-slot-note">Rating lost out of position</span>
+          )}
       </div>
     );
   };
@@ -344,7 +350,7 @@ export function AuctionStage({
                 {m.name}
               </span>
               {m.isBot && (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-pill)] px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase text-[var(--text-tertiary)]">
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-pill)] px-1.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase text-[var(--text-tertiary)]">
                   <Bot className="h-2.5 w-2.5" /> CPU
                 </span>
               )}
@@ -352,7 +358,7 @@ export function AuctionStage({
                 <span className="hd-turn-pill">{turn?.isYours ? 'Your Turn' : 'On Clock'}</span>
               )}
             </div>
-            <div className="font-mono-num text-[10px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
+            <div className="font-mono-num text-[11px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">
               {label} · {filledCount}/{m.roster.length} Filled
               {showRatings && m.metrics && m.metrics.teamOvr > 0 ? ` · ${formatTeamOvr(m.metrics.teamOvr)} OVR` : ''}
             </div>
@@ -362,7 +368,7 @@ export function AuctionStage({
             <div className="font-mono-num text-base font-bold leading-none text-[var(--accent-success)]">
               ${m.budget}
             </div>
-            <div className="mt-0.5 font-mono-num text-[8px] font-semibold uppercase tracking-widest text-[var(--accent-success)]/85">
+            <div className="mt-0.5 font-mono-num text-[11px] font-semibold uppercase tracking-widest text-[var(--accent-success)]/85">
               Cash
             </div>
           </div>
@@ -448,12 +454,12 @@ export function AuctionStage({
             title={!chatPolicy.canChat ? chatPolicy.reason || 'Chat muted' : undefined}
             disabled={!onSendChat || !chatPolicy.canChat}
             aria-label="Message room"
-            className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none disabled:opacity-60 sm:w-52"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-court)] focus:outline-none disabled:opacity-60 sm:w-72"
           />
           <button
             type="submit"
             disabled={!onSendChat || !chatPolicy.canChat || !chatText.trim()}
-            className="hd-tactile-btn inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[var(--accent-court)] px-3 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[var(--accent-court-hi)] disabled:opacity-40"
+            className="hd-tactile-btn inline-flex h-9 shrink-0 items-center hd-bid-cta gap-1 rounded-lg px-3 text-xs font-bold uppercase tracking-wider transition"
           >
             <Send className="h-3 w-3" />
             <span className="hidden sm:inline">Send</span>
@@ -509,20 +515,19 @@ export function AuctionStage({
 
   // Bottom utility bar: left expandable Draft Log + right inline chat & speech-bubble reactions
   const renderUtilityBar = () => {
-    const latestFeed = room.feed?.[0];
     return (
       <div className="hd-utility-bar">
         {/* Expanded Draft Log Drawer */}
         {logOpen && (
           <div className="hd-log-drawer" role="region" aria-label="Full Draft Log">
             <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
-              <span className="font-mono-num text-[10px] font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+              <span className="font-mono-num text-[11px] font-bold uppercase tracking-widest text-[var(--text-secondary)]">
                 Draft Log ({room.feed.length})
               </span>
               <button
                 type="button"
                 onClick={() => setLogOpen(false)}
-                className="font-mono-num text-[10px] font-semibold uppercase text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                className="font-mono-num text-[11px] font-semibold uppercase text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
               >
                 Close
               </button>
@@ -551,11 +556,11 @@ export function AuctionStage({
           aria-expanded={logOpen}
           className="flex min-w-0 flex-1 basis-52 items-center gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-[var(--surface-hover)]"
         >
-          <span className="shrink-0 rounded bg-[var(--surface-pill)] px-1.5 py-0.5 font-mono-num text-[9.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+          <span className="shrink-0 rounded bg-[var(--surface-pill)] px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Draft Log
           </span>
           <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-primary)]">
-            {latestFeed ? latestFeed.text : 'Waiting for first bid…'}
+            {logOpen ? 'Hide the full log' : `See all ${room.feed.length} moves`}
           </span>
           <ChevronDown
             className={`h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] transition-transform ${
@@ -676,7 +681,7 @@ export function AuctionStage({
     };
 
     return (
-      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
+      <div className="hd-cap rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
         {room.clockPaused && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-gold)]/50 bg-[var(--accent-gold)]/12 px-3 py-2 font-mono-num text-xs font-bold uppercase text-[var(--text-primary)]">
             <span className="flex items-center gap-1.5">
@@ -686,7 +691,7 @@ export function AuctionStage({
               <button
                 type="button"
                 onClick={onTogglePause}
-                className="flex items-center gap-1 rounded-md bg-[var(--accent-court)] px-2.5 py-1 text-[10px] font-bold uppercase text-white"
+                className="flex items-center gap-1 rounded-md bg-[var(--accent-court)] px-2.5 py-1 text-[11px] font-bold uppercase text-white"
               >
                 <Play className="h-3 w-3" /> Resume Clock
               </button>
@@ -695,10 +700,10 @@ export function AuctionStage({
         )}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.2em] text-[var(--text-secondary)]">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
               <Wallet className="h-3.5 w-3.5" />
               {isExclusive
-                ? `Exclusive Snake Salary Cap • Pick ${(salaryCap.pickIndex ?? 0) + 1}/${salaryCap.totalPicks ?? need * 2}`
+                ? `Exclusive Salary Cap • Pick ${(salaryCap.pickIndex ?? 0) + 1}/${salaryCap.totalPicks ?? need * 2}`
                 : `Salary Cap Builder • Pick ${need} Players`}
             </div>
             <h2 className="font-display text-2xl font-bold uppercase text-[var(--text-primary)] sm:text-3xl">
@@ -709,10 +714,10 @@ export function AuctionStage({
                 : `Build Under $${salaryCap.cap} Cap`}
             </h2>
           </div>
-          <div className="flex items-center gap-3">
+          <div className={`flex items-center gap-3 ${isExclusive ? '' : 'max-sm:hidden'}`}>
             <div className="rounded-lg border border-[var(--accent-success)]/45 bg-[var(--accent-success)]/12 px-3 py-1.5 text-center">
               <div className="font-mono-num text-xl font-semibold text-[var(--accent-success)]">${remainingCap}</div>
-              <div className="text-[9px] font-bold uppercase text-[var(--accent-success)]">
+              <div className="text-[11px] font-bold uppercase text-[var(--accent-success)]">
                 {isExclusive ? `Max $${exclusiveMaxAffordable}` : 'Left'}
               </div>
             </div>
@@ -740,8 +745,8 @@ export function AuctionStage({
           </div>
         )}
 
-        <div className="space-y-2.5">
-          <div className="hidden grid-cols-5 gap-1.5 px-2.5 sm:grid">
+        <div className="hd-cap-board space-y-2.5">
+          <div className="hd-cap-pos grid grid-cols-5 gap-1.5 px-2.5">
             {['PG', 'SG', 'SF', 'PF', 'C'].map((pos) => (
               <div
                 key={pos}
@@ -752,14 +757,14 @@ export function AuctionStage({
             ))}
           </div>
           {salaryCap.tiers.map((tier) => (
-            <div key={tier.cost} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] p-2.5">
-              <div className="mb-2 flex items-center justify-between px-1">
+            <div key={tier.cost} className="hd-cap-tier rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] p-2.5">
+              <div className="hd-cap-tier-head mb-2 flex items-center justify-between px-1">
                 <span className="rounded-md border border-[var(--accent-gold)]/45 bg-[var(--accent-gold)]/15 px-2 py-0.5 font-mono-num text-xs font-semibold text-[var(--accent-gold-deep)]">
                   ${tier.cost} TIER
                 </span>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">{tier.label}</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">{tier.label}</span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              <div className="grid grid-cols-5 gap-1.5">
                 {tier.players.map((p) => {
                   const claim = isExclusive ? claimedBy[p.id] : undefined;
                   const picked = isExclusive ? Boolean(claim) : selectedIds.includes(p.id);
@@ -771,8 +776,11 @@ export function AuctionStage({
                       key={p.id}
                       type="button"
                       disabled={disabled}
+                      aria-pressed={picked}
+                      aria-label={`${p.name}, ${p.primaryPos}, $${tier.cost}${showRatings && p.ovr !== undefined ? `, rated ${p.ovr}` : ''}${claim ? `, taken by ${claim.managerName}` : ''}`}
+                      title={p.name}
                       onClick={() => togglePick(p.id, tier.cost)}
-                      className={`relative flex flex-col items-center rounded-lg border p-2 text-center transition ${
+                      className={`hd-cap-card relative flex min-w-0 flex-col items-center rounded-lg border p-2 text-center transition ${
                         claim
                           ? 'border-[var(--border-subtle)] bg-[var(--disabled-bg)] opacity-55'
                           : picked
@@ -781,17 +789,17 @@ export function AuctionStage({
                       } disabled:opacity-40`}
                     >
                       {claim && (
-                        <span className="absolute inset-x-1 top-1 truncate rounded bg-[var(--bg-canvas)] px-1 py-0.5 font-mono-num text-[8px] font-bold uppercase text-[var(--accent-gold)]">
+                        <span className="absolute inset-x-1 top-1 truncate rounded bg-[var(--bg-canvas)] px-1 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[var(--accent-gold)]">
                           {claim.managerName}
                         </span>
                       )}
                       <PlayerAvatar player={p} size="sm" />
-                      <div className="mt-1 line-clamp-1 text-[11px] font-bold text-[var(--text-primary)]">{p.name}</div>
-                      <div className="text-[9px] font-semibold text-[var(--text-secondary)]">
-                        {p.primaryPos}
+                      <div className="hd-cap-name mt-1 text-xs font-bold text-[var(--text-primary)]">{isPhone && p.name ? lastNameOf(p.name) : p.name}</div>
+                      <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                        {!isPhone && p.primaryPos}
                         {showRatings && p.ovr !== undefined && (
                           <>
-                            {' '}• <span className="text-[var(--text-primary)]">{p.ovr}</span>
+                            {isPhone ? '' : ' • '}<span className="text-[var(--text-primary)]">{p.ovr}</span>
                           </>
                         )}
                       </div>
@@ -803,11 +811,13 @@ export function AuctionStage({
           ))}
         </div>
 
+        {/* Fixed to the screen, so the money, the clock and the button stay with you while you pick */}
         {!isExclusive && activeMgr && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-input)] p-3">
-            <div className="text-xs font-bold text-[var(--text-secondary)]">
-              {activeMgr.name}: <span className="text-[var(--text-primary)]">{selectedIds.length}/{need}</span> selected •{' '}
-              <span className="font-mono-num text-[var(--accent-success)]">${spent}/${salaryCap.cap}</span>
+          <div className="hd-cap-bar"><div className={`${CONTAINER} hd-cap-bar-inner`}>
+            <div className="hd-cap-bar-info">
+              <span><b>{selectedIds.length}/{need}</b> picked</span>
+              <span className="sm:hidden"><b className="font-mono-num">{salaryCap.timeLeft}s</b></span>
+              <span><b className="font-mono-num text-[var(--accent-success)]">${remainingCap}</b> left</span>
             </div>
             {isLocked ? (
               <span className="rounded-md bg-[var(--accent-success)]/15 px-4 py-2 text-xs font-extrabold uppercase text-[var(--accent-success)]">
@@ -817,12 +827,12 @@ export function AuctionStage({
               <button
                 disabled={Boolean(room.clockPaused) || selectedIds.length !== need || spent > salaryCap.cap}
                 onClick={() => { if (!room.clockPaused) onSubmitSalaryCap(activeMgr.id, selectedIds); }}
-                className="hd-tactile-btn rounded-lg bg-[var(--accent-court)] px-5 py-2 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-[var(--accent-court-hi)] disabled:opacity-40"
+                className="hd-tactile-btn hd-bid-cta min-h-[44px] rounded-lg px-5 text-sm font-bold uppercase tracking-wide"
               >
-                Lock In Squad ({selectedIds.length}/{need})
+                {isPhone ? 'Lock in' : 'Lock in squad'}
               </button>
             )}
-          </div>
+          </div></div>
         )}
 
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -831,7 +841,7 @@ export function AuctionStage({
             .map((m) => (
               <span
                 key={m.id}
-                className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
                   isExclusive
                     ? turnMgr?.id === m.id
                       ? 'border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 text-[var(--text-primary)]'
@@ -868,7 +878,7 @@ export function AuctionStage({
               <button
                 type="button"
                 onClick={onTogglePause}
-                className="flex items-center gap-1 rounded-md bg-[var(--accent-court)] px-2.5 py-1 text-[10px] font-semibold uppercase text-white"
+                className="flex items-center gap-1 rounded-md bg-[var(--accent-court)] px-2.5 py-1 text-[11px] font-semibold uppercase text-white"
               >
                 <Play className="h-3 w-3" /> Resume Clock
               </button>
@@ -877,11 +887,11 @@ export function AuctionStage({
         )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--accent-crimson)]">
-              Random Team Snake • Pick {snake.pickIndex + 1} of {snake.totalPicks}
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">
+              Pick {snake.pickIndex + 1} of {snake.totalPicks}
             </div>
             <h2 className="font-display text-3xl font-bold uppercase text-[var(--text-primary)]">
-              {activeTurn?.managerName}’s Turn
+              {room.playStyle === 'online' && activeMgr?.isYou ? 'Your turn' : `${activeTurn?.managerName}’s turn`}
             </h2>
           </div>
           {activeMgr && !activeMgr.wildcardUsed && snake.status === 'awaiting-pick' && canAct && (
@@ -913,7 +923,7 @@ export function AuctionStage({
             <button
               disabled={!canAct}
               onClick={() => { if (!room.clockPaused) onSpinWheel(activeMgr?.id); }}
-              className="hd-tactile-btn mt-5 flex items-center gap-2 rounded-lg bg-[var(--accent-court)] px-8 py-3.5 font-display text-xl font-bold uppercase tracking-wider text-white transition hover:bg-[var(--accent-court-hi)] disabled:opacity-45"
+              className="hd-tactile-btn hd-bid-cta mt-5 flex items-center gap-2 rounded-lg px-8 py-3.5 font-display text-xl font-bold uppercase tracking-wider transition"
             >
               <Shuffle className="h-5 w-5" />
               {room.clockPaused ? 'Paused by Host' : canAct ? 'Draw team' : `Waiting for ${activeTurn?.managerName}...`}
@@ -999,7 +1009,7 @@ export function AuctionStage({
           <div className="space-y-4">
             <div>
               <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                Optional Custom Clue (for Blind Clue mode)
+                Optional Custom Clue (for Blind Auction)
               </label>
               <input
                 type="text"
@@ -1034,7 +1044,7 @@ export function AuctionStage({
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold text-[var(--text-primary)]">{item.name}</div>
-                      <div className="text-[10px] text-[var(--text-secondary)]">
+                      <div className="text-[11px] text-[var(--text-secondary)]">
                         {item.team} • {item.primaryPos}
                         {showRatings && item.tier ? ` • Tier ${item.tier}` : ''}
                       </div>
@@ -1093,8 +1103,18 @@ export function AuctionStage({
     ((auction.status === 'open' && !isWaitingOnline) || auction.status === 'sealed-open') &&
     auction.timeLeft < 5;
   const turn = getAuctionTurn(room);
+  const sealedSeats = room.managers.filter((m) => !m.isHostOnly && m.openSlots > 0);
+  const owesSealedBid = Boolean(
+    room.playStyle === 'online' &&
+      auction.status === 'sealed-open' &&
+      myManager &&
+      myManager.openSlots > 0 &&
+      !myManager.hasSubmittedSealed
+  );
   const clockLabel = !turn
-    ? 'ON THE CLOCK'
+    ? owesSealedBid
+      ? 'YOUR BID'
+      : 'ON THE CLOCK'
     : turn.isYours
     ? 'YOUR TURN'
     : `${turn.name.toUpperCase()}'S TURN`;
@@ -1129,7 +1149,7 @@ export function AuctionStage({
 
   // Right Wing: 3 most recent room chat messages + non-intrusive New pill
   const recentChat = chatList.slice(-3);
-  const rightWingTitle = hasUnreadChat ? 'ROOM CHAT' : 'ROOM CHAT';
+  const rightWingTitle = 'ROOM CHAT';
   const rightWingContent = (
     <div className="flex flex-1 flex-col justify-between gap-2">
       <div className="hd-chat-wing-list">
@@ -1145,7 +1165,7 @@ export function AuctionStage({
                 <span>{msg.senderName}</span>
                 {msg.isBot && <span className="opacity-70">CPU</span>}
                 {msg.isSpectator && (
-                  <span className="rounded bg-white/10 px-1 py-px font-mono-num text-[8.5px] font-semibold uppercase tracking-wider text-[#B8C2D1]">
+                  <span className="rounded bg-white/10 px-1 py-px font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#B8C2D1]">
                     SPEC
                   </span>
                 )}
@@ -1232,7 +1252,7 @@ export function AuctionStage({
       {(room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction') &&
         auction.status === 'team-spinning' && (
         <div className="flex min-h-[240px] flex-col items-center justify-center rounded-xl border border-white/10 bg-black/25 px-5 py-10 text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-gold)]/45 bg-black/30 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-gold)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-gold)]/45 bg-black/30 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-gold)]">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-court)] animate-pulse" />
             Spinning
           </span>
@@ -1258,9 +1278,9 @@ export function AuctionStage({
             Boolean(pickerMgr && (room.playStyle === 'local' || pickerMgr.isYou) && !pickerMgr.isBot);
 
           return (
-            <div className="min-h-[240px] overflow-hidden rounded-xl border border-white/12 bg-[#171310]">
+            <div className="hd-team-lot min-h-[240px] overflow-hidden rounded-xl border border-white/12 bg-[#171310]">
               <div
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                className="hd-team-lot-head flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
                 style={{ background: `linear-gradient(120deg, ${team.color}, #12100E 88%)` }}
               >
                 <div className="flex items-center gap-3">
@@ -1271,7 +1291,7 @@ export function AuctionStage({
                     {team.code}
                   </div>
                   <div>
-                    <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#E6DEC8]">
+                    <div className="hd-team-lot-kind text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#E6DEC8]">
                       {POOL_LABELS[room.settings.poolPreset].label} • {isPicking ? 'Pick Rights Won' : 'Auction For Pick Rights'}
                     </div>
                     <h3 className="font-display text-2xl font-bold uppercase leading-[1.08] text-[#F5F1EA] sm:text-3xl">
@@ -1310,7 +1330,7 @@ export function AuctionStage({
                 </div>
               )}
 
-              <div className="grid max-h-60 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
+              <div className="hd-team-lot-list grid max-h-60 gap-2 overflow-y-auto p-3 sm:grid-cols-2">
                 {teamPlayers.map((p) => (
                   <button
                     key={p.id}
@@ -1320,7 +1340,7 @@ export function AuctionStage({
                     className={`flex items-center gap-2.5 rounded-lg border p-2.5 text-left transition ${
                       canPickNow
                         ? 'cursor-pointer border-white/15 bg-[#1F1B17] hover:border-[var(--accent-gold)]'
-                        : 'cursor-default border-white/10 bg-[#1A1714] opacity-65'
+                        : 'cursor-default border-white/10 bg-[#1A1714]'
                     }`}
                   >
                     <PlayerAvatar player={p} size="sm" />
@@ -1328,8 +1348,8 @@ export function AuctionStage({
                       <div className="truncate font-display text-base font-bold uppercase text-[#F5F1EA]">
                         {p.name}
                       </div>
-                      <div className="text-[10px] font-semibold text-[#C7BEB1]">
-                        {formatPositions(p)}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG • ${p.stats.rings}R` : ''}
+                      <div className="text-[11px] font-semibold text-[#C7BEB1]">
+                        {formatPositions(p)}{showStats && p.stats?.ppg !== undefined ? ` • ${p.stats.ppg} PPG${isPhone || !p.stats.rings ? '' : ` • ${p.stats.rings} ${p.stats.rings === 1 ? 'ring' : 'rings'}`}` : ''}
                       </div>
                     </div>
                     <div className="text-right">
@@ -1337,7 +1357,7 @@ export function AuctionStage({
                         <div className="font-mono-num text-base font-semibold text-[#F5F1EA]">{p.ovr}</div>
                       )}
                       {canPickNow && (
-                        <div className="text-[9px] font-extrabold uppercase text-[var(--accent-success)]">Pick</div>
+                        <div className="text-[11px] font-extrabold uppercase text-[var(--accent-success)]">Pick</div>
                       )}
                     </div>
                   </button>
@@ -1353,7 +1373,7 @@ export function AuctionStage({
   const leftDesk = (
     <div className="hd-desk-inner">
       <div className="hd-desk-line">
-        <span className={`hd-desk-lbl ${turn?.isYours ? 'hd-desk-lbl--you' : ''}`}>{clockLabel}</span>
+        <span className={`hd-desk-lbl ${turn?.isYours || owesSealedBid ? 'hd-desk-lbl--you' : ''}`}>{clockLabel}</span>
         <span
           className={`hd-desk-clock font-mono-num tabular-nums ${
             urgent ? 'hd-urgent-pulse text-[var(--accent-led-red)]' : ''
@@ -1367,7 +1387,7 @@ export function AuctionStage({
           type="button"
           disabled={Boolean(room.clockPaused)}
           onClick={() => { if (!room.clockPaused) onBonusClue(); }}
-          className="mt-1 inline-flex items-center gap-1 rounded border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[var(--accent-gold)] hover:bg-[var(--accent-gold)]/25 disabled:opacity-45"
+          className="mt-1 inline-flex items-center gap-1 rounded border border-[var(--accent-gold)]/55 bg-[var(--accent-gold)]/15 px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[var(--accent-gold)] hover:bg-[var(--accent-gold)]/25 disabled:opacity-45"
         >
           <Lightbulb className="h-2.5 w-2.5" /> Clue
         </button>
@@ -1378,7 +1398,9 @@ export function AuctionStage({
   const rightDesk = (
     <div className="hd-desk-inner">
       <div className="hd-desk-line">
-        {isForceActive ? (
+        {auction.status === 'sealed-open' ? (
+          <span className="hd-desk-lbl font-mono-num">BIDS IN</span>
+        ) : isForceActive ? (
           <span className="hd-force-badge">
             <Flame className="h-2.5 w-2.5" aria-hidden="true" /> FORCE BID
           </span>
@@ -1391,7 +1413,11 @@ export function AuctionStage({
             isForceActive ? 'text-[#FCA5A5]' : ''
           }`}
         >
-          {auction.highBid > 0 ? `$${auction.highBid}` : '—'}
+          {auction.status === 'sealed-open'
+            ? `${sealedSeats.filter((m) => m.hasSubmittedSealed).length}/${sealedSeats.length}`
+            : auction.highBid > 0
+            ? `$${auction.highBid}`
+            : '—'}
         </span>
       </div>
       {auction.highBidderName && (
@@ -1406,7 +1432,7 @@ export function AuctionStage({
   const renderBiddingDock = () => {
     if (isSealed) {
       return (
-        <div className="hd-dock-card p-4">
+        <div className={`hd-dock-card p-4 ${owesSealedBid ? 'hd-dock-card--your-turn' : ''}`}>
           {auction.status === 'sealed-open' ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1424,7 +1450,7 @@ export function AuctionStage({
                       type="button"
                       disabled={Boolean(room.clockPaused)}
                       onClick={() => { if (!room.clockPaused) onUsePowerUp({ managerId: respinMgr.id, type: 'respin' }); }}
-                      className="flex items-center gap-1 rounded-md border border-[var(--accent-gold)]/50 bg-[var(--accent-gold)]/15 px-2.5 py-1 text-[10px] font-extrabold uppercase text-[var(--accent-gold-deep)] disabled:opacity-45"
+                      className="flex items-center gap-1 rounded-md border border-[var(--accent-gold)]/50 bg-[var(--accent-gold)]/15 px-2.5 py-1 text-[11px] font-extrabold uppercase text-[var(--accent-gold-deep)] disabled:opacity-45"
                     >
                       <RefreshCw className="h-3 w-3" /> {room.playStyle === 'local' ? `${respinMgr.name}: ` : ''}1x Re-Spin
                     </button>
@@ -1432,7 +1458,7 @@ export function AuctionStage({
                 })()}
               </div>
 
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="hd-sealed-help text-xs text-[var(--text-secondary)]">
                 Enter $0 to bid for free, or pass. Ties go to more open slots, then more cash, then a draw.
               </p>
 
@@ -1486,28 +1512,29 @@ export function AuctionStage({
                         Locked In ✓
                       </span>
                     ) : (
-                      <div className="ml-auto flex items-center gap-2">
+                      <div className="hd-sealed-row ml-auto flex items-center gap-2">
                         <input
                           type="number"
+                          inputMode="numeric"
                           min={0}
                           max={m.maxLegalBid}
                           value={val}
                           onChange={(e) => setSealedInputs((prev) => ({ ...prev, [m.id]: e.target.value }))}
-                          placeholder="Amount"
+                          placeholder="$0"
                           aria-label={`Bid amount for ${m.name}`}
                           className="hd-num-input w-24 rounded-md border border-[var(--border-strong)] bg-[var(--surface-card)] px-2.5 py-2 text-center font-mono-num text-sm font-bold text-[var(--text-primary)] focus:border-[var(--accent-court)] focus:outline-none"
                         />
                         <button
                           type="submit"
                           disabled={!val.trim() || room.clockPaused}
-                          className="hd-tactile-btn hd-bid-cta rounded-lg px-4 py-2 text-xs font-extrabold uppercase disabled:opacity-40"
+                          className="hd-tactile-btn hd-bid-cta rounded-lg min-h-[40px] px-4 py-2 text-xs font-extrabold uppercase"
                         >
                           Lock bid
                         </button>
                         <button
                           type="button"
                           disabled={room.clockPaused}
-                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-pill)] px-3 py-2 text-xs font-bold uppercase text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          className="min-h-[40px] rounded-lg border border-[var(--border-strong)] bg-[var(--surface-pill)] px-4 py-2 text-xs font-bold uppercase text-[var(--text-primary)]"
                           onClick={() => {
                             if (room.clockPaused) return;
                             onSealedBid(m.id, null);
@@ -1523,7 +1550,7 @@ export function AuctionStage({
                 );
               })}
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 max-sm:hidden">
                 {room.managers
                   .filter((m) => !m.isHostOnly && m.openSlots > 0)
                   .map((m) => (
@@ -1573,7 +1600,7 @@ export function AuctionStage({
       return (
         <div className="hd-dock-card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
-            <div className="font-mono-num text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--accent-gold)]">
+            <div className="font-mono-num text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--accent-gold)]">
               Leftover Pick
             </div>
             <div className="text-sm font-semibold text-[var(--text-primary)]">
@@ -1771,7 +1798,7 @@ export function AuctionStage({
                           : 'border-[var(--border-subtle)] bg-[var(--surface-card)]'
                       }`}
                     >
-                      <span className="w-8 font-display text-[10px] font-bold uppercase text-[var(--text-secondary)]">
+                      <span className="w-8 font-display text-[11px] font-bold uppercase text-[var(--text-secondary)]">
                         {slot.slotType}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-primary)]">
@@ -1818,7 +1845,7 @@ export function AuctionStage({
                   type="button"
                   disabled={!canBlockForce}
                   onClick={() => onRejectForce(deskMgr.id)}
-                  className="inline-flex shrink-0 max-sm:min-h-9 items-center gap-1 rounded-md bg-[var(--accent-crimson)] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase text-white disabled:opacity-40"
+                  className="inline-flex shrink-0 max-sm:min-h-9 items-center gap-1 rounded-md bg-[var(--accent-crimson)] px-2.5 py-1 font-mono-num text-[11px] font-bold uppercase text-white disabled:opacity-40"
                 >
                   <ShieldAlert className="h-3.5 w-3.5" /> Block (${bailoutCost})
                 </button>
@@ -1839,7 +1866,7 @@ export function AuctionStage({
 
             {isWaitingOnline ? (
               <div className="hd-dock-waiting flex flex-1 flex-col items-center justify-center gap-1 py-6 text-center">
-                <div className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
+                <div className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
                   Waiting on opponent
                 </div>
                 <div className="font-display text-2xl font-bold uppercase text-[var(--text-primary)]">
@@ -1922,7 +1949,7 @@ export function AuctionStage({
 
                 {effectiveTab === 'force' && targetOpp && (
                   <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--accent-crimson)]/40 bg-[var(--accent-crimson)]/10 px-3 py-2 text-xs">
-                    <span className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-crimson)]">
+                    <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-crimson)]">
                       Target
                     </span>
                     {opps.length > 1 ? (
@@ -2098,14 +2125,14 @@ export function AuctionStage({
 
                 {room.settings.powerUpsEnabled && !deskMgr.powerUpUsed && (
                   <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-2">
-                    <span className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                    <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                       1x Power-Up
                     </span>
                     <button
                       type="button"
                       disabled={Boolean(room.clockPaused)}
                       onClick={() => { if (!room.clockPaused) onUsePowerUp({ managerId: deskMgr.id, type: 'respin' }); }}
-                      className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-pill)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-gold)] disabled:opacity-45"
+                      className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-pill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-gold)] disabled:opacity-45"
                     >
                       <RefreshCw className="h-2.5 w-2.5" /> Re-Spin
                     </button>
@@ -2117,7 +2144,7 @@ export function AuctionStage({
                           if (room.clockPaused) return;
                           onUsePowerUp({ managerId: deskMgr.id, type: 'freeze', targetManagerId: targetOpp.id });
                         }}
-                        className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-pill)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-gold)] disabled:opacity-45"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--surface-pill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-gold)] disabled:opacity-45"
                       >
                         <Snowflake className="h-2.5 w-2.5" /> Freeze {targetOpp.name}
                       </button>
@@ -2125,7 +2152,7 @@ export function AuctionStage({
                   </div>
                 )}
 
-                <div className="hidden text-center font-sans text-[10.5px] font-medium tracking-[0.04em] text-[var(--text-tertiary)] sm:block">
+                <div className="hidden text-center font-sans text-[11px] font-medium tracking-[0.04em] text-[var(--text-tertiary)] sm:block">
                   Keys: +/− bid · Enter submit · P pass
                 </div>
               </>
@@ -2153,7 +2180,7 @@ export function AuctionStage({
             <button
               type="button"
               onClick={onTogglePause}
-              className="flex items-center gap-1 rounded-md bg-[var(--accent-court)] px-2.5 py-1 text-[10px] font-bold uppercase text-white"
+              className="flex items-center gap-1 rounded-md bg-[var(--accent-court)] px-2.5 py-1 text-[11px] font-bold uppercase text-white"
             >
               <Play className="h-3 w-3" /> Resume Clock
             </button>
@@ -2260,7 +2287,7 @@ export function AuctionStage({
   }
 
   return (
-    <div className="space-y-0">
+    <div className={fullStageLayout ? 'hd-duel' : 'hd-crowd'}>
       {pausedBanner}
 
       {stage}
@@ -2274,7 +2301,7 @@ export function AuctionStage({
       ) : (
         // Rooms of 3+ share the width with the rosters, so bidding comes before the feeds to stay on screen.
         <>
-          <div className="mt-3">{renderBiddingDock()}</div>
+          <div className="hd-crowd-dock">{renderBiddingDock()}</div>
           <div className="hd-stage-feeds-below">
             <StageFeed side="left" title="LIVE BID TAPE">{leftWingContent}</StageFeed>
             <StageFeed side="right" title={rightWingTitle}>{rightWingContent}</StageFeed>

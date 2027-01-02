@@ -278,14 +278,14 @@ function CompareSideCard({
           </span>
         </div>
         <div className="mt-4 space-y-2 border-t border-[var(--border-subtle)] pt-3">
-          <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+          <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
             Recalled Trio
           </div>
           {r.recalledPlayers.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 py-2 text-xs">
               <div className="min-w-0">
                 <div className="truncate font-semibold text-[var(--text-primary)]">{p.name}</div>
-                {p.role && <div className="font-mono-num text-[10px] text-[var(--text-tertiary)]">{p.role}</div>}
+                {p.role && <div className="font-mono-num text-[11px] text-[var(--text-tertiary)]">{p.role}</div>}
               </div>
               {p.underdogTier != null && (
                 <span className="font-mono-num text-[11px] font-semibold text-[#E5B54F]">+{p.underdogTier}</span>
@@ -316,7 +316,7 @@ function CompareSideCard({
         </p>
       )}
       <div className="mt-4 space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
-        <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+        <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
           Final Five
         </div>
         {r.lineup.map((p) => (
@@ -335,7 +335,7 @@ function CompareSideCard({
               />
               <span className="truncate font-semibold text-[var(--text-primary)]">{p.name}</span>
             </div>
-            <span className="font-mono-num text-[10px] text-[var(--text-tertiary)]">
+            <span className="font-mono-num text-[11px] text-[var(--text-tertiary)]">
               {p.pos}{p.capCost != null ? ` · $${p.capCost}` : ''}
             </span>
           </div>

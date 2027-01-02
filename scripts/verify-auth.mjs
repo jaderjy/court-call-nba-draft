@@ -25,7 +25,7 @@ assert.equal(sanitizeAvatarUrl('https://example.com/pic.png').ok, true);
 console.log('Validation helper checks passed.');
 
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-auth-'));
-const port = 41948;
+const port = 21948;
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(
   process.execPath,

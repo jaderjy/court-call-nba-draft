@@ -37,7 +37,7 @@ export function LegalFooter({
               <HoopBrandMark className="eb-foot-mark" />
               HoopDuel
             </span>
-            <span>© 2026 HoopDuel. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} HoopDuel. All rights reserved.</span>
           </div>
 
           <nav aria-label="Footer navigation" className="eb-foot-links">

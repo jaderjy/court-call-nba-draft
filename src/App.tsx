@@ -1,3 +1,4 @@
+import { LeaveDialog } from './components/LeaveDialog';
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Flame, ScrollText } from 'lucide-react';
 import { DraftMode, GameplanId, QuickMatchQueueKey, ReactionEvent, RoomSettings, RoomState, ShowdownCursor } from './types';
@@ -5,6 +6,7 @@ import { classifySpoilerVisibility } from '../shared/spoilerCursor.js';
 import { emitAck, getSocket, waitForConnection } from './utils/socket';
 import { LeagueSaveNotice } from './components/LeagueSaveNotice';
 import { ChallengeBanner } from './components/DraftChallengeActions';
+import { usePhoneLayout } from './utils/usePhoneLayout';
 import { local, session as sessionStore } from './utils/browserStorage';
 import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
 import { getAuctionTurn } from './utils/draftTurn';
@@ -234,6 +236,8 @@ interface ActiveRoomSession {
   name: string;
   clientToken?: string;
   playStyle: 'online' | 'local';
+  /** They chose to leave mid-game, so offer a way back instead of rejoining on reload. */
+  left?: boolean;
 }
 
 function readActiveSession(ignoreInvite = false): ActiveRoomSession | null {
@@ -251,6 +255,7 @@ function readActiveSession(ignoreInvite = false): ActiveRoomSession | null {
           name: String(parsed.name || local.getItem('cc_name') || 'Hooper'),
           clientToken: parsed.clientToken || savedTok,
           playStyle: parsed.playStyle === 'local' ? 'local' : 'online',
+          left: Boolean(parsed.left) && !urlCode,
         };
       }
     }
@@ -330,6 +335,7 @@ function getInitialSoloView(): SoloView {
 export default function App() {
   const { mergeNotice, dismissMergeNotice } = useAuth();
   const [room, setRoom] = useState<RoomState | null>(null);
+  const isPhone = usePhoneLayout();
   const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
   const [routeSearch, setRouteSearch] = useState(() => (typeof window === 'undefined' ? '' : window.location.search));
   const [matchRecapId, setMatchRecapId] = useState<string | null>(() => getInitialMatchId());
@@ -357,6 +363,9 @@ export default function App() {
   const showdownCursorRef = useRef<ShowdownCursor | null>(null);
   const lastSentCursorKeyRef = useRef<string>('');
   const [connected, setConnected] = useState(() => getSocket().connected);
+
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [, setLeftTick] = useState(0);
 
   const saveActiveSession = (session: ActiveRoomSession) => {
     const cleanCode = session.code.toUpperCase().trim();
@@ -621,7 +630,7 @@ export default function App() {
     const initial = getInitialSoloView();
     if (initial !== 'home' && initial !== '1v1-nba-draft') return;
     const saved = readActiveSession();
-    if (!saved) return;
+    if (!saved || saved.left) return;
     let cancelled = false;
     activeSessionRef.current = saved;
     setRejoining(true);
@@ -719,7 +728,11 @@ export default function App() {
     });
     setBusy(false);
     if (!res.ok) {
-      setError(res.error || 'Could not join room.');
+      // The room they left has closed, so stop offering it
+      if (readActiveSession(true)?.code === clean) {
+        clearActiveSession();
+        setError('That draft has ended.');
+      } else setError(res.error || 'Could not join room.');
       return;
     }
     saveActiveSession({
@@ -842,8 +855,23 @@ export default function App() {
     if (requestId) await emitAck('queue:leave', { requestId });
   };
 
+  const gameUnderway = Boolean(
+    room &&
+      (room.phase === 'drafting' ||
+        room.phase === 'prep' ||
+        (room.phase === 'showdown' && room.showdownPlayback && room.showdownPlayback.stage !== 'final'))
+  );
+
   const handleLeave = async () => {
+    const session = activeSessionRef.current;
+    const keepSeat = gameUnderway && session && room?.managers.some((m) => m.isYou && !m.isBot);
     clearActiveSession();
+    if (keepSeat) {
+      try {
+        sessionStore.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ ...session, left: true }));
+      } catch {}
+    }
+    setConfirmLeave(false);
     if (queueWantedRef.current) await handleCancelMatch();
     if (room) {
       await emitAck('room:leave');
@@ -955,13 +983,24 @@ export default function App() {
     getSocket().emit('room:reaction', payload);
   };
 
+  const savedSession = room ? null : readActiveSession(true);
+  const leftSession = savedSession?.left ? savedSession : null;
+
   return (
     <div className="eb-app min-h-screen">
+      {room && confirmLeave && gameUnderway && (
+        <LeaveDialog
+          inDraft={room.phase === 'drafting'}
+          playsAlone={room.playStyle === 'local' || room.managers.every((m) => m.isYou || m.isBot)}
+          onStay={() => setConfirmLeave(false)}
+          onLeave={() => void handleLeave()}
+        />
+      )}
       <TopBar
         room={room}
         muted={muted}
         onToggleMute={toggleMute}
-        onLeave={handleLeave}
+        onLeave={() => (gameUnderway ? setConfirmLeave(true) : void handleLeave())}
         onReturnToLobby={room && !room.challenge && room.phase !== 'lobby' && room.isHost && (!room.showdownPlayback || room.showdownPlayback.stage === 'final') ? () => callAction('room:rematch') : undefined}
         onTogglePause={room && room.phase === 'drafting' && room.isHost ? () => callAction('room:togglePause') : undefined}
         inSoloView={!room && soloView !== 'home'}
@@ -981,7 +1020,7 @@ export default function App() {
       {room && <ChallengeBanner room={room} onOpen={handleOpenChallenge} />}
       {/* Live Toast (bottom on mobile so it never hides the Pool strip / shot clock) */}
       {toast && (
-        <div className={`pointer-events-none fixed left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16 ${room?.phase === 'prep' ? 'top-2' : 'bottom-16'}`}>
+        <div className={`pointer-events-none fixed left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16 ${room?.phase === 'prep' || room?.phase === 'drafting' ? 'top-2' : 'bottom-16'}`}>
           <div
             className={`flex items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-center text-xs font-medium shadow-md ${
               toast.tone === 'red'
@@ -1020,6 +1059,22 @@ export default function App() {
 
       {!room && !rejoining && (soloView === 'home' || soloView === '1v1-nba-draft') && (
         <>
+          {leftSession && (
+            <div className={`${CONTAINER} hd-return-bar`} role="status">
+              <span>You left a draft that's still going.</span>
+              <button
+                type="button"
+                disabled={busy}
+                className="eb-btn-primary"
+                onClick={() => void handleJoinRoom(leftSession.code, leftSession.name)}
+              >
+                Return to draft
+              </button>
+              <button type="button" className="hd-return-dismiss" onClick={() => { clearActiveSession(); setError(null); setLeftTick((n) => n + 1); }}>
+                Dismiss
+              </button>
+            </div>
+          )}
           <HomeScreen
             onCreateOnline={handleCreateOnline}
             onCreateLocal={handleCreateLocal}
@@ -1036,7 +1091,7 @@ export default function App() {
             isDraftRoute={soloView === '1v1-nba-draft'}
             error={error}
             busy={busy}
-            resume={readActiveSession(true)}
+            resume={leftSession ? null : readActiveSession(true)}
           />
           <LegalFooter {...footerProps} />
         </>
@@ -1050,11 +1105,16 @@ export default function App() {
       )}
 
       {!room && soloView === 'missing' && (
-        <main className="home-ledger">
-          <h1 className="nc-display text-5xl text-[#fff6e7]">Page not found</h1>
-          <p className="mt-2 text-sm text-[#b7bdbb]">That court link does not exist or may have moved.</p>
-          <button type="button" className="ledger-link mt-4" onClick={() => navigateSolo('home')}>Back to HoopDuel</button>
-        </main>
+        <>
+          <main className="mx-auto w-full max-w-3xl px-4 py-12">
+            <div className="hd-guide-article space-y-4 p-8 text-center">
+              <h1 className="eb-display text-3xl font-bold uppercase">Page not found</h1>
+              <p className="text-sm text-[var(--text-secondary)]">That link doesn't exist, or it may have moved.</p>
+              <button type="button" className="eb-btn-primary min-h-11 rounded-[10px] px-5 text-sm font-semibold" onClick={() => navigateSolo('home')}>Back to HoopDuel</button>
+            </div>
+          </main>
+          <LegalFooter {...footerProps} />
+        </>
       )}
       {!room && (soloView === 'final-24' || soloView === 'deep-cut') && (
         <>
@@ -1292,7 +1352,9 @@ export default function App() {
       )}
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (() => {
-        const useFullStage = room.settings.mode !== 'salary-cap' && room.managers.length <= 2;
+        // Only the auction stage draws both rosters itself. Snake needs them beside it, even with two managers.
+        const useFullStage =
+          room.settings.mode !== 'salary-cap' && room.settings.mode !== 'random-team-snake' && room.managers.length <= 2;
         // On phones the auction keeps the log and rosters in drawers, so nothing stacks below it.
         const onePhoneScreen = Boolean(room.auction) && room.auction?.status !== 'awaiting-host';
         return (
@@ -1302,7 +1364,7 @@ export default function App() {
         <main className={`${CONTAINER} overflow-x-clip py-4 sm:py-5 ${onePhoneScreen ? 'max-sm:px-3 max-sm:py-2' : 'pb-24 sm:pb-24'}`}>
           <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
             {/* Stage + Feed */}
-            <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' || useFullStage ? 'lg:col-span-12' : 'lg:col-span-5'}`}>
+            <div className={`min-w-0 space-y-4 ${room.settings.mode === 'salary-cap' || useFullStage ? 'lg:col-span-12' : `lg:col-span-5 ${onePhoneScreen ? 'hd-crowd-main' : ''}`}`}>
               <AuctionStage
                 room={room}
                 onAutoOptimize={(managerId, scope) => callAction('roster:autoOptimize', { managerId, scope })}
@@ -1357,9 +1419,9 @@ export default function App() {
                 }
               />
 
-              {/* Compact Collapsible Draft Log (non-fullStageLayout only; AuctionStage includes utility bar) */}
-              {!useFullStage && (
-              <div className={`${onePhoneScreen ? 'max-sm:hidden' : ''} rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5`}>
+              {/* Draft log for screens without the live stage, whose bid tape and bottom bar already show it */}
+              {!useFullStage && !onePhoneScreen && (
+              <div className={`rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3.5 py-2.5`}>
                 <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-primary)]">
                     <ScrollText className="h-3.5 w-3.5 text-[var(--accent-court)]" />
@@ -1401,7 +1463,7 @@ export default function App() {
 
             {/* Live Side-by-Side Rosters (3–6 manager rooms) */}
             {room.settings.mode !== 'salary-cap' && !useFullStage && (
-              <div className={`min-w-0 lg:col-span-7 ${onePhoneScreen ? 'max-sm:hidden' : ''}`}>
+              <div className={`min-w-0 lg:col-span-7 ${onePhoneScreen ? 'max-sm:hidden hd-crowd-rosters' : ''}`}>
                 <RosterBoard
                   room={room}
                   onSwapSlots={(managerId, idxA, idxB) =>
@@ -1412,6 +1474,7 @@ export default function App() {
                     callAction('roster:setMinutes', { managerId, minutesBySlot })
                   }
                   compact
+                  tiles={isPhone}
                 />
               </div>
             )}

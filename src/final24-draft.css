@@ -1325,3 +1325,32 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Final 24 Half-Court Diagram */
+.f24d-court-wrap {
+  width: 100%;
+}
+
+.f24d-court {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-weight: 700;
+}
+
+.f24d-court text {
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-weight: 700;
+}
+
+.f24d-court-player {
+  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .f24d-court-player {
+    transition: none;
+  }
+}

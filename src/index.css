@@ -455,11 +455,6 @@ button:focus-visible, a:focus-visible, .ledger-input:focus-visible {
 .broadcast-notebook li span { color: #514b43; flex-shrink: 0; font-size: .72rem; }
 .broadcast-notebook summary { min-height: 44px; padding-block: .65rem; font-size: .82rem; }
 .broadcast-section-heading { display: flex; align-items: baseline; justify-content: space-between; border-block: 1px solid #d6d3cb; }
-.broadcast-coaching fieldset { margin-top: .65rem; }
-.broadcast-coaching legend { font-weight: 700; margin-bottom: .35rem; }
-.broadcast-plan-options { display: flex; flex-wrap: wrap; gap: .4rem; }
-.broadcast-plan-options button { display: grid; justify-items: start; text-align: left; gap: .15rem; }
-.broadcast-plan-options button span { font-size: .72rem; color: #57534e; font-weight: 400; }
 @media (min-width: 740px) {
   .broadcast-desk { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
   .broadcast-team { padding: 1.15rem .75rem; }

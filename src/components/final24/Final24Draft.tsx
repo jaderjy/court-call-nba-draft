@@ -636,6 +636,7 @@ export function Final24Draft({
         <RimShot
           key={animatingShot ? `shot-${animatingShot.attempt}` : 'review-settled'}
           score={activeScore}
+          beatsText={isReview && run.review ? formatFinal24Beats(run.review.score, run.review.beats) : undefined}
           initialDone={!animatingShot && isReview}
           onDone={() => {
             if (isReview) {
@@ -656,9 +657,6 @@ export function Final24Draft({
               >
                 First try score {run.review.score}
               </h2>
-              <p className="f24d-shot-beats">
-                {formatFinal24Beats(run.review.score, run.review.beats)}
-              </p>
               <ScoreCurve
                 score={run.review.score}
                 beats={run.review.beats}

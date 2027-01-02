@@ -108,7 +108,7 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function RimShot({ score, initialDone = false, onDone, children }: RimShotProps) {
+export function RimShot({ score, beatsText, initialDone = false, onDone, children }: RimShotProps) {
   const outcome = getRimShotOutcome(score);
   const marks = useMemo(() => timing(outcome), [outcome]);
   const scoreStartMs = marks.score;
@@ -310,9 +310,16 @@ export function RimShot({ score, initialDone = false, onDone, children }: RimSho
         <div className="f24d-shot-in">
           {showScoreNumber ? (
             <>
-              <div className="f24d-shot-caption">{caption}</div>
-              <div className="f24d-shot-num f24d-score-num" data-outcome={outcome}>
-                {shownScore}
+              <div className="f24d-shot-score-row">
+                <div className="f24d-shot-num f24d-score-num" data-outcome={outcome}>
+                  {shownScore}
+                </div>
+                <div className="f24d-shot-side">
+                  <div className="f24d-shot-caption">{caption}</div>
+                  {done && beatsText && (
+                    <p className="f24d-shot-beats">{beatsText}</p>
+                  )}
+                </div>
               </div>
               {done && children}
             </>

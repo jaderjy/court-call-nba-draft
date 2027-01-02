@@ -1541,7 +1541,6 @@ main.eb-home {
   font-size: 11px;
   font-weight: 600;
   color: #D0DCF4;
-  white-space: nowrap;
 }
 
 .hd-f24-bb-visual {
@@ -1729,8 +1728,23 @@ main.eb-home {
 }
 
 .hd-f24-mastery li::before {
-  content: 'Defense ·';
+  content: 'Today’s defense:';
   color: #B8C7E8;
+}
+
+@media (max-width: 385px) {
+  .hd-f24-foot {
+    grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr);
+  }
+
+  .hd-f24-hoop-img {
+    width: 112px;
+  }
+
+  .hd-f24-foot-btn {
+    padding: 0 4px;
+    font-size: 13px;
+  }
 }
 
 @media (max-width: 359px) {

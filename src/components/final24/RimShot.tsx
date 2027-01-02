@@ -300,7 +300,7 @@ export function RimShot({ score, beatsText, initialDone = false, onDone, childre
   const announcement = done ? getRimShotAnnouncement(score) : '';
 
   return (
-    <div className={`f24d-shot-stage f24d-rimshot${done ? ' is-done' : ''}`}>
+    <div className={`f24d-shot-stage f24d-rimshot${done ? ' is-done' : ''}${showScoreNumber ? ' is-scored' : ''}`}>
       <div ref={sceneRef} className="f24d-shot-scene" aria-hidden="true">
         <canvas ref={canvasRef} className="f24d-shot-canvas" />
       </div>
@@ -316,12 +316,13 @@ export function RimShot({ score, beatsText, initialDone = false, onDone, childre
                 </div>
                 <div className="f24d-shot-side">
                   <div className="f24d-shot-caption">{caption}</div>
-                  {done && beatsText && (
-                    <p className="f24d-shot-beats">{beatsText}</p>
+                  {beatsText && (
+                    <p className={`f24d-shot-beats${done ? '' : ' is-waiting'}`}>{beatsText}</p>
                   )}
                 </div>
               </div>
-              {done && children}
+              {/* Holds its space while the score counts up, so the score never jumps */}
+              <div className={done ? undefined : 'is-waiting'}>{children}</div>
             </>
           ) : (
             <div className="f24d-shot-skip">Tap or press Space to skip</div>

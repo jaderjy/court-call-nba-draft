@@ -1661,8 +1661,8 @@ app.get('/api/og.svg', (req, res) => {
     opts = {
       badge: 'DAILY CLUTCH',
       title: 'FINAL 24',
-      subtitle: 'Down 2 with 24.0s left. Name 3 players and run the final possession.',
-      footerLeft: '100 SIMULATIONS',
+      subtitle: 'Down 2 with 24 seconds left. Pick 3 teammates and call the last shot.',
+      footerLeft: 'ONE PUZZLE A DAY',
       footerRight: 'DAILY + FREE PLAY',
     };
   } else if (view === 'daily') {

@@ -21,7 +21,7 @@ import { buildFrontOffice } from './frontOffice.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, upgradeFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
 import { FINAL24_DRAFT_VERSION, buildPracticePuzzle, isFinal24DraftDay } from './final24Draft.js';
-import { applyFinal24DraftAction, isFinal24DraftRun, newFinal24DraftRun, verifyFinal24DraftLeaderboard, viewRun } from './final24DraftRun.js';
+import { applyFinal24DraftAction, defenderName, defenderPositions, isFinal24DraftRun, newFinal24DraftRun, verifyFinal24DraftLeaderboard, viewRun } from './final24DraftRun.js';
 import { createAuthRouter } from './auth.js';
 import {
   isValidGuestClientId,
@@ -678,7 +678,7 @@ app.get('/api/daily-feature', async (_req, res) => {
   if (isFinal24DraftDay(dateKey)) {
     const draftPuzzle = await leaderboardStore.getFinal24DraftPuzzle(dateKey);
     const def = resolveDefense(draftPuzzle.defense.id);
-    const rawNames = def.players.map((p) => p.displayName || p.name);
+    const rawNames = def.players.map(defenderName);
     const surnames = rawNames.map((n) => {
       if (n === 'Yao Ming') return n;
       const parts = String(n).trim().split(/\s+/);
@@ -694,7 +694,7 @@ app.get('/api/daily-feature', async (_req, res) => {
       defenseName: def.name,
       coverage: draftPuzzle.defense.coverage,
       defenders,
-      positions: def.players.map((p) => p.posGroup),
+      positions: defenderPositions(def),
     };
   } else {
     const f24Daily = getFinal24DailyPuzzle(dateKey);

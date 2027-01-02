@@ -2074,3 +2074,298 @@
     gap: 0;
   }
 }
+
+/* Opponents in full: beside the score on a computer, beside the court on a phone */
+.f24d-opp ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.f24d-opp li {
+  min-width: 0;
+  background: #0A1020;
+  color: #FFFFFF;
+}
+
+.f24d-opp-first,
+.f24d-opp-meta {
+  display: block;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #D0DCF4;
+  white-space: nowrap;
+}
+
+.f24d-opp-meta b,
+.f24d-sh-meta b {
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.f24d-shooter-btn.is-selected .f24d-sh-meta b {
+  color: #0A1020;
+}
+
+.f24d-opp-last {
+  display: block;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.f24d-opp.is-top {
+  display: none;
+}
+
+.f24d-court-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.f24d-wrap .f24d-court-row .f24d-court-wrap {
+  width: 100%;
+  margin: 0;
+}
+
+.f24d-opp.is-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.f24d-opp-title {
+  margin: 0;
+  padding: 3px 7px;
+  border-radius: 5px 5px 0 0;
+  background: var(--team);
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f24d-opp.is-side ul {
+  flex: 1;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 1px;
+}
+
+.f24d-opp.is-side li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1px 7px;
+}
+
+.f24d-opp.is-side li:last-child {
+  border-radius: 0 0 5px 5px;
+}
+
+/* The two decisions look different: navy player tiles, then hardwood shot tiles under their own heading */
+.f24d-calls-title {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 2px solid rgba(244, 247, 253, 0.35);
+}
+
+.f24d-call-btn {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  padding: 0 8px 0 0;
+  overflow: hidden;
+}
+
+.f24d-call-art {
+  display: block;
+  align-self: stretch;
+  width: 62px;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (min-width: 900px) {
+  .f24d-sb {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .f24d-opp.is-side {
+    display: none;
+  }
+
+  .f24d-court-row {
+    display: block;
+  }
+
+  .f24d-opp.is-top {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  .f24d-opp.is-top ul {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .f24d-opp.is-top li {
+    padding: 9px 11px;
+    border: 2px solid rgba(244, 247, 253, 0.4);
+    border-top: 5px solid var(--team);
+    border-radius: 6px;
+  }
+
+  .f24d-opp-first,
+  .f24d-opp-meta {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+
+  .f24d-opp-last {
+    font-size: 23px;
+  }
+
+  .f24d-shooters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .f24d-shooter-btn {
+    grid-column: span 2;
+  }
+
+  .f24d-shooter-btn:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+
+  .f24d-sh-last {
+    font-size: 27px;
+  }
+
+  .f24d-calls-title {
+    margin-top: 10px;
+    padding-top: 20px;
+  }
+
+  .f24d-call-btn {
+    padding: 0 12px 0 0;
+  }
+
+  .f24d-call-art {
+    width: 104px;
+  }
+
+  .f24d-call-num {
+    font-size: 66px;
+  }
+
+  .f24d-call-title {
+    font-size: 24px;
+  }
+}
+
+@media (min-width: 1180px) {
+  .f24d-opp.is-top {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 599px) and (max-height: 739px) {
+  .f24d-calls-title {
+    margin-top: 0;
+    padding-top: 6px;
+  }
+
+  .f24d-opp-first,
+  .f24d-opp-meta {
+    font-size: 10.5px;
+    line-height: 1.1;
+  }
+
+  .f24d-opp-last {
+    font-size: 14px;
+  }
+
+  .f24d-opp-title {
+    padding: 1px 7px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 899px) {
+  .f24d-court-row {
+    grid-template-columns: minmax(0, 1fr) 124px;
+  }
+
+  .f24d-opp-last {
+    font-size: 16px;
+  }
+
+  .f24d-call-art {
+    width: 46px;
+  }
+
+  .f24d-call-btn {
+    gap: 7px;
+  }
+
+  .f24d-call-title {
+    font-size: 18px;
+    line-height: 1;
+  }
+}
+
+@media (max-width: 599px) and (max-height: 739px) {
+  .f24d-opp.is-side ul {
+    border-top: 4px solid var(--team);
+    border-radius: 5px 5px 0 0;
+  }
+
+  .f24d-opp-title,
+  .f24d-call-sub {
+    display: none;
+  }
+
+  .f24d-opp-last {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  .f24d-calls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .f24d-call-art {
+    width: 36px;
+  }
+
+  .f24d-call-title {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .f24d-court-row {
+    grid-template-columns: minmax(0, 1fr) 176px;
+  }
+
+  .f24d-opp-last {
+    font-size: 20px;
+  }
+
+  .f24d-opp-meta {
+    font-size: 13px;
+  }
+}

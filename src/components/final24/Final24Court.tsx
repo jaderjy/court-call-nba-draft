@@ -51,6 +51,12 @@ export function courtNames(names: string[]): string[] {
   });
 }
 
+// "Forward-Center" -> "F-C"
+export const shortPosition = (pos: string): string => pos.split('-').map((w) => w[0]).join('-');
+
+// Full word, or "F-C" where the two-word version wouldn't fit
+export const compactPosition = (pos: string): string => (pos.includes('-') ? shortPosition(pos) : pos);
+
 export const labelSize = (t: string): number => (t.length > 12 ? 15 : 18);
 export const labelWidth = (t: string): number => t.length * labelSize(t) * 0.48 + 14;
 
@@ -341,8 +347,8 @@ export function Final24Court({
               style={{ transform: `translate(${x}px, ${y}px)` }}
             >
               <circle r={21} fill="#FFFFFF" stroke="#0A1020" strokeWidth={2.5} />
-              <text y={8} textAnchor="middle" fontSize={24} fill="#0A1020">
-                {p.pos[0]}
+              <text y={p.pos.includes('-') ? 6 : 8} textAnchor="middle" fontSize={p.pos.includes('-') ? 17 : 24} fill="#0A1020">
+                {shortPosition(p.pos)}
               </text>
             </g>
           );

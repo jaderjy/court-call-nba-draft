@@ -647,3 +647,19 @@ main.eb-home.eb-home--arena {
   .eb-home .hd-dailies-strip .hd-dailies-counter { padding-inline: 7px; letter-spacing: 0; }
   .eb-home .hd-dailies-strip a, .eb-home .hd-dailies-strip button { padding-inline: 7px; }
 }
+
+/* Darker orange on homepage primary buttons so white text clears 4.5:1 contrast. */
+.hd-arena .eb-btn-primary:not(:disabled),
+.hd-how .eb-btn-primary:not(:disabled),
+.eb-home .nc-dialog .eb-btn-primary:not(:disabled),
+.eb-home .hd-arena .eb-join-strip-form .eb-join-submit.is-ready:not(:disabled) {
+  background: #C93D0A;
+  border-color: #C93D0A;
+}
+.hd-arena .eb-btn-primary:not(:disabled):hover,
+.hd-how .eb-btn-primary:not(:disabled):hover,
+.eb-home .nc-dialog .eb-btn-primary:not(:disabled):hover,
+.eb-home .hd-arena .eb-join-strip-form .eb-join-submit.is-ready:not(:disabled):hover {
+  background: #A93206;
+  border-color: #A93206;
+}

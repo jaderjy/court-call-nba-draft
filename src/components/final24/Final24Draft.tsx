@@ -1,0 +1,386 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import '../../final24-draft.css';
+import {
+  COVERAGE_NOTES,
+  type Final24DraftCall,
+  type Final24DraftCard,
+  type Final24DraftDailyResponse,
+  type Final24DraftRunView,
+  type Final24RouteProps,
+} from './types';
+
+export interface Final24DraftProps extends Final24RouteProps {
+  initialDaily?: Final24DraftDailyResponse | null;
+}
+
+function cardMetaLine(card: Final24DraftCard): string {
+  return `${card.position} · ${card.height} · ${card.season}`;
+}
+
+export function Final24Draft({
+  initialDaily = null,
+}: Final24DraftProps) {
+  const [run, setRun] = useState<Final24DraftRunView | null>(initialDaily?.run ?? null);
+  const [loading, setLoading] = useState<boolean>(!initialDaily?.run);
+  const [busy, setBusy] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastPickedId, setLastPickedId] = useState<string | null>(null);
+
+  // Setup selections
+  const [shooterId, setShooterId] = useState<string>('');
+  const [call, setCall] = useState<Final24DraftCall | ''>('');
+
+  const stageHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const prevStageRef = useRef<string | null>(run?.stage ?? null);
+
+  const loadDaily = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/final24/daily', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      const data: Final24DraftDailyResponse | null = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data.run) {
+        setError(data?.error || "Couldn't load today's puzzle. Try again.");
+        return;
+      }
+      setRun(data.run);
+    } catch {
+      setError("Couldn't load today's puzzle. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialDaily?.run) {
+      void loadDaily();
+    }
+  }, [initialDaily, loadDaily]);
+
+  // Move keyboard focus to each new stage heading when stage advances
+  useEffect(() => {
+    const nextStage = run?.stage ?? null;
+    if (nextStage && prevStageRef.current && nextStage !== prevStageRef.current) {
+      if (nextStage === 'setup1' || nextStage === 'setup2') {
+        setShooterId('');
+        setCall('');
+      }
+      window.requestAnimationFrame(() => {
+        stageHeadingRef.current?.focus();
+      });
+    }
+    prevStageRef.current = nextStage;
+  }, [run?.stage]);
+
+  const sendAction = useCallback(
+    async (payload: Record<string, unknown>, pickedId?: string) => {
+      if (!run || !run.dateKey || busy) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await fetch('/api/final24/attempt', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            dateKey: run.dateKey,
+            ...payload,
+          }),
+        });
+        const data = await res.json().catch(() => null);
+        if (res.status === 409 && data?.run) {
+          setRun(data.run);
+          setError(data.error || null);
+          return;
+        }
+        if (!res.ok || !data?.ok || !data.run) {
+          setError(res.status === 400 && data?.error ? data.error : "Couldn't save that. Try again.");
+          return;
+        }
+        if (pickedId) setLastPickedId(pickedId);
+        setRun(data.run);
+      } catch {
+        setError("Couldn't save that. Try again.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [run, busy]
+  );
+
+  const fiveCards = useMemo(() => {
+    if (!run) return [];
+    return [...run.locked, ...run.picks];
+  }, [run]);
+
+  const lockedIds = useMemo(() => {
+    return new Set((run?.locked ?? []).map((c) => c.id));
+  }, [run?.locked]);
+
+  const coverageInfo = run ? COVERAGE_NOTES[run.defense.coverage] : null;
+  const isRoundStage = run?.stage === 'round1' || run?.stage === 'round2' || run?.stage === 'round3';
+  const isSetupStage = run?.stage === 'setup1' || run?.stage === 'setup2';
+  const canFinalise = Boolean(shooterId && call) && !busy;
+
+  return (
+    <div className="f24d-shell">
+      <div className="f24d-vignette" aria-hidden="true" />
+      <main className="f24d-container">
+        <div className="f24d-board">
+          <div className="f24d-clip" aria-hidden="true" />
+          <div className="f24d-sheet">
+            <header className="f24d-header-row">
+              <div className="f24d-brand-row">
+                <h1 className="f24d-title">Final 24</h1>
+                {run?.challengeNumber != null && (
+                  <span className="f24d-day-num">#{run.challengeNumber}</span>
+                )}
+              </div>
+            </header>
+
+            {loading && !run && (
+              <div className="f24d-loading" role="status">
+                <span>Drawing up today’s board…</span>
+              </div>
+            )}
+
+            {!loading && !run && (
+              <div className="f24d-stage">
+                {error && <div className="f24d-error" role="alert">{error}</div>}
+                <button
+                  type="button"
+                  className="f24d-secondary-btn hd-tactile-btn"
+                  onClick={() => void loadDaily()}
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+
+            {run && coverageInfo && (
+              <>
+                <section className="f24d-top-strip" aria-label="Game situation and defense">
+                  <div className="f24d-situation">Down 2 · 96–98 · 24 seconds left</div>
+                  <div className="f24d-defense-line">
+                    <span className="f24d-defense-name">vs. {run.defense.name}</span>
+                    <span className="f24d-coverage">
+                      <strong>{coverageInfo.label}</strong> — {coverageInfo.note}
+                    </span>
+                  </div>
+                  <p className="f24d-defenders">{run.defense.players.join(' · ')}</p>
+                </section>
+
+                {/* Show Your teammates + drafted slots during drafting rounds */}
+                {isRoundStage && (
+                  <section className="f24d-roster-block" aria-label="Your teammates">
+                    <div className="f24d-section-kicker">Your teammates</div>
+                    <div className="f24d-roster-grid">
+                      {run.locked.map((card) => (
+                        <div key={card.id} className="f24d-slot is-locked">
+                          <span className="f24d-slot-tag">Locked</span>
+                          <span className="f24d-slot-name">{card.name}</span>
+                          <span className="f24d-slot-meta">{cardMetaLine(card)}</span>
+                        </div>
+                      ))}
+                      {[0, 1, 2].map((idx) => {
+                        const pick = run.picks[idx];
+                        if (pick) {
+                          return (
+                            <div
+                              key={pick.id}
+                              className={`f24d-slot${lastPickedId === pick.id ? ' is-new' : ''}`}
+                            >
+                              <span className="f24d-slot-tag">Pick {idx + 1}</span>
+                              <span className="f24d-slot-name">{pick.name}</span>
+                              <span className="f24d-slot-meta">{cardMetaLine(pick)}</span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div key={`empty-${idx}`} className="f24d-slot is-empty">
+                            <span className="f24d-slot-tag">Pick {idx + 1}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {error && (
+                  <div className="f24d-error" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                {/* Draft Rounds 1-3 */}
+                {isRoundStage && run.options && (
+                  <section className="f24d-stage" aria-labelledby="f24d-round-heading">
+                    <div className="f24d-stage-head">
+                      <h2
+                        id="f24d-round-heading"
+                        ref={stageHeadingRef}
+                        tabIndex={-1}
+                        className="f24d-stage-title"
+                      >
+                        Round {run.round} of 3
+                      </h2>
+                      <span className="f24d-stage-hint">Pick one · no undo</span>
+                    </div>
+                    <div className="f24d-options-list">
+                      {run.options.map((card) => (
+                        <button
+                          key={card.id}
+                          type="button"
+                          className="f24d-option-row hd-tactile-btn"
+                          disabled={busy}
+                          onClick={() =>
+                            void sendAction(
+                              { type: 'pick', round: run.round, playerId: card.id },
+                              card.id
+                            )
+                          }
+                        >
+                          <span className="f24d-option-info">
+                            <span className="f24d-option-name">{card.name}</span>
+                            <span className="f24d-option-meta">{cardMetaLine(card)}</span>
+                          </span>
+                          <span className="f24d-option-cta">Take</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Setup Screen: Who takes the shot + Call + Finalise Possession */}
+                {isSetupStage && (
+                  <section className="f24d-stage" aria-labelledby="f24d-setup-heading">
+                    <div className="f24d-stage-head">
+                      <h2
+                        id="f24d-setup-heading"
+                        ref={stageHeadingRef}
+                        tabIndex={-1}
+                        className="f24d-stage-title"
+                      >
+                        Who takes the shot?
+                      </h2>
+                      <span className="f24d-stage-hint">Your five</span>
+                    </div>
+
+                    <div className="f24d-shooter-grid" role="group" aria-label="Who takes the shot">
+                      {fiveCards.map((card) => {
+                        const isSelected = shooterId === card.id;
+                        const isLocked = lockedIds.has(card.id);
+                        return (
+                          <button
+                            key={card.id}
+                            type="button"
+                            className={`f24d-shooter-btn hd-tactile-btn${isSelected ? ' is-selected' : ''}`}
+                            aria-pressed={isSelected}
+                            disabled={busy}
+                            onClick={() => setShooterId(card.id)}
+                          >
+                            <span className="f24d-shooter-top">
+                              <span className="f24d-shooter-name">{card.name}</span>
+                              {isLocked && <span className="f24d-shooter-badge">Teammate</span>}
+                            </span>
+                            <span className="f24d-shooter-meta">{cardMetaLine(card)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="f24d-calls-grid" role="group" aria-label="Choose the call">
+                      <button
+                        type="button"
+                        className={`f24d-call-btn hd-tactile-btn${call === 'three' ? ' is-selected' : ''}`}
+                        aria-pressed={call === 'three'}
+                        disabled={busy}
+                        onClick={() => setCall('three')}
+                      >
+                        <span className="f24d-call-title">Go for the Win (3)</span>
+                        <span className="f24d-call-sub">Make it and it’s over</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`f24d-call-btn hd-tactile-btn${call === 'two' ? ' is-selected' : ''}`}
+                        aria-pressed={call === 'two'}
+                        disabled={busy}
+                        onClick={() => setCall('two')}
+                      >
+                        <span className="f24d-call-title">Play for Overtime (2)</span>
+                        <span className="f24d-call-sub">Tie it, then outlast them</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="f24d-primary-btn hd-tactile-btn"
+                      disabled={!canFinalise}
+                      onClick={() =>
+                        void sendAction({
+                          type: 'play',
+                          attempt: run.stage === 'setup2' ? 2 : 1,
+                          shooterId,
+                          call,
+                        })
+                      }
+                    >
+                      Finalise Possession
+                    </button>
+                  </section>
+                )}
+
+                {/* Temporary summary until Tasks 3 & 4 add RimShot, ScoreCurve & Final24Result */}
+                {run.stage === 'review' && run.review && (
+                  <section className="f24d-stage" aria-labelledby="f24d-review-heading">
+                    <h2
+                      id="f24d-review-heading"
+                      ref={stageHeadingRef}
+                      tabIndex={-1}
+                      className="f24d-stage-title"
+                    >
+                      Score {run.review.score}
+                    </h2>
+                    <p className="f24d-defenders">
+                      Better than {run.review.beats}% of today’s possible plays.
+                    </p>
+                    <button
+                      type="button"
+                      className="f24d-primary-btn hd-tactile-btn"
+                      disabled={busy}
+                      onClick={() => void sendAction({ type: 'keep' })}
+                    >
+                      Keep {run.review.score}
+                    </button>
+                  </section>
+                )}
+
+                {run.stage === 'done' && run.final && (
+                  <section className="f24d-stage" aria-labelledby="f24d-done-heading">
+                    <h2
+                      id="f24d-done-heading"
+                      ref={stageHeadingRef}
+                      tabIndex={-1}
+                      className="f24d-stage-title"
+                    >
+                      Final score: {run.final.score}
+                    </h2>
+                    <p className="f24d-defenders">
+                      Better than {run.final.beats}% of today’s possible plays.
+                    </p>
+                  </section>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

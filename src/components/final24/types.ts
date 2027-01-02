@@ -157,7 +157,7 @@ export interface Final24RouteProps {
 }
 
 export const COVERAGE_NOTES: Record<Final24DraftCoverage, { label: string; note: string }> = {
-  drop: { label: 'Drop', note: 'Big man stays back. Pull-ups are open.' },
-  switch: { label: 'Switch', note: 'They swap every screen. Beat your man.' },
-  blitz: { label: 'Blitz', note: 'Two trap the ball. Keep it safe.' },
+  drop: { label: 'Drop', note: 'the big stays at the rim' },
+  switch: { label: 'Switch', note: 'they swap every screen' },
+  blitz: { label: 'Blitz', note: 'two trap the ball' },
 };

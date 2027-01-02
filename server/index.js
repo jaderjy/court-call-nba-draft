@@ -629,11 +629,22 @@ app.get('/api/daily-feature', async (_req, res) => {
   if (isFinal24DraftDay(dateKey)) {
     const draftPuzzle = await leaderboardStore.getFinal24DraftPuzzle(dateKey);
     const def = resolveDefense(draftPuzzle.defense.id);
+    const rawNames = def.players.map((p) => p.displayName || p.name);
+    const surnames = rawNames.map((n) => {
+      if (n === 'Yao Ming') return n;
+      const parts = String(n).trim().split(/\s+/);
+      return parts.length < 2 ? String(n).trim() : parts.slice(1).join(' ');
+    });
+    const defenders = rawNames.map((n, i) =>
+      surnames.filter((l) => l === surnames[i]).length > 1 ? `${n[0]}. ${surnames[i]}` : surnames[i]
+    );
     final24 = {
       version: FINAL24_DRAFT_VERSION,
       scenarioLabel: 'Down 2',
+      defenseId: def.id,
       defenseName: def.name,
       coverage: draftPuzzle.defense.coverage,
+      defenders,
     };
   } else {
     const f24Daily = getFinal24DailyPuzzle(dateKey);

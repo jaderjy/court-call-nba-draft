@@ -416,6 +416,8 @@ export function HomeScreen({
     : 'CLASSIC PLAYOFF DEFENSE';
   const f24Situation = f24Teaser?.scenarioLabel || '';
   const isDraftF24 = isFinal24DraftActiveClient(f24Teaser?.version);
+  // The streak counts from the first shot, so a game can be started (or finished on another device) with no score saved here.
+  const f24ScoreKnown = Boolean(f24Run) || f24Stats.lastPlayedDate === today;
   const f24CoverageInfo = f24Teaser?.coverage ? F24_COVERAGE_COPY[f24Teaser.coverage] : null;
   const f24RuleText = f24Teaser?.ruleSummary
     || '2 locked teammates · name 3 players · 1 possession to win.';
@@ -886,7 +888,9 @@ export function HomeScreen({
 
               {f24Done ? (
                 <div className="hd-f24-result-box" aria-label="Today’s Final 24 result">
-                  {isDraftF24 ? (
+                  {isDraftF24 && !f24ScoreKnown ? (
+                    <p className="eb-result">You’ve started today’s game.</p>
+                  ) : isDraftF24 ? (
                     <>
                       <p className="eb-result">
                         {Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)} · {formatFinal24Beats(f24Run?.score ?? f24Stats.todayScore ?? 0, f24Run?.beats ?? f24Stats.todayBeats ?? 0, { short: true, lower: true })}
@@ -983,7 +987,7 @@ export function HomeScreen({
                   onTouchStart={warmFinal24}
                   onClick={spaClick(() => onOpenDeepCut(false))}
                 >
-                  {f24Done ? 'Today’s result' : 'Play Today →'}
+                  {!f24Done ? 'Play Today →' : isDraftF24 && !f24ScoreKnown ? 'Open today’s game' : 'Today’s result'}
                 </a>
                 <button
                   type="button"

@@ -264,6 +264,17 @@ try {
   await assertNoGradesOrStats('Drop');
   assert.equal(await cdp.eval(`Boolean(document.querySelector('.f24d-score-num'))`), false);
 
+  const heavyBefore = requestedUrls.filter((u) => /allPlayers|nba-directory|sim-profiles|Final24Game/i.test(u));
+  assert.deepEqual(heavyBefore, [], `Unexpected heavy chunks loaded during the game: ${heavyBefore.join(', ')}`);
+
+  // Leaving mid-game never shows a made-up score of 0 on the homepage
+  await cdp.send('Page.navigate', { url: `${origin}/` });
+  await cdp.waitFor(`document.querySelector('#daily-card-final24')?.textContent?.includes('started today’s game')`);
+  assert.ok(!/better than|\d try|today’s result/i.test(await cdp.eval(`document.querySelector('#daily-card-final24').textContent`)));
+  requestedUrls.length = 0; // the homepage loads its own player list; only the game page is checked below
+  await cdp.send('Page.navigate', { url: `${origin}/final-24` });
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Which pick goes?')`);
+
   // Drop pick -> pack ("Take one") -> take -> setup 2 -> play -> skip -> final result
   await cdp.eval(`document.querySelectorAll('.f24d-card')[0].click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.trim() === 'Take one'`);

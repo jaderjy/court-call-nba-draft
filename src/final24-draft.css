@@ -200,12 +200,6 @@
   min-width: 0;
 }
 
-.f24d-stage-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 @media (min-width: 900px) {
   .f24d-wrap {
     padding: 16px 32px 34px;
@@ -270,98 +264,6 @@
   .f24d-mid strong {
     font-size: 19px;
   }
-}
-
-/* Teammates & Five Roster Strip */
-.f24d-roster-block {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.f24d-section-kicker {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--f24d-subtle);
-}
-
-.f24d-roster-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.f24d-slot {
-  min-width: 0;
-  padding: 7px 8px;
-  border-radius: 8px;
-  background: var(--f24d-card);
-  border: 1px solid var(--f24d-border);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.f24d-slot.is-locked {
-  border-color: rgba(217, 183, 110, 0.28);
-  background: #231F1A;
-}
-
-.f24d-slot.is-empty {
-  border-style: dashed;
-  background: rgba(33, 29, 25, 0.45);
-  justify-content: center;
-  min-height: 46px;
-}
-
-@keyframes f24d-pick-slide {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.f24d-slot.is-new {
-  animation: f24d-pick-slide 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.f24d-slot-tag {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--f24d-subtle);
-}
-
-.f24d-slot.is-locked .f24d-slot-tag {
-  color: var(--f24d-brass);
-}
-
-.f24d-slot-name {
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--f24d-ink);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.f24d-slot-meta {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.64rem;
-  color: var(--f24d-subtle);
-  line-height: 1.25;
-  overflow-wrap: break-word;
 }
 
 /* Stage Heading & Draft Round Options */
@@ -576,77 +478,6 @@
   .f24d-card {
     transition: none;
   }
-}
-
-.f24d-options-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.f24d-option-row {
-  width: 100%;
-  min-height: 58px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--f24d-border);
-  background: var(--f24d-card);
-  color: var(--f24d-ink);
-  text-align: left;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
-}
-
-.f24d-option-row:hover:not(:disabled) {
-  background: var(--f24d-card-hover);
-  border-color: var(--f24d-border-strong);
-}
-
-.f24d-option-row:focus-visible {
-  outline: 2px solid var(--f24d-brass);
-  outline-offset: 2px;
-}
-
-.f24d-option-row:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.f24d-option-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.f24d-option-name {
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 1.32rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 1.08;
-  color: var(--f24d-ink);
-}
-
-.f24d-option-meta {
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.74rem;
-  color: var(--f24d-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.f24d-option-cta {
-  flex-shrink: 0;
-  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--f24d-brass);
 }
 
 /* Setup Screen: 5 Shooter Buttons + 2 Call Buttons + Finalise Possession */
@@ -909,44 +740,7 @@
   }
 }
 
-/* Primary & Secondary Buttons */
-.f24d-primary-btn {
-  width: 100%;
-  min-height: 48px;
-  padding: 11px 18px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: var(--f24d-cta-bg);
-  color: var(--f24d-cta-ink);
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 1.2rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: background-color 140ms ease, transform 120ms ease;
-}
-
-.f24d-primary-btn:hover:not(:disabled) {
-  background: var(--f24d-cta-hover);
-}
-
-.f24d-primary-btn:focus-visible {
-  outline: 2px solid var(--f24d-brass);
-  outline-offset: 2px;
-}
-
-.f24d-primary-btn:disabled {
-  background: var(--f24d-disabled-bg);
-  color: var(--f24d-disabled-ink);
-  border-color: var(--f24d-border);
-  cursor: not-allowed;
-}
-
+/* Secondary & utility buttons */
 .f24d-secondary-btn {
   min-height: 44px;
   padding: 9px 14px;
@@ -1249,24 +1043,7 @@
   }
 }
 
-/* ScoreCurve (20-bar neutral curve + brass You mark) */
-.f24d-score-block {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: var(--f24d-card);
-  border: 1px solid var(--f24d-border);
-}
-
-.f24d-score-top {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
+/* Final screen subline */
 .f24d-score-subline {
   margin: 0;
   font-family: var(--font-mono, 'IBM Plex Mono', monospace);
@@ -1669,57 +1446,12 @@
 }
 
 @media (max-width: 639px) {
-  .f24d-score-block {
-    padding: 11px 12px;
-    gap: 8px;
-  }
-
-  .f24d-curve-bars {
-    height: 64px;
-  }
-
-  .f24d-cards-grid {
-    grid-template-columns: 1fr;
-  }
-
   .f24d-confirm-actions {
     grid-template-columns: 1fr;
   }
-}
 
-/* Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .f24d-slot.is-new {
-    animation: none;
-  }
-}
-
-/* Compact 390x844 phone fit */
-@media (max-width: 639px) {
   .f24d-stage-title {
     font-size: 27px;
-  }
-
-  .f24d-options-list {
-    gap: 6px;
-  }
-
-  .f24d-option-row {
-    min-height: 50px;
-    padding: 8px 11px;
-  }
-
-  .f24d-option-name {
-    font-size: 1.18rem;
-  }
-
-  .f24d-option-meta {
-    font-size: 0.7rem;
-  }
-
-  .f24d-primary-btn {
-    min-height: 46px;
-    font-size: 1.12rem;
   }
 }
 

@@ -268,6 +268,9 @@ try {
   assert.equal(keepRes.json.run.final.triesUsed, 1);
   assert.equal(keepRes.json.run.final.givenUpScore, null);
   assert.equal(keepRes.json.run.final.cardsSeen.length, 14, 'One-try run saw 2 locked + 12 round cards');
+  for (const card of keepRes.json.run.final.cardsSeen) {
+    assert.equal('threePct' in (card.stats || {}), false, 'Career stats must not include threePct');
+  }
   assert.ok(!JSON.stringify(keepRes.json).includes('"results"'), 'Never expose raw formula results at done');
   assert.ok(!JSON.stringify(keepRes.json).includes('"values"'), 'Never expose raw puzzle values at done');
   // Repeat keep -> 200 idempotent

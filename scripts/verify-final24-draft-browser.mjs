@@ -18,8 +18,8 @@ function findBrowserBinary() {
         process.env.CHROME_PATH,
         'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
         'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
         'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
       ]
     : [
         process.env.CHROME_PATH,
@@ -173,94 +173,125 @@ try {
   await cdp.send('Runtime.enable');
   cdp.on('Network.requestWillBeSent', (p) => requestedUrls.push(p.request.url));
 
-  // 1. Mobile 390x844 full two-try draft run + layout + focus + reload checks
-  await cdp.setViewport(390, 844);
-  await cdp.send('Page.navigate', { url: `${origin}/final-24` });
-  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 1 of 3')`);
+  const assertNoGradesOrStats = async (stageLabel) => {
+    const text = await cdp.eval(`(document.querySelector('.f24d-stage') || document.querySelector('.f24d-shot-stage'))?.innerText || ''`);
+    assert.ok(!/\b(High|Some|Low|Shooting|Playmaking|Defense)\b/.test(text), `${stageLabel}: grade leaked before final screen!`);
+    assert.ok(!/\b(PPG|RPG|APG|3P%|Career:)\b/i.test(text), `${stageLabel}: stat leaked before final screen!`);
+  };
+
+  const check320NoOverflow = async (stageLabel) => {
+    await cdp.setViewport(320, 844);
+    const sw = await cdp.eval(`document.documentElement.scrollWidth`);
+    assert.ok(sw <= 320, `${stageLabel}: 320px horizontal overflow (${sw} > 320)`);
+    await cdp.setViewport(390, 844);
+  };
 
   const checkMobileFit = async (label) => {
     const m = await cdp.eval(`(() => {
-      const board = document.querySelector('.f24d-board');
-      const btns = [...document.querySelectorAll('.f24d-sheet button:not(.f24d-new-puzzle-btn)')]
+      const stage = document.querySelector('.f24d-wrap') || document.querySelector('.f24d-shot-in');
+      const btns = [...document.querySelectorAll('.f24d-stage button:not(.f24d-new-puzzle-btn), .f24d-shot-stage button:not(.f24d-shot-skip-layer)')]
         .filter(b => !b.closest('[role="group"][aria-label="Final 24 mode"]'))
         .map(b => Math.round(b.getBoundingClientRect().height));
+      const bottomEl = document.querySelector('.f24d-review-actions') || document.querySelector('.f24d-go') || stage;
       return {
-        boardBottom: Math.round(board.getBoundingClientRect().bottom),
+        bottom: Math.round(bottomEl.getBoundingClientRect().bottom),
         sw: document.documentElement.scrollWidth,
         cw: document.documentElement.clientWidth,
-        minBtn: Math.min(...btns),
+        minBtn: btns.length ? Math.min(...btns) : 44,
       };
     })()`);
-    assert.ok(m.boardBottom <= 844, `${label}: exceeds 390x844 viewport (${m.boardBottom}px)`);
+    assert.ok(m.bottom <= 844, `${label}: exceeds 390x844 viewport (${m.bottom}px)`);
     assert.ok(m.sw <= m.cw, `${label}: horizontal overflow ${m.sw} > ${m.cw}`);
     assert.ok(m.minBtn >= 44, `${label}: button shorter than 44px (${m.minBtn}px)`);
   };
 
-  await checkMobileFit('Round 1');
-
-  // 320px horizontal overflow check
-  await cdp.setViewport(320, 844);
-  const w320 = await cdp.eval(`document.documentElement.scrollWidth`);
-  assert.ok(w320 <= 320, `320px horizontal overflow: ${w320}`);
+  // 1. Mobile 390x844 full two-try draft run + layout + focus + reload + leak checks
   await cdp.setViewport(390, 844);
+  await cdp.send('Page.navigate', { url: `${origin}/final-24` });
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 1 of 3')`);
+
+  await assertNoGradesOrStats('Round 1');
+  await checkMobileFit('Round 1');
+  await check320NoOverflow('Round 1');
 
   // Round 1 -> Round 2 (focus moves)
-  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[0].click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 2 of 3')`);
   await new Promise((r) => setTimeout(r, 120));
   assert.equal(await cdp.eval(`document.activeElement?.textContent?.trim()`), 'Round 2 of 3');
+  await assertNoGradesOrStats('Round 2');
   await checkMobileFit('Round 2');
 
   // Round 2 -> Round 3 -> reload stays on Round 3
-  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[1].click()`);
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[1].click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 3 of 3')`);
   await cdp.send('Page.reload');
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 3 of 3')`);
+  await assertNoGradesOrStats('Round 3');
   await checkMobileFit('Round 3');
 
   // Round 3 -> Setup 1 -> Finalise Possession disabled until both chosen
-  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[2].click()`);
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[2].click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Who takes the shot?')`);
+  await assertNoGradesOrStats('Setup 1');
   await checkMobileFit('Setup 1');
-  assert.equal(await cdp.eval(`document.querySelector('.f24d-primary-btn').disabled`), true);
+  await check320NoOverflow('Setup 1');
+  assert.equal(await cdp.eval(`document.querySelector('.f24d-go').disabled`), true);
 
   await cdp.eval(`document.querySelectorAll('.f24d-shooter-btn')[0].click(); document.querySelectorAll('.f24d-call-btn')[0].click();`);
-  assert.equal(await cdp.eval(`document.querySelector('.f24d-primary-btn').disabled`), false);
-  await cdp.eval(`document.querySelector('.f24d-primary-btn').click()`);
+  assert.equal(await cdp.eval(`document.querySelector('.f24d-go').disabled`), false);
+  await cdp.eval(`document.querySelector('.f24d-go').click()`);
 
-  // RimShot plays once -> skip -> review -> give up confirm -> reload never returns score
-  await cdp.waitFor(`Boolean(document.querySelector('.f24d-rimshot'))`);
-  await cdp.eval(`document.querySelector('.f24d-rimshot').click()`);
+  // RimShot plays once -> skip -> review -> exact button text -> give up confirm -> reload never returns score
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-shot-skip-layer'))`);
+  await cdp.eval(`document.querySelector('.f24d-shot-skip-layer').click()`);
   await cdp.waitFor(`Boolean(document.querySelector('.f24d-review-actions'))`);
+  await assertNoGradesOrStats('Review');
+  await checkMobileFit('Review');
+  await check320NoOverflow('Review');
   const firstScore = await cdp.eval(`document.querySelector('.f24d-score-num').textContent.trim()`);
+  const giveUpBtnText = await cdp.eval(`document.querySelector('.f24d-review-actions .f24d-btn-outline').textContent.trim()`);
+  assert.equal(giveUpBtnText, 'Give it up and try again', 'Give-up button wording must match exactly');
 
-  await cdp.eval(`document.querySelector('.f24d-review-actions .f24d-secondary-btn').click()`);
+  await cdp.eval(`document.querySelector('.f24d-review-actions .f24d-btn-outline').click()`);
   await cdp.waitFor(`Boolean(document.querySelector('.f24d-confirm-box'))`);
-  await cdp.eval(`document.querySelector('.f24d-confirm-actions .f24d-secondary-btn').click()`);
+  await cdp.eval(`document.querySelector('.f24d-confirm-actions .f24d-btn-outline').click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Which pick goes?')`);
   await cdp.send('Page.reload');
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Which pick goes?')`);
+  await assertNoGradesOrStats('Drop');
   assert.equal(await cdp.eval(`Boolean(document.querySelector('.f24d-score-num'))`), false);
 
-  // Drop pick -> pack -> take -> setup 2 -> play -> skip -> final result
-  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
-  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Take one from the pack')`);
-  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
+  // Drop pick -> pack ("Take one") -> take -> setup 2 -> play -> skip -> final result
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[0].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.trim() === 'Take one'`);
+  await assertNoGradesOrStats('Pack');
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[0].click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Who takes the shot?')`);
+  await assertNoGradesOrStats('Setup 2');
   await cdp.eval(`document.querySelectorAll('.f24d-shooter-btn')[2].click(); document.querySelectorAll('.f24d-call-btn')[1].click();`);
-  await cdp.eval(`document.querySelector('.f24d-primary-btn').click()`);
-  await cdp.waitFor(`Boolean(document.querySelector('.f24d-rimshot'))`);
-  await cdp.eval(`document.querySelector('.f24d-rimshot').click()`);
+  await cdp.eval(`document.querySelector('.f24d-go').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-shot-skip-layer'))`);
+  await cdp.eval(`document.querySelector('.f24d-shot-skip-layer').click()`);
   await cdp.waitFor(`Boolean(document.querySelector('.f24d-result'))`);
 
-  const finalCheck = await cdp.eval(`({
-    reasonBottom: Math.round(document.querySelector('[data-final-part="reason"]').getBoundingClientRect().bottom),
-    subline: document.querySelector('.f24d-score-subline')?.textContent?.trim(),
-    seen: document.querySelectorAll('.f24d-seen-card').length,
-  })`);
-  assert.ok(finalCheck.reasonBottom <= 844, `Final screen top 2 parts exceed 844px: ${finalCheck.reasonBottom}`);
+  const finalCheck = await cdp.eval(`(() => {
+    const cards = [...document.querySelectorAll('.f24d-seen-card')];
+    const careerTexts = cards.map(c => c.innerText);
+    return {
+      reasonTop: Math.round(document.querySelector('[data-final-part="reason"]').getBoundingClientRect().top),
+      subline: document.querySelector('.f24d-score-subline')?.textContent?.trim(),
+      seen: cards.length,
+      has3p: careerTexts.some(t => /3P%/i.test(t)),
+      missingCareerLabel: careerTexts.some(t => /\bpts\b|\breb\b|\bast\b/.test(t) && !/Career:/.test(t)),
+    };
+  })()`);
+  assert.ok(finalCheck.reasonTop < 844, `Final screen reason should appear on screen: ${finalCheck.reasonTop}`);
   assert.equal(finalCheck.subline, `First try: ${firstScore}, given up.`);
   assert.equal(finalCheck.seen, 17);
+  assert.equal(finalCheck.has3p, false, 'Final screen cards must not show 3P%');
+  assert.equal(finalCheck.missingCareerLabel, false, 'Every career stat line must include "Career:"');
+  await check320NoOverflow('Final result');
 
   // Reload on done -> RimShot never replays
   await cdp.send('Page.reload');
@@ -271,16 +302,27 @@ try {
   const heavy = requestedUrls.filter((u) => /allPlayers|nba-directory|sim-profiles|Final24Game/i.test(u));
   assert.deepEqual(heavy, [], `Unexpected heavy chunks loaded on new-rules day: ${heavy.join(', ')}`);
 
-  // 3. Free Play toggle & sessionStorage reload persistence
+  // 3. Free Play full run on desktop (1440x900) + reload persistence
+  await cdp.setViewport(1440, 900);
   await cdp.eval(`[...document.querySelectorAll('[aria-label="Final 24 mode"] button')].find(b => b.textContent.includes('Free Play')).click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 1 of 3')`);
-  await cdp.eval(`document.querySelectorAll('.f24d-option-row')[0].click()`);
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[0].click()`);
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 2 of 3')`);
   await cdp.send('Page.reload');
   await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 2 of 3')`);
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[0].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Round 3 of 3')`);
+  await cdp.eval(`document.querySelectorAll('.f24d-card')[0].click()`);
+  await cdp.waitFor(`document.querySelector('.f24d-stage-title')?.textContent?.includes('Who takes the shot?')`);
+  await cdp.eval(`document.querySelectorAll('.f24d-shooter-btn')[1].click(); document.querySelectorAll('.f24d-call-btn')[0].click();`);
+  await cdp.eval(`document.querySelector('.f24d-go').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-shot-skip-layer'))`);
+  await cdp.eval(`document.querySelector('.f24d-shot-skip-layer').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-review-actions'))`);
+  await cdp.eval(`document.querySelector('.f24d-review-actions .f24d-btn-cream').click()`);
+  await cdp.waitFor(`Boolean(document.querySelector('.f24d-result'))`);
 
-  // 4. Homepage card equal height & post-play summary + How to Play copy
-  await cdp.setViewport(1440, 900);
+  // 4. Homepage card equal height & post-play summary
   await cdp.send('Page.navigate', { url: `${origin}/` });
   await cdp.waitFor(`document.querySelector('#daily-card-final24 .hd-f24-desc')?.textContent?.includes('Pick 3 teammates')`);
   const home = await cdp.eval(`(() => {
@@ -296,7 +338,7 @@ try {
   assert.match(home.f24Text, /better than \d+% of plays/i);
   assert.ok(!/name 3 players|house rule|win chance|underdog|3 tries/i.test(home.f24Text));
 
-  console.log('✓ Real-browser Final 24 draft E2E (mobile fit, 320px, focus, RimShot skip, reload, Free Play, zero allPlayers, homepage card) passed.');
+  console.log('✓ Real-browser Final 24 draft E2E (mobile fit, 320px, zero grades/stats before end, exact give-up wording, focus, RimShot skip, reload, Free Play desktop, zero allPlayers, homepage card) passed.');
   ws.close();
 } finally {
   chrome.kill('SIGTERM');

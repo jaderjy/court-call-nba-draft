@@ -400,3 +400,30 @@ export function viewRun(puzzle, run) {
 
   return out;
 }
+
+export function verifyFinal24DraftLeaderboard(dateKey, attemptState) {
+  if (
+    !attemptState
+    || attemptState.version !== FINAL24_DRAFT_RUN_VERSION
+    || attemptState.dateKey !== dateKey
+    || attemptState.status !== 'complete'
+    || !attemptState.officialResult
+  ) {
+    return null;
+  }
+  const r = attemptState.officialResult;
+  const score = Math.max(0, Math.min(100, Math.round(Number(r.score || 0))));
+  const beats = Math.max(0, Math.min(100, Math.round(Number(r.beats || 0))));
+  const triesUsed = Math.max(1, Math.min(2, Math.round(Number(r.triesUsed || 1))));
+  return {
+    score,
+    tiebreaker: 0,
+    cleared: true,
+    meta: {
+      version: FINAL24_DRAFT_VERSION,
+      beats,
+      triesUsed,
+    },
+  };
+}
+

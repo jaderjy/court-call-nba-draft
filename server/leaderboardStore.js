@@ -5,11 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { getDailyChallengeNumber, getEasternGraceDate, getTodayDateKey } from '../shared/dailyCalendar.js';
-import { getFinal24DailyPuzzle, resolveFinal24Player } from '../shared/final24Engine.js';
+import { getFinal24DailyPuzzle, resolveDefense, resolveFinal24Player } from '../shared/final24Engine.js';
 import { computeUnifiedStreak, isDynastyR1Won } from '../shared/streakEngine.js';
 import { ALL_MODIFIER_LOOKUP } from '../shared/dynastyV3Catalog.js';
 import { findDynastyPlayer, getDynastyV22Board } from './dynastyDraft.js';
-import { buildDailyPuzzle } from './final24Draft.js';
+import { FINAL24_DRAFT_VERSION, buildDailyPuzzle, isFinal24DraftDay, publicCard } from './final24Draft.js';
+import { FINAL24_DRAFT_CALL_NAMES, FINAL24_DRAFT_RUN_VERSION } from './final24DraftRun.js';
 import { buildMasteryLedgers } from './masteryLedgers.js';
 
 const { Pool } = pg;
@@ -55,6 +56,13 @@ function clampScore(mode, raw) {
 function sanitizeMeta(mode, rawMeta) {
   if (!rawMeta || typeof rawMeta !== 'object' || Array.isArray(rawMeta)) return {};
   if (mode === 'final24') {
+    if (rawMeta.version === FINAL24_DRAFT_VERSION) {
+      return {
+        version: FINAL24_DRAFT_VERSION,
+        beats: Number.isFinite(Number(rawMeta.beats)) ? Math.max(0, Math.min(100, Math.round(Number(rawMeta.beats)))) : 0,
+        triesUsed: Number.isFinite(Number(rawMeta.triesUsed)) ? Math.max(1, Math.min(2, Math.round(Number(rawMeta.triesUsed)))) : 1,
+      };
+    }
     const out = {};
     out.cleared = true;
     if (Number.isFinite(Number(rawMeta.winProb))) out.winProb = Math.max(0, Math.min(100, Math.round(Number(rawMeta.winProb))));
@@ -869,39 +877,64 @@ export class LeaderboardStore {
     const cleanGroup = sanitizeGroupCode(groupCode);
     const cleanId = clientId ? sanitizeClientId(clientId) : '';
     const cleanUserId = userId ? String(userId).trim() : '';
+    const draftDay = isFinal24DraftDay(cleanDate);
     if (this.pool) {
-      const res = await this.pool.query(
-        `WITH own AS (
-           SELECT * FROM final24_leaderboard_entries
-           WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE
-             AND (($4 <> '' AND user_id = $4) OR ($3 <> '' AND client_id = $3))
-           ORDER BY CASE WHEN $4 <> '' AND user_id = $4 THEN 0 ELSE 1 END, updated_at DESC
-           LIMIT 1
-         ),
-         leaders AS (
-           SELECT * FROM final24_leaderboard_entries
-           WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE
-           ORDER BY score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C"
-           LIMIT 20
-         )
-         SELECT
-           (SELECT count(*) FROM final24_leaderboard_entries WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE) AS total,
-           (SELECT 1 + count(*) FROM final24_leaderboard_entries e, own o
-            WHERE e.date_key = $1 AND e.scope_key = $2 AND e.superseded_by_merge = FALSE
-            AND (-e.score, -e.win_prob, e.updated_at, e.client_id COLLATE "C") <
-                (-o.score, -o.win_prob, o.updated_at, o.client_id COLLATE "C")) AS rank,
-           (SELECT to_jsonb(own) FROM own) AS own,
-           (SELECT jsonb_agg(leaders ORDER BY score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C") FROM leaders) AS leaders`,
-        [cleanDate, cleanGroup, cleanId, cleanUserId]
-      );
+      const querySql = draftDay
+        ? `WITH own AS (
+             SELECT * FROM final24_leaderboard_entries
+             WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE
+               AND (($4 <> '' AND user_id = $4) OR ($3 <> '' AND client_id = $3))
+             ORDER BY CASE WHEN $4 <> '' AND user_id = $4 THEN 0 ELSE 1 END, updated_at DESC
+             LIMIT 1
+           ),
+           ranked AS (
+             SELECT *, RANK() OVER (ORDER BY score DESC)::int AS comp_rank
+             FROM final24_leaderboard_entries
+             WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE
+           ),
+           leaders AS (
+             SELECT * FROM ranked
+             ORDER BY score DESC, updated_at ASC, client_id COLLATE "C"
+             LIMIT 20
+           )
+           SELECT
+             (SELECT count(*) FROM final24_leaderboard_entries WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE) AS total,
+             (SELECT 1 + count(*) FROM final24_leaderboard_entries e, own o
+              WHERE e.date_key = $1 AND e.scope_key = $2 AND e.superseded_by_merge = FALSE
+              AND e.score > o.score) AS rank,
+             (SELECT to_jsonb(own) FROM own) AS own,
+             (SELECT jsonb_agg(leaders ORDER BY score DESC, updated_at ASC, client_id COLLATE "C") FROM leaders) AS leaders`
+        : `WITH own AS (
+             SELECT * FROM final24_leaderboard_entries
+             WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE
+               AND (($4 <> '' AND user_id = $4) OR ($3 <> '' AND client_id = $3))
+             ORDER BY CASE WHEN $4 <> '' AND user_id = $4 THEN 0 ELSE 1 END, updated_at DESC
+             LIMIT 1
+           ),
+           leaders AS (
+             SELECT * FROM final24_leaderboard_entries
+             WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE
+             ORDER BY score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C"
+             LIMIT 20
+           )
+           SELECT
+             (SELECT count(*) FROM final24_leaderboard_entries WHERE date_key = $1 AND scope_key = $2 AND superseded_by_merge = FALSE) AS total,
+             (SELECT 1 + count(*) FROM final24_leaderboard_entries e, own o
+              WHERE e.date_key = $1 AND e.scope_key = $2 AND e.superseded_by_merge = FALSE
+              AND (-e.score, -e.win_prob, e.updated_at, e.client_id COLLATE "C") <
+                  (-o.score, -o.win_prob, o.updated_at, o.client_id COLLATE "C")) AS rank,
+             (SELECT to_jsonb(own) FROM own) AS own,
+             (SELECT jsonb_agg(leaders ORDER BY score DESC, win_prob DESC, updated_at ASC, client_id COLLATE "C") FROM leaders) AS leaders`;
+      const res = await this.pool.query(querySql, [cleanDate, cleanGroup, cleanId, cleanUserId]);
       const row = res.rows[0];
       const mapEntry = (v) => ({
         clientId: v.client_id,
         userId: v.user_id || null,
         name: v.name,
         cleared: Boolean(v.cleared),
-        score: Number(v.score),
-        tiebreaker: Number(v.win_prob),
+        score: draftDay ? Math.round(Number(v.score)) : Number(v.score),
+        tiebreaker: draftDay ? 0 : Number(v.win_prob),
+        compRank: v.comp_rank != null ? Number(v.comp_rank) : null,
         meta: sanitizeMeta('final24', v.meta),
         updatedAt: Number(v.updated_at),
       });
@@ -916,21 +949,38 @@ export class LeaderboardStore {
         dateKey: cleanDate,
         groupCode: cleanGroup,
         storage: this.storageMode,
+        ...(draftDay ? { scoringVersion: FINAL24_DRAFT_VERSION } : {}),
         totalEntries,
         myRank,
         myEntry: own ? { name: own.name, cleared: own.cleared, score: own.score, tiebreaker: own.tiebreaker, meta: own.meta, updatedAt: own.updatedAt, rank: myRank, isYou: true } : null,
         percentile,
         top: leaders.map((e, i) => ({
-          rank: i + 1, name: e.name, cleared: e.cleared, score: e.score, tiebreaker: e.tiebreaker, meta: e.meta,
-          isYou: isOwn(e), updatedAt: e.updatedAt,
+          rank: draftDay && e.compRank != null ? e.compRank : i + 1,
+          name: e.name,
+          cleared: e.cleared,
+          score: e.score,
+          tiebreaker: e.tiebreaker,
+          meta: e.meta,
+          isYou: isOwn(e),
+          updatedAt: e.updatedAt,
         })),
       };
     }
     const bucket = this._getBucket('final24', cleanDate, cleanGroup).filter((e) => !e.supersededByMerge);
-    const sorted = this._sortFinal24Entries(bucket);
+    const sorted = draftDay
+      ? [...bucket].sort((a, b) =>
+          Math.round(b.score) - Math.round(a.score)
+          || (a.updatedAt || 0) - (b.updatedAt || 0)
+          || String(a.clientId).localeCompare(String(b.clientId), 'en'))
+      : this._sortFinal24Entries(bucket);
     const isOwn = (e) => Boolean((cleanUserId && e.userId === cleanUserId) || (cleanId && e.clientId === cleanId));
     const myIdx = (cleanId || cleanUserId) ? sorted.findIndex(isOwn) : -1;
-    const myRank = myIdx !== -1 ? myIdx + 1 : null;
+    const rankOf = (idx) => {
+      if (!draftDay) return idx + 1;
+      const sc = Math.round(sorted[idx].score);
+      return 1 + sorted.filter((other) => Math.round(other.score) > sc).length;
+    };
+    const myRank = myIdx !== -1 ? rankOf(myIdx) : null;
     const totalEntries = sorted.length;
     const percentile = myRank && totalEntries > 0 ? Math.max(1, Math.min(100, Math.ceil((myRank / totalEntries) * 100))) : null;
     const myRaw = myIdx !== -1 ? sorted[myIdx] : null;
@@ -939,13 +989,29 @@ export class LeaderboardStore {
       dateKey: cleanDate,
       groupCode: cleanGroup,
       storage: this.storageMode,
+      ...(draftDay ? { scoringVersion: FINAL24_DRAFT_VERSION } : {}),
       totalEntries,
       myRank,
-      myEntry: myRaw ? { name: myRaw.name, cleared: Boolean(myRaw.cleared), score: myRaw.score, tiebreaker: myRaw.tiebreaker, meta: sanitizeMeta('final24', myRaw.meta), updatedAt: myRaw.updatedAt, rank: myRank, isYou: true } : null,
+      myEntry: myRaw ? {
+        name: myRaw.name,
+        cleared: Boolean(myRaw.cleared),
+        score: draftDay ? Math.round(myRaw.score) : myRaw.score,
+        tiebreaker: draftDay ? 0 : myRaw.tiebreaker,
+        meta: sanitizeMeta('final24', myRaw.meta),
+        updatedAt: myRaw.updatedAt,
+        rank: myRank,
+        isYou: true,
+      } : null,
       percentile,
       top: sorted.slice(0, 20).map((e, i) => ({
-        rank: i + 1, name: e.name, cleared: Boolean(e.cleared), score: e.score, tiebreaker: e.tiebreaker,
-        meta: sanitizeMeta('final24', e.meta), isYou: isOwn(e), updatedAt: e.updatedAt,
+        rank: rankOf(i),
+        name: e.name,
+        cleared: Boolean(e.cleared),
+        score: draftDay ? Math.round(e.score) : e.score,
+        tiebreaker: draftDay ? 0 : e.tiebreaker,
+        meta: sanitizeMeta('final24', e.meta),
+        isYou: isOwn(e),
+        updatedAt: e.updatedAt,
       })),
     };
   }
@@ -2879,7 +2945,7 @@ export class LeaderboardStore {
           [uid || cid]
         ),
         this.pool.query(
-          `SELECT date_key, state->'officialResult' AS result FROM ranked_final24_attempts
+          `SELECT date_key, state->>'version' AS version, state->'officialResult' AS result FROM ranked_final24_attempts
            WHERE ${owner} AND superseded_by_merge = FALSE AND state->>'status' = 'complete'`,
           [uid || cid]
         ),
@@ -2887,7 +2953,7 @@ export class LeaderboardStore {
       return buildMasteryLedgers({
         ringMilestones: rings.rows.map((r) => ({ dateKey: r.date_key, meta: r.meta })),
         ringDates: dynasty.rows.map((r) => r.date_key),
-        final24Runs: final24.rows.map((r) => this._masteryFinal24Run(r.date_key, r.result)),
+        final24Runs: final24.rows.map((r) => this._masteryFinal24Run(r.date_key, r.result, r.version)),
       });
     }
 
@@ -2903,17 +2969,18 @@ export class LeaderboardStore {
         .map((a) => a.dateKey),
       final24Runs: ownAttempts(this.data._final24Attempts, this.data._final24Meta)
         .filter((a) => a.state.status === 'complete')
-        .map((a) => this._masteryFinal24Run(a.dateKey, a.state.officialResult)),
+        .map((a) => this._masteryFinal24Run(a.dateKey, a.state.officialResult, a.state.version)),
     });
   }
 
-  _masteryFinal24Run(dateKey, result) {
+  _masteryFinal24Run(dateKey, result, version = null) {
     return {
       dateKey,
       winProb: Number(result?.winProb) || 0,
       targetWinProb: result?.targetWinProb,
       defenseId: result?.defenseId || null,
       strongClear: Boolean(result?.strongClear),
+      isDraft: version === FINAL24_DRAFT_RUN_VERSION,
     };
   }
 
@@ -3036,24 +3103,45 @@ export class LeaderboardStore {
     }
 
     // Final 24: 3 numbers + most-picked Signature Player
-    const f24ScoreByDate = new Map();
+    // Best and average use new-rules runs only, once there is at least one. Signature pick counts both.
+    const f24AllByDate = new Map();
+    const f24DraftByDate = new Map();
     const f24PickCounts = new Map();
     for (const item of f24States) {
       const score = Number(item.state.officialResult?.score ?? 0);
-      f24ScoreByDate.set(item.dateKey, score);
-      const tryEntry = this._extractFinal24OfficialTry(item.state);
-      const recalled = Array.isArray(tryEntry?.recalledIds) ? tryEntry.recalledIds : [];
-      for (const pid of recalled) {
-        if (pid) f24PickCounts.set(pid, (f24PickCounts.get(pid) || 0) + 1);
+      const isDraftRun = item.state.version === FINAL24_DRAFT_RUN_VERSION || isFinal24DraftDay(item.dateKey);
+      f24AllByDate.set(item.dateKey, score);
+      if (isDraftRun) {
+        f24DraftByDate.set(item.dateKey, Math.round(score));
+        const picks = Array.isArray(item.state.officialResult?.picks) ? item.state.officialResult.picks : [];
+        for (const pid of picks) {
+          if (pid) f24PickCounts.set(pid, (f24PickCounts.get(pid) || 0) + 1);
+        }
+      } else {
+        const tryEntry = this._extractFinal24OfficialTry(item.state);
+        const recalled = Array.isArray(tryEntry?.recalledIds) ? tryEntry.recalledIds : [];
+        for (const pid of recalled) {
+          if (pid) f24PickCounts.set(pid, (f24PickCounts.get(pid) || 0) + 1);
+        }
       }
     }
     for (const lb of f24LbScores) {
-      if (!f24ScoreByDate.has(lb.dateKey)) f24ScoreByDate.set(lb.dateKey, lb.score);
+      if (!f24AllByDate.has(lb.dateKey)) f24AllByDate.set(lb.dateKey, lb.score);
+      if (isFinal24DraftDay(lb.dateKey) && !f24DraftByDate.has(lb.dateKey)) {
+        f24DraftByDate.set(lb.dateKey, Math.round(lb.score));
+      }
     }
-    const f24Scores = Array.from(f24ScoreByDate.values());
-    const f24Runs = f24Scores.length;
-    const f24Best = f24Runs ? Math.round(Math.max(...f24Scores) * 10) / 10 : 0;
-    const f24Avg = f24Runs ? Math.round((f24Scores.reduce((a, b) => a + b, 0) / f24Runs) * 10) / 10 : 0;
+    const useDraftStats = f24DraftByDate.size > 0;
+    const f24Runs = f24AllByDate.size;
+    const f24ScoresForAvg = Array.from((useDraftStats ? f24DraftByDate : f24AllByDate).values());
+    const f24Best = f24ScoresForAvg.length
+      ? (useDraftStats ? Math.round(Math.max(...f24ScoresForAvg)) : Math.round(Math.max(...f24ScoresForAvg) * 10) / 10)
+      : 0;
+    const f24Avg = f24ScoresForAvg.length
+      ? (useDraftStats
+          ? Math.round(f24ScoresForAvg.reduce((a, b) => a + b, 0) / f24ScoresForAvg.length)
+          : Math.round((f24ScoresForAvg.reduce((a, b) => a + b, 0) / f24ScoresForAvg.length) * 10) / 10)
+      : 0;
 
     let sigFinal24 = null;
     if (f24PickCounts.size > 0) {
@@ -3146,6 +3234,7 @@ export class LeaderboardStore {
           runsCompleted: f24Runs,
           bestScore: f24Best,
           avgScore: f24Avg,
+          ...(useDraftStats ? { scoringVersion: FINAL24_DRAFT_VERSION } : {}),
         },
         dynasty: {
           totalRings,
@@ -3211,6 +3300,31 @@ export class LeaderboardStore {
         }
       }
       if (!state || state.status !== 'complete' || !state.officialResult) return null;
+      if (state.version === FINAL24_DRAFT_RUN_VERSION) {
+        const puzzle = await this.getFinal24DraftPuzzle(cleanDate);
+        const off = state.officialResult;
+        const def = resolveDefense(off.defenseId || puzzle.defense.id);
+        const fiveIds = [...puzzle.locked, ...(Array.isArray(off.picks) ? off.picks : [])];
+        const summary = {
+          version: FINAL24_DRAFT_VERSION,
+          score: Math.round(Number(off.score || 0)),
+          beats: Math.round(Number(off.beats || 0)),
+          triesUsed: Math.max(1, Math.min(2, Math.round(Number(off.triesUsed || 1)))),
+          defenseName: def.name,
+          scenarioLabel: 'Down 2',
+          challengeNumber: puzzle.challengeNumber || getDailyChallengeNumber(cleanDate),
+        };
+        const full = {
+          ...summary,
+          call: off.call,
+          callName: FINAL24_DRAFT_CALL_NAMES[off.call] || off.call,
+          shooterId: off.shooterId,
+          shooterName: publicCard(off.shooterId).name,
+          five: fiveIds.map(publicCard),
+          lockedIds: [...puzzle.locked],
+        };
+        return { summary, full };
+      }
       // Compare links show picks, so a run with tries left can neither send nor unlock one
       if (state.finished === false) return null;
       const puzzle = getFinal24DailyPuzzle(cleanDate);

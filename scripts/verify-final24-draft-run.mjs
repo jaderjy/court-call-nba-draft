@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { getTodayDateKey } from '../shared/dailyCalendar.js';
+import { LeaderboardStore } from '../server/leaderboardStore.js';
+import { buildFrontOffice } from '../server/frontOffice.js';
 
 const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-f24-draft-run-'));
 const dataFile = join(fixture, 'data.json');
@@ -485,6 +487,109 @@ try {
   assert.equal(afterFreeDaily.json.started, false, 'Free Play must never start or modify daily run');
   assert.equal(afterFreeDaily.json.streak?.currentStreak ?? 0, 0, 'Free Play must never touch daily streak');
   console.log('✓ 10 Free Play games in a row, deterministic seeds, and zero daily/streak side effects passed.');
+
+  // --- Task 6: Posting, tie ranks (1,2,2,4), mastery, GM profile, compare, crews ---
+  // 1. Direct store tie-rank check (90, 86, 86, 70 -> ranks 1, 2, 2, 4 for list and myRank)
+  const tieStore = new LeaderboardStore({ databaseUrl: '', dataFile: join(fixture, 'ties.json') });
+  const futureDraftDate = '2027-02-01';
+  await tieStore.submit({ mode: 'final24', dateKey: futureDraftDate, name: 'Alice', score: 90, tiebreaker: 0, meta: { version: 'f24-draft-v1', beats: 96, triesUsed: 1 }, clientId: 'tie_alice_001', scoped: true });
+  await tieStore.submit({ mode: 'final24', dateKey: futureDraftDate, name: 'Bob', score: 86, tiebreaker: 0, meta: { version: 'f24-draft-v1', beats: 90, triesUsed: 1 }, clientId: 'tie_bob_00002', scoped: true });
+  await tieStore.submit({ mode: 'final24', dateKey: futureDraftDate, name: 'Cara', score: 86, tiebreaker: 0, meta: { version: 'f24-draft-v1', beats: 90, triesUsed: 2 }, clientId: 'tie_cara_0003', scoped: true });
+  await tieStore.submit({ mode: 'final24', dateKey: futureDraftDate, name: 'Dan', score: 70, tiebreaker: 0, meta: { version: 'f24-draft-v1', beats: 60, triesUsed: 2 }, clientId: 'tie_dan_00004', scoped: true });
+  const boardDan = await tieStore.getBoard({ mode: 'final24', dateKey: futureDraftDate, clientId: 'tie_dan_00004' });
+  const boardCara = await tieStore.getBoard({ mode: 'final24', dateKey: futureDraftDate, clientId: 'tie_cara_0003' });
+  assert.deepEqual(boardDan.top.map((r) => r.rank), [1, 2, 2, 4], 'Tied scores 90,86,86,70 must rank 1,2,2,4');
+  assert.equal(boardCara.myRank, 2, 'Tied player myRank must be 2');
+  assert.equal(boardDan.myRank, 4, 'Fourth player after a tie must have myRank 4');
+  assert.equal(boardDan.scoringVersion, 'f24-draft-v1');
+
+  // 2. Front Office Cup gives equal cup points for equal scores on a new-rules day
+  const cupRes = buildFrontOffice({
+    final24: [
+      { dateKey: futureDraftDate, clientId: 'c1', userId: null, name: 'Alice', score: 90, tiebreaker: 0, at: 1 },
+      { dateKey: futureDraftDate, clientId: 'c2', userId: null, name: 'Bob', score: 86, tiebreaker: 80, at: 2 },
+      { dateKey: futureDraftDate, clientId: 'c3', userId: null, name: 'Cara', score: 86, tiebreaker: 10, at: 3 },
+      { dateKey: futureDraftDate, clientId: 'c4', userId: null, name: 'Dan', score: 70, tiebreaker: 0, at: 4 },
+    ],
+    dynasty: [],
+    drafts: [],
+    links: [],
+  }, { openDate: '2027-02-02' });
+  const bobCup = cupRes.cup.rows.find((r) => r.name === 'Bob');
+  const caraCup = cupRes.cup.rows.find((r) => r.name === 'Cara');
+  assert.equal(bobCup.final24, 7);
+  assert.equal(caraCup.final24, 7, 'Equal scores on new-rules day must earn equal cup points');
+  console.log('✓ Leaderboard tie ranks (1, 2, 2, 4) & equal crew cup points passed.');
+
+  // 3. HTTP leaderboard posting verifies against saved run and leaks zero picks
+  const f1Score = keepRes.json.run.final.score;
+  const f1Beats = keepRes.json.run.final.beats;
+  const bogusPost = await srv.req('/api/leaderboard/final24', {
+    method: 'POST',
+    body: { dateKey: today, name: 'Cheater', audience: 'global', score: f1Score === 100 ? 99 : 100, meta: { version: 'f24-draft-v1', beats: 99, triesUsed: 1 } },
+    jar: jar1,
+  });
+  assert.equal(bogusPost.status, 422, 'Fake score must be rejected by server verification');
+  const goodPost = await srv.req('/api/leaderboard/final24', {
+    method: 'POST',
+    body: { dateKey: today, name: 'P1', audience: 'global', score: f1Score, meta: { version: 'f24-draft-v1', beats: f1Beats, triesUsed: 1, picks: ['should-be-stripped'] } },
+    jar: jar1,
+  });
+  assert.equal(goodPost.status, 200);
+  const lbPublic = await srv.req(`/api/leaderboard/final24?dateKey=${today}`, { jar: {} });
+  assert.equal(lbPublic.status, 200);
+  assert.equal(lbPublic.json.scoringVersion, 'f24-draft-v1');
+  const lbSerialized = JSON.stringify(lbPublic.json);
+  assert.ok(!lbSerialized.includes('should-be-stripped') && !lbSerialized.includes(r1Ids[0]), 'Public leaderboard must never leak picks');
+  assert.equal(lbPublic.json.top[0].meta.beats, f1Beats);
+  assert.equal(lbPublic.json.top[0].meta.triesUsed, 1);
+
+  // 4. Mastery: finishing stamps today's defense, and getMasteryToday reads the new puzzle's defense
+  const masteryRes = await srv.req('/api/mastery', { jar: jar1 });
+  assert.equal(masteryRes.status, 200);
+  assert.equal(masteryRes.json.today.defenseId, savedPuzzle.defense.id);
+  assert.equal(masteryRes.json.ledgers.final24DraftActive, true);
+  const stampedDef = masteryRes.json.ledgers.defenses.items.find((d) => d.id === savedPuzzle.defense.id);
+  assert.equal(stampedDef?.stampedOn, today, 'Finishing the daily must stamp today’s defense');
+
+  // 5. Compare link: opens only after finishing; spoiler-free before viewer finishes; unlocks both fives/shooter/call/score
+  // Finish jar4 (signed-in DraftTester) so jar4 can create a Compare link
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'pick', dateKey: today, round: 3, playerId: r3Ids[3] }, jar: jar4 });
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'play', dateKey: today, attempt: 1, shooterId: r1Ids[3], call: 'three' }, jar: jar4 });
+  const preDoneCompare = await srv.req('/api/compare', { method: 'POST', body: { mode: 'final24', dateKey: today }, jar: jar4 });
+  assert.equal(preDoneCompare.status, 409, 'Compare link must not open while run is still in review');
+  await srv.req('/api/final24/attempt', { method: 'POST', body: { type: 'keep', dateKey: today }, jar: jar4 });
+  const cmpCreate = await srv.req('/api/compare', { method: 'POST', body: { mode: 'final24', dateKey: today }, jar: jar4 });
+  assert.equal(cmpCreate.status, 200);
+  const cmpToken = cmpCreate.json.token;
+
+  // Unfinished viewer sees spoiler-free summary only
+  const cmpLocked = await srv.req(`/api/compare/${cmpToken}`, { jar: {} });
+  assert.equal(cmpLocked.status, 200);
+  assert.equal(cmpLocked.json.unlocked, false);
+  assert.ok(!JSON.stringify(cmpLocked.json).includes(r1Ids[3]), 'Locked compare must never leak picks');
+
+  // Finished viewer (jar1) sees both fives, shooter, call, and score!
+  const cmpUnlocked = await srv.req(`/api/compare/${cmpToken}`, { jar: jar1 });
+  assert.equal(cmpUnlocked.status, 200);
+  assert.equal(cmpUnlocked.json.unlocked, true);
+  assert.equal(cmpUnlocked.json.senderFull.five.length, 5);
+  assert.equal(cmpUnlocked.json.viewerFull.five.length, 5);
+  assert.ok(cmpUnlocked.json.senderFull.shooterName && cmpUnlocked.json.senderFull.callName);
+  assert.ok(cmpUnlocked.json.viewerFull.shooterName && cmpUnlocked.json.viewerFull.callName);
+
+  // 6. GM profile: set handle on jar4 and verify new-rules best/avg & signature pick
+  await srv.req('/api/account/profile', {
+    method: 'PATCH',
+    body: { handle: 'drafttester', isPublic: true },
+    jar: jar4,
+  });
+  const gmRes = await srv.req('/api/gm/drafttester', { jar: {} });
+  assert.equal(gmRes.status, 200);
+  assert.equal(gmRes.json.stats.final24.scoringVersion, 'f24-draft-v1');
+  assert.ok(Number.isInteger(gmRes.json.stats.final24.bestScore));
+  assert.ok(gmRes.json.signaturePlayers.final24, 'GM profile must record signature pick from draft run');
+  console.log('✓ Posting, mastery stamping, spoiler-free compare, and GM profile checks passed.');
 
   // --- Server restart returns the exact same saved puzzle ---
   const beforeRestart = await srv.req('/api/final24/daily', { jar: {} });

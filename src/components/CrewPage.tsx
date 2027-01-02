@@ -58,7 +58,7 @@ export function CrewPage({ code, busy, startError, onStartDraft, onNavigatePath,
     }
   };
 
-  const dailyCard = (title: string, mode: 'final24' | 'dynasty', path: string, scoreText: (score: number) => string) => {
+  const dailyCard = (title: string, mode: 'final24' | 'dynasty', path: string, scoreText: (score: number, game: CrewDaily) => string) => {
     const game = daily === 'loading' || daily === 'failed' ? null : daily[mode];
     const message = daily === 'loading' ? 'Loading scores…'
       : !game ? 'Scores are unavailable right now.'
@@ -70,10 +70,10 @@ export function CrewPage({ code, busy, startError, onStartDraft, onNavigatePath,
         <h2 className="eb-display text-2xl text-[var(--text-primary)]">{title} today</h2>
         {message || !game ? <p className="mt-2 text-sm text-[var(--text-secondary)]">{message}</p> : (
           <ol className="mt-3 space-y-1.5">
-            {game.rows.slice(0, 8).map((row) => (
-              <li key={row.rank} className="flex items-center justify-between gap-3 text-sm text-[var(--text-primary)]">
+            {game.rows.slice(0, 8).map((row, idx) => (
+              <li key={`${row.rank}-${idx}-${row.name}`} className="flex items-center justify-between gap-3 text-sm text-[var(--text-primary)]">
                 <span className="truncate">{row.rank}. {row.name}{row.isYou ? ' (you)' : ''}</span>
-                <span className="font-mono-num shrink-0">{scoreText(row.score)}</span>
+                <span className="font-mono-num shrink-0">{scoreText(row.score, game)}</span>
               </li>
             ))}
           </ol>
@@ -234,7 +234,8 @@ export function CrewPage({ code, busy, startError, onStartDraft, onNavigatePath,
       </section>
 
       <div className="grid items-start gap-5 md:grid-cols-2">
-        {dailyCard('Final 24', 'final24', '/final-24', (score) => score.toFixed(1))}
+        {dailyCard('Final 24', 'final24', '/final-24', (score, game) =>
+          game.scoringVersion === 'f24-draft-v1' ? String(Math.round(score)) : score.toFixed(1))}
         {dailyCard('$15 Dynasty', 'dynasty', '/15-dollar-dynasty', (score) => `${score} ${score === 1 ? 'ring' : 'rings'}`)}
       </div>
     </main>

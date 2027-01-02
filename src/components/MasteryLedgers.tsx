@@ -32,7 +32,13 @@ export function MasteryLedgers({ ledgers }: { ledgers: MasteryLedgerSet }) {
   const cards = [
     { title: 'House Rules', goal: 'Win Ring #1 in daily $15 Dynasty under each rule.', ledger: ledgers.houseRules },
     { title: 'Board Layouts', goal: 'Win Ring #1 in daily $15 Dynasty on each board.', ledger: ledgers.boardLayouts },
-    { title: 'Classic Defenses', goal: `Finish daily Final 24 with a ${ledgers.strongClearWinProb}%+ win chance against each defense.`, ledger: ledgers.defenses },
+    {
+      title: 'Classic Defenses',
+      goal: ledgers.final24DraftActive
+        ? 'Finish the daily Final 24 against each defense.'
+        : `Finish daily Final 24 with a ${ledgers.strongClearWinProb}%+ win chance against each defense.`,
+      ledger: ledgers.defenses,
+    },
   ];
   return (
     <section className="hd-mastery" aria-labelledby="mastery-heading">

@@ -57,7 +57,11 @@ export function DailyCrewStrip({ mode, dateKey, mySubmission }: {
   }, [attempt, crew, dateKey, finished, mode]);
 
   if (!crew || !finished) return null;
-  const scoreText = (score: number) => mode === 'final24' ? score.toFixed(1) : `${score} ${score === 1 ? 'ring' : 'rings'}`;
+  const isDraftF24 = mode === 'final24' && daily?.scoringVersion === 'f24-draft-v1';
+  const scoreText = (score: number) =>
+    mode === 'final24'
+      ? (isDraftF24 ? String(Math.round(score)) : score.toFixed(1))
+      : `${score} ${score === 1 ? 'ring' : 'rings'}`;
   return (
     <section className="hd-gm-card mb-3 text-left" aria-label={`${crew} crew today`}>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -73,8 +77,8 @@ export function DailyCrewStrip({ mode, dateKey, mySubmission }: {
         <p role="status" className="text-sm text-[var(--text-secondary)]">Loading crew scores…</p>
       ) : (
         <ol className="flex flex-wrap gap-2">
-          {daily.rows.slice(0, 6).map((row) => (
-            <li key={row.rank} className={`flex min-w-0 max-w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm text-[var(--text-primary)] ${row.isYou ? 'border-[var(--accent-court)]' : 'border-[var(--border-subtle)]'}`}>
+          {daily.rows.slice(0, 6).map((row, idx) => (
+            <li key={`${row.rank}-${idx}-${row.name}`} className={`flex min-w-0 max-w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm text-[var(--text-primary)] ${row.isYou ? 'border-[var(--accent-court)]' : 'border-[var(--border-subtle)]'}`}>
               <span className="truncate">{row.rank}. {row.name}{row.isYou ? ' (you)' : ''}</span>
               <span className="font-mono-num shrink-0 text-[var(--text-secondary)]">{scoreText(row.score)}</span>
             </li>

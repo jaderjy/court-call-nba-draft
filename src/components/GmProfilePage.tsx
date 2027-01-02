@@ -47,7 +47,7 @@ interface GmProfilePayload {
   isOwner: boolean;
   streak: UnifiedStreak;
   stats: {
-    final24: { runsCompleted: number; bestScore: number; avgScore: number };
+    final24: { runsCompleted: number; bestScore: number; avgScore: number; scoringVersion?: string };
     dynasty: { totalRings: number; bestRunRings: number; runsCompleted: number; record: string };
     liveDrafts: { draftsPlayed: number; titles: number; bestOvr: number; recent: { mode: DraftMode; teams: number; place: number; won: boolean; wins: number; losses: number; dateKey: string; recapId: string | null }[] };
   };
@@ -356,8 +356,22 @@ export function GmProfilePage({
           <div className="hd-gm-mode-label">Final 24</div>
           <dl className="hd-gm-trio">
             <div><dt>Runs</dt><dd className="font-mono-num">{stats.final24.runsCompleted}</dd></div>
-            <div><dt>Best</dt><dd className="font-mono-num text-[#FF3B5C]">{stats.final24.bestScore.toFixed(1)}</dd></div>
-            <div><dt>Avg</dt><dd className="font-mono-num">{stats.final24.avgScore.toFixed(1)}</dd></div>
+            <div>
+              <dt>Best</dt>
+              <dd className={`font-mono-num${stats.final24.scoringVersion === 'f24-draft-v1' ? '' : ' text-[#FF3B5C]'}`}>
+                {stats.final24.scoringVersion === 'f24-draft-v1'
+                  ? Math.round(stats.final24.bestScore)
+                  : stats.final24.bestScore.toFixed(1)}
+              </dd>
+            </div>
+            <div>
+              <dt>Avg</dt>
+              <dd className="font-mono-num">
+                {stats.final24.scoringVersion === 'f24-draft-v1'
+                  ? Math.round(stats.final24.avgScore)
+                  : stats.final24.avgScore.toFixed(1)}
+              </dd>
+            </div>
           </dl>
         </article>
 

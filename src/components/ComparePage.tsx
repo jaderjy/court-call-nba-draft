@@ -16,20 +16,28 @@ interface CompareSender {
 }
 
 interface Final24Full {
+  version?: string;
   score: number;
-  winProb: number;
-  multiplierDisplay: string;
+  beats?: number;
+  winProb?: number;
+  multiplierDisplay?: string;
   triesUsed: number;
-  made: boolean;
-  clockLeft: number;
+  made?: boolean;
+  clockLeft?: number;
   defenseName: string;
   challengeNumber: number;
-  playId: string;
-  playName: string;
-  formulaText: string;
-  takeaway: string;
-  lockedPair: { id: string; name: string; pos: string; team: string; teamColor: string; secondaryColor: string; jersey: string }[];
-  recalledPlayers: { id: string; name: string; role: string; primaryStrength: string; underdogTier: number | null }[];
+  playId?: string;
+  playName?: string;
+  call?: string;
+  callName?: string;
+  shooterId?: string;
+  shooterName?: string;
+  five?: { id: string; name: string; position: string; height: string; season: string }[];
+  lockedIds?: string[];
+  formulaText?: string;
+  takeaway?: string;
+  lockedPair?: { id: string; name: string; pos: string; team: string; teamColor: string; secondaryColor: string; jersey: string }[];
+  recalledPlayers?: { id: string; name: string; role: string; primaryStrength: string; underdogTier: number | null }[];
 }
 
 interface DynastyFull {
@@ -152,6 +160,7 @@ export function ComparePage({
   }
 
   const isDynasty = data.mode === 'dynasty';
+  const isDraftF24 = data.mode === 'final24' && (data.senderSummary?.version === 'f24-draft-v1' || (data.senderFull as Final24Full | null)?.version === 'f24-draft-v1');
   const modeLabel = isDynasty ? `$15 Dynasty #${data.challengeNumber}` : `Final 24 #${data.challengeNumber}`;
   const senderDisplay = data.sender.handle ? `@${data.sender.handle}` : data.sender.displayName;
 
@@ -179,7 +188,9 @@ export function ComparePage({
               <div className="mt-1 font-mono-num text-xs text-[var(--text-secondary)]">
                 {isDynasty
                   ? `${data.senderSummary.rings ?? 0} ${(data.senderSummary.rings ?? 0) === 1 ? 'Ring' : 'Rings'} · ${data.senderSummary.totalWins ?? 0}–${data.senderSummary.totalLosses ?? 0}`
-                  : `${Number(data.senderSummary.score || 0).toFixed(1)} pts · ${data.senderSummary.winProb ?? 0}% win chance${data.senderSummary.scenarioLabel ? ` (${data.senderSummary.scenarioLabel})` : ''} · ${data.senderSummary.multiplierDisplay || '1.00'}×`}
+                  : isDraftF24
+                    ? `${Math.round(Number(data.senderSummary.score || 0))} · better than ${data.senderSummary.beats ?? 0}% of plays · ${data.senderSummary.triesUsed === 1 ? '1 try' : `${data.senderSummary.triesUsed ?? 1} tries`}`
+                    : `${Number(data.senderSummary.score || 0).toFixed(1)} pts · ${data.senderSummary.winProb ?? 0}% win chance${data.senderSummary.scenarioLabel ? ` (${data.senderSummary.scenarioLabel})` : ''} · ${data.senderSummary.multiplierDisplay || '1.00'}×`}
               </div>
             </div>
           </div>
@@ -204,7 +215,7 @@ export function ComparePage({
             Picks Hidden Until You Play
           </h2>
           <p className="mx-auto max-w-md text-sm text-[var(--text-secondary)]">
-            {senderDisplay}’s {isDynasty ? 'starting five and coaching calls' : 'three recalled players and final play call'} stay locked until you complete {modeLabel}.
+            {senderDisplay}’s {isDynasty ? 'starting five and coaching calls' : isDraftF24 ? 'five, shooter and call' : 'three recalled players and final play call'} stay locked until you complete {modeLabel}.
           </p>
           <div className="pt-2">
             <button
@@ -265,6 +276,47 @@ function CompareSideCard({
   if (!run) return null;
   if (mode === 'final24') {
     const r = run as Final24Full;
+    if (r.version === 'f24-draft-v1' && Array.isArray(r.five)) {
+      const triesLabel = r.triesUsed === 1 ? '1 try' : `${r.triesUsed} tries`;
+      return (
+        <article className={`hd-gm-card${highlight ? ' is-accent' : ''}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="hd-gm-mode-label">{label}</span>
+            <span className="font-mono-num text-xs font-semibold text-[#D9B76E]">{r.callName}</span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-3">
+            <strong className="eb-display text-5xl text-[var(--text-primary)]">{Math.round(Number(r.score || 0))}</strong>
+            <span className="font-mono-num text-xs text-[var(--text-secondary)]">
+              better than {r.beats ?? 0}% · {triesLabel}
+            </span>
+          </div>
+          <p className="mt-1.5 font-mono-num text-xs text-[var(--text-secondary)]">
+            Shooter: <strong className="text-[var(--text-primary)]">{r.shooterName}</strong>
+          </p>
+          <div className="mt-4 space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
+            <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+              Final Five
+            </div>
+            {r.five.map((p) => {
+              const isShooter = p.id === r.shooterId;
+              return (
+                <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-[var(--text-primary)]">
+                      {p.name}
+                      {isShooter && <span className="ml-2 font-mono-num text-[10px] uppercase text-[#D9B76E]">Shooter</span>}
+                    </div>
+                    <div className="font-mono-num text-[11px] text-[var(--text-tertiary)]">
+                      {p.position} · {p.height} · {p.season}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </article>
+      );
+    }
     return (
       <article className={`hd-gm-card${highlight ? ' is-accent' : ''}`}>
         <div className="flex items-center justify-between gap-2">
@@ -281,7 +333,7 @@ function CompareSideCard({
           <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
             Recalled Trio
           </div>
-          {r.recalledPlayers.map((p) => (
+          {(r.recalledPlayers || []).map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3 py-2 text-xs">
               <div className="min-w-0">
                 <div className="truncate font-semibold text-[var(--text-primary)]">{p.name}</div>

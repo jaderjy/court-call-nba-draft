@@ -21,7 +21,7 @@ import { buildFrontOffice } from './frontOffice.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, upgradeFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
 import { FINAL24_DRAFT_VERSION, buildPracticePuzzle, isFinal24DraftDay } from './final24Draft.js';
-import { applyFinal24DraftAction, newFinal24DraftRun, viewRun } from './final24DraftRun.js';
+import { applyFinal24DraftAction, newFinal24DraftRun, verifyFinal24DraftLeaderboard, viewRun } from './final24DraftRun.js';
 import { createAuthRouter } from './auth.js';
 import {
   isValidGuestClientId,
@@ -688,6 +688,7 @@ app.get('/api/league/:code/daily', auth.attachAuthUser, async (req, res) => {
       return {
         finished,
         played: board.totalEntries,
+        ...(mode === 'final24' && isFinal24DraftDay(dateKey) ? { scoringVersion: FINAL24_DRAFT_VERSION } : {}),
         rows: finished ? board.top.map(({ rank, name, score, isYou }) => ({ rank, name, score, isYou: Boolean(isYou) })) : [],
       };
     };
@@ -750,11 +751,19 @@ app.get('/api/daily-status', auth.attachAuthUser, async (req, res) => {
 app.get('/api/mastery', auth.attachAuthUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    const ledgers = await leaderboardStore.getMasteryLedgers({
-      userId: req.authUser?.id || null,
-      clientId: req.guestClientId || null,
+    const todayKey = getTodayDateKey();
+    const [ledgers, draftPuzzle] = await Promise.all([
+      leaderboardStore.getMasteryLedgers({
+        userId: req.authUser?.id || null,
+        clientId: req.guestClientId || null,
+      }),
+      isFinal24DraftDay(todayKey) ? leaderboardStore.getFinal24DraftPuzzle(todayKey) : Promise.resolve(null),
+    ]);
+    return res.json({
+      ok: true,
+      today: getMasteryToday(todayKey, { draftDefenseId: draftPuzzle?.defense?.id || null }),
+      ledgers,
     });
-    return res.json({ ok: true, today: getMasteryToday(getTodayDateKey()), ledgers });
   } catch (err) {
     console.error('GET /api/mastery error:', err?.message || err);
     return res.status(503).json({ ok: false, error: 'Mastery ledgers are temporarily unavailable.' });
@@ -1457,7 +1466,9 @@ app.post('/api/leaderboard/:mode', auth.attachAuthUser, async (req, res) => {
     }
     const acceptedDate = dateKey === grace ? dateKey : today;
     const verified = mode === 'final24'
-      ? verifyFinal24Leaderboard(dateKey, transcript)
+      ? (isFinal24DraftDay(dateKey) || transcript?.version === 'f24-draft-run-v1'
+          ? verifyFinal24DraftLeaderboard(dateKey, transcript)
+          : verifyFinal24Leaderboard(dateKey, transcript))
       : mode === 'dynasty' && transcript?.version === RUN_VERSION_V3
         ? verifyDynastyV3Result(dateKey, transcript, acceptedDate)
         : mode === 'dynasty' && transcript?.version === RUN_VERSION

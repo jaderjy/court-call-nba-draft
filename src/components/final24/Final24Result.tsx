@@ -1,5 +1,10 @@
 import { useState } from 'react';
+import { useAuth } from '../../utils/authContext';
+import { session } from '../../utils/browserStorage';
 import { copyText } from '../../utils/copyText';
+import { buildFinal24DraftShareText, downloadFinal24DraftCard } from '../../utils/final24Card';
+import { COMPARE_RETURN_KEY } from '../ComparePage';
+import { DailyCrewStrip } from '../DailyCrewStrip';
 import { DailyLeaderboardPanel } from '../DailyLeaderboardPanel';
 import { ScoreCurve } from './ScoreCurve';
 import type {
@@ -17,6 +22,7 @@ export interface Final24ResultProps {
   onStartPractice?: () => void;
   onNewPractice?: () => void;
   onOpenDynasty?: () => void;
+  onNavigatePath?: (path: string) => void;
 }
 
 const PART_META: Array<{ key: string; label: string }> = [
@@ -67,10 +73,14 @@ export function buildReasonSentence(reason: Final24DraftReason): string {
 }
 
 export function buildDraftShareText(run: Final24DraftRunView, final: Final24DraftFinal): string {
-  const num = run.challengeNumber != null ? ` #${run.challengeNumber}` : '';
-  const tries = final.triesUsed === 1 ? '1 try' : `${final.triesUsed} tries`;
-  const url = typeof window !== 'undefined' ? `${window.location.origin}/final-24` : 'https://hoopduel.app/final-24';
-  return `Final 24${num} · vs. ${run.defense.name} · ${final.score} · better than ${final.beats}% of plays · ${tries}\n${url}`;
+  return buildFinal24DraftShareText({
+    challengeNumber: run.challengeNumber,
+    defenseName: run.defense.name,
+    score: final.score,
+    beats: final.beats,
+    triesUsed: final.triesUsed,
+    histogram: final.histogram,
+  });
 }
 
 function formatCardStats(card: Final24DraftSeenCard): string {
@@ -98,11 +108,27 @@ export function Final24Result({
   onStartPractice,
   onNewPractice,
   onOpenDynasty,
+  onNavigatePath,
 }: Final24ResultProps) {
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
+  const [compareState, setCompareState] = useState<'idle' | 'busy' | 'copied'>('idle');
   const reasonText = buildReasonSentence(final.reason);
 
   const visibleParts = PART_META.filter(({ key }) => typeof final.parts[key] === 'number');
+
+  const compareReturnToken = (() => {
+    if (isPractice || !run.dateKey) return null;
+    try {
+      const raw = session.getItem(COMPARE_RETURN_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed?.mode === 'final24' && parsed?.dateKey === run.dateKey && typeof parsed?.token === 'string') {
+        return parsed.token;
+      }
+    } catch {}
+    return null;
+  })();
 
   const handleShare = async () => {
     const text = buildDraftShareText(run, final);
@@ -112,6 +138,50 @@ export function Final24Result({
       window.setTimeout(() => setCopied(false), 2000);
     }
   };
+
+  const handleDownloadCard = async () => {
+    await downloadFinal24DraftCard({
+      challengeNumber: run.challengeNumber,
+      defenseName: run.defense.name,
+      score: final.score,
+      beats: final.beats,
+      triesUsed: final.triesUsed,
+      histogram: final.histogram,
+    });
+  };
+
+  const handleCompareLink = async () => {
+    if (!run.dateKey || !user || compareState === 'busy') return;
+    setCompareState('busy');
+    try {
+      const res = await fetch('/api/compare', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'final24', dateKey: run.dateKey }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok && json.url) {
+        await copyText(json.url);
+        setCompareState('copied');
+        window.setTimeout(() => setCompareState('idle'), 2000);
+        return;
+      }
+    } catch {}
+    setCompareState('idle');
+  };
+
+  const submission = !isPractice && run.dateKey
+    ? {
+        score: final.score,
+        tiebreaker: 0,
+        meta: {
+          version: 'f24-draft-v1',
+          beats: final.beats,
+          triesUsed: final.triesUsed,
+        },
+      }
+    : null;
 
   return (
     <div className="f24d-result">
@@ -212,13 +282,41 @@ export function Final24Result({
       <section className="f24d-section f24d-actions-section" aria-label="Next steps">
         <div className="f24d-action-row">
           {!isPractice && (
-            <button
-              type="button"
-              className="f24d-primary-btn hd-tactile-btn"
-              onClick={() => void handleShare()}
-            >
-              {copied ? 'Copied' : 'Share result'}
-            </button>
+            <>
+              <button
+                type="button"
+                className="f24d-primary-btn hd-tactile-btn"
+                onClick={() => void handleShare()}
+              >
+                {copied ? 'Copied' : 'Copy share text'}
+              </button>
+              <button
+                type="button"
+                className="f24d-secondary-btn hd-tactile-btn"
+                onClick={() => void handleDownloadCard()}
+              >
+                Share image
+              </button>
+              {user && (
+                <button
+                  type="button"
+                  className="f24d-secondary-btn hd-tactile-btn"
+                  disabled={compareState === 'busy'}
+                  onClick={() => void handleCompareLink()}
+                >
+                  {compareState === 'copied' ? 'Compare link copied' : 'Send Compare Link'}
+                </button>
+              )}
+              {compareReturnToken && onNavigatePath && (
+                <button
+                  type="button"
+                  className="f24d-secondary-btn hd-tactile-btn"
+                  onClick={() => onNavigatePath(`/c/${compareReturnToken}`)}
+                >
+                  Return to Compare →
+                </button>
+              )}
+            </>
           )}
           {isPractice ? (
             <button
@@ -250,19 +348,13 @@ export function Final24Result({
           )}
         </div>
 
-        {!isPractice && run.dateKey && (
+        {!isPractice && run.dateKey && submission && (
           <div className="f24d-lb-wrap">
+            <DailyCrewStrip mode="final24" dateKey={run.dateKey} mySubmission={submission} />
             <DailyLeaderboardPanel
               mode="final24"
               dateKey={run.dateKey}
-              mySubmission={{
-                score: final.score,
-                tiebreaker: 0,
-                meta: {
-                  beats: final.beats,
-                  triesUsed: final.triesUsed,
-                },
-              }}
+              mySubmission={submission}
             />
           </div>
         )}

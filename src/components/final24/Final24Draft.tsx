@@ -68,6 +68,7 @@ export function Final24Draft({
   initialPractice = false,
   onSyncSearch,
   onOpenDynasty,
+  onNavigatePath,
 }: Final24DraftProps) {
   const [isPractice, setIsPractice] = useState<boolean>(initialPractice);
   const prevInitialPracticeRef = useRef<boolean>(initialPractice);
@@ -755,6 +756,7 @@ export function Final24Draft({
                     onStartPractice={() => switchMode(true)}
                     onNewPractice={startNewPracticePuzzle}
                     onOpenDynasty={onOpenDynasty}
+                    onNavigatePath={onNavigatePath}
                   />
                 )}
               </>

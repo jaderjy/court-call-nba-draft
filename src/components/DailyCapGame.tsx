@@ -644,7 +644,7 @@ export function DailyCapGame({ onBackHome, onNavigatePath }: { onBackHome: () =>
 
       {/* Only the ranked daily board earns stamps */}
       {context.mode === 'daily' && mastery && activeBoard && (
-        <MasteryCallout className="my-3" lines={[
+        <MasteryCallout plain className="my-3" lines={[
           { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: activeBoard.rule.id },
           { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: activeBoard.archetype.id },
         ]} />

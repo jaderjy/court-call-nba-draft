@@ -291,7 +291,7 @@ const read = (p) => readFileSync(p, 'utf8');
 // =========================================================================
 {
   const fixture = await mkdtemp(join(tmpdir(), 'hoopduel-wave2-srv-'));
-  const port = 41962;
+  const port = 21962;
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn(
     process.execPath,

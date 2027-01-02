@@ -123,14 +123,14 @@ const creds = { GOOGLE_OAUTH_CLIENT_ID: 'test-client', GOOGLE_OAUTH_CLIENT_SECRE
 
 try {
   // 1. Nothing configured: exactly today's behaviour, even on the test link
-  await withServer(41961, {}, async (origin) => {
+  await withServer(21961, {}, async (origin) => {
     assert.ok(isLegacy((await start(origin)).location));
     assert.ok(isLegacy((await start(origin, '&via=direct')).location));
     assert.match((await callback(origin, '', { code: 'x', state: 'y' })).location, /^\/login\?authError=/);
   });
 
   // 2. Credentials only: players keep the Supabase route, the test link uses the direct one
-  await withServer(41962, creds, async (origin) => {
+  await withServer(21962, creds, async (origin) => {
     assert.ok(isLegacy((await start(origin)).location));
     const s = await start(origin, '&via=direct');
     assert.ok(isDirect(s.location));
@@ -141,7 +141,7 @@ try {
   });
 
   // 3. Switched on
-  await withServer(41963, { ...creds, GOOGLE_OAUTH_DIRECT: '1' }, async (origin) => {
+  await withServer(21963, { ...creds, GOOGLE_OAUTH_DIRECT: '1' }, async (origin) => {
     const s = await start(origin);
     assert.ok(isDirect(s.location));
     assert.equal(authorize.searchParams.get('redirect_uri'), `${origin}/api/auth/google/callback`);
@@ -185,7 +185,7 @@ try {
   });
 
   // 4. Another host (backup/run.app) keeps the old route: its cookie would not reach hoopduel.app
-  await withServer(41964, { ...creds, GOOGLE_OAUTH_DIRECT: '1', CANONICAL_URL: 'https://hoopduel.app' }, async (origin) => {
+  await withServer(21964, { ...creds, GOOGLE_OAUTH_DIRECT: '1', CANONICAL_URL: 'https://hoopduel.app' }, async (origin) => {
     assert.ok(isLegacy((await start(origin)).location));
   });
 

@@ -196,7 +196,7 @@ export function GmProfilePage({
                 GM since {joinedYear}
               </span>
               {isOwner && !profile.isPublic && (
-                <span className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface-pill)] px-2 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--text-secondary)]">
+                <span className="inline-flex items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface-pill)] px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[var(--text-secondary)]">
                   <Lock className="h-3 w-3" /> Private preview
                 </span>
               )}
@@ -334,7 +334,7 @@ export function GmProfilePage({
                         />
                         <div className="min-w-0">
                           <div className="truncate text-xs font-semibold text-[var(--text-primary)]">{p.name}</div>
-                          <div className="font-mono-num text-[10px] text-[var(--text-tertiary)]">
+                          <div className="font-mono-num text-[11px] text-[var(--text-tertiary)]">
                             {p.pos}{p.capCost != null ? ` · $${p.capCost}` : ''}
                           </div>
                         </div>

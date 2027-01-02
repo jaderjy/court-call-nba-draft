@@ -156,12 +156,12 @@ export function RoomChatDock({
                       : 'self-start border-[var(--border-subtle)] bg-[var(--surface-pill)] text-[var(--text-primary)]'
                   } max-w-[92%]`}
                 >
-                  <div className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+                  <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                     <span className={msg.isYou ? 'text-[var(--accent-court)]' : undefined}>
                       {msg.senderName}
                     </span>
                     {msg.isSpectator && (
-                      <span className="rounded bg-[var(--surface-hover)] px-1 py-px font-mono-num text-[9px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      <span className="rounded bg-[var(--surface-hover)] px-1 py-px font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                         SPEC
                       </span>
                     )}
@@ -238,7 +238,7 @@ export function RoomChatDock({
         <MessageSquare className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">Chat</span>
         {unread > 0 && !open && (
-          <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-court)] px-1 font-mono-num text-[10px] font-semibold text-white">
+          <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-court)] px-1 font-mono-num text-[11px] font-semibold text-white">
             {unread}
           </span>
         )}

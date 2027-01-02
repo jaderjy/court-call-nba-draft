@@ -15,7 +15,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const TIMEOUT_MS = 5 * 60_000;
-const LIVE_PORT = 41991;
+// Fixed test ports stay below 32768. Linux gives higher ones to outgoing connections, so a suite
+// could find its port already taken by the live suite's sockets.
+const LIVE_PORT = 21991;
 const LIVE = 'verify-live-remediation.mjs';
 const STORAGE = 'verify-storage-remediation.mjs';
 

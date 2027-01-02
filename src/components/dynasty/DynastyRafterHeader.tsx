@@ -182,15 +182,15 @@ export function DynastyRafterHeader({
           {mode === 'daily' && (
             <>
               <p className="dv-rafter-stats">
-                <span>{unifiedStreak ? unifiedStreak.currentStreak : stats.streak} day streak</span>
+                <span>{unifiedStreak ? unifiedStreak.currentStreak : stats.streak}-day streak</span>
                 <span aria-hidden="true">·</span>
-                <span>{stats.bestRings} {stats.bestRings === 1 ? 'ring' : 'rings'} best</span>
+                <span>Best run: {stats.bestRings} {stats.bestRings === 1 ? 'ring' : 'rings'}</span>
                 <span aria-hidden="true">·</span>
-                <span>{qualifyingDays >= 4 ? 'Bo7 earned' : `${qualifyingDays}/4 wk`}</span>
+                <span>{qualifyingDays >= 4 ? 'Best of 7 earned' : `${qualifyingDays} of 4 days this week`}</span>
                 <span aria-hidden="true">·</span>
                 <span>
                   {unifiedStreak
-                    ? `${unifiedStreak.timeoutsAvailable}/2 timeouts${unifiedStreak.timeoutsAvailable < 2 ? ` (${unifiedStreak.timeoutProgress}/${unifiedStreak.timeoutThreshold})` : ''}`
+                    ? `${unifiedStreak.timeoutsAvailable} ${unifiedStreak.timeoutsAvailable === 1 ? 'timeout' : 'timeouts'} to save a missed day`
                     : `${stats.freezes || 0} ${stats.freezes === 1 ? 'freeze' : 'freezes'}`}
                 </span>
                 {unifiedStreak?.todayStatus.dailyDouble && (

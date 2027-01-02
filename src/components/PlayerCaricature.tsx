@@ -137,6 +137,8 @@ const CURATED_SPECS: Record<string, CaricatureSpec> = {
   'dennis rodman': { skin: 'brown', face: 'oval', hair: 'dyed-neon', hairColor: '#E11D48', beard: 'none', brow: 'intense', mouth: 'grin', accessories: ['earring'] },
   'julius erving': { skin: 'brown', face: 'oval', hair: 'afro', beard: 'mustache', brow: 'chill', mouth: 'smirk' },
   'karl malone': { skin: 'brown', face: 'wide', hair: 'bald', beard: 'goatee', brow: 'intense', mouth: 'stoic' },
+  'bill walton': { skin: 'fair', face: 'long', hair: 'shaggy-blonde', hairColor: '#B4532A', beard: 'full-beard', brow: 'chill', mouth: 'smirk', accessories: ['headband'] },
+  'dave cowens': { skin: 'fair', face: 'oval', hair: 'euro-flop', hairColor: '#B4532A', beard: 'none', brow: 'focused', mouth: 'stoic' },
   'john stockton': { skin: 'fair', face: 'oval', hair: 'parted-classic', hairColor: '#5B4030', beard: 'none', brow: 'focused', mouth: 'stoic' },
   'reggie miller': { skin: 'tan', face: 'long', hair: 'bald', beard: 'none', brow: 'arched', mouth: 'smirk' },
   'ray allen': { skin: 'medium', face: 'oval', hair: 'bald', beard: 'none', brow: 'focused', mouth: 'stoic' },
@@ -319,6 +321,12 @@ const CURATED_SPECS: Record<string, CaricatureSpec> = {
   'coby white': { skin: 'medium', face: 'oval', hair: 'curly-top', beard: 'stubble', brow: 'arched', mouth: 'grin' },
 };
 
+/** Whether we have a drawing made for this player, rather than a face invented from their name. */
+export function hasOwnPortrait(player: PublicPlayer) {
+  return Boolean(resolveCaricatureId(player) || CURATED_SPECS[normalizeLookupName(player.name)]);
+}
+
+/** Only Final 24 still uses these, until its redesign. Everywhere else shows the player's jersey. */
 function synthesizeFallbackSpec(name: string): CaricatureSpec {
   const key = normalizeLookupName(name) || 'player';
   let h = 2166136261;

@@ -97,6 +97,7 @@ export function DynastyPreTip({ attempt, busy, moveError = '', onTipOff }: {
         {moveError || '\u00A0'}
       </p>
 
+      <p className="dv-filter-helper">Tip off stops at turning points so you can adjust. Sim Series plays straight through.</p>
       <div className="dv-action-bar">
         {([[false, 'dv-secondary', 'Tip off'], [true, 'dv-primary', 'Sim Series']] as const).map(([simSeries, className, label]) => (
           <button

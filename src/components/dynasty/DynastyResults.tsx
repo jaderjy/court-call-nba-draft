@@ -147,7 +147,7 @@ export function DynastyResults({
       <header className="dv-result-heading">
         {result.rings > 0 && <Trophy size={28} aria-hidden="true" />}
         <p className="dv-meta">{stamp} · {board.archetype.name}{board.rule.id !== 'R00' ? ` · ${board.rule.name}` : ''} · {mode === 'daily' ? 'Official run' : 'Unranked run'}</p>
-        <h2 data-phase-heading tabIndex={-1}>{result.rings > 0 ? `${result.rings} ${result.rings === 1 ? 'ring' : 'rings'}` : lastRound?.stage || 'Playoff result'}</h2>
+        <h2 data-phase-heading tabIndex={-1}>{result.rings > 0 ? `${result.rings} ${result.rings === 1 ? 'ring' : 'rings'}` : lastRound?.stage ? `Knocked out in the ${lastRound.stage}` : 'Playoff result'}</h2>
         <p className="dv-result-record">
           <strong>{record} overall</strong>
           {lastRound ? ` · Last series: ${lastRound.stage} ${lastRound.wins}–${lastRound.losses}` : ''}

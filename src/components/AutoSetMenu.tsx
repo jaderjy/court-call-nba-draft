@@ -48,7 +48,7 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md', confirmedLab
 
   const btnCls =
     size === 'sm'
-      ? 'min-h-[34px] min-w-[108px] justify-center px-2.5 py-1 text-[10px]'
+      ? 'min-h-[34px] min-w-[108px] justify-center px-2.5 py-1 text-[11px]'
       : 'min-h-[38px] min-w-[126px] justify-center px-3 py-1.5 text-[11px]';
 
   return (
@@ -91,7 +91,7 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md', confirmedLab
               <div className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-primary)]">
                 Lineup Only
               </div>
-              <div className="text-[10px] font-medium text-[var(--text-secondary)]">
+              <div className="text-[11px] font-medium text-[var(--text-secondary)]">
                 Best PG–C &amp; bench slots
               </div>
             </div>
@@ -109,12 +109,12 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md', confirmedLab
               <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-primary)]">
                 <span>Minutes Only</span>
                 {!canSetMinutes && (
-                  <span className="shrink-0 whitespace-nowrap rounded border border-[var(--border-strong)] bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase text-[var(--text-tertiary)]">
+                  <span className="shrink-0 whitespace-nowrap rounded border border-[var(--border-strong)] bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase text-[var(--text-tertiary)]">
                     Minutes Off
                   </span>
                 )}
               </div>
-              <div className="text-[10px] font-medium text-[var(--text-secondary)]">
+              <div className="text-[11px] font-medium text-[var(--text-secondary)]">
                 Smart rotation &amp; fatigue split
               </div>
             </div>
@@ -132,12 +132,12 @@ export function AutoSetMenu({ canSetMinutes, onSelect, size = 'md', confirmedLab
               <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-primary)]">
                 <span>Lineup + Minutes</span>
                 {!canSetMinutes && (
-                  <span className="shrink-0 whitespace-nowrap rounded border border-[var(--border-strong)] bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase text-[var(--text-tertiary)]">
+                  <span className="shrink-0 whitespace-nowrap rounded border border-[var(--border-strong)] bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase text-[var(--text-tertiary)]">
                     Minutes Off
                   </span>
                 )}
               </div>
-              <div className="text-[10px] font-medium text-[var(--text-secondary)]">
+              <div className="text-[11px] font-medium text-[var(--text-secondary)]">
                 Optimize both together
               </div>
             </div>

@@ -915,15 +915,15 @@ export const MODE_META: Record<
   { title: string; short: string; badge: string; desc: string; inspiration: string; accent: string }
 > = {
   'blind-clue': {
-    title: 'Blind Clue Auction',
-    short: 'Blind Clue',
+    title: 'Blind Auction',
+    short: 'Blind Auction',
     badge: 'Blind',
     desc: 'Bid on players using wordplay clues. Identities stay hidden until the reveal.',
     inspiration: 'Clue-based bidding',
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'open-auction': {
-    title: 'Open Auction Draft',
+    title: 'Open Auction',
     short: 'Open Auction',
     badge: 'Auction',
     desc: 'Face-up live bidding with a shared cash budget and optional opponent dumps.',
@@ -931,15 +931,15 @@ export const MODE_META: Record<
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'team-auction': {
-    title: 'Team Spin Auction',
-    short: 'Team Auction',
+    title: 'Team Spin',
+    short: 'Team Spin',
     badge: 'Wheel',
     desc: 'Spins a random franchise each round. Bid for rights to draft from that team.',
     inspiration: 'Team wheel + bidding',
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'draft-class-auction': {
-    title: 'Draft Class Auction',
+    title: 'Draft Class',
     short: 'Draft Class',
     badge: 'Wheel',
     desc: 'Spins a draft year each round. Bid for rights to pick from that class.',
@@ -947,15 +947,15 @@ export const MODE_META: Record<
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'mystery-stats': {
-    title: 'Mystery Stat Sheet',
-    short: 'Stat Blind',
+    title: 'Mystery Stats',
+    short: 'Mystery Stats',
     badge: 'Stats',
     desc: 'Names redacted. Bid off career PPG, RPG, APG, rings, draft year, and height.',
     inspiration: 'Career stats only',
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'sealed-bid': {
-    title: 'Secret Sealed-Bid',
+    title: 'Sealed Bid',
     short: 'Sealed Bid',
     badge: 'Auction',
     desc: 'Everyone submits one hidden bid at once. Highest offer takes the player.',
@@ -963,7 +963,7 @@ export const MODE_META: Record<
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'salary-cap': {
-    title: 'Salary Cap Board',
+    title: 'Salary Cap',
     short: 'Salary Cap',
     badge: 'Cap',
     desc: 'Build a 5–7 man squad from $5 to $1 rows under the salary cap.',
@@ -971,8 +971,8 @@ export const MODE_META: Record<
     accent: 'border-[#D6D3CB] bg-[#FFFFFF] hover:border-[#141413] hover:bg-[#F7F6F2]',
   },
   'random-team-snake': {
-    title: 'Random Team Snake',
-    short: 'Team Wheel',
+    title: 'Snake Draft',
+    short: 'Snake Draft',
     badge: 'Wheel',
     desc: 'Spin a team on your clock and draft from it. Snake order with one re-spin.',
     inspiration: 'Snake order',

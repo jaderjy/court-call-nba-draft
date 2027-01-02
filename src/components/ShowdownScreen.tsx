@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import {
   Check,
+  ChevronDown,
   Crown,
   Download,
   FastForward,
@@ -36,6 +37,7 @@ import { shouldIgnoreGlobalShortcut } from '../../shared/keyboardGuards.js';
 import { copyText } from '../utils/copyText';
 import { local } from '../utils/browserStorage';
 import { formatTeamOvr } from '../utils/formatOvr';
+import { usePhoneLayout } from '../utils/usePhoneLayout';
 
 interface ShowdownScreenProps {
   room: RoomState;
@@ -67,6 +69,19 @@ const INTERMISSION_MS: Record<1 | 2 | 4 | 8, number> = {
 
 const SPEED_OPTIONS = [1, 2, 4, 8] as const;
 
+/** A results section that starts folded where the page would otherwise run to several screens. */
+function Fold({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+  return (
+    <details key={String(open)} open={open} className="hd-fold rounded-md border border-[#D6D3CB] bg-[#FFFFFF] shadow-xs">
+      <summary className="font-display text-2xl font-bold uppercase text-[#141413]">
+        {title}
+        <ChevronDown className="h-5 w-5 shrink-0" aria-hidden="true" />
+      </summary>
+      <div className="hd-fold-body">{children}</div>
+    </details>
+  );
+}
+
 export function ShowdownScreen({
   room,
   myVote,
@@ -81,6 +96,7 @@ export function ShowdownScreen({
   onCursorChange,
 }: ShowdownScreenProps) {
   const sim = room.simulation;
+  const isPhone = usePhoneLayout();
   const drafters = room.managers.filter((m) => !m.isHostOnly);
   const showRatings = room.phase === 'showdown' || room.settings.showRatings !== false;
 
@@ -605,13 +621,13 @@ export function ShowdownScreen({
                       size="sm"
                     />
                     <div>
-                      <div className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-[#57534E]">
+                      <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
                         Finals MVP
                       </div>
                       <div className="font-display text-lg font-bold uppercase leading-tight text-[#141413]">
                         {sim.mvp.name}
                       </div>
-                      <div className="font-mono-num text-[10px] text-[#57534E]">{sim.mvp.statLine}</div>
+                      <div className="font-mono-num text-[11px] text-[#57534E]">{sim.mvp.statLine}</div>
                     </div>
                   </div>
                 )}
@@ -678,7 +694,7 @@ export function ShowdownScreen({
                   <div className="font-display text-2xl uppercase text-[#F7F6F2] sm:text-3xl">
                     {activeTeamA.name}
                   </div>
-                  <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#D6D3CB]">
+                  <div className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#D6D3CB]">
                     {showRatings && activeTeamA.ovr > 0 ? `${formatTeamOvr(activeTeamA.ovr)} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
                     {stage === 'finals' && sim.seriesLength > 1 ? ` • ${liveWinsA}W` : ''}
                   </div>
@@ -695,7 +711,7 @@ export function ShowdownScreen({
 
               {/* Center Clock & Status */}
               <div className="flex flex-col items-center justify-center border border-[#D97706] bg-[#18181B] px-4 py-2 text-center">
-                <div className="font-mono-num text-[10px] font-bold uppercase tracking-[0.2em] text-[#D9480F]">
+                <div className="font-mono-num text-[11px] font-bold uppercase tracking-[0.2em] text-[#D9480F]">
                   {stage === 'regular' ? `Matchup ${gameIdx + 1}` : `Game ${activeGame.game}`} {activeGame.overtime ? '• OT' : ''}
                 </div>
                 <div className="font-mono-num text-xl font-bold text-[#FDE68A]">
@@ -721,7 +737,7 @@ export function ShowdownScreen({
                   <div className="font-display text-2xl uppercase text-[#F7F6F2] sm:text-3xl">
                     {activeTeamB.name}
                   </div>
-                  <div className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#D6D3CB]">
+                  <div className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#D6D3CB]">
                     {showRatings && activeTeamB.ovr > 0 ? `${formatTeamOvr(activeTeamB.ovr)} Team OVR` : stage === 'regular' ? 'Regular Season' : 'Finalist'}
                     {stage === 'finals' && sim.seriesLength > 1 ? ` • ${liveWinsB}W` : ''}
                   </div>
@@ -801,7 +817,7 @@ export function ShowdownScreen({
                     {sim.seriesLength === 1 ? 'Skip To Final' : 'Skip to End of Finals'}
                   </button>
                 )}
-                <span className="hidden font-mono-num text-[10px] font-bold uppercase text-[#71717A] sm:inline">
+                <span className="hidden font-mono-num text-[11px] font-bold uppercase text-[#71717A] sm:inline">
                   Space: Play • 1/2/4/8: Speed
                 </span>
               </div>
@@ -817,7 +833,7 @@ export function ShowdownScreen({
                 ).map((edge, idx) => (
                   <span
                     key={idx}
-                    className="border border-[#D97706]/50 bg-[#FEF3C7] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#141413]"
+                    className="rounded border border-[#D97706]/50 bg-[#FEF3C7] px-2 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#141413]"
                   >
                     {edge}
                   </span>
@@ -828,7 +844,7 @@ export function ShowdownScreen({
             {/* Post-Game Scouting Report Takeaways */}
             {seriesFinished && sim.series.takeaways && sim.series.takeaways.length > 0 && (
               <div className="mt-4 rounded-md border border-[#D97706]/40 bg-[#FEF3C7]/70 p-4">
-                <div className="mb-2 inline-block rounded bg-[#141413] px-2 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#FDE68A]">
+                <div className="mb-2 inline-block rounded bg-[#141413] px-2 py-0.5 font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#FDE68A]">
                   Why They Won
                 </div>
                 <ul className="space-y-1.5 text-xs font-medium text-[#141413] sm:text-sm">
@@ -846,10 +862,10 @@ export function ShowdownScreen({
             {revealedPlays.length > 0 && (
               <div className="mt-3 grid gap-2 border-t border-[#E6E4DC] pt-3 lg:grid-cols-12">
                 {/* Quarter Box */}
-                <div className="overflow-x-auto border border-[#D6D3CB] bg-[#FFFFFF] lg:col-span-6">
+                <div className="overflow-x-auto rounded-lg border border-[#D6D3CB] bg-[#FFFFFF] lg:col-span-6">
                   <table className="w-full text-center font-mono-num text-[11px]">
                     <thead>
-                      <tr className="border-b border-[#E6E4DC] bg-[#141413] text-[9px] font-bold uppercase text-[#FDE68A]">
+                      <tr className="border-b border-[#E6E4DC] bg-[#141413] text-[11px] font-bold uppercase text-[#FDE68A]">
                         <th className="px-2 py-1 text-left">Team</th>
                         {liveBroadcast.qLabels.map((q) => (
                           <th key={q} className="px-1.5 py-1">{q}</th>
@@ -877,21 +893,21 @@ export function ShowdownScreen({
                 </div>
 
                 {/* Live Momentum & Top Scorers */}
-                <div className="flex flex-col justify-between gap-1.5 border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 text-[11px] lg:col-span-6">
+                <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 text-[11px] lg:col-span-6">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-mono-num text-[10px] font-bold uppercase text-[#52525B]">
+                    <span className="font-mono-num text-[11px] font-bold uppercase text-[#52525B]">
                       {displayScoreA === displayScoreB
                         ? 'TIED GAME'
                         : `${displayScoreA > displayScoreB ? activeTeamA.name : activeTeamB.name} +${Math.abs(displayScoreA - displayScoreB)}`}
                     </span>
                     {liveBroadcast.runPts >= 4 && liveBroadcast.runTeam && (
-                      <span className="rounded border border-[#D97706]/40 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase text-[#92400E]">
+                      <span className="rounded border border-[#D97706]/40 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase text-[#92400E]">
                         {liveBroadcast.runPts}-0 RUN · {liveBroadcast.runTeam === 'A' ? activeTeamA.name : activeTeamB.name}
                       </span>
                     )}
                   </div>
                   {/* Lead balance bar */}
-                  <div className="flex h-2 w-full overflow-hidden border border-[#D6D3CB] bg-[#E8E6DF]">
+                  <div className="flex h-2 w-full overflow-hidden rounded-full border border-[#D6D3CB] bg-[#E8E6DF]">
                     <div
                       className="h-full bg-[#D9480F] transition-all duration-300"
                       style={{
@@ -900,7 +916,7 @@ export function ShowdownScreen({
                     />
                     <div className="h-full flex-1 bg-[#141413]" />
                   </div>
-                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[10px] font-medium text-[#27272A]">
+                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[11px] font-medium text-[#27272A]">
                     <span className="truncate">
                       <strong className="text-[#D9480F]">{activeTeamA.name}:</strong>{' '}
                       {liveBroadcast.topA.map(([n, p]) => `${n.split(' ').slice(-1)[0]} ${p}`).join(', ') || '—'}
@@ -923,7 +939,7 @@ export function ShowdownScreen({
 
             {!official && gameEndedPause && !isLastGame && stage === 'finals' && sim.seriesLength > 1 && (
               <div className="mt-2.5 border border-[#D97706]/50 bg-[#FEF3C7] p-3">
-                <div className="mb-2 font-mono-num text-[10px] font-bold uppercase text-[#141413]">
+                <div className="mb-2 font-mono-num text-[11px] font-bold uppercase text-[#141413]">
                   Between-Game Coaching Adjustment (applies to Game {activeGame.game + 1}+)
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -942,7 +958,7 @@ export function ShowdownScreen({
                             key={gp.id}
                             type="button"
                             onClick={() => onSetGameplan(m.id, gp.id, gameIdx + 1)}
-                            className={`rounded border px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase transition ${
+                            className={`rounded border px-1.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase transition ${
                               (m.gameplan || 'balanced') === gp.id
                                 ? 'border-[#141413] bg-[#141413] text-white'
                                 : 'border-[#D6D3CB] bg-[#F4F3EE] text-[#57534E] hover:border-[#141413] hover:text-[#141413]'
@@ -997,7 +1013,7 @@ export function ShowdownScreen({
                     {/* Mobile top meta row: clock left, score right */}
                     <div className="flex items-center justify-between gap-2 sm:contents">
                       <div
-                        className={`shrink-0 font-mono-num text-[10px] font-bold sm:order-1 sm:w-16 ${
+                        className={`shrink-0 font-mono-num text-[11px] font-bold sm:order-1 sm:w-16 ${
                           p.type === 'injury' ? 'text-[#B91C1C]' : 'text-[#141413]'
                         }`}
                       >
@@ -1025,13 +1041,13 @@ export function ShowdownScreen({
                           <HeartPulse className="mr-1 inline h-3.5 w-3.5 text-[#B91C1C]" />
                         )}
                         {p.type === 'foul' && (
-                          <span className="mr-1.5 inline-block border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#141413]">
+                          <span className="mr-1.5 inline-block border border-[#D97706]/50 bg-[#FEF3C7] px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#141413]">
                             FOUL
                           </span>
                         )}
                         {p.type !== 'injury' && p.type !== 'foul' && (
                           <span
-                            className={`mr-1.5 inline-block border border-[#D6D3CB] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase ${
+                            className={`mr-1.5 inline-block border border-[#D6D3CB] px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase ${
                               p.points === 3
                                 ? 'bg-[#D9480F] text-white'
                                 : p.points === 2
@@ -1065,11 +1081,11 @@ export function ShowdownScreen({
                         {tbl.name} — {stage === 'regular' ? `Matchup ${gameIdx + 1}` : `Game ${activeGame.game}`} Box Score
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
-                        <span className="border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#52525B] sm:hidden">
+                        <span className="border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#52525B] sm:hidden">
                           Swipe →
                         </span>
                         {!seriesFinished && !gameEndedPause && (
-                          <span className="border border-[#141413] bg-[#FEE2E2] px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase text-[#B91C1C]">
+                          <span className="border border-[#141413] bg-[#FEE2E2] px-1.5 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#B91C1C]">
                             Live
                           </span>
                         )}
@@ -1077,7 +1093,7 @@ export function ShowdownScreen({
                     </div>
                     <table className="w-full text-left text-[11px]">
                       <thead>
-                        <tr className="border-b border-[#D6D3CB] text-[9px] uppercase text-[#52525B]">
+                        <tr className="border-b border-[#D6D3CB] text-[11px] uppercase text-[#52525B]">
                           <th className="py-1 pr-2">Player</th>
                           <th className="px-1 text-right">MIN</th>
                           <th className="px-1 text-right">PTS</th>
@@ -1094,17 +1110,17 @@ export function ShowdownScreen({
                           <tr key={r.playerId} className="border-b border-[#E6E4DC] last:border-0">
                             <td className="py-1 pr-2 font-semibold text-[#141413]">
                               <span className="truncate">{r.name}</span>
-                              {r.isBench && <span className="ml-1 text-[9px] text-[#52525B]">(Bench)</span>}
+                              {r.isBench && <span className="ml-1 text-[11px] text-[#52525B]">(Bench)</span>}
                               {r.injured && (seriesFinished || gameEndedPause) && (
                                 <span
-                                  className="ml-1.5 inline-flex items-center rounded bg-[#FEE2E2] px-1 py-0.5 text-[8px] font-extrabold uppercase text-[#B91C1C]"
+                                  className="ml-1.5 inline-flex items-center rounded bg-[#FEE2E2] px-1 py-0.5 text-[11px] font-extrabold uppercase text-[#B91C1C]"
                                   title={r.injuryNote || 'Injured'}
                                 >
                                   INJ
                                 </span>
                               )}
                               {r.injured && (seriesFinished || gameEndedPause) && r.injuryNote && (
-                                <div className="text-[9px] font-normal text-[#B91C1C]">{r.injuryNote}</div>
+                                <div className="text-[11px] font-normal text-[#B91C1C]">{r.injuryNote}</div>
                               )}
                             </td>
                             <td className="px-1 text-right font-mono-num text-[#52525B]">{r.min ?? '—'}</td>
@@ -1136,7 +1152,7 @@ export function ShowdownScreen({
             if (visibleInjuries.length === 0) return null;
             return (
               <div className="relative mt-4 rounded-md border border-[#D6D3CB] bg-[#FEE2E2] px-3.5 py-2.5">
-                <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#B91C1C]">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#B91C1C]">
                   <HeartPulse className="h-3.5 w-3.5" />
                   Series Injury Report ({visibleInjuries.length})
                 </div>
@@ -1161,10 +1177,10 @@ export function ShowdownScreen({
               games.length === 1
                 ? 'mx-auto max-w-md grid-cols-1'
                 : games.length <= 3
-                ? 'sm:grid-cols-3'
+                ? 'grid-cols-3'
                 : games.length <= 5
-                ? 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
-                : 'sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7'
+                ? 'grid-cols-3 lg:grid-cols-5'
+                : 'grid-cols-3 lg:grid-cols-4 xl:grid-cols-7'
             }`}
           >
             {games.map((g, idx) => {
@@ -1190,7 +1206,7 @@ export function ShowdownScreen({
                       : 'border-[#D6D3CB] bg-[#F4F3EE] opacity-50'
                   }`}
                 >
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
                     {stage === 'regular'
                       ? `Matchup ${idx + 1}`
                       : sim.seriesLength === 1
@@ -1214,7 +1230,7 @@ export function ShowdownScreen({
                       {displayScoreA} - {displayScoreB}
                     </div>
                   ) : (
-                    <div className="mt-1 text-[10px] font-semibold text-[#52525B]">Upcoming</div>
+                    <div className="mt-1 text-[11px] font-semibold text-[#52525B]">Upcoming</div>
                   )}
                 </button>
               );
@@ -1237,7 +1253,7 @@ export function ShowdownScreen({
           <div className="overflow-x-auto rounded-md border border-[#D6D3CB] bg-[#F4F3EE]">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#D6D3CB] text-[10px] uppercase tracking-wider text-[#52525B]">
+                <tr className="border-b border-[#D6D3CB] text-[11px] uppercase tracking-wider text-[#52525B]">
                   <th className="px-3 py-2">Seed</th>
                   <th className="px-3 py-2">Team</th>
                   <th className="px-3 py-2 text-right">W-L</th>
@@ -1254,7 +1270,7 @@ export function ShowdownScreen({
                       <td className="px-3 py-2.5 font-bold text-[#141413]">
                         {st.name}
                         {regularSeasonDone && idx < 2 && (
-                          <span className="ml-2 rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#141413]">
+                          <span className="ml-2 rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-extrabold uppercase text-[#141413]">
                             Finals
                           </span>
                         )}
@@ -1295,7 +1311,7 @@ export function ShowdownScreen({
                     <span className={done && gm.winnerId === gm.teamAId ? 'font-bold text-[#D9480F]' : 'text-[#52525B]'}>
                       {gm.teamAName} {done ? gm.scoreA : ''}
                     </span>
-                    <span className="text-[10px] font-bold uppercase text-[#52525B]">
+                    <span className="text-[11px] font-bold uppercase text-[#52525B]">
                       {liveNow ? 'LIVE' : done ? (gm.overtime ? 'OT' : 'FINAL') : 'vs'}
                     </span>
                     <span className={done && gm.winnerId === gm.teamBId ? 'font-bold text-[#D9480F]' : 'text-[#52525B]'}>
@@ -1323,7 +1339,7 @@ export function ShowdownScreen({
                 : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#141413]';
             return (
               <div key={a.id} className={`rounded-md border p-4 ${tone}`}>
-                <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest opacity-90">
+                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest opacity-90">
                   <Trophy className="h-3.5 w-3.5" />
                   {a.title}
                 </div>
@@ -1340,10 +1356,7 @@ export function ShowdownScreen({
       )}
 
       {/* Team Ratings Comparison Bars */}
-      <div className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
-        <h2 className="mb-4 font-display text-2xl font-bold uppercase text-[#141413]">
-          Team Breakdown
-        </h2>
+      <Fold title="Team Breakdown" open={!seriesFinished || !isPhone}>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {drafters.map((m) => {
             const met = m.metrics;
@@ -1363,7 +1376,7 @@ export function ShowdownScreen({
                       {seriesFinished && sim?.championId === m.id && <Crown className="h-4 w-4 text-[#141413]" />}
                       {m.name}
                     </div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
                       {showRatings ? (
                         <>
                           Starters {formatTeamOvr(met.starterOvr)}
@@ -1380,7 +1393,7 @@ export function ShowdownScreen({
                       <div className="font-mono-num text-2xl font-semibold leading-none text-[#141413]">
                         {formatTeamOvr(met.teamOvr)}
                       </div>
-                      <div className="text-[8px] font-bold uppercase text-[#141413]">Team OVR</div>
+                      <div className="text-[11px] font-bold uppercase text-[#141413]">Team OVR</div>
                     </div>
                   )}
                 </div>
@@ -1398,11 +1411,11 @@ export function ShowdownScreen({
                 {met.synergy && met.synergy.label !== 'Incomplete' && (
                   <div className="mt-3.5 border-t border-[#E6E4DC] pt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
                         Archetype Synergy • <span className="text-[#141413]">{met.synergy.label}</span>
                       </span>
                       <span
-                        className={`rounded-md border px-1.5 py-0.5 font-mono-num text-[10px] font-semibold ${
+                        className={`rounded-md border px-1.5 py-0.5 font-mono-num text-[11px] font-semibold ${
                           met.synergy.bonus > 0
                             ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
                             : met.synergy.bonus < 0
@@ -1418,7 +1431,7 @@ export function ShowdownScreen({
                         {met.synergy.badges.map((bg) => (
                           <span
                             key={bg.label}
-                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                               bg.tone === 'emerald'
                                 ? 'border-[#141413] bg-[#DCFCE7] text-[#15803D]'
                                 : 'border-[#141413] bg-[#FEE2E2] text-[#B91C1C]'
@@ -1433,7 +1446,7 @@ export function ShowdownScreen({
                       </div>
                     )}
                     {met.synergy.archetypes.length > 0 && (
-                      <div className="mt-2 text-[10px] leading-relaxed text-[#52525B]">
+                      <div className="mt-2 text-[11px] leading-relaxed text-[#52525B]">
                         {met.synergy.archetypes
                           .map((a) => `${a.slotType} ${a.archetype}`)
                           .join(' • ')}
@@ -1445,17 +1458,14 @@ export function ShowdownScreen({
             );
           })}
         </div>
-      </div>
+      </Fold>
 
       {/* Post-Draft Review: Revealed OVRs, Steals, Overpays & GM Grades */}
       {room.draftReview && seriesFinished && room.draftReview.managers.length > 0 && (
-        <section className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 shadow-xs">
+        <Fold title="Draft Review" open={!isPhone}>
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E6E4DC] pb-3">
             <div>
-              <h2 className="font-display text-2xl font-bold uppercase text-[#141413]">
-                Draft Review
-              </h2>
-              <p className="mt-2 text-xs text-[#57534E]">
+              <p className="text-xs text-[#57534E]">
                 {room.draftReview.usesPriceLadder === false ? 'Lineup fit and the choices available when you picked.' : 'What you paid and which bids got the most for your money.'}
               </p>
             </div>
@@ -1485,7 +1495,7 @@ export function ShowdownScreen({
                       size="sm"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#15803D]">
+                      <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
                         Steal of the Draft
                       </div>
                       <div className="truncate font-display text-lg font-bold uppercase leading-tight text-[#141413]">
@@ -1519,7 +1529,7 @@ export function ShowdownScreen({
                       size="sm"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#B91C1C]">
+                      <div className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[#B91C1C]">
                         Biggest Overpay
                       </div>
                       <div className="truncate font-display text-lg font-bold uppercase leading-tight text-[#141413]">
@@ -1555,7 +1565,7 @@ export function ShowdownScreen({
                       <div className="truncate font-display text-lg font-bold uppercase leading-tight text-[#141413]">
                         {gm.managerName}
                       </div>
-                      <div className="font-mono-num text-[10px] text-[#57534E]">
+                      <div className="font-mono-num text-[11px] text-[#57534E]">
                         Avg {formatTeamOvr(gm.avgOvr)} OVR · {room.draftReview?.usesPriceLadder === false
                           ? room.settings.mode === 'random-team-snake' ? 'Team draw picks' : `$${gm.spent} spent · $${Math.max(0, room.settings.startingBudget - gm.spent)} left`
                           : `$${gm.spent} spent · Fair $${gm.expectedTotal}`} {room.draftReview?.usesPriceLadder !== false && (
@@ -1595,7 +1605,7 @@ export function ShowdownScreen({
                           : pk.tag;
                       return (
                         <div key={`${gm.managerId}_${pk.slotType}_${pk.playerId}`} className="flex items-center gap-2 px-3 py-2 text-xs">
-                          <span className="w-8 shrink-0 font-mono-num text-[10px] font-semibold uppercase text-[#64625D]">
+                          <span className="w-8 shrink-0 font-mono-num text-[11px] font-semibold uppercase text-[#64625D]">
                             {pk.slotType}
                           </span>
                           <PlayerAvatar
@@ -1615,7 +1625,7 @@ export function ShowdownScreen({
                             <div className="truncate font-semibold text-[#141413]">
                               {pk.playerName}
                             </div>
-                            <div className="font-mono-num text-[10px] text-[#57534E]">
+                            <div className="font-mono-num text-[11px] text-[#57534E]">
                               {room.draftReview?.usesPriceLadder === false
                                 ? pk.alternative ? `Other option: ${pk.alternative}`
                                   : room.settings.mode === 'random-team-snake' ? 'Only player available'
@@ -1627,7 +1637,7 @@ export function ShowdownScreen({
                           <span className="shrink-0 font-mono-num text-xs font-bold text-[#141413]">
                             {pk.ovr}
                           </span>
-                          <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono-num text-[9px] font-semibold uppercase ${pillCls}`}>
+                          <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase ${pillCls}`}>
                             {shortTag}
                           </span>
                         </div>
@@ -1638,7 +1648,7 @@ export function ShowdownScreen({
               );
             })}
           </div>
-        </section>
+        </Fold>
       )}
 
       {/* Friend Voting */}
@@ -1709,7 +1719,7 @@ export function ShowdownScreen({
               </h2>
               <a className="ledger-link" href={`/league/${room.settings.leagueCode}`} target="_blank" rel="noreferrer">Open crew page</a>
             </div>
-            <span className="border border-[#141413] bg-[#DCFCE7] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#15803D]">
+            <span className="border border-[#141413] bg-[#DCFCE7] px-2 py-0.5 font-mono-num text-[11px] font-bold uppercase text-[#15803D]">
               {room.leagueSave === 'saved' ? 'Match saved' : 'Prior results'}
             </span>
           </div>
@@ -1724,7 +1734,7 @@ export function ShowdownScreen({
                     <span className="font-mono-num text-sm text-[#D9480F]">#{idx + 1}</span>
                     {entry.name}
                   </div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
                     {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'}
                     {showRatings && entry.bestOvr > 0 ? ` • Best ${formatTeamOvr(entry.bestOvr)} OVR` : ''}
                   </div>
@@ -1758,7 +1768,7 @@ export function ShowdownScreen({
                     {idx === 0 ? <Crown className="h-4 w-4 text-[#141413]" /> : <span className="font-mono-num text-sm text-[#52525B]">#{idx + 1}</span>}
                     {entry.name}
                   </div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
                     {entry.draftsPlayed} draft{entry.draftsPlayed === 1 ? '' : 's'}
                     {showRatings ? ` • Best ${formatTeamOvr(entry.bestTeamOvr)} OVR` : ''}
                   </div>
@@ -1773,17 +1783,14 @@ export function ShowdownScreen({
       )}
 
       {/* Final Squads */}
-      <div>
-        <h2 className="mb-3 font-display text-2xl font-bold uppercase text-[#141413]">
-          Final squads
-        </h2>
+      <Fold title="Full Rosters" open={!seriesFinished}>
         <RosterBoard
           room={room}
           onSwapSlots={official ? undefined : onSwapSlots}
           onAutoOptimize={official ? undefined : onAutoOptimize}
           onSetMinutes={official ? undefined : onSetMinutes}
         />
-      </div>
+      </Fold>
 
       {seriesFinished && (
         <AccountSoftPrompt

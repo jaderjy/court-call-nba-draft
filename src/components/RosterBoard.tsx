@@ -192,7 +192,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                 <div className="flex flex-1 items-center justify-between text-xs font-medium text-[var(--text-tertiary)]">
                   <span>Open</span>
                   {selected?.managerId === m.id && canSwap && (
-                    <span className="rounded bg-[var(--accent-court)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-court)]">
+                    <span className="rounded bg-[var(--accent-court)]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-court)]">
                       Move here
                     </span>
                   )}
@@ -212,14 +212,14 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     </div>
                     <div
                       title={slot.pick!.clueShown}
-                      className="line-clamp-2 text-[10px] leading-snug text-[var(--text-secondary)]"
+                      className="line-clamp-2 text-[11px] leading-snug text-[var(--text-secondary)]"
                     >
                       {slot.pick!.clueShown}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
                     {isForced ? (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-[var(--accent-crimson)]/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[var(--accent-crimson)]">
+                      <span className="inline-flex items-center gap-0.5 rounded bg-[var(--accent-crimson)]/15 px-1.5 py-0.5 text-[11px] font-extrabold uppercase text-[var(--accent-crimson)]">
                         <Flame className="h-2.5 w-2.5" /> Forced
                       </span>
                     ) : (
@@ -243,20 +243,20 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                         {slot.pick!.player.name}
                       </span>
                       {slot.pick!.player.seasonLabel && (
-                        <span className="shrink-0 rounded border border-[var(--accent-gold)]/40 bg-[var(--accent-gold)]/12 px-1 py-0 font-mono-num text-[8px] font-bold uppercase text-[var(--accent-gold-deep)]">
+                        <span className="shrink-0 rounded border border-[var(--accent-gold)]/40 bg-[var(--accent-gold)]/12 px-1 py-0 font-mono-num text-[11px] font-bold uppercase text-[var(--accent-gold-deep)]">
                           {slot.pick!.player.seasonLabel}
                         </span>
                       )}
                       {fit && fit.penalty < 0 && (
                         <span
-                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-1 py-0.5 text-[9px] font-semibold text-[var(--text-secondary)]"
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--surface-hover)] px-1 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]"
                           title={`Out of position (${fit.label})`}
                         >
                           <AlertTriangle className="h-2.5 w-2.5" /> {fit.penalty}
                         </span>
                       )}
                     </div>
-                    <div className="truncate text-[10px] text-[var(--text-secondary)]">
+                    <div className="truncate text-[11px] text-[var(--text-secondary)]">
                       {slot.pick!.player.team} • {formatPositions(slot.pick!.player)}
                       {slot.pick!.player.archetype ? ` • ${slot.pick!.player.archetype}` : ''}
                       {slot.pick!.source === 'leftover' && (
@@ -264,14 +264,14 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                       )}
                     </div>
                     {isForced && slot.pick!.forcedByName && (
-                      <div className="truncate text-[9px] font-bold text-[var(--accent-crimson)]">
+                      <div className="truncate text-[11px] font-bold text-[var(--accent-crimson)]">
                         Forced by {slot.pick!.forcedByName} (${slot.pick!.forcedCost})
                       </div>
                     )}
                   </div>
                   <div className="shrink-0 text-right">
                     {selected?.managerId === m.id && !isSelected && canSwap && (
-                      <div className="mb-0.5 rounded bg-[var(--accent-court)]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-court)]">
+                      <div className="mb-0.5 rounded bg-[var(--accent-court)]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-court)]">
                         Swap
                       </div>
                     )}
@@ -280,7 +280,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                         {slot.pick!.player.ovr}
                       </div>
                     )}
-                    <div className="font-mono-num text-[10px] font-semibold text-[var(--accent-success)]">
+                    <div className="font-mono-num text-[11px] font-semibold text-[var(--accent-success)]">
                       {isForced ? 'FORCED' : room.settings.mode === 'random-team-snake' ? 'PICK' : `$${slot.pick!.pricePaid}`}
                     </div>
                   </div>
@@ -323,7 +323,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                   </span>
                   {m.isBot && <Bot className="h-4 w-4 shrink-0 text-[var(--text-tertiary)]" />}
                   {m.isYou && room.playStyle === 'online' && (
-                    <span className="shrink-0 whitespace-nowrap rounded border border-[var(--accent-gold)]/45 bg-[var(--accent-gold)]/12 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[var(--accent-gold-deep)]">
+                    <span className="shrink-0 whitespace-nowrap rounded border border-[var(--accent-gold)]/45 bg-[var(--accent-gold)]/12 px-1.5 py-0.5 text-[11px] font-extrabold uppercase text-[var(--accent-gold-deep)]">
                       You
                     </span>
                   )}
@@ -333,7 +333,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     </span>
                   )}
                 </div>
-                <div className="flex min-h-[16px] flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <div className="flex min-h-[16px] flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   <span>{m.roster.length - m.openSlots}/{m.roster.length} Filled</span>
                   {showRatings && m.metrics && m.metrics.teamOvr > 0 && (
                     <span className="text-[var(--text-primary)]">• {formatTeamOvr(m.metrics.teamOvr)} Team OVR</span>
@@ -410,7 +410,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                           }));
                         }
                       }}
-                      className={`flex min-h-[34px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition ${
+                      className={`flex min-h-[34px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
                         minutesOpenFor === m.id
                           ? 'border-[var(--accent-court)] bg-[var(--accent-court)] text-white'
                           : 'border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -446,7 +446,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     <div className="font-mono-num text-xl font-semibold leading-none">
                       ${m.budget}
                     </div>
-                    <div className="text-[8px] font-bold uppercase tracking-widest opacity-80">Cash</div>
+                    <div className="text-[11px] font-bold uppercase tracking-widest opacity-80">Cash</div>
                   </div>
                 )}
               </div>
@@ -458,7 +458,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
 
               {benchSlots.length > 0 && (
                 <>
-                  <div className="flex items-center gap-2 px-1 pt-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[var(--text-secondary)]">
+                  <div className="flex items-center gap-2 px-1 pt-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-[var(--text-secondary)]">
                     <span className="h-px flex-1 bg-[var(--border-subtle)]" />
                     Bench Unit
                     <span className="h-px flex-1 bg-[var(--border-subtle)]" />
@@ -468,7 +468,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
               )}
 
               {canSwap && m.roster.some((s) => s.pick) && (
-                <div className="flex items-center justify-center gap-1 pt-1 text-[10px] font-medium text-[var(--text-tertiary)]">
+                <div className="flex items-center justify-center gap-1 pt-1 text-[11px] font-medium text-[var(--text-tertiary)]">
                   <ArrowLeftRight className="h-3 w-3" />
                   {selected?.managerId === m.id
                     ? 'Click any open or filled slot to move or swap'
@@ -484,7 +484,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                 return (
                   <div className="mt-2 space-y-2 rounded-md border border-[var(--border-subtle)] bg-[var(--surface-input)] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                         Rotation Minutes {hasBench ? `(${total}/240)` : `(${total} total)`}
                       </span>
                       <div className="flex gap-1">
@@ -493,7 +493,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                             key={preset}
                             type="button"
                             onClick={() => applyPresetMinutes(m, preset)}
-                            className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[var(--text-secondary)] hover:border-[var(--accent-court)] hover:text-[var(--text-primary)]"
+                            className="rounded border border-[var(--border-subtle)] bg-[var(--surface-card)] px-1.5 py-0.5 text-[11px] font-semibold uppercase text-[var(--text-secondary)] hover:border-[var(--accent-court)] hover:text-[var(--text-primary)]"
                           >
                             {preset === 'star-heavy' ? 'Stars' : preset}
                           </button>
@@ -511,7 +511,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                           : slot.pick?.player?.name?.split(' ').slice(-1)[0] || slot.slotType;
                         return (
                           <div key={slot.slotIndex} className="flex items-center gap-2 text-[11px]">
-                            <span className="w-8 shrink-0 font-display text-[10px] font-bold uppercase text-[var(--text-tertiary)]">
+                            <span className="w-8 shrink-0 font-display text-[11px] font-bold uppercase text-[var(--text-tertiary)]">
                               {slot.slotType}
                             </span>
                             <span className="w-20 shrink-0 truncate font-medium text-[var(--text-primary)]">
@@ -542,7 +542,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="text-[10px] text-[var(--text-tertiary)]">
+                      <span className="text-[11px] text-[var(--text-tertiary)]">
                         {hasBench ? 'Auto-balances to 240 minutes. ' : ''}38+ min adds fatigue (-1.4 at 42 min, -8.0 at 48 min).
                       </span>
                       <button
@@ -551,7 +551,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                           onSetMinutes(m.id, mins);
                           setMinutesOpenFor(null);
                         }}
-                        className="shrink-0 rounded-md bg-[var(--accent-court)] px-3 py-1 text-[10px] font-bold uppercase text-white hover:bg-[var(--accent-court-hi)]"
+                        className="shrink-0 rounded-md bg-[var(--accent-court)] px-3 py-1 text-[11px] font-bold uppercase text-white hover:bg-[var(--accent-court-hi)]"
                       >
                         {room.phase === 'showdown' ? 'Apply & Re-run' : 'Save Minutes'}
                       </button>

@@ -1483,6 +1483,8 @@ export function gradePickValue(player, pricePaid, opts = {}) {
   const expectedPrice = Math.max(1, Math.round(baseExpected * scale));
 
   const paid = Math.max(0, Number(pricePaid) || 0);
+  // Nobody bid for these: they filled an empty spot, so they say nothing about the drafting
+  if (opts?.source === 'leftover') return { tag: 'FREE AGENT', tone: 'slate', score: 0, expectedPrice: paid };
   const diff = expectedPrice - paid;
 
   if (paid === 0) {
@@ -1544,7 +1546,7 @@ export function computeDraftReview(managers, settings = {}) {
       const pricePaid = Math.max(0, Number(slot.pick.pricePaid) || 0);
       const fit = evaluateSlotFit(p, slot.slotType, settings.oopPenaltyEnabled !== false);
       const graded = usesPriceLadder
-        ? gradePickValue(p, pricePaid, gradeOpts)
+        ? gradePickValue(p, pricePaid, { ...gradeOpts, source: slot.pick.source })
         : { expectedPrice: pricePaid, tag: fit.label, tone: fit.penalty ? 'amber' : 'slate' };
       const diff = graded.expectedPrice - pricePaid;
       spent += pricePaid;
@@ -1581,9 +1583,10 @@ export function computeDraftReview(managers, settings = {}) {
       picks.push(pickRow);
 
       if (
-        !bestSteal ||
-        diff > bestSteal.diff ||
-        (diff === bestSteal.diff && pickRow.ovr > bestSteal.ovr)
+        pickRow.source !== 'leftover' &&
+        (!bestSteal ||
+          diff > bestSteal.diff ||
+          (diff === bestSteal.diff && pickRow.ovr > bestSteal.ovr))
       ) {
         bestSteal = pickRow;
       }
@@ -1631,11 +1634,10 @@ export function computeDraftReview(managers, settings = {}) {
   };
 }
 
-export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatings = true, mode = null) {
-  const priceAwards = !['random-team-snake', 'salary-cap', 'team-auction', 'draft-class-auction'].includes(mode);
+export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatings = true, mode = null, settings = {}) {
+  // Same picks as the draft review further down the page, which used to disagree
+  const { usesPriceLadder: priceAwards, bestSteal, worstOverpay } = computeDraftReview(managers, { ...settings, mode });
   const awards = [];
-  let bestSteal = null;
-  let worstOverpay = null;
   let bestBench = null;
   let topStar = null;
 
@@ -1651,17 +1653,6 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatin
       if (!slot.pick?.player) continue;
       const p = slot.pick.player;
       const price = slot.pick.pricePaid ?? 0;
-      const valueRatio = p.ovr / Math.max(0.75, price);
-      const grade = gradePickValue(p, price);
-
-      if (!bestSteal || valueRatio > bestSteal.valueRatio || (valueRatio === bestSteal.valueRatio && p.ovr > bestSteal.player.ovr)) {
-        bestSteal = { managerId: m.id, managerName: m.name, player: p, pricePaid: price, valueRatio };
-      }
-
-      const overpayScore = price - (p.ovr - 74) * 0.42;
-      if (price >= 3 && (!worstOverpay || overpayScore > worstOverpay.overpayScore)) {
-        worstOverpay = { managerId: m.id, managerName: m.name, player: p, pricePaid: price, overpayScore, tag: grade.tag };
-      }
 
       if (!topStar || p.ovr > topStar.player.ovr || (p.ovr === topStar.player.ovr && price < topStar.pricePaid)) {
         topStar = { managerId: m.id, managerName: m.name, player: p, pricePaid: price };
@@ -1675,8 +1666,8 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatin
       title: 'Steal of the Draft',
       managerId: bestSteal.managerId,
       managerName: bestSteal.managerName,
-      playerName: bestSteal.player.name,
-      detail: showRatings ? `$${bestSteal.pricePaid} for ${bestSteal.player.ovr} OVR` : `Landed for $${bestSteal.pricePaid}`,
+      playerName: bestSteal.playerName,
+      detail: showRatings ? `$${bestSteal.pricePaid} for ${bestSteal.ovr} OVR` : `Landed for $${bestSteal.pricePaid}`,
       tone: 'emerald',
     });
   }
@@ -1686,8 +1677,8 @@ export function computeDraftAwards(managers, oopPenaltyEnabled = true, showRatin
       title: 'Biggest Overpay',
       managerId: worstOverpay.managerId,
       managerName: worstOverpay.managerName,
-      playerName: worstOverpay.player.name,
-      detail: showRatings ? `Paid $${worstOverpay.pricePaid} (${worstOverpay.player.ovr} OVR)` : `Paid $${worstOverpay.pricePaid}`,
+      playerName: worstOverpay.playerName,
+      detail: showRatings ? `Paid $${worstOverpay.pricePaid} (${worstOverpay.ovr} OVR)` : `Paid $${worstOverpay.pricePaid}`,
       tone: 'red',
     });
   }
@@ -3912,7 +3903,11 @@ export function buildSeriesTakeaways(teamA, teamB, seriesResult, oopPenaltyEnabl
   // Fallback if teams are very evenly constructed
   if (notes.length < 2) {
     notes.push(
-      `Team Construction: ${winner.name} held the edge in chemistry (${wMet.chemistry} vs ${lMet.chemistry}) and roster balance.`
+      wMet.chemistry > lMet.chemistry
+        ? `Team Construction: ${winner.name} held the edge in chemistry (${wMet.chemistry} vs ${lMet.chemistry}).`
+        : wMet.teamOvr > lMet.teamOvr
+        ? `Team Construction: ${winner.name} had the stronger team (${wMet.teamOvr} vs ${lMet.teamOvr} OVR).`
+        : `Against the Odds: ${winner.name} won without the higher-rated team.`
     );
   }
   return notes.slice(0, 4);

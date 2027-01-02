@@ -411,7 +411,7 @@ try {
   })()`);
   assert.ok(Math.abs(home.f24H - home.dynH) <= 2, `Card height mismatch: ${home.f24H} vs ${home.dynH}`);
   assert.match(home.f24Text, /(better than \d+% of plays|the best play there is today)/i);
-  assert.ok(!/name 3 players|house rule|win chance|underdog|3 tries/i.test(home.f24Text));
+  assert.ok(!/name 3 players|house rule|win chance|underdog|3 tries|24\.0s|clutch situation/i.test(home.f24Text));
 
   console.log('✓ Real-browser Final 24 draft E2E (mobile fit, 320px, zero grades/stats before end, exact give-up wording, focus, RimShot skip, reload, Free Play desktop, zero allPlayers, homepage card) passed.');
   ws.close();

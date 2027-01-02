@@ -505,8 +505,9 @@ main.eb-home.eb-home--arena {
     flex: 1 1 auto;
   }
   .eb-home--arena .hd-daily-slot.is-f24.is-f24-backboard h3 {
-    font-size: 72px;
+    font-size: clamp(50px, 4.4vw, 64px);
     line-height: 0.94;
+    white-space: nowrap;
     text-shadow: none;
   }
   .eb-home--arena .hd-daily-slot > .hd-f24-card:not(.is-backboard) { padding-top: 128px; }

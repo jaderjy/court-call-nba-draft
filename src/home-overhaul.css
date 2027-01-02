@@ -1538,10 +1538,10 @@ main.eb-home {
 }
 
 .hd-f24-bb-meta span {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: #D0DCF4;
-  overflow-wrap: break-word;
+  white-space: nowrap;
 }
 
 .hd-f24-bb-visual {
@@ -1759,6 +1759,10 @@ main.eb-home {
   .hd-f24-bb-num {
     font-size: 38px;
   }
+
+  .hd-f24-bb-meta span {
+    white-space: normal;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -1772,13 +1776,14 @@ main.eb-home {
   }
 
   .hd-f24-bb-grid {
-    grid-template-columns: minmax(0, 224px) minmax(0, 1fr);
-    gap: 20px;
+    grid-template-columns: minmax(0, 232px) minmax(0, 1fr);
+    gap: 18px;
     align-items: start;
   }
 
   .hd-f24-card.is-backboard h3 {
-    font-size: 72px;
+    font-size: clamp(50px, 4.4vw, 64px);
+    white-space: nowrap;
     margin: 4px 0 8px;
   }
 

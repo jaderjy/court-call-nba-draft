@@ -959,7 +959,6 @@ export function HomeScreen({
                   alt=""
                   width={132}
                   height={164}
-                  loading="lazy"
                 />
                 <button
                   type="button"

@@ -44,7 +44,7 @@ main.eb-home.eb-home--arena {
 .hd-arena-far {
   position: absolute;
   inset: 0;
-  background: url('/night-court/draft-day-stage.jpg') center / 100% 100% no-repeat;
+  background: url('/night-court/draft-day-stage-v2.jpg') center / 100% 100% no-repeat;
   transform: scale(var(--far));
   transform-origin: 50% 40.5%;
   /* Ends level with the picture instead of running on below it */
@@ -240,7 +240,7 @@ main.eb-home.eb-home--arena {
     width: 100%;
     margin: 0;
     aspect-ratio: auto;
-    background: url('/night-court/draft-day-stage.jpg') 50% 0 / var(--pic) auto no-repeat;
+    background: url('/night-court/draft-day-stage-v2.jpg') 50% 0 / var(--pic) auto no-repeat;
   }
   .hd-arena-img,
   .hd-arena-far,
@@ -272,7 +272,7 @@ main.eb-home.eb-home--arena {
     height: calc(var(--pic) * 0.169);
     background:
       linear-gradient(transparent 82%, var(--bg-canvas)),
-      url('/night-court/draft-day-stage.jpg') 50% calc(var(--pic) * -0.2237) / var(--pic) auto no-repeat;
+      url('/night-court/draft-day-stage-v2.jpg') 50% calc(var(--pic) * -0.2237) / var(--pic) auto no-repeat;
   }
   .hd-arena-face,
   .hd-arena-stats { top: calc(var(--pic) * 0.025); bottom: auto; height: calc(var(--pic) * 0.1195); }

@@ -1010,7 +1010,7 @@
   height: 100vh;
   background:
     linear-gradient(180deg, rgba(5, 9, 20, 0.12) 0%, rgba(5, 9, 20, 0.25) 60%, rgba(5, 9, 20, 0.45) 100%),
-    url('/night-court/draft-day-stage.jpg') center / cover no-repeat;
+    url('/night-court/draft-day-stage-v2.jpg') center / cover no-repeat;
 }
 
 /* ==================== COMPACT 3-COLUMN BOTTOM STAGE GRID ==================== */
@@ -1733,7 +1733,7 @@
   .hd-phone .hd-clue-who { margin-bottom: 8px; text-align: center; }
   .hd-phone-dock .hd-dock-card form { gap: 9px; }
   .hd-draft-arena-bg > div {
-    background-image: linear-gradient(180deg, rgba(5, 9, 20, 0.35), rgba(5, 9, 20, 0.5)), url('/night-court/draft-day-stage.jpg');
+    background-image: linear-gradient(180deg, rgba(5, 9, 20, 0.35), rgba(5, 9, 20, 0.5)), url('/night-court/draft-day-stage-v2.jpg');
   }
 }
 

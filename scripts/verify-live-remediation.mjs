@@ -142,6 +142,8 @@ try {
   assert.equal(b.state.auction.highBidderId, null);
   assert.ok(b.state.auction.sealedResults.every(entry => entry.amount === null));
   assert.ok(b.state.managers.every(manager => manager.roster.every(slot => slot.pick === null)));
+  // A may get the reveal a moment after B. Without this wait, A's old lot still reads as open.
+  await until(() => a.state.auction?.status === 'sealed-revealed', 'Pass outcome reaches A');
   await until(() => a.state.auction?.status === 'sealed-open', 'Next sealed lot');
   await ok(a, 'auction:sealedBid', { managerId: managerA, amount: 0 });
   await ok(b, 'auction:sealedBid', { managerId: managerB, amount: null });

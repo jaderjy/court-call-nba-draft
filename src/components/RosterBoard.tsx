@@ -6,6 +6,7 @@ import { AutoSetMenu } from './AutoSetMenu';
 import { formatPositions } from '../utils/positions';
 import { getAuctionTurn, isWaitingOpponent } from '../utils/draftTurn';
 import { formatTeamOvr } from '../utils/formatOvr';
+import { lastNameOf } from '../utils/playerName';
 
 interface RosterBoardProps {
   room: RoomState;
@@ -13,9 +14,11 @@ interface RosterBoardProps {
   onAutoOptimize?: (managerId: string, scope?: AutoSetScope) => void;
   onSetMinutes?: (managerId: string, minutesBySlot: number[]) => void;
   compact?: boolean;
+  /** Five spots across instead of a list, for phones that show every team under the draft. */
+  tiles?: boolean;
 }
 
-export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, compact = false }: RosterBoardProps) {
+export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, compact = false, tiles = false }: RosterBoardProps) {
   const [selected, setSelected] = useState<{ managerId: string; slotIndex: number } | null>(null);
   const [minutesOpenFor, setMinutesOpenFor] = useState<string | null>(null);
   const [draftMinutes, setDraftMinutes] = useState<Record<string, number[]>>({});
@@ -154,6 +157,32 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
           const isHidden = slot.pick?.player.isHidden;
           const isForced = slot.pick?.source === 'forced';
           const fit = slot.fit;
+
+          if (tiles) {
+            const p = slot.pick?.player;
+            const name = !p ? 'Open' : isHidden || !p.name ? 'Mystery' : lastNameOf(p.name);
+            return (
+              <button
+                key={slot.slotIndex}
+                type="button"
+                onClick={() => handleSlotClick(m, slot.slotIndex)}
+                disabled={!canSwap}
+                aria-label={`${slot.slotType}: ${p && !isHidden ? p.name : name}${fit && fit.penalty < 0 ? `, out of position ${fit.penalty}` : ''}`}
+                className={`hd-slot-tile ${p ? 'is-filled' : ''} ${isForced ? 'is-forced' : ''} ${isSelected ? 'is-selected' : ''}`}
+              >
+                <span className="hd-slot-tile-pos font-display">{slot.slotType}</span>
+                {p && !isHidden && <PlayerAvatar player={p} size="xs" />}
+                {p && isHidden && <HelpCircle className="h-7 w-7 p-1 text-[var(--accent-gold)]" aria-hidden="true" />}
+                <span className="hd-slot-tile-name">{name}</span>
+                {p && !isHidden && (showRatings && p.ovr !== undefined || (fit && fit.penalty < 0)) && (
+                  <span className="hd-slot-tile-num font-mono-num">
+                    {showRatings && p.ovr !== undefined ? p.ovr : ''}
+                    {fit && fit.penalty < 0 ? <em> {fit.penalty}</em> : null}
+                  </span>
+                )}
+              </button>
+            );
+          }
 
           return (
             <button
@@ -453,8 +482,8 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
             </div>
 
             {/* Slots */}
-            <div className={`space-y-1.5 ${compact ? 'p-2.5' : 'flex-1 p-3'}`}>
-              {starterSlots.map(renderSlot)}
+            <div className={`hd-slots space-y-1.5 ${compact ? 'p-2.5' : 'flex-1 p-3'}`}>
+              <div className={tiles ? 'hd-slot-tiles' : 'hd-slot-list'}>{starterSlots.map(renderSlot)}</div>
 
               {benchSlots.length > 0 && (
                 <>
@@ -463,7 +492,7 @@ export function RosterBoard({ room, onSwapSlots, onAutoOptimize, onSetMinutes, c
                     Bench Unit
                     <span className="h-px flex-1 bg-[var(--border-subtle)]" />
                   </div>
-                  {benchSlots.map(renderSlot)}
+                  <div className={tiles ? 'hd-slot-tiles' : 'hd-slot-list'}>{benchSlots.map(renderSlot)}</div>
                 </>
               )}
 

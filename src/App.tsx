@@ -6,6 +6,7 @@ import { classifySpoilerVisibility } from '../shared/spoilerCursor.js';
 import { emitAck, getSocket, waitForConnection } from './utils/socket';
 import { LeagueSaveNotice } from './components/LeagueSaveNotice';
 import { ChallengeBanner } from './components/DraftChallengeActions';
+import { usePhoneLayout } from './utils/usePhoneLayout';
 import { local, session as sessionStore } from './utils/browserStorage';
 import { isSoundMuted, setSoundMuted, sfx } from './utils/sound';
 import { getAuctionTurn } from './utils/draftTurn';
@@ -334,6 +335,7 @@ function getInitialSoloView(): SoloView {
 export default function App() {
   const { mergeNotice, dismissMergeNotice } = useAuth();
   const [room, setRoom] = useState<RoomState | null>(null);
+  const isPhone = usePhoneLayout();
   const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
   const [routeSearch, setRouteSearch] = useState(() => (typeof window === 'undefined' ? '' : window.location.search));
   const [matchRecapId, setMatchRecapId] = useState<string | null>(() => getInitialMatchId());
@@ -1018,7 +1020,7 @@ export default function App() {
       {room && <ChallengeBanner room={room} onOpen={handleOpenChallenge} />}
       {/* Live Toast (bottom on mobile so it never hides the Pool strip / shot clock) */}
       {toast && (
-        <div className={`pointer-events-none fixed left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16 ${room?.phase === 'prep' ? 'top-2' : 'bottom-16'}`}>
+        <div className={`pointer-events-none fixed left-1/2 z-50 w-[92%] max-w-md -translate-x-1/2 animate-slide-up sm:bottom-auto sm:top-16 ${room?.phase === 'prep' || room?.phase === 'drafting' ? 'top-2' : 'bottom-16'}`}>
           <div
             className={`flex items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-center text-xs font-medium shadow-md ${
               toast.tone === 'red'
@@ -1350,7 +1352,9 @@ export default function App() {
       )}
 
       {room?.phase === 'drafting' && room.settings.mode !== 'deep-cut-duel' && (() => {
-        const useFullStage = room.settings.mode !== 'salary-cap' && room.managers.length <= 2;
+        // Only the auction stage draws both rosters itself. Snake needs them beside it, even with two managers.
+        const useFullStage =
+          room.settings.mode !== 'salary-cap' && room.settings.mode !== 'random-team-snake' && room.managers.length <= 2;
         // On phones the auction keeps the log and rosters in drawers, so nothing stacks below it.
         const onePhoneScreen = Boolean(room.auction) && room.auction?.status !== 'awaiting-host';
         return (
@@ -1470,6 +1474,7 @@ export default function App() {
                     callAction('roster:setMinutes', { managerId, minutesBySlot })
                   }
                   compact
+                  tiles={isPhone}
                 />
               </div>
             )}

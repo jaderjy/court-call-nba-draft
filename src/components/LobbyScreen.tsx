@@ -121,7 +121,7 @@ export function LobbyScreen({
     s.pureBallKnowledge && 'Pro Mode',
     s.showRatings !== false ? 'Ratings' : null,
     s.showStats !== false ? 'Stats' : null,
-    s.oopPenaltyEnabled && 'Out-of-position -3',
+    s.oopPenaltyEnabled && 'Out-of-position -1 to -3',
     s.minutesAllocationEnabled !== false && 'Minutes',
     s.injuriesEnabled && 'Injuries',
     s.powerUpsEnabled && 'Power-Ups',
@@ -731,7 +731,7 @@ export function LobbyScreen({
                       3. Advanced Rules
                     </span>
                     <span
-                      className="ml-2.5 truncate text-[11px]"
+                      className="ml-2.5 text-xs max-sm:ml-0 max-sm:block"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {activeAdvancedTags.join(' · ') || 'Standard'}

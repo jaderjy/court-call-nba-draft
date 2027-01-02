@@ -12,6 +12,13 @@
 
 ## 1. Shipped & Live Right Now
 
+### Draft screen pass with Impeccable (built 2027-01-02, NOT live; waits for the next release)
+- **Phones (`AuctionStage.tsx`, `stage-overhaul.css`):** in Team Spin and Draft Class the player list takes only the height left over, so the clock and current bid stay visible. Salary Cap is a five-column board. Draft messages appear at the top, off the bid buttons. Slot buttons are taller.
+- **Salary Cap, every size:** picks, money left and `Lock in` sit in a bar fixed to the bottom.
+- **Rosters (`RosterBoard.tsx`):** in rooms of 3+ on a laptop your spots run in one row; `tiles` shows five spots across on phones. Snake with two managers now shows both rosters (they were missing).
+- **Position labels:** bid buttons show the real loss, -1 one spot away and -3 further (`slotPenalty`, same rule as `evaluateSlotFit`). They always said -3.
+- **Sealed Bid:** the scoreboard says `Your bid` and how many bids are in, in place of an empty current bid.
+
 ### Draft roles and `$15 Dynasty` strategy rules (live 2027-01-01, second release; new $15 Dynasty dailies from 2027-01-02)
 - **Start date:** `DYNASTY_STRATEGY_START` (`shared/dynastyV3Catalog.js`) is 2027-01-02, US Eastern. Never move it once it has passed. Dailies before it, and runs already started, keep the old rules (`state.strategy` is missing or false). Free Play switches at once. `scripts/verify-dynasty-strategy.mjs` fails if the date isn't safe and compares 12 older dailies with `origin/main`.
 - **Draft roles (`shared/teamRoles.js`, `RoleSlots.tsx`, `team:setRole`):** `#1 Option`, `#2 Option` and `Main Stopper` on the setup screen of every draft format, filled in automatically, for CPU teams too. Starters or bench players with 24+ minutes. A weak #1 costs up to about 3 points a game, a weak #2 up to 1.5, a specialist stopper is worth about 2. Option and stopper at once: -1.5 points of shooting percentage and 85% of the defense. Height gap 5-6": half effect; 7"+: guards a closer-sized scorer.

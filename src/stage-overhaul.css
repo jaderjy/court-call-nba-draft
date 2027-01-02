@@ -526,10 +526,7 @@
   border-radius: 12px;
   background: linear-gradient(180deg, #121C33 0%, #0A1020 100%);
   border: 1px solid rgba(59, 130, 246, 0.35);
-  box-shadow:
-    0 12px 26px rgba(0, 0, 0, 0.5),
-    inset 4px 0 0 #2563EB,
-    inset -4px 0 0 #DC2626;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
 }
 
 .hd-stage-bug-seg {
@@ -1044,7 +1041,7 @@
 
 /* Fade the contents, not the panel, so the arena photo does not show through */
 .hd-mgr-panel--waiting > * {
-  opacity: 0.5;
+  opacity: 0.78;
 }
 
 .hd-turn-pill {
@@ -1295,7 +1292,18 @@
   filter: brightness(0.92);
 }
 
+.hd-bid-cta:disabled {
+  background: var(--disabled-bg);
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+  box-shadow: none;
+  opacity: 1;
+}
+
 .hd-slot-chip {
+  min-width: 38px;
+  min-height: 32px;
+  font-size: 12px;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
@@ -1482,7 +1490,7 @@
 .hd-rail-chip.is-clock { border-color: var(--accent-gold); box-shadow: 0 0 0 1px var(--accent-gold); }
 .hd-rail-chip.is-leading { border-color: var(--accent-success); }
 .hd-rail-chip.is-forcing { border-color: var(--accent-crimson); }
-.hd-rail-chip.is-passed > * { opacity: 0.5; }
+.hd-rail-chip.is-passed > * { opacity: 0.7; }
 
 .hd-rail-top {
   display: flex;
@@ -1759,6 +1767,117 @@
   .hd-phone .hd-stage-bug-seg--right { max-width: 58%; }
 }
 
+/* Team Spin and Draft Class: the list takes only the height left over, so the clock and bid stay in view */
+@media (max-width: 639.98px) {
+  .hd-phone .hd-team-lot { min-height: 0; border: 0; border-radius: 8px; background: none; }
+  .hd-phone .hd-team-lot-head { flex-wrap: nowrap; gap: 8px; padding: 7px 9px; border-radius: 8px; }
+  .hd-phone .hd-team-lot-head > div { min-width: 0; }
+  .hd-phone .hd-team-lot-head > div > div:first-child { width: 36px; height: 36px; flex: none; font-size: 14px; }
+  .hd-phone .hd-team-lot-head h3 { font-size: 20px; }
+  .hd-phone .hd-team-lot-head > span { flex: none; }
+  .hd-phone .hd-team-lot-kind { display: none; }
+  .hd-phone .hd-team-lot-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding: 7px 0 0;
+    max-height: clamp(98px, calc(100dvh - 640px), 300px);
+  }
+  .hd-phone .hd-team-lot-list > button { min-height: 46px; gap: 6px; padding: 4px 8px; }
+  .hd-phone .hd-team-lot-list > button > :first-child { display: none; }
+  .hd-phone .hd-team-lot-list .font-display { font-size: 15px; line-height: 1.15; }
+  .hd-phone .hd-team-lot-list .font-display + div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hd-slot-row { gap: 5px; }
+  .hd-slot-chip { min-width: 34px; min-height: 40px; padding-inline: 6px; }
+  .hd-phone .hd-sealed-row { width: 100%; }
+  .hd-phone .hd-sealed-row > * { min-height: 46px; }
+  .hd-phone .hd-sealed-row input { flex: 1; width: auto; min-width: 0; font-size: 18px; }
+}
+@media (max-width: 639.98px) and (max-height: 760px) {
+  .hd-phone .hd-slot-chip { min-width: 0; min-height: 36px; padding-inline: 5px; }
+  .hd-phone .hd-sealed-help { display: none; }
+  .hd-phone .hd-slot-note { display: none; }
+}
+
+.hd-slot-note { font-size: 12px; color: var(--text-tertiary); }
+
+/* Your roster: one row of spots when the card is wide, so every team fits on a laptop screen */
+.hd-slots { container: hd-slots / inline-size; }
+.hd-slot-list { display: grid; gap: 6px; }
+@container hd-slots (min-width: 1000px) {
+  .hd-slot-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.hd-slot-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.hd-slot-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 5px 2px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-input);
+  color: var(--text-secondary);
+  text-align: center;
+}
+.hd-slot-tile.is-filled { border-style: solid; border-color: var(--border-subtle); background: var(--surface-pill); }
+.hd-slot-tile.is-forced { border-color: var(--accent-crimson); }
+.hd-slot-tile.is-selected { border-color: var(--accent-court); box-shadow: 0 0 0 1px var(--accent-court); }
+.hd-slot-tile-pos { font-size: 12px; font-weight: 700; line-height: 1; }
+.hd-slot-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.hd-slot-tile.is-filled .hd-slot-tile-name { color: var(--text-primary); }
+.hd-slot-tile-num { font-size: 12px; font-weight: 600; line-height: 1; color: var(--text-primary); }
+.hd-slot-tile-num em { font-style: normal; color: var(--accent-gold); }
+
+/* Salary Cap */
+.hd-cap-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  border-top: 1px solid var(--border-strong);
+  background: var(--surface-card);
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+}
+/* The reaction and chat buttons sit at the left end of this bar */
+.hd-cap-bar-inner { display: flex; align-items: center; justify-content: flex-end; gap: 20px; }
+.hd-cap-bar-info { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 14px; color: var(--text-secondary); }
+.hd-cap-bar-info b { color: var(--text-primary); }
+.hd-cap-bar-info b.font-mono-num { font-size: 16px; }
+@media (max-width: 639.98px) {
+  .hd-cap-bar-inner { gap: 10px; padding-left: 108px; padding-right: 12px; }
+  .hd-cap-bar-info { flex: 1; gap: 0 10px; max-width: 130px; font-size: 12.5px; line-height: 1.35; }
+  .hd-cap-bar-info b.font-mono-num { font-size: 13px; }
+  .hd-cap { padding: 12px 8px; }
+  .hd-cap-board > * + * { margin-top: 7px; }
+  .hd-cap-pos { gap: 4px; padding: 0; }
+  .hd-cap-tier { padding: 0; border: 0; background: none; }
+  .hd-cap-tier-head { margin-bottom: 4px; }
+  .hd-cap-tier > .grid { gap: 4px; }
+  .hd-cap-card { padding: 3px 2px; }
+  .hd-cap-name {
+    max-width: 100%;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-display), sans-serif;
+    font-size: 13.5px;
+    line-height: 1.15;
+  }
+}
+
 /* First-draft tips */
 .hd-first-tip {
   display: flex;
@@ -1776,6 +1895,7 @@
   background: #14264a;
   border: 1px solid rgba(96, 165, 250, 0.3);
   border-radius: 10px;
+  padding-block: 6px;
 }
 .hd-first-tip svg { width: 17px; height: 17px; flex: none; color: #93c5fd; }
 .hd-first-tip p { flex: 1; min-width: 0; margin: 0; }

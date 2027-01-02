@@ -42,7 +42,12 @@ export function useTurnTip(room: RoomState): DraftTip | null {
   let text = 'Save some cash. At $0 you only get players nobody else wants.';
   if (step === 'bid') {
     const spots = you.openSlots === 1 ? '1 spot' : `${you.openSlots} spots`;
-    text = `Bid to win this player, or pass. You have $${you.budget} for ${spots}.`;
+    // In Team Spin and Draft Class the bid buys the choice, not one player.
+    const prize =
+      room.settings.mode === 'team-auction' || room.settings.mode === 'draft-class-auction'
+        ? 'Win the bid to choose a player'
+        : 'Bid to win this player';
+    text = `${prize}, or pass. You have $${you.budget} for ${spots}.`;
   } else if (room.settings.budgetRule === 'reserve-one') {
     text = 'Save some cash. You always keep $1 for each empty spot.';
   }

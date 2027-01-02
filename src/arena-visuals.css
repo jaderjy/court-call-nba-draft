@@ -635,7 +635,7 @@ main.eb-home.eb-home--arena {
 }
 
 /* The smallest phones have no room for this beside Log in, and the Daily tab goes to the same games */
-@media (max-width: 379px) {
+@media (max-width: 480px) {
   .eb-daily-pill-wrap { display: none; }
 }
 

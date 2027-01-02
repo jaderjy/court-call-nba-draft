@@ -5,7 +5,7 @@ Welcome! This file gives coding agents (Antigravity, Codex, Cursor, etc.) full c
 ## Saving Work (owner's rule, 2027-01-02, read this first)
 This replaces every older instruction to deploy when finished.
 - **Never save to `main`.** Anything on `main` goes live at once and ends drafts being played. Claude plans, reviews and releases. You write the code.
-- **One task, one branch.** Start each task from the newest `claude/project-thread-hfplyq`, on a new branch named in the task. Commit and push only that branch. Don't merge it, and don't open a pull request.
+- **One task, one branch** (or one branch per track, when `docs/homepage-tasks.md` says so). Start each one from the newest `claude/project-thread-hfplyq`, on a new branch named in the task. Commit and push only that branch. Don't merge it, and don't open a pull request.
 - **Do only what the task says.** List anything else you notice in your final message and leave it alone.
 - **Final 24 is frozen.** Don't change its files, routes, assets, rules, wording or look, including its card on the homepage.
 - **The site is dark only.** The light theme is off in `src/utils/themePrefs.ts`. Where `DESIGN.md` or `.agents/rules/ui-design.md` ask for light mode, skip it.

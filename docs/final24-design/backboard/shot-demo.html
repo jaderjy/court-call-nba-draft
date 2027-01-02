@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Final 24 shot demo</title>
+<meta name="claude:search" content="A playable demo of the Final 24 basketball shot animation for HoopDuel. Pick one of four endings (miss, bank, rim roll, swish), press the red buzzer and watch the ball, the red backboard lights and the score count up. Navy and red arena look in a phone frame.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:BC;src:url(barlow.woff2) format('woff2');font-weight:800}
+@font-face{font-family:In;src:url(inter.woff2) format('woff2');font-weight:100 900}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#0A1226;color:#fff;font:16px/1.5 In,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:20px 16px 32px;display:grid;gap:20px;justify-items:center}
+h1{font:800 38px/1 BC,sans-serif;text-transform:uppercase;margin:0 0 6px}
+p{margin:0;color:#C6D1E6}
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.ends button{min-height:64px;text-align:left;padding:9px 13px;border:2px solid #7F95C9;border-radius:7px;background:#16295A;color:#D0DCF4;font:600 14px/1.25 In,sans-serif;cursor:pointer}
+.ends b{display:block;font:800 23px/1.05 BC,sans-serif;text-transform:uppercase;color:#fff}
+.ends [aria-pressed=true]{background:#fff;border-color:#fff;color:#2C3850;box-shadow:0 0 0 3px #F0313F}.ends [aria-pressed=true] b{color:#0A1020}
+label{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}input{width:20px;height:20px;accent-color:#F0313F}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ph{width:min(390px,100%);height:700px;border-radius:26px;border:1px solid #33497A;overflow:hidden;position:relative;background:#080C15;box-shadow:0 24px 60px #0009}
+.bg,.dim{position:absolute;inset:0}.bg{inset:-20px;background:linear-gradient(#0000,#080C15 88%),linear-gradient(#1b3a86,#0d1f4d),url(arena.jpg) 50% 20%/cover;background-blend-mode:normal,color,normal;filter:blur(3px)}
+.dim{background:radial-gradient(230px 200px at 50% 232px,#0000 30%,#02040B 100%);opacity:0}
+#hoop{overflow:visible;position:absolute;left:0;top:0;width:100%;display:block}
+.low{position:absolute;left:16px;right:16px;bottom:18px;display:grid;gap:10px}
+.res{display:flex;gap:14px;align-items:flex-end}.res b{flex:none;font:800 124px/.78 BC,sans-serif;font-variant-numeric:tabular-nums}
+.res strong{display:block;font:800 30px/1 BC,sans-serif;text-transform:uppercase;margin-bottom:5px}.res span{font-weight:600;font-size:14px;line-height:1.35;display:block;color:#DCE5F7}
+.btn{min-height:54px;width:100%;border-radius:7px;border:3px solid #F4F7FD;background:#fff;color:#0A1020;font:800 23px/1 BC,sans-serif;text-transform:uppercase;cursor:default;display:grid;place-items:center}.btn.s{background:#1B3570;color:#fff}
+.bz{border:0;border-radius:44px;padding:7px;background:linear-gradient(#F4F7FD,#8FA0C4);box-shadow:0 8px 16px #0007;cursor:pointer;width:100%}
+.bz i{display:block;border-radius:38px;padding:17px 0 20px;font:800 30px/1 BC,sans-serif;text-transform:uppercase;color:#fff;background:radial-gradient(70% 90% at 50% 0,#FF6A75,#EB2130 55%,#B41020);box-shadow:inset 0 -7px 10px #8a0b17;transition:transform .08s}
+.bz:active i,.bz.down i{transform:translateY(3px);box-shadow:inset 0 3px 8px #8a0b17}
+.skip{position:absolute;inset:0;border:0;background:none;color:#C6D1E6;font:600 14px In,sans-serif;padding:0 0 26px;display:flex;align-items:flex-end;justify-content:center;cursor:pointer}
+[hidden]{display:none!important}.fade{opacity:0;transition:opacity .35s}.fade.on{opacity:1}
+@media(min-width:820px){main{grid-template-columns:1fr 390px;align-items:center;min-height:100vh;gap:48px}h1{font-size:52px}}
+</style></head><body><main>
+<section><h1>The Final 24 shot</h1><p>Pick an ending, then press the red buzzer. In the real game, your score decides the ending and you don’t know it until the ball reaches the rim.</p>
+<div class="ends" id="ends"></div>
+<label><input type="checkbox" id="slow"> Play at half speed</label></section>
+<section class="ph" aria-label="Phone preview"><div class="bg"></div><div class="dim" id="dim"></div>
+<svg id="hoop" viewBox="60 -20 500 560" aria-hidden="true"></svg>
+<div class="low"><button class="bz" id="bz"><i>Finalise Possession</i></button>
+<div id="after" hidden><div class="res"><b id="num">0</b><div><strong id="cap"></strong><span id="beat" class="fade"></span></div></div>
+<div id="more" class="fade" style="display:grid;gap:9px;margin-top:10px"><svg id="curve" viewBox="0 0 358 72" width="100%"></svg><div class="btn" id="keep"></div><div class="btn s">Give it up and try again</div></div></div></div>
+<button class="skip" id="skip" hidden>Tap to skip</button><div id="say" role="status" style="position:absolute;clip-path:inset(50%)"></div></section>
+</main><script>{
+const $=i=>document.getElementById(i),cl=v=>Math.max(0,Math.min(1,v)),L=(a,b,t)=>a+(b-a)*t,out=t=>1-(1-cl(t))**3,io=t=>{t=cl(t);return t<.5?2*t*t:1-((-2*t+2)**2)/2},S=Math.sin,PI=Math.PI;
+const E=[['miss','Miss',38,'Off the front rim'],['bank','Bank shot',57,'Off the glass'],['roll','Rim roll',77,'Rolled in'],['swish','Swish',93,'Swish']],R=['Under 50','50 to 64','65 to 84','85 and up'];
+const HIT=2500,IN={miss:330,bank:470,roll:1330,swish:150},END={miss:800,bank:900,roll:1750,swish:800};let cur=2,raf=0,base=null;
+$('ends').innerHTML=E.map((e,i)=>`<button data-i="${i}"><b>${e[1]}</b>${R[i]}</button>`).join('');
+// Net: strands that cross as they fall, front half bright and back half faint
+const X=310,Y=214,RX=86,RY=20,LEN=178;let fr='',ba='';
+for(let i=0;i<14;i++)for(const s of[1,-1]){let seg=[],pf=null;const fl=f=>{if(seg.length>1){const d='M'+seg.join('L');f?fr+=d:ba+=d}};
+for(let k=0;k<=18;k++){const t=k/18,a=i/14*2*PI+s*t*1.9,r=RX*(1-.74*t+.24*t*t),p=(X+r*Math.cos(a)).toFixed(1)+' '+(Y+LEN*t+RY*(1-t*.6)*S(a)).toFixed(1),f=S(a)>=0;if(pf!==null&&f!==pf){seg.push(p);fl(pf);seg=[]}seg.push(p);pf=f}fl(pf)}
+$('hoop').innerHTML=`<defs><radialGradient id="bg1" cx="38%" cy="28%"><stop stop-color="#F0A05C"/><stop offset=".55" stop-color="#CC6B2C"/><stop offset="1" stop-color="#7A3A17"/></radialGradient><linearGradient id="gl" x2="0" y2="1"><stop stop-color="#5B7FD0" stop-opacity=".42"/><stop offset="1" stop-color="#1B3570" stop-opacity=".5"/></linearGradient></defs>
+<rect x="92" y="-90" width="436" height="306" rx="14" fill="url(#gl)" stroke="#4A1524" stroke-width="18"/><rect id="led" x="92" y="-90" width="436" height="306" rx="14" fill="none" stroke="#FF3644" stroke-width="18" opacity="0" style="filter:drop-shadow(0 0 16px #ff3b47)"/>
+<rect x="104" y="-80" width="412" height="284" rx="6" fill="none" stroke="#F4F7FD" stroke-width="8"/><path d="M170-80L330 200H400L240-80Z" fill="#fff" opacity=".07"/>
+<rect x="235" y="52" width="150" height="116" fill="none" stroke="#F4F7FD" stroke-width="8"/><rect x="284" y="196" width="52" height="16" rx="2" fill="#B01825"/>
+<g id="r1"><ellipse cx="${X}" cy="${Y}" rx="${RX}" ry="${RY}" fill="none" stroke="#8E1520" stroke-width="9"/></g><g id="n1"><path d="${ba}" fill="none" stroke="#A9B8DA" stroke-width="2.4" opacity=".5"/></g>
+<g id="in"></g><g id="n2"><path d="${fr}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>
+<g id="r2"><path d="M${X-RX} ${Y}a${RX} ${RY} 0 0 0 ${2*RX} 0" fill="none" stroke="#F0313F" stroke-width="11" stroke-linecap="round"/></g><g id="ou"></g>`;
+const ball=document.createElementNS('http://www.w3.org/2000/svg','g');ball.innerHTML='<circle r="50" fill="url(#bg1)"/><path id="seam" d="M-50 0Q0-14 50 0M0-50Q14 0 0 50M-37-34Q-8 0-37 34M37-34Q8 0 37 34" stroke="#33180A" stroke-width="3.2" fill="none"/>';$('ou').append(ball);
+// One frame: t in ms, k = ending. Every ending is identical until HIT.
+function at(t,k){let x,y,s=1,r,f=1,o=1,rim=0,nx=1,ny=1,nk=0,dim=0;
+if(t<900){const p=t/900;x=L(80,294,p);y=(1-p)**2*520+2*(1-p)*p*-90+p*p*118;s=L(1.25,.94,p);r=-p*260}
+else if(t<HIT){const p=(t-900)/(HIT-900),e=io(p);x=L(294,308,e);y=L(118,166,e)-S(p*PI)*16;s=L(.94,.98,e);r=-260-p*100;dim=out(p*1.25)}
+else{const d=t-HIT;dim=1-out((d-IN[k])/500);r=-360;x=308;y=166;
+if(k=='miss'){if(d<110){const p=d/110;x=L(308,302,p);y=L(166,172,p);rim=S(p*PI)*7}else{const p=cl((d-110)/620);x=L(302,120,p);y=(1-p)**2*172+2*(1-p)*p*60+p*p*560;r=-360+p*220;s=L(1,1.15,p);rim=S(cl(p*4)*PI)*-3;o=p<1?1:0}}
+if(k=='bank'){if(d<250){const p=d/250;x=L(308,338,out(p));y=L(166,104,out(p));s=L(.98,.88,p);r=-360-p*40}else{const p=cl((d-250)/380);f=p<.42;x=L(338,310,io(p));y=L(104,292,p*p*.7+p*.3);s=L(.88,.98,p);r=-400+p*60;const q=cl((d-430)/470);nk=-6*S(q*PI*2)*(1-q);ny=1+.06*S(q*PI)}}
+if(k=='roll'){const T=1050;if(d<T){const p=d/T,a=PI/2-p*p*.25*PI-p*2.25*PI,w=L(44,20,p*p);x=X+Math.cos(a)*w;y=164+S(a)*11+p*6;s=1+S(a)*.045;r=-360-p*420;rim=S(p*PI*5)*2.4*(1-p)}else{const p=cl((d-T)/330);f=p<.12;const a=PI/2-2.5*PI;x=L(X+Math.cos(a)*20,X,out(p*2));y=L(159,292,p*p);r=-780-p*20;const q=cl((d-T-120)/480);nx=1+.08*S(q*PI);ny=1+.07*S(q*PI*2)*(1-q)}}
+if(k=='swish'){const p=cl(d/300);f=p<.2;x=L(308,310,p);y=L(166,300,p*.5+p*p*.5);r=-360-p*90;const q=cl((d-130)/670),w=Math.exp(-q*4)*Math.cos(q*PI*3.5)*cl(d/130);nx=1+.15*w;ny=1-.14*w}
+if(k!='miss'){const q=cl((d-IN[k]-150)/420);if(q>0){f=0;y=L(y,560,q*q);s=1;o=q<1?1:0}}}
+return{x,y,s,r,f,o,rim,nx,ny,nk,dim}}
+function draw(t,k){const a=at(t,k),host=$(a.f?'ou':'in');if(ball.parentNode!==host)host.append(ball);
+ball.setAttribute('transform',`translate(${a.x} ${a.y}) scale(${a.s})`);ball.lastChild.setAttribute('transform',`rotate(${a.r})`);ball.setAttribute('opacity',a.o);
+$('r1').setAttribute('transform',`translate(0 ${a.rim})`);$('r2').setAttribute('transform',`translate(0 ${a.rim})`);
+for(const n of['n1','n2'])$(n).setAttribute('transform',`translate(${X} ${Y+a.rim}) skewX(${a.nk}) scale(${a.nx} ${a.ny}) translate(${-X} ${-Y})`);
+$('dim').style.opacity=a.dim*.88;$('led').setAttribute('opacity',cl((t-HIT-IN[k])/160))}
+const h=x=>56-50*(Math.exp(-(((x-56)/24)**2))+.14*Math.exp(-(((x-24)/12)**2)));
+const beats=v=>{let a=0,b=0;for(let x=0;x<=100;x++){const q=56-h(x);b+=q;if(x<v)a+=q}return Math.round(a/b*100)};
+function result(v){const P=n=>{let d='M0 56';for(let x=0;x<=n;x++)d+=`L${x*3.58} ${h(x).toFixed(1)}`;return d+`V56Z`},q=v*3.58,e=q>290;$('curve').innerHTML=`<path d="${P(100)}" fill="#2B4079"/><path d="${P(v)}" fill="#fff"/><path d="M${q} 0V56" stroke="#F0313F" stroke-width="3.5"/><text x="${q+(e?-8:8)}" y="13" text-anchor="${e?'end':'start'}" fill="#fff" style="font:800 17px BC">You</text><g fill="#C6D1E6" style="font:600 11px In"><text y="70">0</text><text x="179" y="70" text-anchor="middle">50</text><text x="358" y="70" text-anchor="end">100</text></g>`;$('keep').textContent='Keep '+v;$('beat').textContent=`Better than ${beats(v)}% of today’s possible plays`}
+function ready(){cancelAnimationFrame(raf);base=null;$('bz').hidden=false;$('after').hidden=$('skip').hidden=true;ball.setAttribute('opacity',0);$('dim').style.opacity=0;$('led').setAttribute('opacity',0);for(const b of $('ends').children)b.setAttribute('aria-pressed',+b.dataset.i===cur)}
+function show(t){const[k,,v,c]=E[cur],st=HIT+END[k],end=st+900;draw(t,k);if(t>=st){$('after').hidden=false;$('num').textContent=Math.round(v*out((t-st)/900));$('cap').textContent=c}
+const d=t>=end;$('beat').classList.toggle('on',d);$('more').classList.toggle('on',d);if(d){$('skip').hidden=true;$('say').textContent=`${c}. Score ${v}.`}return d}
+function play(){cancelAnimationFrame(raf);result(E[cur][2]);$('num').textContent=0;$('cap').textContent='';$('say').textContent='';$('after').hidden=true;$('bz').hidden=true;$('skip').hidden=false;
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)return show(1e5);const sp=$('slow').checked?.5:1;base=performance.now();const f=n=>{if(!show(Math.max(0,n-base)*sp))raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+$('bz').onclick=()=>{$('bz').classList.add('down');setTimeout(()=>{$('bz').classList.remove('down');play()},160)};$('skip').onclick=()=>{cancelAnimationFrame(raf);show(1e5)};
+$('ends').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;ready()}};
+ready();window.__demo={set:i=>{cur=i;ready();result(E[i][2]);$('bz').hidden=true},show}
+}</script></body></html>

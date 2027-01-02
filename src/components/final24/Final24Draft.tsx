@@ -497,10 +497,6 @@ export function Final24Draft({
     return [...run.locked, ...run.picks];
   }, [run]);
 
-  const lockedIds = useMemo(() => {
-    return new Set((run?.locked ?? []).map((c) => c.id));
-  }, [run?.locked]);
-
   const coverageInfo = run ? COVERAGE_NOTES[run.defense.coverage] : null;
   const teamColor = getDefenseColor(run?.defense.id);
   const slotScopeKey = isPractice
@@ -705,15 +701,12 @@ export function Final24Draft({
                       >
                         Who takes the shot?
                       </h2>
-                      <span className="f24d-stage-hint">
-                        {run.stage === 'setup1' ? 'Your five' : 'Second try'}
-                      </span>
                     </div>
 
-                    <div className="f24d-shooter-grid" role="group" aria-label="Who takes the shot">
+                    <div className="f24d-shooters" role="group" aria-label="Who takes the shot">
                       {fiveCards.map((card) => {
                         const isSelected = shooterId === card.id;
-                        const isLocked = lockedIds.has(card.id);
+                        const { first, last } = splitCardName(card.name);
                         return (
                           <button
                             key={card.id}
@@ -723,17 +716,15 @@ export function Final24Draft({
                             disabled={busy}
                             onClick={() => setShooterId(card.id)}
                           >
-                            <span className="f24d-shooter-top">
-                              <span className="f24d-shooter-name">{card.name}</span>
-                              {isLocked && <span className="f24d-shooter-badge">Teammate</span>}
-                            </span>
-                            <span className="f24d-shooter-meta">{cardMetaLine(card)}</span>
+                            {first ? <span className="f24d-sh-first">{first}</span> : null}
+                            <FitSurname text={last} className="f24d-sh-last" minSize={16} />
+                            <span className="f24d-sh-meta">{card.position}, {card.height}</span>
                           </button>
                         );
                       })}
                     </div>
 
-                    <div className="f24d-calls-grid" role="group" aria-label="Choose the call">
+                    <div className="f24d-calls" role="group" aria-label="Choose the call">
                       <button
                         type="button"
                         className={`f24d-call-btn hd-tactile-btn${call === 'three' ? ' is-selected' : ''}`}
@@ -741,8 +732,11 @@ export function Final24Draft({
                         disabled={busy}
                         onClick={() => setCall('three')}
                       >
-                        <span className="f24d-call-title">Go for the Win (3)</span>
-                        <span className="f24d-call-sub">Make it and it’s over</span>
+                        <b className="f24d-call-num">3</b>
+                        <span className="f24d-call-copy">
+                          <span className="f24d-call-title">Go for the win</span>
+                          <span className="f24d-call-sub">Make it and it’s over</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -751,14 +745,17 @@ export function Final24Draft({
                         disabled={busy}
                         onClick={() => setCall('two')}
                       >
-                        <span className="f24d-call-title">Play for Overtime (2)</span>
-                        <span className="f24d-call-sub">Tie it, then outlast them</span>
+                        <b className="f24d-call-num">2</b>
+                        <span className="f24d-call-copy">
+                          <span className="f24d-call-title">Play for overtime</span>
+                          <span className="f24d-call-sub">Tie it, then outlast them</span>
+                        </span>
                       </button>
                     </div>
 
                     <button
                       type="button"
-                      className="f24d-primary-btn hd-tactile-btn"
+                      className="f24d-go hd-tactile-btn"
                       disabled={!canFinalise}
                       onClick={() => {
                         if (!call) return;

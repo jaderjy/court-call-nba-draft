@@ -51,9 +51,9 @@ export function ScoreCurve({ score, beats, histogram, className = '' }: ScoreCur
           <rect x={0} y={0} width={x} height={112} />
         </clipPath>
       </defs>
-      <path d={pathD} fill="#4B423A" />
-      <path d={pathD} fill="#D9CDB8" clipPath={`url(#${clipId})`} />
-      <path d={`M${lineX} 6V92`} stroke="#FFFFFF" strokeWidth={3} />
+      <path d={pathD} fill="#2B4079" />
+      <path d={pathD} fill="#FFFFFF" clipPath={`url(#${clipId})`} />
+      <path d={`M${lineX} 4V92`} stroke="#F0313F" strokeWidth={3.5} />
       <text
         x={labelX}
         y={18}
@@ -63,8 +63,8 @@ export function ScoreCurve({ score, beats, histogram, className = '' }: ScoreCur
       >
         You
       </text>
-      <path d="M0 92H460" stroke="#8A7F72" strokeWidth={1} />
-      <g fill="#CFC6B8" className="f24d-cv-axis">
+      <path d="M0 92H460" stroke="#3B528C" strokeWidth={1} />
+      <g fill="#D0DCF4" className="f24d-cv-axis">
         <text x={0} y={109} textAnchor="start">0</text>
         <text x={230} y={109} textAnchor="middle">50</text>
         <text x={460} y={109} textAnchor="end">100</text>

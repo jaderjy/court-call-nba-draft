@@ -21,7 +21,7 @@ export const DEFENDERS: Record<Final24DraftCoverage, ReadonlyArray<readonly [num
   switch: [[250, 276], [366, 250], [392, 100], [112, 112], [312, 184]], // the big comes up to swap
 };
 
-const PLANK_COLORS = ['#C08A52', '#B98249', '#C5915A', '#B47D45'] as const;
+const PLANK_COLORS = ['#B27A42', '#A9713B', '#B88149', '#A16A36'] as const;
 
 export const courtHeight = (wide: boolean): number => (wide ? 440 : 360);
 const shiftY = (y: number, wide: boolean): number => (wide && y > 240 ? y + 24 : y);
@@ -42,9 +42,13 @@ export function splitCardName(name: string): { first: string; last: string } {
 }
 
 // Two players with the same surname get an initial: "R. Wallace", "B. Wallace".
+// Literal "Locked" labels stay unchanged on the homepage preview.
 export function courtNames(names: string[]): string[] {
   const last = names.map(surname);
-  return names.map((n, i) => (last.filter((l) => l === last[i]).length > 1 ? `${n[0]}. ${last[i]}` : last[i]));
+  return names.map((n, i) => {
+    if (last[i] === 'Locked') return 'Locked';
+    return last.filter((l) => l === last[i]).length > 1 ? `${n[0]}. ${last[i]}` : last[i];
+  });
 }
 
 export const labelSize = (t: string): number => (t.length > 12 ? 15 : 18);
@@ -164,6 +168,8 @@ export interface Final24CourtProps {
   shooterId?: string | null;
   wide?: boolean;
   quiet?: boolean;
+  framed?: boolean;
+  defendersAreShort?: boolean;
   className?: string;
 }
 
@@ -208,22 +214,28 @@ export function Final24Court({
   shooterId = null,
   wide: wideProp,
   quiet = false,
+  framed = true,
+  defendersAreShort = false,
   className = '',
 }: Final24CourtProps) {
   const wide = useWideCourt(wideProp);
   const H = courtHeight(wide);
   const by = shiftY(SPOTS.ball[1], wide);
 
-  const shown = useMemo(
-    () => courtNames([...defenders, ...players.map((p) => p.name)]),
-    [defenders, players]
-  );
+  const shown = useMemo(() => {
+    if (defendersAreShort) {
+      return [...defenders, ...courtNames(players.map((p) => p.name))];
+    }
+    return courtNames([...defenders, ...players.map((p) => p.name)]);
+  }, [defenders, defendersAreShort, players]);
 
   const ariaDescription = useMemo(() => {
     const covLabel = coverage === 'drop' ? 'Drop' : coverage === 'switch' ? 'Switch' : 'Blitz';
     const defText = defenders.length ? defenders.join(', ') : 'none';
     const offText = players.length
-      ? players.map((p) => `${p.name} (${p.pos})`).join(', ')
+      ? players
+          .map((p) => (p.name === 'Locked' ? 'Locked teammate' : `${p.name} (${p.pos})`))
+          .join(', ')
       : 'none yet';
     const shooter = shooterId ? players.find((p) => p.id === shooterId) : null;
     const shotText = shooter ? ` ${shooter.name} has the ball for the final shot.` : '';
@@ -232,12 +244,7 @@ export function Final24Court({
 
   const defenderCoords = DEFENDERS[coverage] ?? DEFENDERS.drop;
 
-  return (
-    <div
-      className={`f24d-court-wrap${className ? ` ${className}` : ''}`}
-      role="img"
-      aria-label={ariaDescription}
-    >
+  const svg = (
       <svg
         className="f24d-court"
         viewBox={`0 0 500 ${H}`}
@@ -258,23 +265,23 @@ export function Final24Court({
 
         {/* Paint & court lines */}
         <rect x={170} y={0} width={160} height={178} fill={teamColor} />
-        <rect x={170} y={0} width={160} height={178} fill="none" stroke="#FBF3E3" strokeWidth={3} />
-        <circle cx={250} cy={178} r={58} fill="none" stroke="#FBF3E3" strokeWidth={3} />
-        <path d="M34 0V82A226 226 0 0 0 466 82V0" fill="none" stroke="#FBF3E3" strokeWidth={3} />
-        <path d="M220 24H280" stroke="#FBF3E3" strokeWidth={5} />
-        <circle cx={250} cy={36} r={9} fill="none" stroke="#FBF3E3" strokeWidth={3} />
+        <rect x={170} y={0} width={160} height={178} fill="none" stroke="#FFFFFF" strokeWidth={3} />
+        <circle cx={250} cy={178} r={58} fill="none" stroke="#FFFFFF" strokeWidth={3} />
+        <path d="M34 0V82A226 226 0 0 0 466 82V0" fill="none" stroke="#FFFFFF" strokeWidth={3} />
+        <path d="M220 24H280" stroke="#FFFFFF" strokeWidth={5} />
+        <circle cx={250} cy={36} r={9} fill="none" stroke="#FFFFFF" strokeWidth={3} />
 
         {/* Shot line & shooter halo */}
         {shooting && (
           <g>
             <path
               d={`M250 ${by - 24}V48`}
-              stroke="#fff"
+              stroke="#FFFFFF"
               strokeWidth={4}
               strokeDasharray="3 9"
               strokeLinecap="round"
             />
-            <circle cx={250} cy={by} r={28} fill="none" stroke="#fff" strokeWidth={4} />
+            <circle className="f24d-shooter-ring" cx={250} cy={by} r={28} fill="none" stroke="#FFFFFF" strokeWidth={4} />
           </g>
         )}
 
@@ -287,8 +294,8 @@ export function Final24Court({
             const y = shiftY(y0, wide);
             return (
               <g key={`def-${i}`}>
-                <circle cx={x} cy={y} r={16} fill="#1B1613" stroke="#fff" strokeWidth={3} />
-                <CourtLabel text={shown[i]} x={x} y={y - 26} fill="#1B1613" ink="#fff" />
+                <circle cx={x} cy={y} r={16} fill="#0A1020" stroke="#FFFFFF" strokeWidth={3} />
+                <CourtLabel text={shown[i]} x={x} y={y - 26} fill="#0A1020" ink="#FFFFFF" />
               </g>
             );
           })}
@@ -304,8 +311,8 @@ export function Final24Court({
               cx={x}
               cy={y}
               r={21}
-              fill="rgba(27,22,19,.28)"
-              stroke="#fff"
+              fill="rgba(10,16,32,.30)"
+              stroke="#FFFFFF"
               strokeWidth={3}
               strokeDasharray="6 5"
             />
@@ -322,8 +329,8 @@ export function Final24Court({
               className="f24d-court-player"
               style={{ transform: `translate(${x}px, ${y}px)` }}
             >
-              <circle r={21} fill="#F3ECDD" stroke="#1B1613" strokeWidth={2.5} />
-              <text y={8} textAnchor="middle" fontSize={24} fill="#1B1613">
+              <circle r={21} fill="#FFFFFF" stroke="#0A1020" strokeWidth={2.5} />
+              <text y={8} textAnchor="middle" fontSize={24} fill="#0A1020">
                 {p.pos[0]}
               </text>
             </g>
@@ -343,13 +350,28 @@ export function Final24Court({
               text={t}
               x={lx}
               y={ly}
-              fill="#F3ECDD"
-              ink="#1B1613"
+              fill="#FFFFFF"
+              ink="#0A1020"
               className="f24d-court-player"
             />
           );
         })}
       </svg>
+  );
+
+  return (
+    <div
+      className={`f24d-court-wrap${framed ? ' is-framed' : ''}${className ? ` ${className}` : ''}`}
+      role="img"
+      aria-label={ariaDescription}
+    >
+      {framed ? (
+        <div className="f24d-court-bb">
+          <div className="f24d-court-gl">{svg}</div>
+        </div>
+      ) : (
+        svg
+      )}
     </div>
   );
 }

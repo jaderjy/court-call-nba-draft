@@ -412,7 +412,7 @@ export function TopBar({
                       if (onNavigateSolo) onNavigateSolo('final-24');
                       else jumpToDaily();
                     }}
-                    className="eb-daily-dropdown-row"
+                    className="eb-daily-dropdown-row is-f24"
                   >
                     <span className="eb-daily-dropdown-left">
                       <span className="eb-daily-dropdown-ico is-f24" aria-hidden="true">
@@ -420,10 +420,10 @@ export function TopBar({
                       </span>
                       <span>
                         <span className="eb-daily-dropdown-title">Final 24</span>
-                        <span className="eb-daily-dropdown-sub">24.0s · Daily clutch situation</span>
+                        <span className="eb-daily-dropdown-sub">Down 2 · Daily clutch situation</span>
                       </span>
                     </span>
-                    <span className={`eb-daily-dropdown-state${f24Done ? ' is-done' : ''}`}>
+                    <span className={`eb-daily-dropdown-state is-f24${f24Done ? ' is-done' : ''}`}>
                       {f24Done ? '✓ Played' : 'Play →'}
                     </span>
                   </button>

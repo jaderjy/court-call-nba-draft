@@ -1782,6 +1782,8 @@
     padding: 7px 0 0;
     max-height: clamp(98px, calc(100dvh - 640px), 300px);
   }
+  /* The first-draft tip makes the bid box taller, so the list gives up that height */
+  .hd-phone:has(.hd-first-tip) .hd-team-lot-list { max-height: clamp(98px, calc(100dvh - 690px), 300px); }
   .hd-phone .hd-team-lot-list > button { min-height: 46px; gap: 6px; padding: 4px 8px; }
   .hd-phone .hd-team-lot-list > button > :first-child { display: none; }
   .hd-phone .hd-team-lot-list .font-display { font-size: 15px; line-height: 1.15; }
@@ -1796,6 +1798,11 @@
   .hd-phone .hd-slot-chip { min-width: 0; min-height: 36px; padding-inline: 5px; }
   .hd-phone .hd-sealed-help { display: none; }
   .hd-phone .hd-slot-note { display: none; }
+  .hd-phone:has(.hd-team-lot) .hd-stage-screen { padding: 6px; }
+  .hd-phone:has(.hd-team-lot) .hd-rail-chip { min-height: 38px; padding-block: 4px; gap: 4px; }
+  .hd-phone:has(.hd-team-lot) .hd-ticker { min-height: 36px; }
+  .hd-phone .hd-team-lot-head { padding-block: 3px; }
+  .hd-phone .hd-team-lot-head > div > div:first-child { height: 30px; }
 }
 
 .hd-slot-note { font-size: 12px; color: var(--text-tertiary); }

@@ -123,7 +123,7 @@ DONE WHEN: `score.jpg` and `final.jpg` match.
 
 GOAL: the card looks like the game it opens.
 
-FILES: `src/components/HomeScreen.tsx` (only the Final 24 card and its button in the dailies strip), the Final 24 rules in `src/home-overhaul.css`, `src/arena-visuals.css` and `src/night-court.css`, `src/components/TopBar.tsx` (only the Final 24 line), and `server/index.js` (only the `final24` part of `/api/daily-feature`).
+FILES: `src/components/HomeScreen.tsx` (only the Final 24 card and its button in the dailies strip), the Final 24 rules in `src/home-overhaul.css`, `src/arena-visuals.css` and `src/night-court.css`, `src/components/TopBar.tsx` (only the Final 24 line), and `server/index.js` (only the `final24` part of `/api/daily-feature` and the Final 24 words in `/api/og.svg`), and `server/ogRenderer.js` (only the Final 24 words in `renderDefaultOgPng`).
 
 CHANGE:
 
@@ -136,6 +136,7 @@ CHANGE:
 - After playing: the score, "Better than …", the number of tries and the time to the next game replace the court, and the button says "Today's result". If someone stopped halfway: "You've started today's game." and "Open today's game".
 - The arena photo behind the card is tinted navy like the game.
 - The small Final 24 button in the dailies strip and the line in the top bar's menu use navy and red, and say "Down 2" instead of "24.0s".
+- The link preview still describes the old game. In both places, use: "Down 2 with 24 seconds left. Pick 3 teammates and call the last shot." Footer: "ONE PUZZLE A DAY". The three labels: "3 rounds of 4 cards", "Call the shot", "Daily + Free Play". Change only the words, not the picture's design.
 - The old-rules version of this card is no longer shown to anyone. Leave its code path working, but it doesn't need the new look.
 
 DONE WHEN: `home.jpg` and `d-home.jpg` match, before playing, halfway and after playing.

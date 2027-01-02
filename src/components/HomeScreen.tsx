@@ -113,7 +113,15 @@ function BannerBasketballGlyph() {
 
 function EditorialDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus(); return () => ref.current?.close(); }, []);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    ref.current?.showModal();
+    ref.current?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus();
+    return () => {
+      ref.current?.close();
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
   return (
     <dialog
       ref={ref}

@@ -147,7 +147,7 @@ main.eb-home.eb-home--arena {
   padding: 1cqw 1.2cqw;
   background: linear-gradient(120deg, var(--team), #0A1122 130%);
 }
-.hd-arena-stats h2 {
+.hd-arena-name {
   margin: 0;
   font-family: 'Barlow Condensed', sans-serif;
   font-size: min(2.8cqw, 36cqw / var(--len));
@@ -280,7 +280,7 @@ main.eb-home.eb-home--arena {
   .hd-arena-face strong { font-size: 11cqw; }
   .hd-arena-stats { right: calc(50% - var(--pic) * 0.303); width: calc(var(--pic) * 0.207); padding: 1.6vw 2vw; }
   .hd-arena-stats > div { height: 100%; display: grid; align-content: center; }
-  .hd-arena-stats h2 { font-size: min(5cqw, 51cqw / var(--len)); }
+  .hd-arena-name { font-size: min(5cqw, 51cqw / var(--len)); }
   .hd-arena-stats p { display: none; }
   .hd-arena-stats p:first-of-type { display: block; margin-top: 1vw; font-size: 12px; }
   .hd-arena-front { margin-top: 12px; }

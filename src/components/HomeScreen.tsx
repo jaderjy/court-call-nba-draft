@@ -151,7 +151,6 @@ export function HomeScreen({
   const [name, setName] = useState(() => local.getItem('cc_name') || '');
   const [dialog, setDialog] = useState<'host' | 'cpu' | 'local' | 'quick' | 'format' | 'join' | null>(incoming ? 'join' : null);
   const [format, setFormat] = useState<DraftMode>('open-auction');
-  const [previewMode, setPreviewMode] = useState<DraftMode>('open-auction');
   const [queueMode, setQueueMode] = useState<'open-auction' | 'blind-clue'>('open-auction');
   const [queueRuleset, setQueueRuleset] = useState<'standard' | 'ball-knower'>('standard');
   const [brief, setBrief] = useState<DailyBrief | null>(null);
@@ -483,9 +482,9 @@ export function HomeScreen({
               onPointerEnter={warmLobby}
               onFocus={warmLobby}
               onTouchStart={warmLobby}
-              onClick={() => setDialog('quick')}
+              onClick={() => open('cpu')}
             >
-              Quick 1v1
+              Play vs CPU
             </button>
             <button
               type="button"
@@ -493,9 +492,9 @@ export function HomeScreen({
               onPointerEnter={warmLobby}
               onFocus={warmLobby}
               onTouchStart={warmLobby}
-              onClick={() => open('cpu')}
+              onClick={() => setDialog('quick')}
             >
-              Play vs CPU →
+              Quick 1v1 →
             </button>
           </div>
 
@@ -568,10 +567,9 @@ export function HomeScreen({
               <button
                 type="button"
                 key={f.id}
-                aria-pressed={previewMode === f.id}
-                className={'eb-fmt' + (previewMode === f.id ? ' is-preview' : '')}
-                onMouseEnter={() => { setPreviewMode(f.id); warmLobby(); }}
-                onFocus={() => { setPreviewMode(f.id); warmLobby(); }}
+                className="eb-fmt"
+                onMouseEnter={warmLobby}
+                onFocus={warmLobby}
                 onTouchStart={warmLobby}
                 onClick={() => choose(f.id)}
               >
@@ -1096,7 +1094,7 @@ export function HomeScreen({
                     onClick={() => setQueueRuleset('ball-knower')}
                   >
                     <strong>Pro</strong>
-                    <span>7-man rotation · $24 · hidden OVR · Peak/Washed · 240 minutes</span>
+                    <span>7-man rotation · $24 · ratings hidden · some players from their best or worst seasons · 240 minutes</span>
                   </button>
                 </div>
               </div>
@@ -1129,9 +1127,16 @@ export function HomeScreen({
                   <button type="button" className="eb-btn eb-btn-secondary w-full" onClick={onCancelMatch}>Cancel search</button>
                 </>
               ) : (
-                <button type="button" className="eb-btn eb-btn-primary hd-tactile-btn w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, activeQueueKey)}>
-                  Find opponent
-                </button>
+                <>
+                  <button type="button" className="eb-btn eb-btn-primary hd-tactile-btn w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, activeQueueKey)}>
+                    Find opponent
+                  </button>
+                  {presence && waiting(activeQueueKey) === 0 && (
+                    <button type="button" className="eb-btn eb-btn-secondary w-full" disabled={busy} onClick={() => launch(queueMode, 'cpu')}>
+                      Play vs CPU instead
+                    </button>
+                  )}
+                </>
               )}
             </>
           ) : (

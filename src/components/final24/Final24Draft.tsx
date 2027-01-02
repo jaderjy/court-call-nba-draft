@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import '../../final24-draft.css';
 import { local, session } from '../../utils/browserStorage';
 import { SegmentedToggle } from '../SegmentedToggle';
@@ -7,6 +7,8 @@ import {
   Final24Court,
   PICK_SPOT_ORDER,
   assignCourtSpots,
+  splitCardName,
+  surname,
   type PickSpot,
 } from './Final24Court';
 import { Final24Result } from './Final24Result';
@@ -113,8 +115,105 @@ function saveStoredPractice(state: StoredPractice): void {
   } catch {}
 }
 
+export function FitSurname({
+  text,
+  className = '',
+  minSize = 22,
+}: {
+  text: string;
+  className?: string;
+  minSize?: number;
+}) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      // Clear inline override to measure the CSS default font-size for this breakpoint
+      el.style.fontSize = '';
+      el.style.whiteSpace = 'nowrap';
+      const parent = el.parentElement;
+      if (!parent) return;
+      const style = window.getComputedStyle(el);
+      const baseSize = parseFloat(style.fontSize) || 33;
+      const maxWidth = el.clientWidth || parent.clientWidth;
+      if (maxWidth <= 0) return;
+
+      let size = baseSize;
+      while (size > minSize && el.scrollWidth > maxWidth + 0.5) {
+        size = Math.max(minSize, size - 1);
+        el.style.fontSize = `${size}px`;
+      }
+      // Never clip even an extraordinarily long name at minSize on 320px
+      if (el.scrollWidth > maxWidth + 0.5) {
+        el.style.whiteSpace = 'normal';
+        el.style.overflowWrap = 'anywhere';
+      } else {
+        el.style.overflowWrap = '';
+      }
+    };
+
+    fit();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro && el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener('resize', fit);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [text, minSize]);
+
+  return (
+    <span ref={ref} className={className}>
+      {text}
+    </span>
+  );
+}
+
 function cardMetaLine(card: Final24DraftCard): string {
   return `${card.position} · ${card.height} · ${card.season}`;
+}
+
+function formatTeammateLine(locked: Final24DraftCard[]): string {
+  return locked
+    .map((c) => `${surname(c.name)}, ${c.position[0]}, ${c.height}, ${c.season}`)
+    .join(' · ');
+}
+
+function DraftCardButton({
+  card,
+  disabled,
+  isPicking,
+  isDimmed,
+  onClick,
+}: {
+  card: Final24DraftCard;
+  disabled: boolean;
+  isPicking: boolean;
+  isDimmed: boolean;
+  onClick: () => void;
+}) {
+  const { first, last } = splitCardName(card.name);
+  return (
+    <button
+      type="button"
+      className={`f24d-card hd-tactile-btn${isPicking ? ' is-picking' : ''}${isDimmed ? ' is-dimmed' : ''}`}
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={`${card.name}, ${card.position}, ${card.height}, ${card.season}`}
+    >
+      {first ? <span className="f24d-card-first">{first}</span> : <span className="f24d-card-first" aria-hidden="true">&nbsp;</span>}
+      <FitSurname text={last} className="f24d-card-last" minSize={22} />
+      <span className="f24d-card-meta">
+        <span className="f24d-card-ps">
+          <span>{card.position}</span>{' '}
+          <span className="f24d-card-season">{card.season}</span>
+        </span>
+        <span className="f24d-card-height">{card.height}</span>
+      </span>
+    </button>
+  );
 }
 
 export function Final24Draft({
@@ -138,7 +237,7 @@ export function Final24Draft({
 
   const [busy, setBusy] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastPickedId, setLastPickedId] = useState<string | null>(null);
+  const [pendingPickId, setPendingPickId] = useState<string | null>(null);
   const [animatingShot, setAnimatingShot] = useState<{ score: number; attempt: number } | null>(null);
 
   // Setup selections
@@ -241,7 +340,7 @@ export function Final24Draft({
       setKeepingSameFive(false);
       setShooterId('');
       setCall('');
-      setLastPickedId(null);
+      setPendingPickId(null);
       const nextSearch = nextPractice ? '?mode=practice' : '';
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href);
@@ -269,7 +368,7 @@ export function Final24Draft({
     setKeepingSameFive(false);
     setShooterId('');
     setCall('');
-    setLastPickedId(null);
+    setPendingPickId(null);
     void fetchPractice(fresh.seed, fresh.actions);
   }, [fetchPractice]);
 
@@ -304,6 +403,7 @@ export function Final24Draft({
       if (!run || busy) return;
       setBusy(true);
       setError(null);
+      if (pickedId) setPendingPickId(pickedId);
 
       if (isPractice) {
         const nextActions = [...practiceStore.actions, payload];
@@ -327,7 +427,6 @@ export function Final24Draft({
           const updated: StoredPractice = { seed: practiceStore.seed, actions: nextActions };
           saveStoredPractice(updated);
           setPracticeStore(updated);
-          if (pickedId) setLastPickedId(pickedId);
           if (payload.type === 'play') {
             const nextScore = data.run.stage === 'review'
               ? data.run.review?.score
@@ -341,12 +440,14 @@ export function Final24Draft({
           setError("Couldn't save that. Try again.");
         } finally {
           setBusy(false);
+          setPendingPickId(null);
         }
         return;
       }
 
       if (!run.dateKey) {
         setBusy(false);
+        setPendingPickId(null);
         return;
       }
       try {
@@ -372,7 +473,6 @@ export function Final24Draft({
           setError(res.status === 400 && data?.error ? data.error : "Couldn't save that. Try again.");
           return;
         }
-        if (pickedId) setLastPickedId(pickedId);
         if (payload.type === 'play') {
           const nextScore = data.run.stage === 'review'
             ? data.run.review?.score
@@ -386,6 +486,7 @@ export function Final24Draft({
         setError("Couldn't save that. Try again.");
       } finally {
         setBusy(false);
+        setPendingPickId(null);
       }
     },
     [run, busy, isPractice, practiceStore]
@@ -553,6 +654,9 @@ export function Final24Draft({
                     shooting={courtPlacement.shooting}
                     shooterId={isSetupStage && shooterId ? shooterId : null}
                   />
+                  {run.locked.length > 0 && (
+                    <p className="f24d-teammates-line">{formatTeammateLine(run.locked)}</p>
+                  )}
                 </div>
 
                 {/* Draft Rounds 1-3 */}
@@ -569,26 +673,21 @@ export function Final24Draft({
                       </h2>
                       <span className="f24d-stage-hint">Pick one. No undo.</span>
                     </div>
-                    <div className="f24d-options-list">
+                    <div className="f24d-cards">
                       {run.options.map((card) => (
-                        <button
+                        <DraftCardButton
                           key={card.id}
-                          type="button"
-                          className="f24d-option-row hd-tactile-btn"
+                          card={card}
                           disabled={busy}
+                          isPicking={pendingPickId === card.id}
+                          isDimmed={Boolean(pendingPickId && pendingPickId !== card.id)}
                           onClick={() =>
                             void sendAction(
                               { type: 'pick', round: run.round, playerId: card.id },
                               card.id
                             )
                           }
-                        >
-                          <span className="f24d-option-info">
-                            <span className="f24d-option-name">{card.name}</span>
-                            <span className="f24d-option-meta">{cardMetaLine(card)}</span>
-                          </span>
-                          <span className="f24d-option-cta">Take</span>
-                        </button>
+                        />
                       ))}
                     </div>
                   </section>
@@ -702,23 +801,20 @@ export function Final24Draft({
                       >
                         Which pick goes?
                       </h2>
-                      <span className="f24d-stage-hint">Locked teammates stay</span>
+                      <span className="f24d-stage-hint">Teammates stay</span>
                     </div>
-                    <div className="f24d-options-list">
+                    <div className="f24d-cards is-three">
                       {run.picks.map((card) => (
-                        <button
+                        <DraftCardButton
                           key={card.id}
-                          type="button"
-                          className="f24d-option-row hd-tactile-btn"
+                          card={card}
                           disabled={busy}
-                          onClick={() => void sendAction({ type: 'drop', playerId: card.id })}
-                        >
-                          <span className="f24d-option-info">
-                            <span className="f24d-option-name">{card.name}</span>
-                            <span className="f24d-option-meta">{cardMetaLine(card)}</span>
-                          </span>
-                          <span className="f24d-option-cta">Give up</span>
-                        </button>
+                          isPicking={pendingPickId === card.id}
+                          isDimmed={Boolean(pendingPickId && pendingPickId !== card.id)}
+                          onClick={() =>
+                            void sendAction({ type: 'drop', playerId: card.id }, card.id)
+                          }
+                        />
                       ))}
                     </div>
                     <button
@@ -747,29 +843,24 @@ export function Final24Draft({
                         tabIndex={-1}
                         className="f24d-stage-title"
                       >
-                        Take one from the pack
+                        Take one
                       </h2>
                       {run.droppedCard && (
                         <span className="f24d-stage-hint">Replacing {run.droppedCard.name}</span>
                       )}
                     </div>
-                    <div className="f24d-options-list">
+                    <div className="f24d-cards is-three">
                       {run.pack.map((card) => (
-                        <button
+                        <DraftCardButton
                           key={card.id}
-                          type="button"
-                          className="f24d-option-row hd-tactile-btn"
+                          card={card}
                           disabled={busy}
+                          isPicking={pendingPickId === card.id}
+                          isDimmed={Boolean(pendingPickId && pendingPickId !== card.id)}
                           onClick={() =>
                             void sendAction({ type: 'take', playerId: card.id }, card.id)
                           }
-                        >
-                          <span className="f24d-option-info">
-                            <span className="f24d-option-name">{card.name}</span>
-                            <span className="f24d-option-meta">{cardMetaLine(card)}</span>
-                          </span>
-                          <span className="f24d-option-cta">Take</span>
-                        </button>
+                        />
                       ))}
                     </div>
                   </section>

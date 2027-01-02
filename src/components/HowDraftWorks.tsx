@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEventHandler } from 'react';
 import { HOME_BOARD } from '../utils/homeBoard';
 
 const STAR = HOME_BOARD[0];
@@ -19,22 +19,40 @@ const FIVE = [
 ];
 const GAMES = [[108, 101], [97, 104], [112, 99], [105, 103], [118, 107]];
 
-/** Explains a draft in three pictures. Only the button is a control, so nothing else may look like one. */
-export function HowDraftWorks({ onPlay, onWarm }: { onPlay: () => void; onWarm: () => void }) {
+/** Explains a draft in three pictures. Only the buttons are controls, so nothing else may look like one. */
+export function HowDraftWorks({
+  onPlay,
+  onWarm,
+  onFullRules,
+  onSeeFormats,
+}: {
+  onPlay: () => void;
+  onWarm: () => void;
+  onFullRules: MouseEventHandler<HTMLAnchorElement>;
+  onSeeFormats: () => void;
+}) {
   return (
-    <section className="hd-how" aria-labelledby="how-heading">
+    <section id="how-a-draft-works" className="hd-how" aria-labelledby="how-heading">
       <div className="hd-how-head">
         <h2 id="how-heading" className="eb-display">How a draft works</h2>
-        <button
-          type="button"
-          className="eb-btn eb-btn-primary hd-tactile-btn"
-          onPointerEnter={onWarm}
-          onFocus={onWarm}
-          onTouchStart={onWarm}
-          onClick={onPlay}
-        >
-          Play vs CPU
-        </button>
+        <div className="hd-how-actions">
+          <a className="eb-btn eb-btn-secondary" href="/how-to-play" onClick={onFullRules}>
+            Full rules
+          </a>
+          <button type="button" className="eb-btn eb-btn-secondary" onClick={onSeeFormats}>
+            Choose a format
+          </button>
+          <button
+            type="button"
+            className="eb-btn eb-btn-primary hd-tactile-btn"
+            onPointerEnter={onWarm}
+            onFocus={onWarm}
+            onTouchStart={onWarm}
+            onClick={onPlay}
+          >
+            Play vs CPU
+          </button>
+        </div>
       </div>
 
       <ol className="hd-how-steps">

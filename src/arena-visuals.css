@@ -315,6 +315,9 @@ main.eb-home.eb-home--arena {
   -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 82%, transparent);
   mask-image: linear-gradient(transparent, #000 35%, #000 82%, transparent);
 }
+.hd-how { scroll-margin-top: 64px; }
+.hd-how-actions { display: flex; gap: 10px; }
+.hd-jump { min-height: 44px; margin: -12px 0; color: #F4F6FB; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .hd-how-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .hd-how h2 { margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; }
 .hd-how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 30px 0 0; padding: 0; list-style: none; }
@@ -383,7 +386,9 @@ main.eb-home.eb-home--arena {
 @media (max-width: 719px) {
   .hd-how { display: flex; flex-direction: column; padding-top: 28px; padding-bottom: 8px; }
   .hd-how-head { display: contents; }
-  .hd-how .eb-btn { order: 1; margin-top: 20px; }
+  .hd-how-actions { order: 1; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; }
+  .hd-how-actions .eb-btn { padding: 0 10px; }
+  .hd-how-actions .eb-btn-primary { grid-column: 1 / -1; grid-row: 1; }
   .hd-how-steps { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
   .hd-how-steps > li,
   .hd-how-steps > li:first-child { display: flex; flex-direction: column; padding: 14px 0; border-left: 0; }

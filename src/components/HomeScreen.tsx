@@ -557,7 +557,12 @@ export function HomeScreen({
         <section id="formats-section" className="hd-modes" aria-labelledby="formats-heading">
           <div className="eb-eyebrow">Choose a format</div>
           <h2 id="formats-heading" className="eb-display"><b>8</b> ways to draft</h2>
-          <p>Pick one to see how it works and start a draft.</p>
+          <p>
+            Pick one to start a draft. New here?{' '}
+            <button type="button" className="hd-jump" onClick={() => smoothScrollTo('how-a-draft-works')}>
+              How a draft works ↓
+            </button>
+          </p>
           <div className="eb-formats">
             {FORMATS.map(f => (
               <button
@@ -582,8 +587,6 @@ export function HomeScreen({
           </div>
         </section>
       </HomeArena>
-
-      <HowDraftWorks onPlay={() => open('cpu')} onWarm={warmLobby} />
 
       {/* 3. Daily Games / #N — Equal-Height Pair ($15 Dynasty + Final 24) */}
       <section id="daily-games" className="eb-daily-section" aria-labelledby="daily-games-heading">
@@ -946,6 +949,13 @@ export function HomeScreen({
       </section>
 
       {mastery && <MasteryLedgers ledgers={mastery.ledgers} />}
+
+      <HowDraftWorks
+        onPlay={() => open('cpu')}
+        onWarm={warmLobby}
+        onFullRules={spaClick(onOpenHowToPlay)}
+        onSeeFormats={() => smoothScrollTo('formats-section')}
+      />
 
       {/* Compact, collapsed crawlable accordion just above footer */}
       <section className="eb-guide-accordion-wrap" aria-label="How to Play HoopDuel">

@@ -17,17 +17,19 @@ const SLOTS: { role: TeamRole; key: keyof TeamRoles; label: string }[] = [
 ];
 
 // The three player jobs. Used by the Draft setup screen and $15 Dynasty.
-export function RoleSlots<P extends RolePlayer>({ players, roles, disabled = false, lockedPrimaryId = null, twoWayNote, onSetRole }: {
+export function RoleSlots<P extends RolePlayer>({ players, roles, disabled = false, lockedPrimaryId = null, heading, twoWayNote, onSetRole }: {
   players: P[];
   roles: TeamRoles;
   disabled?: boolean;
   lockedPrimaryId?: string | null;
+  heading?: string;
   twoWayNote: string;
   onSetRole: (role: TeamRole, playerId: string) => void;
 }) {
   const twoWay = roles.stopperId && (roles.stopperId === roles.primaryId || roles.stopperId === roles.secondaryId);
   return (
     <section className="role-slots" aria-label="Player roles">
+      {heading && <div className="role-slots-head"><h3>{heading}</h3><p>Filled in for you. Tap a role to change it.</p></div>}
       <div className="role-slots-row">
         {SLOTS.map(({ role, key, label }) => {
           const player = players.find((p) => p.id === roles[key]);

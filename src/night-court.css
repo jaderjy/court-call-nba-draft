@@ -2558,7 +2558,7 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   color: var(--text-primary);
 }
 .dynasty-candidate-name small, .broadcast-game, .broadcast-series, .broadcast-notebook li span,
-.broadcast-plan-options button span, .result-outcome > p:last-child,
+.result-outcome > p:last-child,
 .result-final-score .result-scoreboard > div > div > div, .prep-plan span,
 .game-guide-example p, .shotclock-start p, .auction-player-meta span {
   color: var(--text-secondary);
@@ -3947,11 +3947,6 @@ a[class*="bg-[#D9480F]"][class*="text-white"],
   font-weight: 600;
   margin-top: 2px;
   color: var(--text-primary);
-}
-.bc-coach-timer {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--accent-gold);
 }
 .bc-standout h2 {
   font-family: var(--font-display);

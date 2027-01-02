@@ -63,7 +63,7 @@ export function useLineupTip(canEdit: boolean, isReady: boolean): DraftTip | nul
 
   if (step === 'done' || !canEdit || isReady) return null;
   return {
-    text: 'Auto-Set picks your best lineup. Choose a game plan, then press Ready Up.',
+    text: 'Auto-Set picks your best lineup. Set player roles and a game plan, then press Ready Up.',
     skip: () => save('done'),
   };
 }

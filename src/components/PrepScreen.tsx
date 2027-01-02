@@ -348,6 +348,17 @@ export function PrepScreen({
           </div>
         </div>
 
+        {m.roles && (
+          <RoleSlots
+            players={roleCandidates(m.roster, { minutesEnabled })}
+            roles={m.roles}
+            disabled={!canEdit}
+            heading="Set player roles"
+            twoWayNote="Doing both jobs costs him 1.5 points of shooting percentage and 15% of his defense."
+            onSetRole={(role, playerId) => onSetRole(m.id, role, playerId)}
+          />
+        )}
+
         <div className="prep-bar prep-bar-plan">
           <label htmlFor={`plan_${m.id}`}>Game plan</label>
           <select
@@ -361,16 +372,6 @@ export function PrepScreen({
           </select>
           <span className="prep-muted">{planFor(m).tip}</span>
         </div>
-
-        {m.roles && (
-          <RoleSlots
-            players={roleCandidates(m.roster, { minutesEnabled })}
-            roles={m.roles}
-            disabled={!canEdit}
-            twoWayNote="Doing both jobs costs him 1.5 points of shooting percentage and 15% of his defense."
-            onSetRole={(role, playerId) => onSetRole(m.id, role, playerId)}
-          />
-        )}
 
         {minutesEnabled && !noSubs && (
           <div className="prep-bar prep-bar-minutes">
@@ -530,7 +531,7 @@ export function PrepScreen({
           const rec = report?.recommendedPlan;
           const showApply = Boolean(canEdit && rec && rec.id !== currentPlan);
           return (
-            <details className="prep-fit">
+            <details className="prep-fit" open>
               <summary className="prep-fit-summary">
                 <span>Scouting report</span>
                 {report && (

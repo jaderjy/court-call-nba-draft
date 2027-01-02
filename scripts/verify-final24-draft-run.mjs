@@ -609,7 +609,7 @@ try {
   // 7. Task 7: /api/daily-feature and SSR on new-rules day
   const featNew = await srv.req('/api/daily-feature', { jar: {} });
   assert.equal(featNew.status, 200);
-  assert.deepEqual(Object.keys(featNew.json.final24).sort(), ['coverage', 'defenders', 'defenseId', 'defenseName', 'scenarioLabel', 'version']);
+  assert.deepEqual(Object.keys(featNew.json.final24).sort(), ['coverage', 'defenders', 'defenseId', 'defenseName', 'positions', 'scenarioLabel', 'version']);
   assert.equal(featNew.json.final24.version, 'f24-draft-v1');
   assert.equal(featNew.json.final24.scenarioLabel, 'Down 2');
   assert.ok(['drop', 'switch', 'blitz'].includes(featNew.json.final24.coverage));

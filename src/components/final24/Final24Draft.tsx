@@ -200,10 +200,43 @@ function cardMetaLine(card: Final24DraftCard): string {
   return `${card.position} · ${card.height} · ${card.season}`;
 }
 
-function formatTeammateLine(locked: Final24DraftCard[]): string {
-  return locked
-    .map((c) => `${surname(c.name)}, ${c.position[0]}, ${c.height}, ${c.season}`)
-    .join(' · ');
+function TeamStrip({
+  locked,
+  picks,
+  round,
+  droppedId,
+  isSetup,
+}: {
+  locked: Final24DraftCard[];
+  picks: Final24DraftCard[];
+  round: number | null;
+  droppedId?: string;
+  isSetup: boolean;
+}) {
+  const kept = picks.filter((c) => c.id !== droppedId);
+  const five = [...locked, ...kept];
+  const open = Math.max(0, 5 - five.length);
+  return (
+    <section className={`f24d-team${isSetup ? ' is-setup-stage' : ''}`} aria-label="Your team">
+      <h2 className="f24d-team-title">
+        Your team <span>{five.length} of 5</span>
+      </h2>
+      <ul className="f24d-team-row">
+        {five.map((c) => (
+          <li key={c.id} className="f24d-team-slot">
+            <FitSurname text={surname(c.name)} className="f24d-team-name" minSize={12} />
+            <span className="f24d-team-meta"><span className="is-long">{c.position}</span><span className="is-short">{c.position[0]}</span>, {c.height}</span>
+            <span className="f24d-team-season">{c.season}</span>
+          </li>
+        ))}
+        {Array.from({ length: open }, (_, i) => (
+          <li key={`open-${i}`} className={`f24d-team-slot is-open${round && i === 0 ? ' is-next' : ''}`}>
+            {round ? (i === 0 ? 'Your pick' : `Round ${round + i}`) : 'Open'}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function DraftCardButton({
@@ -788,7 +821,7 @@ export function Final24Draft({
                   <strong>{run.defense.name}</strong>
                   <span className="f24d-mid-clock">24 seconds left</span>
                 </div>
-                <span className="f24d-mid-cov">{coverageInfo.label}: {coverageInfo.note}</span>
+                <span className="f24d-mid-cov"><b>{coverageInfo.label}</b> {coverageInfo.note}</span>
               </div>
             </section>
 
@@ -806,22 +839,19 @@ export function Final24Draft({
                     teamColor={teamColor}
                     coverage={run.defense.coverage}
                     defenders={run.defense.players}
+                    defenderPositions={run.defense.positions}
                     players={courtPlacement.players}
                     open={courtPlacement.open}
                     shooting={courtPlacement.shooting}
                     shooterId={isSetupStage && shooterId ? shooterId : null}
                   />
-                  {run.locked.length > 0 && (
-                    <p className={`f24d-teammates-line${isSetupStage ? ' is-setup-stage' : ''}`}>
-                      {formatTeammateLine(run.locked)}
-                    </p>
-                  )}
+                  <TeamStrip locked={run.locked} picks={run.picks} round={isRoundStage ? run.round ?? null : null} droppedId={run.droppedCard?.id} isSetup={isSetupStage} />
                 </div>
 
                 {/* Draft Rounds 1-3 */}
                 {isRoundStage && run.options && (
                   <section className="f24d-se" aria-labelledby="f24d-round-heading">
-                    <div className="f24d-stage-head">
+                    <div className="f24d-stage-head is-round">
                       <h2
                         id="f24d-round-heading"
                         ref={stageHeadingRef}
@@ -830,7 +860,7 @@ export function Final24Draft({
                       >
                         Round {run.round} of 3
                       </h2>
-                      <span className="f24d-stage-hint">Pick one. No undo.</span>
+                      <span className="f24d-stage-hint">Pick one to fill up your team. No undos.</span>
                     </div>
                     <div className="f24d-cards">
                       {run.options.map((card) => (

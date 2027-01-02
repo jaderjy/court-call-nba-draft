@@ -29,6 +29,7 @@ function publicDefense(defenseId) {
     fullName: def.fullName,
     coverage: def.coverage,
     players: def.players.map((p) => p.displayName || p.name),
+    positions: def.players.map((p) => p.posGroup),
   };
 }
 

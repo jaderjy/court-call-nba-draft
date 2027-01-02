@@ -694,6 +694,7 @@ app.get('/api/daily-feature', async (_req, res) => {
       defenseName: def.name,
       coverage: draftPuzzle.defense.coverage,
       defenders,
+      positions: def.players.map((p) => p.posGroup),
     };
   } else {
     const f24Daily = getFinal24DailyPuzzle(dateKey);

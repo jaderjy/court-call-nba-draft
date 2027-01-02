@@ -8,22 +8,22 @@ export const PICK_SPOT_ORDER: readonly PickSpot[] = ['ball', 'corner', 'slot'];
 
 export const SPOTS: Record<CourtSpot, readonly [number, number]> = {
   ball: [250, 328],
-  wing: [58, 150],
-  post: [214, 140],
-  corner: [446, 138],
-  slot: [420, 290],
+  wing: [46, 196],
+  post: [206, 150],
+  corner: [454, 196],
+  slot: [392, 312],
 };
 
 // defense.players is ordered guard to center: index 0 guards the ball, index 4 is the big.
 export const DEFENDERS: Record<Final24DraftCoverage, ReadonlyArray<readonly [number, number]>> = {
-  blitz: [[203, 278], [297, 278], [368, 224], [138, 120], [292, 100]], // two on the ball
-  drop: [[250, 276], [366, 250], [392, 100], [112, 112], [268, 84]],   // the big waits at the rim
-  switch: [[250, 276], [366, 250], [392, 100], [112, 112], [312, 184]], // the big comes up to swap
+  blitz: [[200, 270], [300, 270], [366, 206], [134, 130], [300, 112]], // two on the ball
+  drop: [[250, 262], [346, 254], [392, 138], [110, 138], [284, 120]],   // the big waits at the rim
+  switch: [[250, 262], [346, 254], [392, 138], [110, 138], [312, 170]], // the big comes up to swap
 };
 
 const PLANK_COLORS = ['#B27A42', '#A9713B', '#B88149', '#A16A36'] as const;
 
-export const courtHeight = (wide: boolean): number => (wide ? 440 : 360);
+export const courtHeight = (wide: boolean): number => (wide ? 404 : 360);
 const shiftY = (y: number, wide: boolean): number => (wide && y > 240 ? y + 24 : y);
 
 // "Michael Porter Jr." -> "Porter Jr.", "Gary Payton II" -> "Payton II"
@@ -162,6 +162,7 @@ export interface Final24CourtProps {
   teamColor: string;
   coverage: Final24DraftCoverage;
   defenders: string[];
+  defenderPositions?: string[];
   players?: CourtPlayerPlacement[];
   open?: CourtSpot[];
   shooting?: boolean;
@@ -208,6 +209,7 @@ export function Final24Court({
   teamColor,
   coverage,
   defenders,
+  defenderPositions = [],
   players = [],
   open = [],
   shooting = false,
@@ -263,19 +265,23 @@ export function Final24Court({
           />
         ))}
 
-        {/* Paint & court lines */}
-        <rect x={170} y={0} width={160} height={178} fill={teamColor} />
-        <rect x={170} y={0} width={160} height={178} fill="none" stroke="#FFFFFF" strokeWidth={3} />
-        <circle cx={250} cy={178} r={58} fill="none" stroke="#FFFFFF" strokeWidth={3} />
-        <path d="M34 0V82A226 226 0 0 0 466 82V0" fill="none" stroke="#FFFFFF" strokeWidth={3} />
-        <path d="M220 24H280" stroke="#FFFFFF" strokeWidth={5} />
-        <circle cx={250} cy={36} r={9} fill="none" stroke="#FFFFFF" strokeWidth={3} />
+        {/* Real NBA half court at 10 units per foot: 50 ft wide, hoop 5.25 ft from the baseline */}
+        <rect x={170} y={0} width={160} height={190} fill={teamColor} />
+        <g fill="none" stroke="#FFFFFF" strokeWidth={3}>
+          <rect x={170} y={0} width={160} height={190} />
+          <path d="M190 190A60 60 0 0 0 310 190" />
+          <path d="M190 190A60 60 0 0 1 310 190" strokeDasharray="12 11" opacity={0.7} />
+          <path d="M30 0V140A237.5 237.5 0 0 0 470 140V0" />
+          <path d="M210 40V52.5A40 40 0 0 0 290 52.5V40" />
+          <path d="M220 40H280" strokeWidth={5} />
+          <circle cx={250} cy={52.5} r={8} />
+        </g>
 
         {/* Shot line & shooter halo */}
         {shooting && (
           <g>
             <path
-              d={`M250 ${by - 24}V48`}
+              d={`M250 ${by - 24}V64`}
               stroke="#FFFFFF"
               strokeWidth={4}
               strokeDasharray="3 9"
@@ -294,8 +300,13 @@ export function Final24Court({
             const y = shiftY(y0, wide);
             return (
               <g key={`def-${i}`}>
-                <circle cx={x} cy={y} r={16} fill="#0A1020" stroke="#FFFFFF" strokeWidth={3} />
-                <CourtLabel text={shown[i]} x={x} y={y - 26} fill="#0A1020" ink="#FFFFFF" />
+                <circle cx={x} cy={y} r={19} fill="#0A1020" stroke="#FFFFFF" strokeWidth={2.5} />
+                {defenderPositions[i] ? (
+                  <text x={x} y={y + 7.5} textAnchor="middle" fontSize={21} fill="#FFFFFF">
+                    {defenderPositions[i]}
+                  </text>
+                ) : null}
+                <CourtLabel text={shown[i]} x={x} y={y - 30} fill="#0A1020" ink="#FFFFFF" />
               </g>
             );
           })}

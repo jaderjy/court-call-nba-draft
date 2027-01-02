@@ -5,15 +5,15 @@ const G = 9.8, CY = .62, CZ = 3.2, TUBE = .0195, NET = .41;
 const cl = v => Math.max(0, Math.min(1, v)), L = (a, b, t) => a + (b - a) * t;
 const sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * t * (t * (6 * t - 15) + 10); };
 const DT = .001;
-const X0 = -.1, Y0 = -1.35, Z0 = 1.7, VY = Math.sqrt(2 * G * 2.3), UP = VY / G; // one launch for every ending
-const fallTo = y => UP + Math.sqrt(2 * (.95 - y) / G);
+const X0 = -.1, Y0 = -1.35, Z0 = 2.1, TOP = 1.5, VY = Math.sqrt(2 * G * (TOP - Y0)), UP = VY / G; // one launch for every ending
+const fallTo = y => UP + Math.sqrt(2 * (TOP - y) / G);
 const aim = (x, y, z) => { const t = fallTo(y); return { t, vx: (x - X0) / t, vz: (z - Z0) / t }; };
 
 // Each ending is the same throw, a touch longer or shorter.
 const PH = 75 * Math.PI / 180, MN = [.5 * Math.cos(PH), .866, .5 * Math.sin(PH)], K = BR + TUBE;
 const AIM = {
   miss: aim(RR * Math.cos(PH) + K * MN[0], K * MN[1], RZ + RR * Math.sin(PH) + K * MN[2]),
-  bank: aim(0, .42, BR + .007),
+  bank: aim(0, .4, BR + .007),
   roll: aim(.2 * Math.cos(1.2), .134, RZ + .2 * Math.sin(1.2)), // lands on the front of the rim, then runs round it
   swish: aim(0, 0, RZ),
 };
@@ -34,7 +34,7 @@ function simulate(kind) {
     if (!hit && s >= A.t) {
       hit = 1;
       if (kind === 'miss') { const j = -1.5 * (vx * MN[0] + vy * MN[1] + vz * MN[2]); vx += j * MN[0]; vy += j * MN[1]; vz += j * MN[2]; on = s + .2; }
-      if (kind === 'bank') { vy = -1.5; vz = 1.44; vx = 0; } // off the glass on the way down, and still going down
+      if (kind === 'bank') { vy = -1.6; vz = 1.54; vx = 0; } // off the glass on the way down, and still going down
     }
     vy -= G * DT;
     if (kind !== 'miss' && y < 0 && Math.hypot(x, z - RZ) < RR) {
@@ -52,9 +52,10 @@ function simulate(kind) {
 
 // Time eases into slow motion and back out. It never changes speed in one step.
 function speed(k, S, s) {
-  const c = S.sc, slow = .17, down = sm(c - .5, c - .07, s);
+  const c = S.sc, slow = .17, down = sm(c - .42, c - .06, s);
   if (k === 'roll') { const e = c + S.roll; return L(L(L(1, slow, down), .85, sm(c + .03, c + .45, s)), 1, sm(e + .1, e + .4, s)) * (1 - .45 * sm(e - .3, e, s) * (1 - sm(e + .02, e + .3, s))); }
-  const hold = { miss: .03, bank: .15, swish: .07 }[k];
+  if (k === 'bank') return L(L(1, slow, down), 1, sm(c + .012, c + .2, s)); // the slow motion lets go as it hits the glass
+  const hold = { miss: .03, swish: .07 }[k];
   return L(L(1, slow, down), 1, sm(c + hold, c + hold + .34, s));
 }
 const SIM = {};
@@ -71,7 +72,7 @@ export function shotFrame(t, k) {
   const S = SIM[k], i = Math.max(0, Math.min(S.T.length - 1, t)), i0 = Math.floor(i), s = L(S.T[i0], S.T[Math.min(i0 + 1, S.T.length - 1)], i - i0);
   const f = s / DT, n = Math.min(S.P.length - 2, Math.floor(f)), a = S.P[n], b = S.P[n + 1], q = f - n, g = j => L(a[j], b[j], q);
   const back = sm(0, 420, t - S.onT); // the arena lights come back up
-  return { s, x: g(0), y: g(1), z: g(2), spin: g(3), tension: sm(S.sc - .5, S.sc - .03, s) * (1 - back), lights: cl((t - S.onT) / 170), sinceNet: s - S.netOut, sinceHit: s - S.sc, kind: k };
+  return { s, x: g(0), y: g(1), z: g(2), spin: g(3), tension: sm(S.sc - .42, S.sc - .03, s) * (1 - back), pan: .5 * sm(UP - .5, UP, s) * (1 - sm(UP + .04, S.sc - .05, s)), lights: cl((t - S.onT) / 170), sinceNet: s - S.netOut, sinceHit: s - S.sc, kind: k };
 }
 
 // ---- drawing ----
@@ -80,7 +81,7 @@ const pr = (x, y, z) => { const q = CZ / (CZ - z); return [x * q, CY + (y - CY) 
 
 function netNodes(f) {
   const ROWS = 6, N = 12, out = [], inside = f.y < .1 && f.y > -.62 && Math.hypot(f.x, f.z - RZ) < RR;
-  const tau = Math.max(0, f.sinceNet), whip = f.sinceNet > 0 ? Math.exp(-4.2 * tau) * Math.sin(13 * tau) : 0;
+  const tau = Math.max(0, f.sinceNet), whip = f.sinceNet > 0 ? (f.kind === 'bank' ? 1.35 : 1) * Math.exp(-4.2 * tau) * Math.sin(13 * tau) : 0;
   const pull = f.kind !== 'miss' ? sm(.06, -.25, f.y) * (1 - cl((f.sinceNet + .03) / .08)) : 0;
   const hitT = Math.max(0, f.sinceHit), sway = f.kind === 'miss' || f.kind === 'roll' ? Math.exp(-3 * hitT) * Math.sin(15 * hitT) * .014 : 0;
   for (let r = 0; r <= ROWS; r++) {
@@ -96,8 +97,10 @@ function netNodes(f) {
 
 export function drawShot(ctx, f, im, view) {
   // view: { w, h } in CSS pixels, rimY = where the rim sits, ppu = pixels per metre at the glass
-  const { w, h, rimY, ppu } = view, zoom = 1 + .13 * f.tension, u = ppu * zoom;
-  const shake = f.sinceHit > 0 && (f.kind === 'miss' || f.kind === 'bank') ? Math.exp(-9 * f.sinceHit) * Math.sin(46 * f.sinceHit) * 2.6 : 0;
+  const { w, h, ppu } = view, hitT = Math.max(0, f.sinceHit), bank = f.kind === 'bank' && f.sinceHit >= 0;
+  const punch = bank ? Math.exp(-11 * hitT) * Math.cos(26 * hitT) : 0; // the board is knocked back, then springs forward
+  const zoom = (1 + .13 * f.tension) * (1 - .05 * punch), u = ppu * zoom, rimY = view.rimY + f.pan * ppu;
+  const shake = f.sinceHit > 0 && (f.kind === 'miss' || f.kind === 'bank') ? Math.exp(-9 * f.sinceHit) * Math.sin(52 * f.sinceHit) * (bank ? 8 : 3) : 0;
   const sx = X => w / 2 + X * u, sy = Y => rimY - Y * u + shake, P = (x, y, z) => { const p = pr(x, y, z); return [sx(p[0]), sy(p[1]), p[2]]; };
   const image = (i, a = 1) => { if (a <= 0) return; ctx.globalAlpha = a; ctx.drawImage(i, sx(IMG.x), sy(IMG.y), IMG.w * u, IMG.h * u); ctx.globalAlpha = 1; };
   ctx.clearRect(0, 0, w, h);
@@ -107,8 +110,13 @@ export function drawShot(ctx, f, im, view) {
   // shadow and reflection on the glass
   ctx.save(); ctx.beginPath(); ctx.rect(sx(-.64), sy(.74), 1.28 * u, .83 * u); ctx.clip();
   if (near > 0 && f.y > -.2) { const c = P(f.x + .02, f.y - .07, 0), r = BR * (1.25 + f.z * .8) * u, g = ctx.createRadialGradient(c[0], c[1], r * .2, c[0], c[1], r); g.addColorStop(0, `rgba(1,4,16,${.5 * near})`); g.addColorStop(1, 'rgba(1,4,16,0)'); ctx.fillStyle = g; ctx.fillRect(c[0] - r, c[1] - r, r * 2, r * 2); }
+  if (bank && hitT < .3) { // the glass catches the light where the ball hit, then it spreads and fades
+    const c = P(0, .4, 0), p = hitT / .3, r = (.2 + .5 * (1 - (1 - p) ** 2)) * u, g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], r), a = .5 * (1 - p) ** 2;
+    g.addColorStop(0, `rgba(222,233,255,${a})`); g.addColorStop(.45, `rgba(170,196,255,${a * .5})`); g.addColorStop(1, 'rgba(150,180,255,0)'); ctx.fillStyle = g; ctx.fillRect(c[0] - r, c[1] - r, r * 2, r * 2);
+  }
+  const press = f.kind === 'bank' ? Math.exp(-((f.sinceHit / .022) ** 2)) : 0;
   const ball = (x, y, z, a) => {
-    const c = P(x, y, z), d = BR * 2.04 * c[2] * u, n = 48, j = ((Math.round(-f.spin * n) % n) + n) % n, sz = im.ball.width / 8;
+    const c = P(x, y, z), d = BR * 2.04 * c[2] * u * (1 + .09 * press), n = 48, j = ((Math.round(-f.spin * n) % n) + n) % n, sz = im.ball.width / 8;
     ctx.globalAlpha = a; ctx.drawImage(im.ball, (j % 8) * sz, Math.floor(j / 8) * sz, sz, sz, c[0] - d / 2, c[1] - d / 2, d, d);
     ctx.globalAlpha = 1;
   };

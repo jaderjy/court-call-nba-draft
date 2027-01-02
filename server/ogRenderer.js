@@ -140,6 +140,7 @@ function frameShell({ badge = 'HOOPDUEL', badgeColor = C.gold, body, footerLeft 
       height: '630px',
       backgroundColor: C.bg,
       padding: '36px',
+      boxSizing: 'border-box',
       fontFamily: 'Inter',
       color: C.text,
     },
@@ -158,7 +159,7 @@ function frameShell({ badge = 'HOOPDUEL', badgeColor = C.gold, body, footerLeft 
         },
         [
           // Accent bar
-          el('div', { display: 'flex', width: '100%', height: '8px', backgroundColor: accentColor }),
+          el('div', { display: 'flex', width: '100%', height: '8px', flexShrink: 0, backgroundColor: accentColor }),
           // Header
           el(
             'div',
@@ -166,6 +167,7 @@ function frameShell({ badge = 'HOOPDUEL', badgeColor = C.gold, body, footerLeft 
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexShrink: 0,
               padding: '28px 46px 20px 46px',
               borderBottom: `1px solid ${C.border}`,
             },
@@ -227,7 +229,7 @@ function frameShell({ badge = 'HOOPDUEL', badgeColor = C.gold, body, footerLeft 
               flexDirection: 'column',
               flex: 1,
               justifyContent: 'center',
-              padding: '32px 46px',
+              padding: '20px 46px',
             },
             body
           ),
@@ -238,6 +240,7 @@ function frameShell({ badge = 'HOOPDUEL', badgeColor = C.gold, body, footerLeft 
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexShrink: 0,
               padding: '20px 46px 26px 46px',
               borderTop: `1px solid ${C.border}`,
               fontFamily: 'IBM Plex Mono',
@@ -462,6 +465,7 @@ export async function renderCompareOgPng({ token = '', mode = 'final24', challen
 // Public link preview: names the sender and the rules, never the picks.
 export async function renderChallengeOgPng({ id = '', senderName = 'Hooper', settings = {} } = {}) {
   const who = String(senderName).toUpperCase().slice(0, 20);
+  const titleSize = who.length <= 10 ? '92px' : who.length <= 16 ? '64px' : '48px';
   const series = settings.seriesLength === 1 ? '1 GAME' : `BEST OF ${settings.seriesLength || 7}`;
   const tree = frameShell({
     badge: 'DRAFT CHALLENGE',
@@ -470,7 +474,7 @@ export async function renderChallengeOgPng({ id = '', senderName = 'Hooper', set
     footerLeft: 'BEAT MY DRAFT',
     footerRight: 'PLAY FREE IN BROWSER',
     body: [
-      el('div', { display: 'flex', fontFamily: 'Barlow Condensed', fontSize: '92px', fontWeight: 700, lineHeight: 1.0, color: C.text, marginBottom: '28px' },
+      el('div', { display: 'flex', fontFamily: 'Barlow Condensed', fontSize: titleSize, fontWeight: 700, lineHeight: 1.0, color: C.text, marginBottom: '28px' },
         `BEAT ${who}'S DRAFT`),
       el('div', { display: 'flex', gap: '20px', width: '100%' }, [
         statTile('BUDGET', `$${settings.startingBudget}`, C.gold),

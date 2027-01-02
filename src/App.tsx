@@ -1090,6 +1090,7 @@ export default function App() {
             onOpenDraftRoute={() => navigateSolo('1v1-nba-draft')}
             isDraftRoute={soloView === '1v1-nba-draft'}
             error={error}
+            onClearError={() => setError(null)}
             busy={busy}
             resume={leftSession ? null : readActiveSession(true)}
           />

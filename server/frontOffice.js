@@ -1,4 +1,5 @@
 import { addDays } from '../shared/streakEngine.js';
+import { isFinal24DraftDay } from './final24Draft.js';
 
 // Crew standings built from saved results: the Weekly Front Office Cup and head-to-head records.
 // Points come from where you place, never from raw scores, so a Final 24 scoring change cannot tilt a week.
@@ -54,9 +55,10 @@ function rankContests(rows, contestOf, keyOf, compare) {
 export function buildFrontOffice(activity, { openDate, clientIds = [], userId = null }) {
   const { keyOf, names } = createIdentities(activity);
   const byScore = (a, b) => b.score - a.score || b.tiebreaker - a.tiebreaker;
+  const byFinal24Score = (a, b) => b.score - a.score || (isFinal24DraftDay(a.dateKey) ? 0 : b.tiebreaker - a.tiebreaker);
   const settled = (rows) => rows.filter((row) => row.dateKey < openDate);
   const contests = {
-    final24: rankContests(settled(activity.final24), (row) => row.dateKey, keyOf, byScore),
+    final24: rankContests(settled(activity.final24), (row) => row.dateKey, keyOf, byFinal24Score),
     dynasty: rankContests(settled(activity.dynasty), (row) => row.dateKey, keyOf, byScore),
     // A draft against only CPUs is practice, so it needs a second crew member to count.
     drafts: rankContests(activity.drafts, (row) => row.matchId, keyOf, (a, b) => a.place - b.place)

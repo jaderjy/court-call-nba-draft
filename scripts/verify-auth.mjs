@@ -39,6 +39,7 @@ const server = spawn(
       ...process.env,
       NODE_ENV: 'development',
       PORT: String(port),
+      FINAL24_DRAFT_START_TEST: '2099-01-01',
       AUTH_TEST_MODE: '1',
       SUPABASE_URL: '',
       SUPABASE_ANON_KEY: '',

@@ -582,7 +582,7 @@ const ORIGINAL_DEFENSE_COUNT = 10;
 
 const DEF_POS = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-function resolveDefense(defId) {
+export function resolveDefense(defId) {
   const meta = HISTORICAL_DEFENSES.find((d) => d.id === defId) || HISTORICAL_DEFENSES[0];
   const players = meta.players.map((slug, idx) => {
     const found = resolveFinal24Player(slug);

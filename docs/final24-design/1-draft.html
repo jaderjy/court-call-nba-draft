@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:BC;font-weight:700;src:url(/fonts/barlow-condensed-latin-700-normal.woff2)}@font-face{font-family:BC;font-weight:800;src:url(/fonts/barlow-condensed-latin-800-normal.woff2)}@font-face{font-family:PM;font-weight:400;src:url(/fonts/ibm-plex-mono-latin-400-normal.woff2)}@font-face{font-family:PM;font-weight:600;src:url(/fonts/ibm-plex-mono-latin-600-normal.woff2)}@font-face{font-family:IN;font-weight:100 900;src:url(/fonts/inter-latin-wght-normal.woff2)}
+*{box-sizing:border-box;margin:0}body{--t:#B3202C;--td:#7A141D;--p:#F3ECDD;--ink:#1B1613;background:#12100E;color:#F5F1EA;font-family:IN;min-height:100vh}
+.stage{position:relative;background:linear-gradient(180deg,rgba(18,16,14,.35),rgba(18,16,14,.55) 45%,#12100E 92%),url(/night-court/f24-arena-sideline.jpg) 50% 20%/cover}
+.wrap{max-width:1240px;margin:auto;padding:10px 14px 16px}
+.sb{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
+.sc{font:800 50px/.9 BC;letter-spacing:.01em;font-variant-numeric:tabular-nums}.sc i{font-style:normal;opacity:.5;margin:0 5px;font-weight:700}.sc b{color:#fff;background:var(--t);padding:0 8px;border-radius:5px;display:inline-block;line-height:1.08}
+.mid{white-space:nowrap;font:600 12px/1.4 IN;color:#E3DACB}.mid strong{display:block;font:800 21px/1 BC;text-transform:uppercase;color:#fff;letter-spacing:.02em}
+.tog{font:600 12px IN;color:#CFC6B8;text-align:right}
+.main{display:grid;gap:12px;margin-top:10px}
+svg.court{display:block;width:100%;border-radius:8px}
+svg text{font-family:BC;font-weight:700}
+h2{font:800 27px/1 BC;text-transform:uppercase;letter-spacing:.01em}.hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}.hd span{font:500 13px IN;color:#CFC6B8}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.c{position:relative;text-align:left;border:0;background:var(--p);color:var(--ink);border-radius:6px;padding:10px 12px 10px;min-height:122px;overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,.45);display:flex;flex-direction:column}
+.c .f{font:600 14px/1.1 IN;color:#5B5047}.c .l{font:800 33px/.95 BC;text-transform:uppercase;margin-top:1px;letter-spacing:-.005em}.c .m{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;font:600 12.5px PM;color:#3B322B}.c .h{font:800 23px/1 BC;color:var(--td)}
+.c.on{outline:3px solid #fff;outline-offset:2px;transform:translateY(-3px)}
+@media(min-width:900px){.wrap{padding:22px 32px 34px}.stage{min-height:calc(100vh - 65px)}.main{grid-template-columns:1.18fr 1fr;gap:28px;margin-top:20px;align-items:stretch}.sc{font-size:84px}.mid{font-size:15px}.mid strong{font-size:34px}.sb{gap:26px}.tog{font-size:14px}h2{font-size:42px}.se{display:flex;flex-direction:column}.cards{gap:14px;flex:1;grid-auto-rows:1fr}.c{min-height:0;flex:1;padding:18px 20px}.c .l{font-size:50px}.c .f{font-size:18px}.c .h{font-size:38px}.c .m{font-size:14px}.hd{margin-bottom:16px}}
+</style><div id=nav></div><div class=stage><div class=wrap>
+<div class=sb><div class=sc>96<i>–</i><b>98</b></div><div class=mid><strong>’91 Bulls</strong>24 seconds left<br>Blitz: two trap the ball</div><div class=tog></div></div>
+<div class=main><div id=ct></div><section class=se><div class=hd><h2>Round 2 of 3</h2><span>Pick one. No undo.</span></div><div class=cards>
+<button class=c><span class=f>JR</span><span class=l>Smith</span><span class=m>Guard 2012–13<span class=h>6'6"</span></span></button>
+<button class=c><span class=f>Kel'el</span><span class=l>Ware</span><span class=m>Center 2025–26<span class=h>7'0"</span></span></button>
+<button class=c><span class=f>Gerald</span><span class=l>Green</span><span class=m>Guard 2013–14<span class=h>6'6"</span></span></button>
+<button class=c><span class=f>Alperen</span><span class=l>Sengun</span><span class=m>Center 2025–26<span class=h>6'11"</span></span></button>
+</div></section></div></div></div>
+<script type=module>
+import {drawCourt} from './court.mjs';
+const wide=innerWidth>=900;
+ct.innerHTML=drawCourt({team:'#B3202C',coverage:'blitz',defenders:['John Paxson','Michael Jordan','Scottie Pippen','Horace Grant','Bill Cartwright'],players:[['GG Jackson','F','wing'],['Donovan Clingan','C','post'],['Dion Waiters','G','ball']].map(([name,pos,spot])=>({name,pos,spot})),open:['corner','slot'],wide});
+ct.firstChild.style.cssText='display:block;width:100%;border-radius:8px;font-family:BC';
+fetch('/mocknav-'+(wide?'d':'m')+'.png').then(r=>{nav.innerHTML='<img style="display:block;width:100%" src="/mocknav-'+(wide?'d':'m')+'.png">'});
+</script>

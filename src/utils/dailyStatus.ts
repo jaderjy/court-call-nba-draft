@@ -32,20 +32,34 @@ export type DailyStats = {
 };
 
 export type Final24StatsLocal = {
+  version?: string;
   streak?: number;
   todayScore?: number;
+  todayBeats?: number;
+  todayTries?: number;
   todayStatus?: string;
   lastPlayedDate?: string;
 };
 
 export type Final24RunLocal = {
+  version?: string;
   score: number;
+  beats?: number;
   status: string;
-  winProb: number;
-  multiplierDisplay: string;
+  winProb?: number;
+  multiplierDisplay?: string;
   triesUsed: number;
   playName?: string;
 };
+
+export function isFinal24DraftActiveClient(teaserVersion?: string | null): boolean {
+  if (teaserVersion === 'f24-draft-v1') return true;
+  if (typeof window !== 'undefined') {
+    const cfg = (window as Window & { __HOOPDUEL_CONFIG__?: { final24DraftActive?: boolean } }).__HOOPDUEL_CONFIG__;
+    if (cfg?.final24DraftActive) return true;
+  }
+  return false;
+}
 
 function readLocal<T>(key: string, fallback: T): T {
   try {

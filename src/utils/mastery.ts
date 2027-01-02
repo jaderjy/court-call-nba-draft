@@ -19,6 +19,7 @@ export interface MasteryLedgerSet {
   boardLayouts: MasteryLedger;
   defenses: MasteryLedger;
   strongClearWinProb: number;
+  final24DraftActive?: boolean;
 }
 
 export interface Mastery {

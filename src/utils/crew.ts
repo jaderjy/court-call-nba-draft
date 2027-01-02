@@ -13,6 +13,7 @@ export function setMyCrew(code: string) {
 export interface CrewDaily {
   finished: boolean;
   played: number;
+  scoringVersion?: string;
   rows: { rank: number; name: string; score: number; isYou: boolean }[];
 }
 

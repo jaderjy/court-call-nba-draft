@@ -28,6 +28,7 @@ interface LeaderboardData {
   mode: string;
   dateKey: string;
   groupCode: string;
+  scoringVersion?: string;
   totalEntries: number;
   myRank: number | null;
   myEntry: LeaderboardEntry | null;
@@ -441,9 +442,14 @@ export function DailyLeaderboardPanel({
         </div>
       ) : (
         <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
-          {(visibleData?.top || []).map((row) => (
+          {(visibleData?.top || []).map((row, rowIdx) => {
+            const isDraftFinal24 = mode === 'final24' && (
+              row.meta?.version === 'f24-draft-v1' || visibleData?.scoringVersion === 'f24-draft-v1'
+            );
+            const tries = Number(row.meta?.triesUsed ?? 1);
+            return (
             <div
-              key={`${row.rank}-${row.name}-${row.updatedAt || ''}`}
+              key={`${row.rank}-${rowIdx}-${row.name}-${row.updatedAt || ''}`}
               className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs"
               style={
                 row.isYou
@@ -486,7 +492,9 @@ export function DailyLeaderboardPanel({
                   </div>
                   <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                     {mode === 'final24'
-                      ? `${row.meta?.winProb ?? row.tiebreaker}% · ${row.meta?.multiplierDisplay || '1.00'}× · ${row.meta?.triesUsed ?? 1}/3 tries${row.meta?.forfeitedScore != null ? ` · forfeited ${Number(row.meta.forfeitedScore).toFixed(1)}` : ''}`
+                      ? isDraftFinal24
+                        ? (tries === 1 ? '1 try' : `${tries} tries`)
+                        : `${row.meta?.winProb ?? row.tiebreaker}% · ${row.meta?.multiplierDisplay || '1.00'}× · ${row.meta?.triesUsed ?? 1}/3 tries${row.meta?.forfeitedScore != null ? ` · forfeited ${Number(row.meta.forfeitedScore).toFixed(1)}` : ''}`
                       : mode === 'deep-cut'
                         ? `${row.meta?.hits ?? '?'}/7 correct`
                         : renderDynastyMeta(row)}
@@ -496,7 +504,7 @@ export function DailyLeaderboardPanel({
 
               <div className="shrink-0 text-right font-mono-num text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                 {mode === 'final24' ? (
-                  <span>{Number(row.score).toFixed(1)}</span>
+                  <span>{isDraftFinal24 ? Math.round(Number(row.score)) : Number(row.score).toFixed(1)}</span>
                 ) : mode === 'deep-cut' ? (
                   <>
                     {row.score}{' '}
@@ -527,7 +535,8 @@ export function DailyLeaderboardPanel({
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

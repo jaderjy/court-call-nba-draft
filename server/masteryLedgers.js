@@ -9,6 +9,7 @@ import {
   getFinal24DailyPuzzle,
 } from '../shared/final24Engine.js';
 import { BOARDS, RULES, getDynastySchedule } from './dynastyVariety.js';
+import { buildDailyPuzzle, isFinal24DraftDay } from './final24Draft.js';
 
 // Final 24 runs saved before `defenseId` / `strongClear` existed all used this rotation. Do not edit.
 const ORIGINAL_DEFENSE_ROTATION = [
@@ -41,6 +42,9 @@ function dynastyStampFor(dateKey, milestoneMeta) {
 }
 
 function final24StampFor(run) {
+  if (run.isDraft) {
+    return run.defenseId || buildDailyPuzzle(run.dateKey).defense.id;
+  }
   if (run.defenseId) return run.strongClear ? run.defenseId : null;
   if (!isFinal24StrongClear(run)) return null;
   return ORIGINAL_DEFENSE_ROTATION[getDailyChallengeNumber(run.dateKey) % ORIGINAL_DEFENSE_ROTATION.length];
@@ -76,15 +80,19 @@ export function buildMasteryLedgers({
       final24Runs.map((run) => ({ id: final24StampFor(run), dateKey: run.dateKey })).filter((s) => s.id)
     ),
     strongClearWinProb: strongClearBar(getFinal24DailyPuzzle(todayKey).targetWinProb),
+    final24DraftActive: isFinal24DraftDay(todayKey),
   };
 }
 
-export function getMasteryToday(dateKey) {
+export function getMasteryToday(dateKey, { draftDefenseId = null } = {}) {
   const schedule = getDynastySchedule('daily', dateKey);
+  const defenseId = isFinal24DraftDay(dateKey)
+    ? (draftDefenseId || buildDailyPuzzle(dateKey).defense.id)
+    : getFinal24DailyPuzzle(dateKey).defenseId;
   return {
     dateKey,
     houseRuleId: schedule.rule.id,
     boardLayoutId: schedule.board.id,
-    defenseId: getFinal24DailyPuzzle(dateKey).defenseId,
+    defenseId,
   };
 }

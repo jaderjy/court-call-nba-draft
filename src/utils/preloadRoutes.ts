@@ -39,7 +39,7 @@ export const loadDeepCutDuel = memoizeLoader(() =>
   import('../components/DeepCutDuelStage').then((m) => ({ default: m.DeepCutDuelStage }))
 );
 export const loadFinal24 = memoizeLoader(() =>
-  import('../components/Final24Game').then((m) => ({ default: m.Final24Game }))
+  import('../components/final24/Final24Route').then((m) => ({ default: m.Final24Route }))
 );
 export const loadDailyCap = memoizeLoader(() =>
   import('../components/DailyCapGame').then((m) => ({ default: m.DailyCapGame }))

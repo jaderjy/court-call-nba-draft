@@ -184,11 +184,12 @@ console.log('✓ Immediate partial-pick rejection (star cap & theme) passed.');
 // 7. Pure score-first leaderboard sort unit check (no 50% CLEARED/SHORT cliff!)
 const unitDir = await mkdtemp(join(tmpdir(), 'hoopduel-f24-lb-'));
 try {
+  const legacyDateKey = '2026-12-30';
   const lb = new LeaderboardStore({ databaseUrl: '', dataFile: join(unitDir, 'lb.json') });
-  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'shortHigh123', name: 'MidScore', score: 66.0, tiebreaker: 49, meta: { cleared: true, winProb: 49, triesUsed: 3 } });
-  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'clearLow123', name: 'LowScore', score: 52.0, tiebreaker: 50, meta: { cleared: true, winProb: 50, triesUsed: 1 } });
-  await lb.submit({ mode: 'final24', dateKey: todayKey, clientId: 'clearTop123', name: 'TopScore', score: 73.8, tiebreaker: 58, meta: { cleared: true, winProb: 58, triesUsed: 2 } });
-  const board = await lb.getBoard({ mode: 'final24', dateKey: todayKey, clientId: 'clearLow123' });
+  await lb.submit({ mode: 'final24', dateKey: legacyDateKey, clientId: 'shortHigh123', name: 'MidScore', score: 66.0, tiebreaker: 49, meta: { cleared: true, winProb: 49, triesUsed: 3 } });
+  await lb.submit({ mode: 'final24', dateKey: legacyDateKey, clientId: 'clearLow123', name: 'LowScore', score: 52.0, tiebreaker: 50, meta: { cleared: true, winProb: 50, triesUsed: 1 } });
+  await lb.submit({ mode: 'final24', dateKey: legacyDateKey, clientId: 'clearTop123', name: 'TopScore', score: 73.8, tiebreaker: 58, meta: { cleared: true, winProb: 58, triesUsed: 2 } });
+  const board = await lb.getBoard({ mode: 'final24', dateKey: legacyDateKey, clientId: 'clearLow123' });
   assert.deepEqual(board.top.map((r) => [r.name, r.score]), [
     ['TopScore', 73.8],
     ['MidScore', 66.0],
@@ -206,7 +207,7 @@ const origin = `http://127.0.0.1:${port}`;
 const server = spawn(
   process.execPath,
   ['--input-type=module', '-e', "import net from 'node:net';const old=net.Server.prototype.listen;net.Server.prototype.listen=function(p,h,...args){return old.call(this,p,'127.0.0.1',...args)};await import('./server/index.js')"],
-  { env: { ...process.env, PORT: String(port), DATABASE_URL: '', SUPABASE_DB_URL: '', HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json') }, stdio: ['ignore', 'pipe', 'pipe'] }
+  { env: { ...process.env, PORT: String(port), FINAL24_DRAFT_START_TEST: '2099-01-01', DATABASE_URL: '', SUPABASE_DB_URL: '', HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json') }, stdio: ['ignore', 'pipe', 'pipe'] }
 );
 let log = '';
 const waitFor = async (fn, timeout = 12000) => {

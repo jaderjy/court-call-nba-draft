@@ -1,0 +1,52 @@
+export const DEFAULT_DEFENSE_COLOR = '#4A6A9B';
+
+export const DEFENSE_COLORS: Record<string, string> = {
+  '2004-det': '#1D42BA',
+  '2008-bos': '#0B7A3B',
+  '1996-chi': '#B3202C',
+  '2019-tor': '#B3202C',
+  '2014-sas': '#5F6A72',
+  '2020-lal': '#5B2C91',
+  '2013-mia': '#A3183A',
+  '2017-gsw': '#1D4FA8',
+  '2024-min': '#2A6396',
+  '2001-phi': '#1F5FB0',
+  '1989-det': '#1D42BA',
+  '2011-dal': '#1560BD',
+  '1994-nyk': '#1F5FAF',
+  '2025-okc': '#0B72B5',
+  '1983-phi': '#B3202C',
+  '2014-ind': '#2B4E8C',
+  '1996-sea': '#1F6B45',
+  '2005-sas': '#5F6A72',
+  '2021-mil': '#1E6B3C',
+  '1997-mia': '#A3183A',
+  '2011-chi': '#B3202C',
+  '1986-bos': '#0B7A3B',
+  '2018-uta': '#33568F',
+  '2004-ind': '#2B4E8C',
+  '2022-bos': '#0B7A3B',
+  '1991-chi': '#B3202C',
+  '2009-orl': '#1570B8',
+  '2013-mem': '#4A6A9B',
+  '2000-lal': '#5B2C91',
+  '2024-bos': '#0B7A3B',
+  '1999-sas': '#5F6A72',
+  '2012-okc': '#0B72B5',
+  '2003-njn': '#2B4E8C',
+  '2018-hou': '#B3202C',
+  '1987-lal': '#5B2C91',
+  '2009-cle': '#8A1F45',
+  '2023-cle': '#8A1F45',
+  '1994-hou': '#B3202C',
+  '2010-lal': '#5B2C91',
+  '1997-uta': '#5A3A95',
+  '2007-hou': '#B3202C',
+  '2016-cle': '#8A1F45',
+  '2006-mia': '#A3183A',
+};
+
+export function getDefenseColor(defenseId?: string | null): string {
+  if (!defenseId) return DEFAULT_DEFENSE_COLOR;
+  return DEFENSE_COLORS[defenseId] ?? DEFAULT_DEFENSE_COLOR;
+}

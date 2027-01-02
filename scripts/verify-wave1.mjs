@@ -361,6 +361,7 @@ function listFiles(dir, out = []) {
       env: {
         ...process.env,
         PORT: String(port),
+        FINAL24_DRAFT_START_TEST: '2099-01-01',
         DATABASE_URL: '',
         SUPABASE_DB_URL: '',
         HOOPDUEL_LOCAL_DATA_FILE: join(fixture, 'data.json'),

@@ -8,11 +8,13 @@ export function isStartSafe(ours, live, today) {
   return ours > today && (!live || live > today);
 }
 
-export function assertFinal24StartSafe(name, ours) {
+export function assertFinal24StartSafe(name, ours, file = 'shared/final24Engine.js') {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
-  let liveSource;
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  let liveSource = '';
   try {
-    liveSource = execFileSync('git', ['show', 'origin/main:shared/final24Engine.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    git('rev-parse', '--verify', 'origin/main');
+    try { liveSource = git('show', `origin/main:${file}`); } catch { /* a new file: nothing is live yet */ }
   } catch {
     console.log(`• ${name}: origin/main isn't available here, so its start date was not checked.`);
     return;

@@ -570,6 +570,17 @@ export function getRouteSeoData({
       activePath: cleanPath,
       mainHtml: `<main class="mx-auto max-w-md px-4 py-12 pb-20"><h1 class="eb-display">${escapeHtml(title.replace(' | HoopDuel', ''))}</h1><p>${escapeHtml(description)}</p></main>`,
     });
+  } else if (cleanPath === '/owner/numbers') {
+    status = 404;
+    robots = 'noindex, nofollow';
+    title = 'Page not found | HoopDuel';
+    description = 'That court link does not exist or may have moved.';
+    canonicalUrl = `${cleanCanonical}${cleanPath}`;
+    rootHtml = renderShell({
+      dailyNumber,
+      activePath: '/',
+      mainHtml: `<main class="eb-home"><h1 class="eb-display">Page not found</h1><p>That court link does not exist or may have moved.</p><a href="/">Back to HoopDuel</a></main>`,
+    });
   } else {
     status = 404;
     robots = 'noindex, nofollow';

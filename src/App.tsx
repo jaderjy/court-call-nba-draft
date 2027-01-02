@@ -21,6 +21,7 @@ import { trackPlay } from './utils/playMetrics';
 import { getOrCreateClientId } from './utils/challengeLink';
 import { getStreamerMode } from './utils/avatarPrefs';
 import { useAuth } from './utils/authContext';
+import { captureVisitSourceOnce, sendVisitSource } from './utils/visitSource';
 import { CONTAINER } from './utils/layout';
 import {
   loadAccountSettings,
@@ -69,6 +70,7 @@ const GmProfilePage = lazy(loadGmProfile);
 const ComparePage = lazy(loadComparePage);
 const ChallengePage = lazy(loadChallengePage);
 const CrewPage = lazy(loadCrewPage);
+const OwnerNumbersPage = lazy(() => import('./components/OwnerNumbersPage').then((m) => ({ default: m.OwnerNumbersPage })));
 
 function LazyFallback() {
   return (
@@ -102,6 +104,7 @@ type SoloView =
   | 'compare'
   | 'challenge'
   | 'crew'
+  | 'owner-numbers'
   | 'missing';
 
 const CANONICAL_ORIGIN = 'https://hoopduel.app';
@@ -221,6 +224,12 @@ const CLIENT_HEAD_META: Record<SoloView, { title: string; description: string; c
     description: 'See full squads, box scores, and vote who drafted better on HoopDuel.',
     canonicalPath: '/',
   },
+  'owner-numbers': {
+    title: 'Page not found | HoopDuel',
+    description: 'That court link does not exist or may have moved.',
+    canonicalPath: '/',
+    robots: 'noindex, nofollow',
+  },
   missing: {
     title: 'Page not found | HoopDuel',
     description: 'That court link does not exist or may have moved.',
@@ -313,6 +322,7 @@ function getInitialSoloView(): SoloView {
   if (p === '/forgot-password') return 'forgot-password';
   if (p === '/reset-password') return 'reset-password';
   if (p === '/account') return 'account';
+  if (p === '/owner/numbers') return 'owner-numbers';
   if (p === '/rankings') return 'rankings';
   if (p === '/how-to-play') return 'how-to-play';
   if (p === '/about') return 'about';
@@ -333,7 +343,8 @@ function getInitialSoloView(): SoloView {
 }
 
 export default function App() {
-  const { mergeNotice, dismissMergeNotice } = useAuth();
+  const { loading: authLoading, mergeNotice, dismissMergeNotice } = useAuth();
+  const pendingSourceRef = useRef<string | null>(null);
   const [room, setRoom] = useState<RoomState | null>(null);
   const isPhone = usePhoneLayout();
   const [soloView, setSoloView] = useState<SoloView>(() => getInitialSoloView());
@@ -745,6 +756,23 @@ export default function App() {
   };
 
   useEffect(() => {
+    const src = captureVisitSourceOnce();
+    if (src) pendingSourceRef.current = src;
+    setRouteSearch(window.location.search);
+  }, []);
+
+  useEffect(() => {
+    if (authLoading) return;
+    const src = pendingSourceRef.current;
+    if (!src) return;
+    const timer = window.setTimeout(() => {
+      pendingSourceRef.current = null;
+      void sendVisitSource(src);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [authLoading]);
+
+  useEffect(() => {
     const onPopState = () => {
       const next = getInitialSoloView();
       if (next !== 'home' && queueWantedRef.current) void handleCancelMatch();
@@ -785,6 +813,7 @@ export default function App() {
       compare: compareToken ? `/c/${encodeURIComponent(compareToken)}` : '/',
       challenge: challengeId ? `/challenge/${challengeId}` : '/',
       crew: crewCode ? `/league/${crewCode}` : '/',
+      'owner-numbers': '/owner/numbers',
       missing: window.location.pathname,
     };
     const nextPath = pathMap[view];
@@ -1112,6 +1141,15 @@ export default function App() {
           <RankingsScreen onNavigateSolo={(view) => navigateSolo(view)} />
           <LegalFooter {...footerProps} />
         </Suspense>
+      )}
+
+      {!room && soloView === 'owner-numbers' && (
+        <>
+          <Suspense fallback={<LazyFallback />}>
+            <OwnerNumbersPage onBackHome={() => navigateSolo('home')} />
+          </Suspense>
+          <LegalFooter {...footerProps} />
+        </>
       )}
 
       {!room && soloView === 'missing' && (

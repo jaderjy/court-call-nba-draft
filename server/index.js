@@ -238,6 +238,35 @@ const shotclockRateMap = new Map();
 const final24RateMap = new Map();
 const dynastyRateMap = new Map();
 const compareRateMap = new Map();
+const visitSourceRateMap = new Map();
+
+function getOwnerUserIds() {
+  return new Set(
+    String(process.env.OWNER_USER_IDS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+}
+
+function checkVisitSourceRateLimit(ip) {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const maxReqs = 20;
+  const key = String(ip || 'unknown');
+  const prev = (visitSourceRateMap.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (prev.length >= maxReqs) return false;
+  prev.push(now);
+  visitSourceRateMap.set(key, prev);
+  if (visitSourceRateMap.size > 1000) {
+    for (const [k, list] of visitSourceRateMap.entries()) {
+      const fresh = list.filter((ts) => now - ts < windowMs);
+      if (fresh.length === 0) visitSourceRateMap.delete(k);
+      else visitSourceRateMap.set(k, fresh);
+    }
+  }
+  return true;
+}
 
 function checkCompareRateLimit(ip) {
   const now = Date.now();
@@ -444,7 +473,17 @@ const roomManager = new RoomManager(
     onLeagueFetch: (leagueCode) => leaderboardStore.getLeagueStandings(leagueCode),
     onChallengeResult: saveChallengeResult,
     onMatchParticipants: saveMatchParticipants,
-    onDraftComplete: (humans) => {
+    onDraftStart: ({ matchId, people }) => {
+      leaderboardStore.recordLiveDraftStart({
+        matchId,
+        dateKey: getTodayDateKey(),
+        people,
+      }).catch(() => {});
+    },
+    onDraftComplete: (humans, meta) => {
+      if (meta?.matchId) {
+        leaderboardStore.recordLiveDraftFinish({ matchId: meta.matchId }).catch(() => {});
+      }
       const todayDate = getTodayDateKey();
       const graceDate = getEasternGraceDate();
       for (const h of humans) {
@@ -809,6 +848,48 @@ app.get('/api/gm/:handle', auth.attachAuthUser, async (req, res) => {
   } catch (err) {
     console.error('GET /api/gm error:', err?.message || err);
     return res.status(503).json({ ok: false, error: 'GM profile is temporarily unavailable.' });
+  }
+});
+
+app.post('/api/visit-source', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!checkVisitSourceRateLimit(req.ip)) {
+    return res.status(429).json({ ok: false });
+  }
+  const source = typeof req.body?.source === 'string' ? req.body.source.trim().toLowerCase() : '';
+  if (!/^[a-z0-9-]{1,24}$/.test(source)) {
+    return res.status(400).json({ ok: false });
+  }
+  if (!req.guestClientId) {
+    return res.json({ ok: true });
+  }
+  try {
+    await leaderboardStore.ensureReady();
+    await leaderboardStore.recordVisitSource({
+      clientId: req.guestClientId,
+      source,
+      dateKey: getTodayDateKey(),
+    });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('POST /api/visit-source error:', err?.message || err);
+    return res.status(503).json({ ok: false });
+  }
+});
+
+app.get('/api/owner/numbers', auth.attachAuthUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ownerIds = getOwnerUserIds();
+  if (!req.authUser?.id || !ownerIds.has(String(req.authUser.id))) {
+    return res.status(404).json({ ok: false });
+  }
+  try {
+    await leaderboardStore.ensureReady();
+    const numbers = await leaderboardStore.getOwnerNumbers({ todayDate: getTodayDateKey() });
+    return res.json({ ok: true, ...numbers });
+  } catch (err) {
+    console.error('GET /api/owner/numbers error:', err?.message || err);
+    return res.status(503).json({ ok: false });
   }
 });
 

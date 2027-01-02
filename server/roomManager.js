@@ -460,6 +460,7 @@ export class RoomManager {
     this.onStateChange = onStateChange; // (room) => void
     this.onLeagueRecord = typeof options.onLeagueRecord === 'function' ? options.onLeagueRecord : null;
     this.onLeagueFetch = typeof options.onLeagueFetch === 'function' ? options.onLeagueFetch : null;
+    this.onDraftStart = typeof options.onDraftStart === 'function' ? options.onDraftStart : null;
     this.onDraftComplete = typeof options.onDraftComplete === 'function' ? options.onDraftComplete : null;
     this.onMatchParticipants = typeof options.onMatchParticipants === 'function' ? options.onMatchParticipants : null;
     this.onChallengeResult = typeof options.onChallengeResult === 'function' ? options.onChallengeResult : null;
@@ -1792,6 +1793,15 @@ export class RoomManager {
       this.startNextAuctionRound(room);
     }
 
+    if (this.onDraftStart && room.playStyle === 'online') {
+      const people = room.managers.filter((m) => !m.isBot && m.connected).length;
+      if (people >= 2) {
+        try {
+          this.onDraftStart({ matchId: room.matchId, people });
+        } catch {}
+      }
+    }
+
     return { ok: true };
   }
 
@@ -2590,7 +2600,7 @@ export class RoomManager {
             socketId: m.socketId,
             memberId: m.memberId || null,
           }));
-          if (humans.length > 0) this.onDraftComplete(humans);
+          if (humans.length > 0) this.onDraftComplete(humans, { matchId: room.matchId });
         } catch {}
       }
       // Champion first, then the standings order.

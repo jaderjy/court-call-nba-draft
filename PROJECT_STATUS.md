@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
 - **Last updated:** 2027-01-02 (Asia/Singapore)
-- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes. A third release on 2027-01-02 (PR 15) added the screen audit fixes, the draft screen pass, the new homepage section and the browser dark colors fix. A fourth release the same day made the setup and coaching boxes easier to notice.
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes. A third release on 2027-01-02 (PR 15) added the screen audit fixes, the draft screen pass, the new homepage section and the browser dark colors fix. A fourth release the same day made the setup and coaching boxes easier to notice. A fifth, also 2027-01-02, was the homepage batch.
 - **Final 24 start dates:** fair rules 2027-01-09, down 2 on 2027-01-11, more defenses 2027-01-18 (US Eastern).
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
@@ -11,6 +11,17 @@
 ---
 
 ## 1. Shipped & Live Right Now
+
+### Homepage batch, built by Antigravity and checked by Claude (live 2027-01-02, fifth release)
+Briefs: `docs/homepage-tasks.md`. Nothing in `Final 24` changed, including its homepage card.
+- **Order (`HomeScreen.tsx`), chosen by the owner:** dailies banner, draft arena, Daily Games, Mastery, How a draft works, How to Play. Jump buttons link the 8 formats, How a draft works and `/how-to-play`.
+- **Dailies banner:** the two tiles are links that open the games. They used to scroll down the page.
+- **Main buttons:** Play vs CPU is second and Quick 1v1 is a text link. An empty queue offers Play vs CPU instead. No format looks selected on load.
+- **Joining:** room errors show in the join bar and clear when a window opens or closes (`onClearError`). A valid code joins directly when a name is saved.
+- **Top bar outside rooms (`TopBar.tsx`, `.app-masthead:not(.is-room)`):** 44px controls on phones, space held for Log in while it loads, and the Daily menu stays at 25+ online (hidden at 480px and below).
+- **Homepage orange buttons:** `#C93D0A` in `arena-visuals.css`, for 4.5:1 contrast. `--accent-court` is unchanged.
+- **Keyboard:** arrow keys stay on visible players, and closing a window returns focus to its button.
+- **Agent rules:** coding agents save to their own branch, never `main` (`AGENTS.md`, `.githooks/pre-push`, `push-to-main.mjs --owner-approved`).
 
 ### Setup and coaching boxes easier to notice (live 2027-01-02, fourth release)
 - **Draft setup (`PrepScreen.tsx`, `RoleSlots.tsx`):** `Scouting report` starts open, and the role slots have a `Set player roles` heading above the game plan. `$15 Dynasty` keeps its own heading.

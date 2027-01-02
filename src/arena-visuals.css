@@ -147,7 +147,7 @@ main.eb-home.eb-home--arena {
   padding: 1cqw 1.2cqw;
   background: linear-gradient(120deg, var(--team), #0A1122 130%);
 }
-.hd-arena-stats h2 {
+.hd-arena-name {
   margin: 0;
   font-family: 'Barlow Condensed', sans-serif;
   font-size: min(2.8cqw, 36cqw / var(--len));
@@ -178,6 +178,9 @@ main.eb-home.eb-home--arena {
 .eb-home .hd-arena .eb-hero-copy h1 { font-size: clamp(min(2.9rem, 11.4vw), 5vw, 4.5rem); text-shadow: 0 3px 18px #000; }
 .eb-home .hd-arena .eb-hero-copy p { max-width: 62ch; color: #E1E7F2; text-shadow: 0 1px 8px #000; }
 .eb-home .hd-arena .eb-join-strip { max-width: 620px; }
+.eb-home .hd-arena .eb-join-strip-form input,
+.eb-home .hd-arena .eb-join-strip-form .eb-join-submit,
+.eb-home .hd-arena .hd-home-same-screen-btn { height: 44px; }
 
 .hd-modes { scroll-margin-top: 84px; }
 .hd-modes h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; text-shadow: 0 2px 14px #000; }
@@ -186,7 +189,7 @@ main.eb-home.eb-home--arena {
 .eb-home .hd-modes .eb-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 13px; }
 .eb-home .hd-modes .eb-fmt { min-height: 50px; padding: 4px 10px; gap: 12px; border-radius: 8px; background: rgba(21, 30, 50, 0.92); }
 .eb-home .hd-modes .eb-fmt:hover { background: #1D2943; }
-:root .eb-home.eb-home--arena .hd-modes .eb-fmt.is-preview { border-color: #3A4761; background: #1D2943; box-shadow: inset 3px 0 0 #FF5A1F; }
+:root .eb-home.eb-home--arena .hd-modes .eb-fmt:focus-visible { border-color: #3A4761; background: #1D2943; box-shadow: inset 3px 0 0 #FF5A1F; }
 .eb-home .hd-modes .eb-icon-well { width: 38px; height: 38px; }
 /* On touch screens a tap opens the lobby, so no tile lights up. Some Samsung phones claim to
    support hover, hence the pointer check. Keyboard focus keeps the highlight. */
@@ -259,7 +262,7 @@ main.eb-home.eb-home--arena {
     padding: calc(var(--rise) + 11px) 11px 12px;
     clip-path: polygon(0 calc(var(--rise) * 0.94), 12% calc(var(--rise) * 0.61), 25% calc(var(--rise) * 0.3), 38% calc(var(--rise) * 0.11), 50% calc(var(--rise) * 0.04), 62% calc(var(--rise) * 0.11), 75% calc(var(--rise) * 0.3), 88% calc(var(--rise) * 0.61), 100% calc(var(--rise) * 0.94), 100% 100%, 0 100%);
   }
-  .hd-arena-board > div { gap: 5px; grid-auto-rows: 42px; }
+  .hd-arena-board > div { gap: 5px; grid-auto-rows: 44px; }
   .hd-arena-board > div:nth-child(n) { transform: none; }
   .hd-arena-board > div:nth-child(n + 4) { display: none; }
   .hd-arena-board button { gap: 5px; font-size: min(17px, 3.45vw); }
@@ -280,7 +283,7 @@ main.eb-home.eb-home--arena {
   .hd-arena-face strong { font-size: 11cqw; }
   .hd-arena-stats { right: calc(50% - var(--pic) * 0.303); width: calc(var(--pic) * 0.207); padding: 1.6vw 2vw; }
   .hd-arena-stats > div { height: 100%; display: grid; align-content: center; }
-  .hd-arena-stats h2 { font-size: min(5cqw, 51cqw / var(--len)); }
+  .hd-arena-name { font-size: min(5cqw, 51cqw / var(--len)); }
   .hd-arena-stats p { display: none; }
   .hd-arena-stats p:first-of-type { display: block; margin-top: 1vw; font-size: 12px; }
   .hd-arena-front { margin-top: 12px; }
@@ -315,6 +318,9 @@ main.eb-home.eb-home--arena {
   -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 82%, transparent);
   mask-image: linear-gradient(transparent, #000 35%, #000 82%, transparent);
 }
+.hd-how { scroll-margin-top: 64px; }
+.hd-how-actions { display: flex; gap: 10px; }
+.hd-jump { min-height: 44px; margin: -12px 0; color: #F4F6FB; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .hd-how-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .hd-how h2 { margin: 0; font-size: 31px; line-height: 1; text-transform: uppercase; }
 .hd-how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 30px 0 0; padding: 0; list-style: none; }
@@ -383,7 +389,9 @@ main.eb-home.eb-home--arena {
 @media (max-width: 719px) {
   .hd-how { display: flex; flex-direction: column; padding-top: 28px; padding-bottom: 8px; }
   .hd-how-head { display: contents; }
-  .hd-how .eb-btn { order: 1; margin-top: 20px; }
+  .hd-how-actions { order: 1; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; }
+  .hd-how-actions .eb-btn { padding: 0 10px; }
+  .hd-how-actions .eb-btn-primary { grid-column: 1 / -1; grid-row: 1; }
   .hd-how-steps { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
   .hd-how-steps > li,
   .hd-how-steps > li:first-child { display: flex; flex-direction: column; padding: 14px 0; border-left: 0; }
@@ -418,7 +426,7 @@ main.eb-home.eb-home--arena {
   border-top: 0;
 }
 .eb-home--arena .hd-daily-sec-head h2 { color: #F4F6FB; font-size: 15px; }
-.eb-home--arena .hd-daily-sec-head .eb-sec-meta { color: #C3CEE2; }
+.eb-home--arena .hd-daily-sec-head .eb-sec-meta { display: inline; color: #C3CEE2; }
 .hd-daily-slot { min-width: 0; }
 .hd-daily-bg { position: absolute; z-index: -1; pointer-events: none; }
 
@@ -635,7 +643,7 @@ main.eb-home.eb-home--arena {
 }
 
 /* The smallest phones have no room for this beside Log in, and the Daily tab goes to the same games */
-@media (max-width: 379px) {
+@media (max-width: 480px) {
   .eb-daily-pill-wrap { display: none; }
 }
 
@@ -646,4 +654,20 @@ main.eb-home.eb-home--arena {
   .eb-home .hd-dailies-strip .hd-dailies-strip-title { font-size: 12px; letter-spacing: 0; }
   .eb-home .hd-dailies-strip .hd-dailies-counter { padding-inline: 7px; letter-spacing: 0; }
   .eb-home .hd-dailies-strip a, .eb-home .hd-dailies-strip button { padding-inline: 7px; }
+}
+
+/* Darker orange on homepage primary buttons so white text clears 4.5:1 contrast. */
+.hd-arena .eb-btn-primary:not(:disabled),
+.hd-how .eb-btn-primary:not(:disabled),
+.eb-home .nc-dialog .eb-btn-primary:not(:disabled),
+.eb-home .hd-arena .eb-join-strip-form .eb-join-submit.is-ready:not(:disabled) {
+  background: #C93D0A;
+  border-color: #C93D0A;
+}
+.hd-arena .eb-btn-primary:not(:disabled):hover,
+.hd-how .eb-btn-primary:not(:disabled):hover,
+.eb-home .nc-dialog .eb-btn-primary:not(:disabled):hover,
+.eb-home .hd-arena .eb-join-strip-form .eb-join-submit.is-ready:not(:disabled):hover {
+  background: #A93206;
+  border-color: #A93206;
 }

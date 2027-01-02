@@ -7,6 +7,8 @@ import { PlayerAvatar } from './PlayerCard';
 const CONFETTI = ['#FF5A1F', '#FFD27A', '#FFFFFF', '#2F6DF2', '#D21F38'];
 const COLUMNS = [0, 1, 2, 3, 4];
 const ROWS = 4;
+const NARROW_BOARD_MQ = '(max-width: 639px)';
+const PHONE_VISIBLE_PLAYERS = 12;
 
 interface Bit { x: number; y: number; vx: number; vy: number; angle: number; spin: number; color: string }
 
@@ -40,6 +42,19 @@ export function HomeArena({ children }: { children: ReactNode }) {
   const frameRef = useRef(0);
 
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.(NARROW_BOARD_MQ);
+    if (!mq) return;
+    const onChange = () => {
+      if (mq.matches) {
+        setSelected((cur) => (cur >= PHONE_VISIBLE_PLAYERS ? 0 : cur));
+      }
+    };
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const player = HOME_BOARD[selected];
 
@@ -101,7 +116,11 @@ export function HomeArena({ children }: { children: ReactNode }) {
     const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: ROWS, ArrowLeft: -ROWS }[e.key];
     if (!step) return;
     e.preventDefault();
-    const next = (selected + step + HOME_BOARD.length) % HOME_BOARD.length;
+    const count = window.matchMedia?.(NARROW_BOARD_MQ).matches
+      ? PHONE_VISIBLE_PLAYERS
+      : HOME_BOARD.length;
+    const current = selected >= count ? 0 : selected;
+    const next = (current + step + count) % count;
     pick(next);
     e.currentTarget.querySelector<HTMLButtonElement>(`[data-index="${next}"]`)?.focus();
   };
@@ -161,7 +180,7 @@ export function HomeArena({ children }: { children: ReactNode }) {
           </div>
           <div className="hd-arena-stats" style={teamVar(player.color)}>
             <div key={player.id} className="hd-arena-in">
-              <h2 style={{ '--len': Math.max(...player.name.split(' ').map((w) => w.length)) } as CSSProperties}>{player.name}</h2>
+              <div className="hd-arena-name" style={{ '--len': Math.max(...player.name.split(' ').map((w) => w.length)) } as CSSProperties}>{player.name}</div>
               <p className="font-mono-num">{player.team} · {player.pos}</p>
               <p>{player.ppg} pts, {player.rpg} reb, {player.apg} ast</p>
             </div>

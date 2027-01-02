@@ -2,6 +2,9 @@
 
 This document locks in the **Warm Editorial Broadcast** design system so future updates stay cohesive across Warm Paper Light (default) and Warm Espresso Dark modes.
 
+> **The site is dark only (2027-01).** `LIGHT_THEME_ENABLED` is false in `src/utils/themePrefs.ts`. Light mode values below are kept for reference. Don't build or check light mode.
+
+
 ## Shared Layout Container
 - Single source of truth: `export const CONTAINER = 'mx-auto w-full max-w-[1240px] px-5 sm:px-6 lg:px-8';` (`src/utils/layout.ts`, CSS var `--hd-container-max: 1240px`).
 - Applied identically to the inner row of TopBar, LegalFooter, Dynasty sticky bottom dock, and every route (`/` Home, `/15-dollar-dynasty`, `/final-24`, `/rankings`, Lobby, Live Auction Stage, and all guide/legal pages).

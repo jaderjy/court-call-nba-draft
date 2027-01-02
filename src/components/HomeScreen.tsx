@@ -52,6 +52,7 @@ interface HomeScreenProps {
   onOpenDraftRoute?: () => void;
   isDraftRoute?: boolean;
   error: string | null;
+  onClearError: () => void;
   busy: boolean;
   resume?: { code: string; name: string } | null;
 }
@@ -113,7 +114,15 @@ function BannerBasketballGlyph() {
 
 function EditorialDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus(); return () => ref.current?.close(); }, []);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    ref.current?.showModal();
+    ref.current?.querySelector<HTMLElement>('[data-dialog-focus]')?.focus();
+    return () => {
+      ref.current?.close();
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
   return (
     <dialog
       ref={ref}
@@ -138,7 +147,7 @@ function EditorialDialog({ title, close, children }: { title: string; close: () 
 export function HomeScreen({
   onCreateOnline, onCreateLocal, onJoinRoom, onFindMatch, onCancelMatch,
   quickMatchMode, presence, onOpenDeepCut, onOpenDailyCap, onOpenRankings,
-  onOpenHowToPlay, onOpenDraftRoute, isDraftRoute = false, error, busy, resume,
+  onOpenHowToPlay, onOpenDraftRoute, isDraftRoute = false, error, onClearError, busy, resume,
 }: HomeScreenProps) {
   const incoming = new URLSearchParams(window.location.search).get('room');
   const [streamerMode] = useStreamerMode();
@@ -151,7 +160,6 @@ export function HomeScreen({
   const [name, setName] = useState(() => local.getItem('cc_name') || '');
   const [dialog, setDialog] = useState<'host' | 'cpu' | 'local' | 'quick' | 'format' | 'join' | null>(incoming ? 'join' : null);
   const [format, setFormat] = useState<DraftMode>('open-auction');
-  const [previewMode, setPreviewMode] = useState<DraftMode>('open-auction');
   const [queueMode, setQueueMode] = useState<'open-auction' | 'blind-clue'>('open-auction');
   const [queueRuleset, setQueueRuleset] = useState<'standard' | 'ball-knower'>('standard');
   const [brief, setBrief] = useState<DailyBrief | null>(null);
@@ -271,12 +279,14 @@ export function HomeScreen({
     const cleaned = raw.replace(/\s+/g, '').toUpperCase();
     setCode(cleaned);
     setCodeError(null);
+    onClearError();
   };
 
   const handleCodePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData('text');
     const parsed = parseRoomCodeInput(pasted, window.location.hostname);
+    onClearError();
     if (parsed.ok) {
       setCode(parsed.code);
       setCodeError(null);
@@ -295,7 +305,12 @@ export function HomeScreen({
     }
     setCode(parsed.code);
     setCodeError(null);
-    setDialog('join');
+    onClearError();
+    if (name.trim()) {
+      void onJoinRoom(parsed.code, displayName);
+    } else {
+      setDialog('join');
+    }
   };
 
   const handleDialogJoinSubmit = (e: React.FormEvent) => {
@@ -310,8 +325,8 @@ export function HomeScreen({
     void onJoinRoom(parsed.code, displayName);
   };
 
-  function choose(mode: DraftMode) { setFormat(mode); setDialog('format'); }
-  function open(intent: 'host' | 'cpu' | 'local') { setFormat('open-auction'); setDialog(intent); }
+  function choose(mode: DraftMode) { onClearError(); setFormat(mode); setDialog('format'); }
+  function open(intent: 'host' | 'cpu' | 'local') { onClearError(); setFormat('open-auction'); setDialog(intent); }
 
   const nameField = (
     <label className="nc-field">
@@ -335,7 +350,7 @@ export function HomeScreen({
       </select>
     </label>
   );
-  const close = () => { if (quickMatchMode) onCancelMatch(); setDialog(null); };
+  const close = () => { if (quickMatchMode) onCancelMatch(); onClearError(); setDialog(null); };
   const launch = (mode: DraftMode, intent: 'host' | 'cpu' | 'local') => {
     if (intent === 'local') void onCreateLocal(displayName, mode);
     else void onCreateOnline(displayName, mode, intent === 'cpu');
@@ -408,10 +423,13 @@ export function HomeScreen({
         </div>
 
         <div className="hd-dailies-tiles">
-          <button
-            type="button"
+          <a
+            href="/15-dollar-dynasty"
             className={`hd-daily-mini hd-daily-mini--dynasty${dynastyDone ? ' is-done' : ''}`}
-            onClick={() => smoothScrollTo('daily-card-dynasty')}
+            onPointerEnter={warmDailyCap}
+            onFocus={warmDailyCap}
+            onTouchStart={warmDailyCap}
+            onClick={spaClick(() => onOpenDailyCap(false))}
           >
             <span className="hd-daily-mini-main">
               <span className="hd-daily-mini-ico is-dynasty" aria-hidden="true">
@@ -425,12 +443,15 @@ export function HomeScreen({
                 {dynastyDone ? '✓ Played' : 'Play →'}
               </span>
             </span>
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href="/final-24"
             className={`hd-daily-mini hd-daily-mini--f24${f24Done ? ' is-done' : ''}`}
-            onClick={() => smoothScrollTo('daily-card-final24')}
+            onPointerEnter={warmFinal24}
+            onFocus={warmFinal24}
+            onTouchStart={warmFinal24}
+            onClick={spaClick(() => onOpenDeepCut(false))}
           >
             <span className="hd-daily-mini-main">
               <span className="hd-daily-mini-ico is-f24" aria-hidden="true">
@@ -444,7 +465,7 @@ export function HomeScreen({
                 {f24Done ? '✓ Played' : 'Play →'}
               </span>
             </span>
-          </button>
+          </a>
         </div>
       </section>
 
@@ -456,7 +477,7 @@ export function HomeScreen({
             {isDraftRoute ? '1V1 NBA AUCTION DRAFT' : 'THE $20 NBA DRAFT'}
           </h1>
           <p>
-            $20 each. Five roster spots. Outbid friends or the CPU across 8 live draft formats, then sim a Best-of-7 scored on team fit, spacing, and synergy.<br />
+            $20 each. Five roster spots. Outbid friends or the CPU across 8 live draft formats, then watch your team play a best-of-7.<br />
             <strong>How much are you spending on prime LeBron?</strong>
           </p>
 
@@ -477,9 +498,9 @@ export function HomeScreen({
               onPointerEnter={warmLobby}
               onFocus={warmLobby}
               onTouchStart={warmLobby}
-              onClick={() => setDialog('quick')}
+              onClick={() => open('cpu')}
             >
-              Quick 1v1
+              Play vs CPU
             </button>
             <button
               type="button"
@@ -487,9 +508,9 @@ export function HomeScreen({
               onPointerEnter={warmLobby}
               onFocus={warmLobby}
               onTouchStart={warmLobby}
-              onClick={() => open('cpu')}
+              onClick={() => { onClearError(); setDialog('quick'); }}
             >
-              Play vs CPU →
+              Quick 1v1 →
             </button>
           </div>
 
@@ -540,6 +561,9 @@ export function HomeScreen({
             {codeError && !dialog && (
               <p id="room-code-error" role="alert" className="nc-error">{codeError}</p>
             )}
+            {error && !codeError && !dialog && (
+              <p role="alert" className="nc-error">{error}</p>
+            )}
             {resume && (
               <button type="button" className="eb-resume" onClick={() => void onJoinRoom(resume.code, resume.name)}>
                 {streamerMode ? 'Resume room •••• →' : `Resume room ${resume.code} →`}
@@ -551,16 +575,20 @@ export function HomeScreen({
         <section id="formats-section" className="hd-modes" aria-labelledby="formats-heading">
           <div className="eb-eyebrow">Choose a format</div>
           <h2 id="formats-heading" className="eb-display"><b>8</b> ways to draft</h2>
-          <p>Pick one to see how it works and start a draft.</p>
+          <p>
+            Pick one to start a draft. New here?{' '}
+            <button type="button" className="hd-jump" onClick={() => smoothScrollTo('how-a-draft-works')}>
+              How a draft works ↓
+            </button>
+          </p>
           <div className="eb-formats">
             {FORMATS.map(f => (
               <button
                 type="button"
                 key={f.id}
-                aria-pressed={previewMode === f.id}
-                className={'eb-fmt' + (previewMode === f.id ? ' is-preview' : '')}
-                onMouseEnter={() => { setPreviewMode(f.id); warmLobby(); }}
-                onFocus={() => { setPreviewMode(f.id); warmLobby(); }}
+                className="eb-fmt"
+                onMouseEnter={warmLobby}
+                onFocus={warmLobby}
                 onTouchStart={warmLobby}
                 onClick={() => choose(f.id)}
               >
@@ -576,8 +604,6 @@ export function HomeScreen({
           </div>
         </section>
       </HomeArena>
-
-      <HowDraftWorks onPlay={() => open('cpu')} onWarm={warmLobby} />
 
       {/* 3. Daily Games / #N — Equal-Height Pair ($15 Dynasty + Final 24) */}
       <section id="daily-games" className="eb-daily-section" aria-labelledby="daily-games-heading">
@@ -743,7 +769,7 @@ export function HomeScreen({
                 </div>
               </a>
               {mastery && (
-                <MasteryCallout lines={[
+                <MasteryCallout plain lines={[
                   { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: mastery.today.houseRuleId },
                   { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: mastery.today.boardLayoutId },
                 ]} />
@@ -941,6 +967,13 @@ export function HomeScreen({
 
       {mastery && <MasteryLedgers ledgers={mastery.ledgers} />}
 
+      <HowDraftWorks
+        onPlay={() => open('cpu')}
+        onWarm={warmLobby}
+        onFullRules={spaClick(onOpenHowToPlay)}
+        onSeeFormats={() => smoothScrollTo('formats-section')}
+      />
+
       {/* Compact, collapsed crawlable accordion just above footer */}
       <section className="eb-guide-accordion-wrap" aria-label="How to Play HoopDuel">
         <details className="eb-accordion">
@@ -970,7 +1003,6 @@ export function HomeScreen({
         </details>
       </section>
 
-      {error && !dialog && <p role="alert" className="nc-error">{error}</p>}
       {!storageAvailable && <p role="status" className="eb-storage-note">Browser storage is unavailable. Progress may be lost when you reload.</p>}
 
       {inspectedBanner && (
@@ -1080,7 +1112,7 @@ export function HomeScreen({
                     onClick={() => setQueueRuleset('ball-knower')}
                   >
                     <strong>Pro</strong>
-                    <span>7-man rotation · $24 · hidden OVR · Peak/Washed · 240 minutes</span>
+                    <span>7-man rotation · $24 · ratings hidden · some players from their best or worst seasons · 240 minutes</span>
                   </button>
                 </div>
               </div>
@@ -1113,9 +1145,16 @@ export function HomeScreen({
                   <button type="button" className="eb-btn eb-btn-secondary w-full" onClick={onCancelMatch}>Cancel search</button>
                 </>
               ) : (
-                <button type="button" className="eb-btn eb-btn-primary hd-tactile-btn w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, activeQueueKey)}>
-                  Find opponent
-                </button>
+                <>
+                  <button type="button" className="eb-btn eb-btn-primary hd-tactile-btn w-full" disabled={!presence || busy} onClick={() => onFindMatch(displayName, activeQueueKey)}>
+                    Find opponent
+                  </button>
+                  {presence && waiting(activeQueueKey) === 0 && (
+                    <button type="button" className="eb-btn eb-btn-secondary w-full" disabled={busy} onClick={() => launch(queueMode, 'cpu')}>
+                      Play vs CPU instead
+                    </button>
+                  )}
+                </>
               )}
             </>
           ) : (

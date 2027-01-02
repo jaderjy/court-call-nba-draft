@@ -289,10 +289,11 @@ async function renderCardPng(cacheKey, elementTree) {
   return pngBuffer;
 }
 
-export async function renderDefaultOgPng({ view = '', roomCode = '', dailyNumber = 1 } = {}) {
+export async function renderDefaultOgPng({ view = '', roomCode = '', hostName = null, dailyNumber = 1 } = {}) {
   const v = String(view || '').toLowerCase();
   const rc = String(roomCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-  const cacheKey = `default:${v}:${rc}:${dailyNumber}`;
+  const cleanHost = hostName ? String(hostName).replace(/\s+/g, ' ').trim().slice(0, 20) : '';
+  const cacheKey = `default:${v}:${rc}:${cleanHost}:${dailyNumber}`;
 
   let badge = `DAILY #${dailyNumber}`;
   let badgeColor = C.gold;
@@ -307,7 +308,7 @@ export async function renderDefaultOgPng({ view = '', roomCode = '', dailyNumber
     badge = `ROOM ${rc}`;
     badgeColor = C.blue;
     accentColor = C.blue;
-    title = `JOIN DRAFT ROOM ${rc}`;
+    title = cleanHost ? `JOIN ${cleanHost.toUpperCase()}'S DRAFT` : `JOIN DRAFT ROOM ${rc}`;
     subtitle = 'Live NBA auction draft & simulated Best-of-7 playoff bracket. Tap to enter the lobby.';
     footerLeft = 'ONLINE MULTIPLAYER';
     pills = ['$20 Cap', '362 Legends', 'Best-of-7 Sim'];
@@ -331,6 +332,7 @@ export async function renderDefaultOgPng({ view = '', roomCode = '', dailyNumber
     pills = ['Hidden OVRs', 'Mid-Series Coaching', 'Permanent Rafters'];
   }
 
+  const titleFontSize = title.length > 32 ? '48px' : title.length > 28 ? '64px' : title.length > 20 ? '72px' : '92px';
   const tree = frameShell({
     badge,
     badgeColor,
@@ -343,7 +345,7 @@ export async function renderDefaultOgPng({ view = '', roomCode = '', dailyNumber
         {
           display: 'flex',
           fontFamily: 'Barlow Condensed',
-          fontSize: title.length > 20 ? '72px' : '92px',
+          fontSize: titleFontSize,
           fontWeight: 700,
           lineHeight: 1.02,
           color: C.text,

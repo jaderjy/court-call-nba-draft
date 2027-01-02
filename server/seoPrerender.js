@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 export const CANONICAL_ORIGIN = (process.env.CANONICAL_URL || 'https://hoopduel.app').replace(/\/+$/, '');
 
 export function escapeHtml(str) {
@@ -194,6 +196,7 @@ function renderHomeMain({ h1, dailyNumber, final24DraftActive = false }) {
 export function getRouteSeoData({
   pathname = '/',
   roomCode = '',
+  roomHostName = null,
   origin = CANONICAL_ORIGIN,
   canonicalOrigin = CANONICAL_ORIGIN,
   matchRecap = null,
@@ -223,18 +226,26 @@ export function getRouteSeoData({
   const challengeHit = cleanPath.match(/^\/challenge\/([A-Za-z0-9]+)$/);
 
   if (roomCode) {
-    title = 'Join a HoopDuel 1v1 NBA Draft Room';
-    description = 'Enter this live 1v1 NBA auction draft room on HoopDuel and simulate a Best-of-7 playoff bracket.';
+    if (roomHostName) {
+      const v = crypto.createHash('sha256').update(roomHostName).digest('hex').slice(0, 8);
+      title = `Join ${roomHostName}'s draft | HoopDuel`;
+      description = `${roomHostName} is hosting a live NBA draft on HoopDuel. Join free in your browser.`;
+      imageUrl = `${baseOrigin}/api/og/default.png?room=${encodeURIComponent(roomCode)}&v=${v}`;
+    } else {
+      title = 'Join a HoopDuel 1v1 NBA Draft Room';
+      description = 'Enter this live 1v1 NBA auction draft room on HoopDuel and simulate a Best-of-7 playoff bracket.';
+      imageUrl = `${baseOrigin}/api/og/default.png?room=${encodeURIComponent(roomCode)}`;
+    }
     canonicalUrl = `${cleanCanonical}/`;
-    imageUrl = `${baseOrigin}/api/og/default.png?room=${encodeURIComponent(roomCode)}`;
     robots = 'noindex, follow';
+    const roomHeading = roomHostName ? `Join ${escapeHtml(roomHostName)}'s draft` : 'Join a HoopDuel Draft Room';
     rootHtml = renderShell({
       dailyNumber,
       activePath: '/',
       mainHtml: `<main class="eb-home">
       <section class="eb-hero-copy">
         <div class="eb-eyebrow">Multiplayer Draft Room</div>
-        <h1 class="eb-display">Join a HoopDuel Draft Room</h1>
+        <h1 class="eb-display">${roomHeading}</h1>
         <p>Enable JavaScript to enter this live 1v1 NBA auction draft lobby and battle for the trophy.</p>
         <div class="eb-hero-ctas"><a href="/" class="eb-btn eb-btn-primary">Back to HoopDuel</a></div>
       </section>

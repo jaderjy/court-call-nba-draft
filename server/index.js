@@ -467,6 +467,16 @@ const roomManager = new RoomManager(
   }
 );
 
+function getRoomHostName(roomCode) {
+  const room = roomManager.getRoom(roomCode);
+  if (!room || room.playStyle !== 'online') return null;
+  const host = room.managers.find((m) => m.socketId === room.hostSocketId && !m.isBot);
+  if (!host) return null;
+  const clean = String(host.name || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  if (!clean || /^(guest|host|hooper|manager)$/i.test(clean)) return null;
+  return clean;
+}
+
 // A seat belongs to the account its socket proved at connect, or to the account this browser is linked to.
 async function identifySeat({ socketId, memberId }) {
   const sock = socketId ? io.sockets.sockets.get(socketId) : null;
@@ -1672,9 +1682,11 @@ app.get('/api/og/default.png', async (req, res) => {
   try {
     const view = String(req.query.view || '').toLowerCase();
     const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const hostName = roomCode ? getRoomHostName(roomCode) : null;
     const buf = await renderDefaultOgPng({
       view,
       roomCode,
+      hostName,
       dailyNumber: getDailyChallengeNumber(getTodayDateKey()),
     });
     res.setHeader('Content-Type', 'image/png');
@@ -1906,6 +1918,7 @@ if (fs.existsSync(DIST)) {
       const compareHit = pathname.match(/^\/c\/([A-Za-z0-9_-]+)$/);
       const challengeHit = pathname.match(/^\/challenge\/([A-Za-z0-9]+)$/);
       const roomCode = String(req.query.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      const roomHostName = roomCode ? getRoomHostName(roomCode) : null;
       const matchRecap = matchHit ? await leaderboardStore.getMatchRecap(matchHit[1].toUpperCase()) : null;
       let gmProfile = null;
       if (gmHit) {
@@ -1919,6 +1932,7 @@ if (fs.existsSync(DIST)) {
       const seoData = getRouteSeoData({
         pathname,
         roomCode,
+        roomHostName,
         origin,
         canonicalOrigin: CANONICAL_ORIGIN,
         matchRecap,

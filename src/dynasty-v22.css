@@ -2750,6 +2750,6 @@
 .dv-section-head .dv-touch-rule { flex-basis: 100%; color: var(--text-secondary); font-size: .8rem; line-height: 1.35; }
 .dv-price-was { display: block; color: var(--text-secondary); font: 600 11px var(--font-mono); text-align: center; }
 .dv-need { color: var(--accent-gold); font-size: .74rem; font-style: normal; font-weight: 700; }
-.dv-pretip .role-slots { padding: 0; border-top: 0; margin: .6rem 0; }
+.dv-pretip .role-slots { margin: .6rem 0; }
 .dv-touches strong { color: var(--accent-court-hi); }
 @media (max-width: 767px) { .dv-section-head .dv-touch-rule[data-retool="true"] { display: none; } }

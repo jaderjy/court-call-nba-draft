@@ -408,10 +408,13 @@ export function HomeScreen({
         </div>
 
         <div className="hd-dailies-tiles">
-          <button
-            type="button"
+          <a
+            href="/15-dollar-dynasty"
             className={`hd-daily-mini hd-daily-mini--dynasty${dynastyDone ? ' is-done' : ''}`}
-            onClick={() => smoothScrollTo('daily-card-dynasty')}
+            onPointerEnter={warmDailyCap}
+            onFocus={warmDailyCap}
+            onTouchStart={warmDailyCap}
+            onClick={spaClick(() => onOpenDailyCap(false))}
           >
             <span className="hd-daily-mini-main">
               <span className="hd-daily-mini-ico is-dynasty" aria-hidden="true">
@@ -425,12 +428,15 @@ export function HomeScreen({
                 {dynastyDone ? '✓ Played' : 'Play →'}
               </span>
             </span>
-          </button>
+          </a>
 
-          <button
-            type="button"
+          <a
+            href="/final-24"
             className={`hd-daily-mini hd-daily-mini--f24${f24Done ? ' is-done' : ''}`}
-            onClick={() => smoothScrollTo('daily-card-final24')}
+            onPointerEnter={warmFinal24}
+            onFocus={warmFinal24}
+            onTouchStart={warmFinal24}
+            onClick={spaClick(() => onOpenDeepCut(false))}
           >
             <span className="hd-daily-mini-main">
               <span className="hd-daily-mini-ico is-f24" aria-hidden="true">
@@ -444,7 +450,7 @@ export function HomeScreen({
                 {f24Done ? '✓ Played' : 'Play →'}
               </span>
             </span>
-          </button>
+          </a>
         </div>
       </section>
 

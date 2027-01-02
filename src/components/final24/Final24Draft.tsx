@@ -920,7 +920,7 @@ export function Final24Draft({
 
                     <button
                       type="button"
-                      className="f24d-go hd-tactile-btn"
+                      className="f24d-go"
                       disabled={!canFinalise}
                       onClick={() => {
                         if (!call) return;
@@ -932,7 +932,7 @@ export function Final24Draft({
                         });
                       }}
                     >
-                      Finalise Possession
+                      <span className="f24d-go-dome">Finalise Possession</span>
                     </button>
 
                     {run.stage === 'second' && keepingSameFive && (

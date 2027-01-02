@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../final24-draft.css';
+import { RimShot } from './RimShot';
 import {
   COVERAGE_NOTES,
   type Final24DraftCall,
@@ -25,6 +26,7 @@ export function Final24Draft({
   const [busy, setBusy] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [lastPickedId, setLastPickedId] = useState<string | null>(null);
+  const [animatingShot, setAnimatingShot] = useState<{ score: number; attempt: number } | null>(null);
 
   // Setup selections
   const [shooterId, setShooterId] = useState<string>('');
@@ -104,6 +106,14 @@ export function Final24Draft({
           return;
         }
         if (pickedId) setLastPickedId(pickedId);
+        if (payload.type === 'play') {
+          const nextScore = data.run.stage === 'review'
+            ? data.run.review?.score
+            : data.run.final?.score;
+          if (typeof nextScore === 'number') {
+            setAnimatingShot({ score: nextScore, attempt: Number(payload.attempt) || 1 });
+          }
+        }
         setRun(data.run);
       } catch {
         setError("Couldn't save that. Try again.");
@@ -336,8 +346,20 @@ export function Final24Draft({
                   </section>
                 )}
 
-                {/* Temporary summary until Tasks 3 & 4 add RimShot, ScoreCurve & Final24Result */}
-                {run.stage === 'review' && run.review && (
+                {/* Shot animation — plays once after each play, never again on reload */}
+                {animatingShot && (
+                  <section className="f24d-stage" aria-label="Shot animation">
+                    <RimShot
+                      score={animatingShot.score}
+                      onDone={() => {
+                        window.setTimeout(() => setAnimatingShot(null), 550);
+                      }}
+                    />
+                  </section>
+                )}
+
+                {/* Temporary summary until Task 4 adds ScoreCurve, second try & Final24Result */}
+                {!animatingShot && run.stage === 'review' && run.review && (
                   <section className="f24d-stage" aria-labelledby="f24d-review-heading">
                     <h2
                       id="f24d-review-heading"
@@ -361,7 +383,7 @@ export function Final24Draft({
                   </section>
                 )}
 
-                {run.stage === 'done' && run.final && (
+                {!animatingShot && run.stage === 'done' && run.final && (
                   <section className="f24d-stage" aria-labelledby="f24d-done-heading">
                     <h2
                       id="f24d-done-heading"

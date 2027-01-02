@@ -640,6 +640,76 @@
   font-size: 0.82rem;
 }
 
+/* RimShot side-on SVG animation stage */
+.f24d-rimshot {
+  position: relative;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--f24d-border);
+  background: #120F0D;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+
+.f24d-rimshot:focus-visible {
+  outline: 2px solid var(--f24d-brass);
+  outline-offset: 2px;
+}
+
+.f24d-rimshot-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 400 / 220;
+}
+
+.f24d-rimshot-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 12px 16px;
+}
+
+.f24d-rimshot-score-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  transition: opacity 220ms ease;
+}
+
+.f24d-rimshot-caption {
+  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--f24d-muted);
+  margin-bottom: 2px;
+}
+
+.f24d-rimshot-score {
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: clamp(2.8rem, 8vw, 4.2rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--f24d-ink);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.72);
+}
+
+.f24d-rimshot-skip {
+  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
+  font-size: 0.68rem;
+  color: var(--f24d-subtle);
+  letter-spacing: 0.03em;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .f24d-slot.is-new {

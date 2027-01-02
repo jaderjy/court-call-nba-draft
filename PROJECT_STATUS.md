@@ -1,7 +1,7 @@
 # HoopDuel — Project Status & Continuity Snapshot
 
-- **Last updated:** 2027-01-02 (Asia/Singapore)
-- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes. A third release on 2027-01-02 (PR 15) added the screen audit fixes, the draft screen pass, the new homepage section and the browser dark colors fix. A fourth release the same day made the setup and coaching boxes easier to notice. A fifth, also 2027-01-02, was the homepage batch.
+- **Last updated:** 2027-01-03 (Asia/Singapore)
+- **Release state:** everything dated January 2027 below (playtest fixes, Final 24 down 2, mastery, crews, challenges, player data, homepage arena, reveal, Dynasty stadium, season split, wording, phone install, direct Google sign-in, first-draft tips) was released together on 2027-01-01 through PR 10, on the owner's go-ahead. Direct Google sign-in stays off until it is configured. A second release the same day (PR 14) added decade players, draft roles, the `$15 Dynasty` strategy rules, homepage touch-ups and small fixes. A third release on 2027-01-02 (PR 15) added the screen audit fixes, the draft screen pass, the new homepage section and the browser dark colors fix. A fourth release the same day made the setup and coaching boxes easier to notice. A fifth, also 2027-01-02, was the homepage batch. Later releases, newest first, are listed in section 1.
 - **Final 24 start dates (US Eastern):** the card draft version replaces the old daily on 2027-01-02 (`FINAL24_DRAFT_START` in `server/final24Draft.js`). The older switches in `shared/final24Engine.js` (2027-01-09, 01-11, 01-18) no longer reach a daily anyone plays.
 - **Live URL:** https://hoopduel-485273708777.us-central1.run.app (Google Cloud Run `us-central1`, `max-instances = 1`)
 - **Database:** Neon Postgres (`DATABASE_URL`, `leaderboardStorage: "postgres"`)
@@ -11,6 +11,15 @@
 ---
 
 ## 1. Shipped & Live Right Now
+
+### Link pictures, room invites and owner numbers, built by Antigravity and checked by Claude (live 2027-01-03 Singapore time)
+Briefs: `docs/links-and-numbers-tasks.md`.
+- **Link pictures (`server/ogRenderer.js`):** the frame uses `border-box`, so no picture is cut off on the right or bottom. Long titles shrink.
+- **Room invites:** the page text and picture say `Join Sam's draft`, from the current host of an online room (`getRoomHostName`). Gone, same-screen and unnamed rooms keep the generic wording. The name never comes from the address, and a hash of it in `v=` refreshes saved pictures.
+- **Owner numbers (`/owner/numbers`, `OwnerNumbersPage.tsx`, `getOwnerNumbers`):** new players, next-day and 7-day returns, players per game, drafts started and finished, and link sources. Totals only. It counts people who finish a game, and a guest who later signs in counts once.
+- **Access:** only account ids in the `OWNER_USER_IDS` variable on Cloud Run. Everyone else gets the missing page and a 404. Never commit the id.
+- **Link labels:** `?from=reddit` is saved once for a new browser (`player_sources`) and removed from the address. Online drafts with 2 or more people are saved in `live_drafts`. The privacy page covers both.
+- **Checks:** `verify-room-invites.mjs`, `verify-owner-numbers.mjs`, and the Postgres part of `verify-storage-remediation.mjs`.
 
 ### Homepage batch, built by Antigravity and checked by Claude (live 2027-01-02, fifth release)
 Briefs: `docs/homepage-tasks.md`. Nothing in `Final 24` changed, including its homepage card.

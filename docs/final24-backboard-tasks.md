@@ -6,7 +6,7 @@ Six tasks for Antigravity. The owner picked this look on 2027-01-02. It changes 
 
 **Pictures, in `docs/final24-design/backboard/`:** `home.jpg`, `draft.jpg`, `setup.jpg`, `score.jpg` and `final.jpg` for phones; `d-home.jpg` and `d-draft.jpg` for computers. Match them. `mockup-source.js` has the exact sizes and CSS used to draw them, for reference only: don't import it or copy its structure.
 
-**The moving demo:** https://claude.ai/artifact/CW8XNeekqYw35XTfrdnvh4. `shot-roll.jpg`, `shot-bank.jpg` and `shot-swish.jpg` are frames from it. The owner asked for a premium hoop, so it is rendered from a 3D model. Don't redraw it in SVG or CSS.
+**The moving demo:** https://claude.ai/artifact/CW8XNeekqYw35XTfrdnvh4. `shot-wide.jpg`, `shot-roll.jpg`, `shot-bank.jpg` and `shot-swish.jpg` are frames from it. The owner asked for a premium hoop, so the hoop and the arena are rendered from one 3D model with one camera. It starts as a TV view from the side and zooms in to the rim. Don't redraw it in SVG or CSS.
 
 **The hoop files, in `docs/final24-design/backboard/hoop/`:**
 
@@ -14,7 +14,8 @@ Six tasks for Antigravity. The owner picked this look on 2027-01-02. It changes 
 |---|---|
 | `shot.js` | The finished physics, timing and drawing for the shot. Use it as it is. |
 | `back-off.webp`, `back-on.webp` | The backboard with the red strip off and on |
-| `front.webp` | The front half of the rim, drawn over the ball and net |
+| `front.webp` | The near half of the rim, drawn over the ball and net |
+| `arena.webp`, `arena-soft.webp` | The court and crowd from the same camera, in focus and out of focus |
 | `ball.webp` | 48 frames of the ball spinning |
 | `rim-net.webp` | The rim and net alone, for the homepage card |
 
@@ -22,7 +23,7 @@ Six tasks for Antigravity. The owner picked this look on 2027-01-02. It changes 
 
 - Start from `claude/project-thread-si77q6`. Work on one branch, `final24/backboard`, with one commit per task, and push after each one. One agent, not a swarm. Don't merge, don't open a pull request and don't touch `main`.
 - Only change the files each task names. Never change `server/final24Draft.js`, `server/final24DraftRun.js`, `server/final24SeasonStats.js`, `shared/`, or the old `Final24Game.tsx` and its CSS.
-- No new packages. The only new images are the five `.webp` files above. Copy them to `public/night-court/final24-hoop/`. Dark only.
+- No new packages. The only new images are the seven `.webp` files above. Copy them to `public/night-court/final24-hoop/`. Dark only.
 - No flashing or pulsing. The red strip turns on once and stays on.
 - No grades, stats, strengths or weaknesses before the final screen. No win or lose wording. The score screen button still says "Give it up and try again".
 - Keep every existing class name and button text that `scripts/verify-final24-draft-browser.mjs` looks for. Change a check only where a task says so.
@@ -89,13 +90,14 @@ CHANGE:
 - Copy `hoop/shot.js` to `rimShotFrame.js`. **Don't change its numbers.** It exports `shotFrame(t, ending)`, `timing(ending)` and `drawShot(ctx, frame, images, view)`. Write the types in the `.d.ts` file.
 - `RimShot.tsx` draws on one canvas that fills the scene, at up to 2x pixel density. Each animation frame calls `drawShot` with the time since the shot started. Remove the old SVG hoop, net and ball.
 - The ending comes from the score: under 50 `miss`, 50 to 64 `bank`, 65 to 84 `roll`, 85 and up `swish`. Captions: "Off the rim", "Off the glass", "Rolled in", "Swish".
-- `view` sets the size: on a 390px phone, `ppu` is 224 and `rimY` is 226. Scale both down together on short or narrow screens. On a computer the hoop is on the left, as large as its column allows.
+- `view` is `{ w, h }`, the scene's size in CSS pixels. `drawShot` does the framing, the zoom and the background for any size. Draw nothing else behind it: the old arena photo isn't used on this screen.
+- On a computer, the scene fills the left column and the score sits on the right.
 - The score starts to appear at `timing(ending).score`, once the ball has left the screen, and counts up over 900 ms. The end time depends on the ending instead of the fixed `TOTAL_MS`.
-- Load the four images as soon as Round 1 opens, so they're ready. If one fails or isn't ready within a second of the button press, go straight to the result. Never leave an empty box.
+- Load the six images (all but `rim-net.webp`) as soon as Round 1 opens, so they're ready. If one fails or isn't ready within a second of the button press, go straight to the result. Never leave an empty box.
 - Keep: tap, Enter or Space to skip; no replay after reloading; reduced motion goes straight to the result with the strip on; the screen reader line; starting at the top of the page.
 - Stop the animation loop when the shot ends or the page closes.
 
-DONE WHEN: at 390 × 664, 390 × 844 and 1440 × 900 the whole rim and net are visible the whole time, and the ball flies in from the top of the screen, for all four endings, and nothing covers the net when the score appears.
+DONE WHEN: at 390 × 664, 390 × 844 and 1440 × 900, the shot starts wide with the whole backboard in view, the ball flies in from the right, and the whole rim and net stay in view to the end. Nothing covers the net when the score appears. This holds for all four endings.
 
 CHECK: in `scripts/verify-final24-draft-browser.mjs`, import `rimShotFrame.js` and check that:
 

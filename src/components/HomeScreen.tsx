@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Lock, Plus, Trophy, X } from 'lucide-react';
+import { getDefenseColor } from './final24/defenseColors';
 import { getDailyChallengeNumber, getTodayDateKey } from '../../shared/dailyCalendar.js';
 import { parseRoomCodeInput } from '../../shared/roomCode.js';
 import { DraftMode, MODE_META, QuickMatchQueueKey } from '../types';
@@ -69,15 +70,21 @@ type Final24Teaser = {
   version?: string;
   ruleSummary?: string;
   scenarioLabel?: string;
+  defenseId?: string;
   defenseName?: string;
   defenseHeadline?: string;
   coverage?: 'drop' | 'switch' | 'blitz';
+  defenders?: string[];
 };
 
+const LazyFinal24Court = lazy(() =>
+  import('./final24/Final24Court').then((m) => ({ default: m.Final24Court }))
+);
+
 const F24_COVERAGE_COPY: Record<'drop' | 'switch' | 'blitz', { label: string; note: string }> = {
-  drop: { label: 'DROP', note: 'Big man stays back. Pull-ups are open.' },
-  switch: { label: 'SWITCH', note: 'They swap every screen. Beat your man.' },
-  blitz: { label: 'BLITZ', note: 'Two trap the ball. Keep it safe.' },
+  drop: { label: 'Drop', note: 'the big stays at the rim' },
+  switch: { label: 'Switch', note: 'they swap every screen' },
+  blitz: { label: 'Blitz', note: 'two trap the ball' },
 };
 
 const FORMATS: { id: DraftMode; title: string; desc: string; example: string; setup: string }[] = [
@@ -473,7 +480,7 @@ export function HomeScreen({
               <span className="hd-daily-mini-name eb-display">FINAL 24</span>
             </span>
             <span className="hd-daily-mini-meta">
-              <span className="hd-daily-mini-badge is-f24 font-mono-num">24.0s</span>
+              <span className="hd-daily-mini-badge is-f24 font-mono-num">Down 2</span>
               <span className={`hd-daily-mini-cta font-mono-num${f24Done ? ' is-done' : ''}`}>
                 {f24Done ? '✓ Played' : 'Play →'}
               </span>
@@ -828,9 +835,155 @@ export function HomeScreen({
           </article>
           </div>
 
-          {/* Final 24 — Physical warm walnut coach's clipboard with clamped paper sheet */}
-          <div className="hd-daily-slot is-f24">
+          {/* Final 24 — Glass backboard (new game) or legacy clipboard */}
+          <div className={`hd-daily-slot is-f24${isDraftF24 ? ' is-f24-backboard' : ''}`}>
           <div className="hd-daily-bg" aria-hidden="true" />
+          {isDraftF24 ? (
+            <article
+              id="daily-card-final24"
+              className="hd-daily-card hd-f24-card is-backboard h-full flex flex-col justify-between"
+              style={{ '--team': getDefenseColor(f24Teaser?.defenseId) } as CSSProperties}
+            >
+              <div className="hd-f24-bb">
+                <div className="hd-f24-gl">
+                  <div className="hd-f24-bb-grid">
+                    <div className="hd-f24-bb-copy">
+                      <div className="hd-f24-bb-eyebrow font-mono-num">Daily #{number}</div>
+                      <h3 className="eb-display">
+                        <a
+                          href="/final-24"
+                          onPointerEnter={warmFinal24}
+                          onFocus={warmFinal24}
+                          onTouchStart={warmFinal24}
+                          onClick={spaClick(() => onOpenDeepCut(false))}
+                        >
+                          FINAL 24
+                        </a>
+                      </h3>
+                      <p className="hd-f24-desc">Pick 3 teammates and call the last shot.</p>
+                      <div className="hd-f24-bb-score">
+                        <span className="hd-f24-bb-num" aria-label="Score 96 to 98">
+                          96<i>–</i><b>98</b>
+                        </span>
+                        <div className="hd-f24-bb-meta">
+                          <strong>{f24DefenseText}</strong>
+                          <span>24 seconds left</span>
+                          {f24CoverageInfo && (
+                            <span>{f24CoverageInfo.label}: {f24CoverageInfo.note}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="hd-f24-bb-visual">
+                      {f24Done ? (
+                        <div className="hd-f24-bb-status" aria-label="Today’s Final 24 result">
+                          {!f24ScoreKnown ? (
+                            <p className="hd-f24-bb-status-lead">You’ve started today’s game.</p>
+                          ) : (
+                            <>
+                              <div className="hd-f24-bb-status-score">
+                                <strong>{Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)}</strong>
+                                <div>
+                                  <p>{formatFinal24Beats(f24Run?.score ?? f24Stats.todayScore ?? 0, f24Run?.beats ?? f24Stats.todayBeats ?? 0, { short: true })}</p>
+                                  <span className="font-mono-num">
+                                    {(f24Run?.triesUsed ?? f24Stats.todayTries ?? 1) === 1
+                                      ? '1 try'
+                                      : `${f24Run?.triesUsed ?? f24Stats.todayTries ?? 2} tries`}
+                                  </span>
+                                </div>
+                              </div>
+                              <ResetClock key={today} />
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        <a
+                          href="/final-24"
+                          className="hd-f24-court-slot"
+                          onPointerEnter={warmFinal24}
+                          onFocus={warmFinal24}
+                          onTouchStart={warmFinal24}
+                          onClick={spaClick(() => onOpenDeepCut(false))}
+                          aria-label="Preview Final 24 court: 2 locked teammates and 3 open spots"
+                        >
+                          <Suspense fallback={<div className="hd-f24-court-placeholder" aria-hidden="true" />}>
+                            <LazyFinal24Court
+                              teamColor={getDefenseColor(f24Teaser?.defenseId)}
+                              coverage={f24Teaser?.coverage ?? 'drop'}
+                              defenders={f24Teaser?.defenders ?? []}
+                              defendersAreShort
+                              players={[
+                                { id: 'locked-1', name: 'Locked', pos: '?', spot: 'wing' },
+                                { id: 'locked-2', name: 'Locked', pos: '?', spot: 'post' },
+                              ]}
+                              open={['ball', 'corner', 'slot']}
+                              wide={false}
+                              framed={false}
+                            />
+                          </Suspense>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="hd-f24-sq">
+                    <a
+                      href="/final-24"
+                      className="hd-f24-play-btn hd-tactile-btn"
+                      onPointerEnter={warmFinal24}
+                      onFocus={warmFinal24}
+                      onTouchStart={warmFinal24}
+                      onClick={spaClick(() => onOpenDeepCut(false))}
+                    >
+                      {!f24Done ? 'Play Today' : !f24ScoreKnown ? 'Open today’s game' : 'Today’s result'}
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hd-f24-foot">
+                <button
+                  type="button"
+                  className="hd-f24-foot-btn hd-tactile-btn"
+                  onPointerEnter={warmFinal24}
+                  onFocus={warmFinal24}
+                  onTouchStart={warmFinal24}
+                  onClick={() => onOpenDeepCut(true)}
+                >
+                  Free Play
+                </button>
+                <img
+                  className="hd-f24-hoop-img"
+                  src="/night-court/final24-hoop/rim-net.webp"
+                  alt=""
+                  width={132}
+                  height={164}
+                  loading="lazy"
+                />
+                <button
+                  type="button"
+                  className="hd-f24-foot-btn hd-tactile-btn"
+                  onPointerEnter={warmRankings}
+                  onFocus={warmRankings}
+                  onTouchStart={warmRankings}
+                  onClick={() => onOpenRankings('final24')}
+                >
+                  Leaderboard
+                </button>
+              </div>
+
+              {mastery && (
+                <MasteryCallout
+                  className="hd-f24-mastery"
+                  plain
+                  lines={[
+                    { label: 'Defense', ledger: mastery.ledgers.defenses, id: mastery.today.defenseId },
+                  ]}
+                />
+              )}
+            </article>
+          ) : (
           <article id="daily-card-final24" className="hd-daily-card hd-f24-card h-full flex flex-col justify-between">
             <div className="hd-f24-clip" aria-hidden="true">
               <span className="hd-f24-clip-arch" />
@@ -865,69 +1018,30 @@ export function HomeScreen({
               </div>
 
               <p className="hd-f24-desc">
-                {isDraftF24
-                  ? 'Down 2 · Pick 3 teammates and call the last shot.'
-                  : `${f24Situation ? `${f24Situation} · ` : ''}24.0s left · Name 3 players and run the last possession.`}
+                {`${f24Situation ? `${f24Situation} · ` : ''}24.0s left · Name 3 players and run the last possession.`}
               </p>
 
-              {isDraftF24 ? (
-                <div className="hd-f24-rule-strip">
-                  <span className="hd-f24-rule-tag">
-                    {f24CoverageInfo ? `COVERAGE · ${f24CoverageInfo.label}` : 'COVERAGE'}
-                  </span>
-                  <span>
-                    {f24CoverageInfo ? f24CoverageInfo.note : 'Read the coverage and build the closing five.'}
-                  </span>
-                </div>
-              ) : (
-                <div className="hd-f24-rule-strip">
-                  <span className="hd-f24-rule-tag">TODAY&apos;S HOUSE RULE</span>
-                  <span>{f24RuleText}</span>
-                </div>
-              )}
+              <div className="hd-f24-rule-strip">
+                <span className="hd-f24-rule-tag">TODAY&apos;S HOUSE RULE</span>
+                <span>{f24RuleText}</span>
+              </div>
 
               {f24Done ? (
                 <div className="hd-f24-result-box" aria-label="Today’s Final 24 result">
-                  {isDraftF24 && !f24ScoreKnown ? (
-                    <p className="eb-result">You’ve started today’s game.</p>
-                  ) : isDraftF24 ? (
-                    <>
-                      <p className="eb-result">
-                        {Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)} · {formatFinal24Beats(f24Run?.score ?? f24Stats.todayScore ?? 0, f24Run?.beats ?? f24Stats.todayBeats ?? 0, { short: true, lower: true })}
-                      </p>
-                      <div className="hd-f24-result-grid">
-                        <div className="hd-f24-result-cell">
-                          <span>Score</span>
-                          <strong className="font-mono-num">{Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)}</strong>
-                        </div>
-                        <div className="hd-f24-result-cell">
-                          <span>Tries</span>
-                          <strong className="font-mono-num">
-                            {(f24Run?.triesUsed ?? f24Stats.todayTries ?? 1) === 1
-                              ? '1 try'
-                              : `${f24Run?.triesUsed ?? f24Stats.todayTries ?? 2} tries`}
-                          </strong>
-                        </div>
+                  <p className="eb-result">
+                    {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} pts · {displayStreak} day streak
+                  </p>
+                  {f24Run && (
+                    <div className="hd-f24-result-grid">
+                      <div className="hd-f24-result-cell">
+                        <span>Win Chance</span>
+                        <strong className="font-mono-num">{f24Run.winProb}%</strong>
                       </div>
-                    </>
-                  ) : (
-                    <>
-                      <p className="eb-result">
-                        {(f24Run?.score ?? f24Stats.todayScore ?? 0).toFixed(1)} pts · {displayStreak} day streak
-                      </p>
-                      {f24Run && (
-                        <div className="hd-f24-result-grid">
-                          <div className="hd-f24-result-cell">
-                            <span>Win Chance</span>
-                            <strong className="font-mono-num">{f24Run.winProb}%</strong>
-                          </div>
-                          <div className="hd-f24-result-cell">
-                            <span>Underdog</span>
-                            <strong className="font-mono-num">{f24Run.multiplierDisplay}×</strong>
-                          </div>
-                        </div>
-                      )}
-                    </>
+                      <div className="hd-f24-result-cell">
+                        <span>Underdog</span>
+                        <strong className="font-mono-num">{f24Run.multiplierDisplay}×</strong>
+                      </div>
+                    </div>
                   )}
                   <ResetClock key={today} />
                 </div>
@@ -987,7 +1101,7 @@ export function HomeScreen({
                   onTouchStart={warmFinal24}
                   onClick={spaClick(() => onOpenDeepCut(false))}
                 >
-                  {!f24Done ? 'Play Today →' : isDraftF24 && !f24ScoreKnown ? 'Open today’s game' : 'Today’s result'}
+                  {f24Done ? 'Today’s result' : 'Play Today →'}
                 </a>
                 <button
                   type="button"
@@ -1013,6 +1127,7 @@ export function HomeScreen({
             </div>
             </div>
           </article>
+          )}
           </div>
         </div>
       </section>

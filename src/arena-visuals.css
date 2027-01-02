@@ -486,7 +486,30 @@ main.eb-home.eb-home--arena {
   .eb-home--arena .hd-daily-slot .hd-f24-sheet { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .eb-home--arena .hd-daily-slot .hd-rafters-eyebrow,
   .eb-home--arena .hd-daily-slot .hd-f24-eyebrow { text-shadow: 0 1px 6px #000; }
-  .eb-home--arena .hd-daily-slot > .hd-f24-card { padding-top: 128px; }
+  .hd-daily-slot.is-f24.is-f24-backboard {
+    background:
+      linear-gradient(180deg, rgba(8, 14, 32, 0.25), #0A1122 92%),
+      linear-gradient(#1b3a86, #0d1f4d),
+      url('/night-court/f24-arena-sideline.jpg') 50% 30% / cover no-repeat;
+    background-blend-mode: normal, color, normal;
+    border-color: #2A3D68;
+    display: flex;
+    flex-direction: column;
+  }
+  .hd-daily-slot.is-f24.is-f24-backboard::after,
+  .hd-daily-slot.is-f24.is-f24-backboard > .hd-daily-bg {
+    display: none;
+  }
+  .eb-home--arena .hd-daily-slot.is-f24.is-f24-backboard > .hd-f24-card.is-backboard {
+    padding: 26px 24px 16px;
+    flex: 1 1 auto;
+  }
+  .eb-home--arena .hd-daily-slot.is-f24.is-f24-backboard h3 {
+    font-size: 72px;
+    line-height: 0.94;
+    text-shadow: none;
+  }
+  .eb-home--arena .hd-daily-slot > .hd-f24-card:not(.is-backboard) { padding-top: 128px; }
   .eb-home--arena .hd-daily-slot .hd-f24-eyebrow { color: #FFB593; }
   .eb-home--arena .hd-daily-slot .hd-f24-badge { background: #4A1420; color: #FFD3D3; }
   .eb-home--arena .hd-daily-slot .hd-f24-title-row { margin-top: -4px; }
@@ -501,6 +524,17 @@ main.eb-home.eb-home--arena {
   /* Fades in under the heading, which sits on the picture here */
   .is-dynasty > .hd-daily-bg { background-image: linear-gradient(var(--bg-canvas), transparent 90px, transparent 45%, var(--bg-canvas) 96%), url('/night-court/dynasty-arena.webp'); background-size: auto, auto 640px; background-position: 0 0, 50% 8px; }
   .is-f24 > .hd-daily-bg { --floor-end: 370px; background-image: linear-gradient(var(--bg-canvas), rgba(9, 13, 22, 0.15) 84px, rgba(9, 13, 22, 0.3) 230px, var(--bg-canvas) var(--floor-end)), url('/night-court/f24-arena-sideline.jpg'); background-size: auto, max(100%, 853px) auto; background-position: 0 0, 88% -100px; }
+  .is-f24.is-f24-backboard > .hd-daily-bg {
+    top: -36px;
+    bottom: -24px;
+    left: -20px;
+    right: -20px;
+    background:
+      linear-gradient(var(--bg-canvas), rgba(8, 14, 32, 0.32) 72px, rgba(8, 14, 32, 0.45) 260px, var(--bg-canvas) 96%),
+      linear-gradient(#1b3a86, #0d1f4d),
+      url('/night-court/f24-arena-sideline.jpg') 50% 18% / cover no-repeat;
+    background-blend-mode: normal, color, normal;
+  }
 }
 
 /* Today's games banner */

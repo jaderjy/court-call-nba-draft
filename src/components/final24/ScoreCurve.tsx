@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { formatFinal24Beats } from '../../utils/final24Card';
 
 export interface ScoreCurveProps {
   score: number;
@@ -43,7 +44,7 @@ export function ScoreCurve({ score, beats, histogram, className = '' }: ScoreCur
       className={`f24d-cv${className ? ` ${className}` : ''}`}
       viewBox="0 0 460 112"
       role="img"
-      aria-label={`Score distribution curve. Your score of ${clamped} is better than ${beats}% of today’s possible plays.`}
+      aria-label={`Score distribution curve. Your score of ${clamped} is ${formatFinal24Beats(clamped, beats, { lower: true })}.`}
     >
       <defs>
         <clipPath id={clipId}>

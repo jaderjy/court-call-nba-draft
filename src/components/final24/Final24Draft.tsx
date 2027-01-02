@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import '../../final24-draft.css';
 import { local, session } from '../../utils/browserStorage';
+import { formatFinal24Beats } from '../../utils/final24Card';
 import { SegmentedToggle } from '../SegmentedToggle';
 import { getDefenseColor } from './defenseColors';
 import {
@@ -656,7 +657,7 @@ export function Final24Draft({
                 First try score {run.review.score}
               </h2>
               <p className="f24d-shot-beats">
-                Better than {run.review.beats}% of today’s possible plays
+                {formatFinal24Beats(run.review.score, run.review.beats)}
               </p>
               <ScoreCurve
                 score={run.review.score}

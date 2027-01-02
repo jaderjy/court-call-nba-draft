@@ -1,8 +1,8 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { Fragment, useMemo, useState, type CSSProperties } from 'react';
 import { useAuth } from '../../utils/authContext';
 import { session } from '../../utils/browserStorage';
 import { copyText } from '../../utils/copyText';
-import { buildFinal24DraftShareText, downloadFinal24DraftCard } from '../../utils/final24Card';
+import { buildFinal24DraftShareText, downloadFinal24DraftCard, formatFinal24Beats } from '../../utils/final24Card';
 import { COMPARE_RETURN_KEY } from '../ComparePage';
 import { DailyCrewStrip } from '../DailyCrewStrip';
 import { DailyLeaderboardPanel } from '../DailyLeaderboardPanel';
@@ -273,7 +273,7 @@ export function Final24Result({
               {final.score}
             </span>
             <div className="f24d-fs-copy">
-              <p>Better than {final.beats}% of today’s possible plays</p>
+              <p>{formatFinal24Beats(final.score, final.beats)}</p>
               {final.givenUpScore != null && (
                 <p className="f24d-score-subline">
                   First try: {final.givenUpScore}, given up.
@@ -350,7 +350,16 @@ export function Final24Result({
                         <dd>{card.grades.defense}</dd>
                       </dl>
                       {statParts.length > 0 && (
-                        <span className="f24d-seen-bio f24d-seen-stats">{statParts.join(', ')}</span>
+                        <span className="f24d-seen-bio f24d-seen-stats">
+                          {statParts.map((part, idx) => (
+                            <Fragment key={part}>
+                              {idx > 0 ? ' ' : ''}
+                              <span className="f24d-stat-part">
+                                {part}{idx < statParts.length - 1 ? ',' : ''}
+                              </span>
+                            </Fragment>
+                          ))}
+                        </span>
                       )}
                     </div>
                   );

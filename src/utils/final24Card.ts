@@ -37,6 +37,23 @@ function legacyResultLabel(data: { made: boolean; outcome?: Final24Outcome; cloc
 }
 
 /**
+ * Shared phrasing for Final 24 score comparison.
+ * At 100, never claim "Better than 100%". Below 100, cap at 99%.
+ */
+export function formatFinal24Beats(
+  score: number,
+  beats: number,
+  options?: { short?: boolean; lower?: boolean }
+): string {
+  if (Math.round(score) >= 100) {
+    return options?.lower ? 'the best play there is today' : 'The best play there is today';
+  }
+  const pct = Math.max(0, Math.min(99, Math.round(beats)));
+  const noun = options?.short ? 'plays' : 'today’s possible plays';
+  return options?.lower ? `better than ${pct}% of ${noun}` : `Better than ${pct}% of ${noun}`;
+}
+
+/**
  * Exact share text for the card draft Final 24.
  * No player names, no shooter, no call.
  */
@@ -44,7 +61,8 @@ export function buildFinal24DraftShareText(data: Final24DraftCardInput): string 
   const num = data.challengeNumber != null ? ` #${data.challengeNumber}` : '';
   const tries = data.triesUsed === 1 ? '1 try' : `${data.triesUsed} tries`;
   const url = typeof window !== 'undefined' ? `${window.location.origin}/final-24` : 'https://hoopduel.app/final-24';
-  return `Final 24${num} · vs. ${data.defenseName} · ${Math.round(data.score)} · better than ${Math.round(data.beats)}% of plays · ${tries}\n${url}`;
+  const beatsText = formatFinal24Beats(data.score, data.beats, { short: true, lower: true });
+  return `Final 24${num} · vs. ${data.defenseName} · ${Math.round(data.score)} · ${beatsText} · ${tries}\n${url}`;
 }
 
 export async function downloadFinal24DraftCard(data: Final24DraftCardInput) {
@@ -56,7 +74,7 @@ export async function downloadFinal24DraftCard(data: Final24DraftCardInput) {
   if (!ctx) return;
 
   const score = Math.round(data.score);
-  const beats = Math.round(data.beats);
+  const beatsLabel = formatFinal24Beats(data.score, data.beats, { short: true });
   const tries = data.triesUsed === 1 ? '1 try' : `${data.triesUsed} tries`;
   const numLabel = data.challengeNumber != null ? ` #${data.challengeNumber}` : '';
 
@@ -87,7 +105,7 @@ export async function downloadFinal24DraftCard(data: Final24DraftCardInput) {
 
   // Big whole-number score
   text(String(score), 76, 250, '800 148px Barlow Condensed, sans-serif', '#F5F1EA');
-  text(`Better than ${beats}% of plays`, 270, 200, '600 30px Inter, sans-serif', '#F5F1EA');
+  text(beatsLabel, 270, 200, '600 30px Inter, sans-serif', '#F5F1EA');
   text(tries, 270, 240, '600 22px IBM Plex Mono, monospace', '#968D80');
 
   // 20-bar distribution curve

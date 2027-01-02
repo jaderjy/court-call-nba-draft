@@ -9,6 +9,7 @@ import { hasLocalStorage, local } from '../utils/browserStorage';
 import { isFinal24DraftActiveClient, useDailyStatus } from '../utils/dailyStatus';
 import { buildChallengeUrl } from '../utils/challengeLink';
 import { copyText } from '../utils/copyText';
+import { formatFinal24Beats } from '../utils/final24Card';
 import { CONTAINER } from '../utils/layout';
 import { useMastery } from '../utils/mastery';
 import { Final24BuzzerIcon, FormatDuotoneIcon } from './EditorialGraphics';
@@ -888,7 +889,7 @@ export function HomeScreen({
                   {isDraftF24 ? (
                     <>
                       <p className="eb-result">
-                        {Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)} · better than {Math.round(f24Run?.beats ?? f24Stats.todayBeats ?? 0)}% of plays
+                        {Math.round(f24Run?.score ?? f24Stats.todayScore ?? 0)} · {formatFinal24Beats(f24Run?.score ?? f24Stats.todayScore ?? 0, f24Run?.beats ?? f24Stats.todayBeats ?? 0, { short: true, lower: true })}
                       </p>
                       <div className="hd-f24-result-grid">
                         <div className="hd-f24-result-cell">

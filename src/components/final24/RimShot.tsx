@@ -29,6 +29,7 @@ export interface RimShotFrame {
 export const PHASE1_END = 900;   // Normal-speed flight (0.9s)
 export const CONTACT_MS = 2500;  // Slow-motion approach + arena dim (1.6s)
 export const COUNT_START = 2950; // Light returns + score count-up begins
+export const MISS_COUNT_START = 3100; // Miss text waits until ball falls & fades out
 export const TOTAL_MS = 4150;    // Count-up finishes (1.2s)
 
 export function getRimShotOutcome(score: number): RimShotOutcome {
@@ -127,8 +128,9 @@ export function sampleRimShotFrame(tMs: number, score: number): RimShotFrame {
   // Phase 3 & 4: Contact & outcome (t >= 2500ms), branching by score.
   const outcome = getRimShotOutcome(score);
   const dt = t - CONTACT_MS; // 0 .. 1650ms
+  const countStart = outcome === 'miss' ? MISS_COUNT_START : COUNT_START;
   const lightReturnP = clamp01((t - COUNT_START) / 600);
-  const countP = clamp01((t - COUNT_START) / (TOTAL_MS - COUNT_START));
+  const countP = clamp01((t - countStart) / (TOTAL_MS - countStart));
   const shownScore = Math.round(score * easeOutCubic(countP));
   const dimOpacity = 0.42 * (1 - easeOutCubic(lightReturnP));
   const done = t >= TOTAL_MS;
@@ -146,20 +148,20 @@ export function sampleRimShotFrame(tMs: number, score: number): RimShotFrame {
 
   if (outcome === 'miss') {
     ballInFront = true;
-    if (dt < 130) {
-      const p = dt / 130;
+    if (dt < 110) {
+      const p = dt / 110;
       ballX = lerp(308, 304, p);
       ballY = lerp(178, 198, p);
       ballScale = 1;
       ballRotate = -360 - p * 18;
       rimOffsetY = Math.sin(p * Math.PI) * 5;
     } else {
-      const p = clamp01((dt - 130) / 950);
-      ballX = lerp(304, 152, p);
-      ballY = (1 - p) * (1 - p) * 198 + 2 * (1 - p) * p * 78 + p * p * 356;
-      ballScale = lerp(1, 0.9, p);
-      ballRotate = -378 + p * 210;
-      ballOpacity = p > 0.7 ? lerp(1, 0.85, (p - 0.7) / 0.3) : 1;
+      const p = clamp01((dt - 110) / 450);
+      ballX = lerp(304, 168, p);
+      ballY = (1 - p) * (1 - p) * 198 + 2 * (1 - p) * p * 130 + p * p * 440;
+      ballScale = lerp(1, 0.85, p);
+      ballRotate = -378 + p * 185;
+      ballOpacity = p < 0.35 ? 1 : lerp(1, 0, clamp01((p - 0.35) / 0.65));
       rimOffsetY = p < 0.2 ? Math.sin((p / 0.2) * Math.PI) * -2 : 0;
     }
   } else if (outcome === 'bank') {
@@ -373,7 +375,8 @@ export function RimShot({ score, initialDone = false, onDone, children }: RimSho
 
   const frame = sampleRimShotFrame(elapsedMs, score);
   const outcome = getRimShotOutcome(score);
-  const showScoreNumber = elapsedMs >= COUNT_START || frame.done;
+  const textStart = outcome === 'miss' ? MISS_COUNT_START : COUNT_START;
+  const showScoreNumber = elapsedMs >= textStart || frame.done;
   const caption = getRimShotCaption(score);
   const announcement = frame.done ? getRimShotAnnouncement(score) : '';
 

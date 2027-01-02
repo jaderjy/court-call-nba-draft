@@ -559,6 +559,102 @@ export function Final24Draft({
   const isSetupStage = run?.stage === 'setup1' || run?.stage === 'setup2' || (run?.stage === 'second' && keepingSameFive);
   const canFinalise = Boolean(shooterId && call) && !busy;
 
+  // Task 5: Full-bleed shot & score screen — no box, no scoreboard, same hoop stays on screen
+  if (run && (animatingShot || (run.stage === 'review' && run.review))) {
+    const isReview = run.stage === 'review' && Boolean(run.review);
+    const activeScore = animatingShot ? animatingShot.score : run.review!.score;
+    return (
+      <div
+        className="f24d-shot-root"
+        style={{ '--team': teamColor } as CSSProperties}
+      >
+        <RimShot
+          key={animatingShot ? `shot-${animatingShot.attempt}` : 'review-settled'}
+          score={activeScore}
+          initialDone={!animatingShot && isReview}
+          onDone={() => {
+            if (isReview) {
+              // Keep the same settled hoop on screen — just clear animatingShot
+              setAnimatingShot(null);
+            } else {
+              window.setTimeout(() => setAnimatingShot(null), 450);
+            }
+          }}
+        >
+          {isReview && run.review && (
+            <>
+              <h2
+                id="f24d-review-heading"
+                ref={stageHeadingRef}
+                tabIndex={-1}
+                className="sr-only"
+              >
+                First try score {run.review.score}
+              </h2>
+              <p className="f24d-shot-beats">
+                Better than {run.review.beats}% of today’s possible plays
+              </p>
+              <ScoreCurve
+                score={run.review.score}
+                beats={run.review.beats}
+                histogram={run.review.histogram}
+              />
+              {error && (
+                <div className="f24d-error" role="alert">
+                  {error}
+                </div>
+              )}
+              {!confirmingGiveUp ? (
+                <div className="f24d-review-actions">
+                  <button
+                    type="button"
+                    className="f24d-btn-cream hd-tactile-btn"
+                    disabled={busy}
+                    onClick={() => void sendAction({ type: 'keep' })}
+                  >
+                    Keep {run.review.score}
+                  </button>
+                  <button
+                    type="button"
+                    className="f24d-btn-outline hd-tactile-btn"
+                    disabled={busy}
+                    onClick={() => setConfirmingGiveUp(true)}
+                  >
+                    Give it up and try again
+                  </button>
+                </div>
+              ) : (
+                <div className="f24d-confirm-box" role="alertdialog" aria-labelledby="f24d-confirm-msg">
+                  <p id="f24d-confirm-msg" className="f24d-confirm-msg">
+                    Your {run.review.score} will be gone for good.
+                  </p>
+                  <div className="f24d-confirm-actions">
+                    <button
+                      type="button"
+                      className="f24d-btn-cream hd-tactile-btn"
+                      disabled={busy}
+                      onClick={() => setConfirmingGiveUp(false)}
+                    >
+                      Keep {run.review.score}
+                    </button>
+                    <button
+                      type="button"
+                      className="f24d-btn-outline hd-tactile-btn"
+                      disabled={busy}
+                      onClick={() => void sendAction({ type: 'giveUp' })}
+                    >
+                      Give it up
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </RimShot>
+      </div>
+    );
+  }
+
   return (
     <div
       className="f24d-stage"
@@ -863,83 +959,6 @@ export function Final24Draft({
                   </section>
                 )}
               </div>
-            )}
-
-            {/* Shot animation — plays once after each play, never again on reload */}
-            {animatingShot && (
-              <section className="f24d-stage-panel" aria-label="Shot animation">
-                <RimShot
-                  score={animatingShot.score}
-                  onDone={() => {
-                    window.setTimeout(() => setAnimatingShot(null), 450);
-                  }}
-                />
-              </section>
-            )}
-
-            {/* Review after first try: score, curve, Keep vs Give up */}
-            {!animatingShot && run.stage === 'review' && run.review && (
-              <section className="f24d-stage-panel" aria-labelledby="f24d-review-heading">
-                <h2
-                  id="f24d-review-heading"
-                  ref={stageHeadingRef}
-                  tabIndex={-1}
-                  className="sr-only"
-                >
-                  First try score {run.review.score}
-                </h2>
-
-                <ScoreCurve
-                  score={run.review.score}
-                  beats={run.review.beats}
-                  histogram={run.review.histogram}
-                />
-
-                {!confirmingGiveUp ? (
-                  <div className="f24d-review-actions">
-                    <button
-                      type="button"
-                      className="f24d-primary-btn hd-tactile-btn"
-                      disabled={busy}
-                      onClick={() => void sendAction({ type: 'keep' })}
-                    >
-                      Keep {run.review.score}
-                    </button>
-                    <button
-                      type="button"
-                      className="f24d-secondary-btn hd-tactile-btn"
-                      disabled={busy}
-                      onClick={() => setConfirmingGiveUp(true)}
-                    >
-                      Give it up and try again
-                    </button>
-                  </div>
-                ) : (
-                  <div className="f24d-confirm-box" role="alertdialog" aria-labelledby="f24d-confirm-msg">
-                    <p id="f24d-confirm-msg" className="f24d-confirm-msg">
-                      Your {run.review.score} will be gone for good.
-                    </p>
-                    <div className="f24d-confirm-actions">
-                      <button
-                        type="button"
-                        className="f24d-primary-btn hd-tactile-btn"
-                        disabled={busy}
-                        onClick={() => setConfirmingGiveUp(false)}
-                      >
-                        Keep {run.review.score}
-                      </button>
-                      <button
-                        type="button"
-                        className="f24d-secondary-btn hd-tactile-btn"
-                        disabled={busy}
-                        onClick={() => void sendAction({ type: 'giveUp' })}
-                      >
-                        Give it up
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </section>
             )}
 
             {/* Final screen */}

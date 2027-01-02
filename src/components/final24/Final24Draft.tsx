@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../final24-draft.css';
+import { session } from '../../utils/browserStorage';
+import { SegmentedToggle } from '../SegmentedToggle';
 import { Final24Result } from './Final24Result';
 import { RimShot } from './RimShot';
 import { ScoreCurve } from './ScoreCurve';
@@ -16,16 +18,69 @@ export interface Final24DraftProps extends Final24RouteProps {
   initialDaily?: Final24DraftDailyResponse | null;
 }
 
+const PRACTICE_STORAGE_KEY = 'hd_f24_draft_practice_v1';
+
+interface PracticeAction {
+  type: string;
+  round?: number;
+  playerId?: string;
+  attempt?: number;
+  shooterId?: string;
+  call?: Final24DraftCall;
+}
+
+interface StoredPractice {
+  seed: string;
+  actions: PracticeAction[];
+}
+
+function makePracticeSeed(): string {
+  return `fp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function loadStoredPractice(): StoredPractice {
+  try {
+    const raw = session.getItem(PRACTICE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.seed === 'string' && parsed.seed && Array.isArray(parsed.actions)) {
+        return { seed: parsed.seed, actions: parsed.actions };
+      }
+    }
+  } catch {}
+  const fresh: StoredPractice = { seed: makePracticeSeed(), actions: [] };
+  saveStoredPractice(fresh);
+  return fresh;
+}
+
+function saveStoredPractice(state: StoredPractice): void {
+  try {
+    session.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(state));
+  } catch {}
+}
+
 function cardMetaLine(card: Final24DraftCard): string {
   return `${card.position} · ${card.height} · ${card.season}`;
 }
 
 export function Final24Draft({
   initialDaily = null,
+  initialPractice = false,
+  onSyncSearch,
   onOpenDynasty,
 }: Final24DraftProps) {
-  const [run, setRun] = useState<Final24DraftRunView | null>(initialDaily?.run ?? null);
-  const [loading, setLoading] = useState<boolean>(!initialDaily?.run);
+  const [isPractice, setIsPractice] = useState<boolean>(initialPractice);
+  const prevInitialPracticeRef = useRef<boolean>(initialPractice);
+
+  // Daily state
+  const [dailyRun, setDailyRun] = useState<Final24DraftRunView | null>(initialDaily?.run ?? null);
+  const [dailyLoading, setDailyLoading] = useState<boolean>(!initialDaily?.run);
+
+  // Practice state (persisted in sessionStorage)
+  const [practiceStore, setPracticeStore] = useState<StoredPractice>(() => loadStoredPractice());
+  const [practiceRun, setPracticeRun] = useState<Final24DraftRunView | null>(null);
+  const [practiceLoading, setPracticeLoading] = useState<boolean>(false);
+
   const [busy, setBusy] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [lastPickedId, setLastPickedId] = useState<string | null>(null);
@@ -37,11 +92,28 @@ export function Final24Draft({
   const [confirmingGiveUp, setConfirmingGiveUp] = useState<boolean>(false);
   const [keepingSameFive, setKeepingSameFive] = useState<boolean>(false);
 
+  const run = isPractice ? practiceRun : dailyRun;
+  const loading = isPractice ? practiceLoading : dailyLoading;
+
   const stageHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const prevStageRef = useRef<string | null>(run?.stage ?? null);
 
+  // Sync URL back/forward navigation with initialPractice
+  useEffect(() => {
+    if (prevInitialPracticeRef.current !== initialPractice) {
+      prevInitialPracticeRef.current = initialPractice;
+      setIsPractice(initialPractice);
+      setAnimatingShot(null);
+      setError(null);
+      setConfirmingGiveUp(false);
+      setKeepingSameFive(false);
+      setShooterId('');
+      setCall('');
+    }
+  }, [initialPractice]);
+
   const loadDaily = useCallback(async () => {
-    setLoading(true);
+    setDailyLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/final24/daily', {
@@ -53,19 +125,81 @@ export function Final24Draft({
         setError(data?.error || "Couldn't load today's puzzle. Try again.");
         return;
       }
-      setRun(data.run);
+      setDailyRun(data.run);
     } catch {
       setError("Couldn't load today's puzzle. Try again.");
     } finally {
-      setLoading(false);
+      setDailyLoading(false);
+    }
+  }, []);
+
+  const fetchPractice = useCallback(async (seed: string, actions: PracticeAction[]) => {
+    setPracticeLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/final24/practice', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ seed, actions }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data.run) {
+        setError(data?.error || "Couldn't load a practice puzzle. Try again.");
+        return;
+      }
+      setPracticeRun(data.run);
+    } catch {
+      setError("Couldn't load a practice puzzle. Try again.");
+    } finally {
+      setPracticeLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!initialDaily?.run) {
+    if (!isPractice && !dailyRun) {
       void loadDaily();
     }
-  }, [initialDaily, loadDaily]);
+  }, [isPractice, dailyRun, loadDaily]);
+
+  useEffect(() => {
+    if (isPractice && !practiceRun) {
+      void fetchPractice(practiceStore.seed, practiceStore.actions);
+    }
+  }, [isPractice, practiceRun, practiceStore, fetchPractice]);
+
+  const switchMode = useCallback(
+    (nextPractice: boolean) => {
+      if (nextPractice === isPractice) return;
+      setIsPractice(nextPractice);
+      setAnimatingShot(null);
+      setError(null);
+      setConfirmingGiveUp(false);
+      setKeepingSameFive(false);
+      setShooterId('');
+      setCall('');
+      setLastPickedId(null);
+      onSyncSearch?.(nextPractice ? '?mode=practice' : '');
+    },
+    [isPractice, onSyncSearch]
+  );
+
+  const startNewPracticePuzzle = useCallback(() => {
+    const fresh: StoredPractice = { seed: makePracticeSeed(), actions: [] };
+    saveStoredPractice(fresh);
+    setPracticeStore(fresh);
+    setPracticeRun(null);
+    setAnimatingShot(null);
+    setError(null);
+    setConfirmingGiveUp(false);
+    setKeepingSameFive(false);
+    setShooterId('');
+    setCall('');
+    setLastPickedId(null);
+    void fetchPractice(fresh.seed, fresh.actions);
+  }, [fetchPractice]);
 
   // Move keyboard focus to each new stage heading when stage advances
   useEffect(() => {
@@ -94,10 +228,55 @@ export function Final24Draft({
   }, [animatingShot, run?.stage]);
 
   const sendAction = useCallback(
-    async (payload: Record<string, unknown>, pickedId?: string) => {
-      if (!run || !run.dateKey || busy) return;
+    async (payload: PracticeAction, pickedId?: string) => {
+      if (!run || busy) return;
       setBusy(true);
       setError(null);
+
+      if (isPractice) {
+        const nextActions = [...practiceStore.actions, payload];
+        try {
+          const res = await fetch('/api/final24/practice', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({
+              seed: practiceStore.seed,
+              actions: nextActions,
+            }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data?.ok || !data.run) {
+            setError(res.status === 400 && data?.error ? data.error : "Couldn't save that. Try again.");
+            return;
+          }
+          const updated: StoredPractice = { seed: practiceStore.seed, actions: nextActions };
+          saveStoredPractice(updated);
+          setPracticeStore(updated);
+          if (pickedId) setLastPickedId(pickedId);
+          if (payload.type === 'play') {
+            const nextScore = data.run.stage === 'review'
+              ? data.run.review?.score
+              : data.run.final?.score;
+            if (typeof nextScore === 'number') {
+              setAnimatingShot({ score: nextScore, attempt: Number(payload.attempt) || 1 });
+            }
+          }
+          setPracticeRun(data.run);
+        } catch {
+          setError("Couldn't save that. Try again.");
+        } finally {
+          setBusy(false);
+        }
+        return;
+      }
+
+      if (!run.dateKey) {
+        setBusy(false);
+        return;
+      }
       try {
         const res = await fetch('/api/final24/attempt', {
           method: 'POST',
@@ -113,7 +292,7 @@ export function Final24Draft({
         });
         const data = await res.json().catch(() => null);
         if (res.status === 409 && data?.run) {
-          setRun(data.run);
+          setDailyRun(data.run);
           setError(data.error || null);
           return;
         }
@@ -130,14 +309,14 @@ export function Final24Draft({
             setAnimatingShot({ score: nextScore, attempt: Number(payload.attempt) || 1 });
           }
         }
-        setRun(data.run);
+        setDailyRun(data.run);
       } catch {
         setError("Couldn't save that. Try again.");
       } finally {
         setBusy(false);
       }
     },
-    [run, busy]
+    [run, busy, isPractice, practiceStore]
   );
 
   const fiveCards = useMemo(() => {
@@ -164,15 +343,37 @@ export function Final24Draft({
             <header className="f24d-header-row">
               <div className="f24d-brand-row">
                 <h1 className="f24d-title">Final 24</h1>
-                {run?.challengeNumber != null && (
+                {!isPractice && run?.challengeNumber != null && (
                   <span className="f24d-day-num">#{run.challengeNumber}</span>
+                )}
+              </div>
+              <div className="f24d-header-controls">
+                <SegmentedToggle
+                  ariaLabel="Final 24 mode"
+                  size="sm"
+                  value={isPractice ? 'practice' : 'daily'}
+                  onChange={(val) => switchMode(val === 'practice')}
+                  options={[
+                    { id: 'daily', label: 'Daily' },
+                    { id: 'practice', label: 'Free Play' },
+                  ]}
+                />
+                {isPractice && (
+                  <button
+                    type="button"
+                    className="f24d-new-puzzle-btn hd-tactile-btn"
+                    disabled={busy || loading}
+                    onClick={startNewPracticePuzzle}
+                  >
+                    New puzzle
+                  </button>
                 )}
               </div>
             </header>
 
             {loading && !run && (
               <div className="f24d-loading" role="status">
-                <span>Drawing up today’s board…</span>
+                <span>{isPractice ? 'Drawing up a practice board…' : 'Drawing up today’s board…'}</span>
               </div>
             )}
 
@@ -182,7 +383,10 @@ export function Final24Draft({
                 <button
                   type="button"
                   className="f24d-secondary-btn hd-tactile-btn"
-                  onClick={() => void loadDaily()}
+                  onClick={() => {
+                    if (isPractice) void fetchPractice(practiceStore.seed, practiceStore.actions);
+                    else void loadDaily();
+                  }}
                 >
                   Try again
                 </button>
@@ -350,14 +554,15 @@ export function Final24Draft({
                       type="button"
                       className="f24d-primary-btn hd-tactile-btn"
                       disabled={!canFinalise}
-                      onClick={() =>
+                      onClick={() => {
+                        if (!call) return;
                         void sendAction({
                           type: 'play',
                           attempt: run.stage === 'setup1' ? 1 : 2,
                           shooterId,
                           call,
-                        })
-                      }
+                        });
+                      }}
                     >
                       Finalise Possession
                     </button>
@@ -545,7 +750,10 @@ export function Final24Draft({
                   <Final24Result
                     run={run}
                     final={run.final}
+                    isPractice={isPractice}
                     headingRef={stageHeadingRef}
+                    onStartPractice={() => switchMode(true)}
+                    onNewPractice={startNewPracticePuzzle}
                     onOpenDynasty={onOpenDynasty}
                   />
                 )}

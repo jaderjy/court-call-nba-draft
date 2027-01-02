@@ -440,6 +440,52 @@ try {
   assert.equal(gP2.json.run.stage, 'round3');
   console.log('✓ Guest signing in halfway keeps one continuous run.');
 
+  // --- Free Play: 10 games in a row, same seed = same cards, never touches daily or streak ---
+  const freeJar = {};
+  const beforeFreeDaily = await srv.req('/api/final24/daily', { jar: freeJar });
+  assert.equal(beforeFreeDaily.json.started, false);
+  assert.equal(beforeFreeDaily.json.streak?.currentStreak ?? 0, 0);
+
+  for (let g = 0; g < 10; g++) {
+    const seed = `free-verify-${g}`;
+    const initA = await srv.req('/api/final24/practice', {
+      method: 'POST',
+      body: { seed, actions: [] },
+      jar: freeJar,
+    });
+    const initB = await srv.req('/api/final24/practice', {
+      method: 'POST',
+      body: { seed, actions: [] },
+      jar: freeJar,
+    });
+    assert.equal(initA.status, 200);
+    assert.equal(initA.json.version, 'f24-draft-v1');
+    assert.deepEqual(initA.json.run.locked, initB.json.run.locked, `Seed ${seed} must repeat locked cards`);
+    assert.deepEqual(initA.json.run.options, initB.json.run.options, `Seed ${seed} must repeat round 1 cards`);
+
+    const actions = [{ type: 'pick', round: 1, playerId: initA.json.run.options[0].id }];
+    const step2 = await srv.req('/api/final24/practice', { method: 'POST', body: { seed, actions }, jar: freeJar });
+    assert.equal(step2.json.run.stage, 'round2');
+    actions.push({ type: 'pick', round: 2, playerId: step2.json.run.options[0].id });
+    const step3 = await srv.req('/api/final24/practice', { method: 'POST', body: { seed, actions }, jar: freeJar });
+    assert.equal(step3.json.run.stage, 'round3');
+    actions.push({ type: 'pick', round: 3, playerId: step3.json.run.options[0].id });
+    const setup = await srv.req('/api/final24/practice', { method: 'POST', body: { seed, actions }, jar: freeJar });
+    assert.equal(setup.json.run.stage, 'setup1');
+    actions.push({ type: 'play', attempt: 1, shooterId: setup.json.run.picks[0].id, call: g % 2 === 0 ? 'three' : 'two' });
+    const rev = await srv.req('/api/final24/practice', { method: 'POST', body: { seed, actions }, jar: freeJar });
+    assert.equal(rev.json.run.stage, 'review');
+    actions.push({ type: 'keep' });
+    const fin = await srv.req('/api/final24/practice', { method: 'POST', body: { seed, actions }, jar: freeJar });
+    assert.equal(fin.status, 200);
+    assert.equal(fin.json.run.stage, 'done');
+    assert.ok(Number.isInteger(fin.json.run.final.score));
+  }
+  const afterFreeDaily = await srv.req('/api/final24/daily', { jar: freeJar });
+  assert.equal(afterFreeDaily.json.started, false, 'Free Play must never start or modify daily run');
+  assert.equal(afterFreeDaily.json.streak?.currentStreak ?? 0, 0, 'Free Play must never touch daily streak');
+  console.log('✓ 10 Free Play games in a row, deterministic seeds, and zero daily/streak side effects passed.');
+
   // --- Server restart returns the exact same saved puzzle ---
   const beforeRestart = await srv.req('/api/final24/daily', { jar: {} });
   await srv.stop();

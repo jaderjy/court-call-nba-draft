@@ -20,7 +20,7 @@ import { CHALLENGE_ID_RE, buildDraftSnapshot, publicChallengeView } from './draf
 import { buildFrontOffice } from './frontOffice.js';
 import { applyDynastyAction, applyShotclockAction, newDynastyAttempt, newShotclockAttempt, verifyDailyResult } from './rankedDaily.js';
 import { applyFinal24Action, newFinal24Attempt, upgradeFinal24Attempt, verifyFinal24Leaderboard } from './final24Attempt.js';
-import { FINAL24_DRAFT_VERSION, isFinal24DraftDay } from './final24Draft.js';
+import { FINAL24_DRAFT_VERSION, buildPracticePuzzle, isFinal24DraftDay } from './final24Draft.js';
 import { applyFinal24DraftAction, newFinal24DraftRun, viewRun } from './final24DraftRun.js';
 import { createAuthRouter } from './auth.js';
 import {
@@ -1073,6 +1073,65 @@ app.post('/api/final24/attempt', auth.attachAuthUser, async (req, res) => {
   } catch (err) {
     console.error('POST /api/final24/attempt error:', err?.message || err);
     return res.status(503).json({ ok: false, error: 'Final 24 is taking a breather — retry or play Free Play.' });
+  }
+});
+
+const practicePuzzleCache = new Map();
+function getCachedPracticePuzzle(seed) {
+  if (practicePuzzleCache.has(seed)) {
+    const val = practicePuzzleCache.get(seed);
+    practicePuzzleCache.delete(seed);
+    practicePuzzleCache.set(seed, val);
+    return val;
+  }
+  const built = buildPracticePuzzle(seed);
+  practicePuzzleCache.set(seed, built);
+  if (practicePuzzleCache.size > 100) {
+    const oldest = practicePuzzleCache.keys().next().value;
+    practicePuzzleCache.delete(oldest);
+  }
+  return built;
+}
+
+app.post('/api/final24/practice', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const now = Date.now();
+  if (!allowFinal24Action(req.ip, false, now)) {
+    return res.status(429).json({ ok: false, error: 'Slow down a sec, then try again.' });
+  }
+  const { seed, actions } = req.body || {};
+  const cleanSeed = String(seed || '').trim().slice(0, 64);
+  if (!cleanSeed) {
+    return res.status(400).json({ ok: false, error: 'Missing practice seed.' });
+  }
+  const list = Array.isArray(actions) ? actions : [];
+  if (list.length > 24) {
+    return res.status(400).json({ ok: false, error: 'Too many actions.' });
+  }
+  try {
+    const puzzle = getCachedPracticePuzzle(cleanSeed);
+    const run = newFinal24DraftRun(null, now);
+    for (const action of list) {
+      const outcome = applyFinal24DraftAction(puzzle, run, action, { now });
+      if (!outcome || !outcome.ok) {
+        return res.status(outcome?.status || 400).json({
+          ok: false,
+          version: FINAL24_DRAFT_VERSION,
+          seed: cleanSeed,
+          error: outcome?.error || 'Invalid practice action.',
+          run: viewRun(puzzle, run),
+        });
+      }
+    }
+    return res.json({
+      ok: true,
+      version: FINAL24_DRAFT_VERSION,
+      seed: cleanSeed,
+      run: viewRun(puzzle, run),
+    });
+  } catch (err) {
+    console.error('POST /api/final24/practice error:', err?.message || err);
+    return res.status(400).json({ ok: false, error: 'Could not build that practice puzzle.' });
   }
 });
 

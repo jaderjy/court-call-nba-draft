@@ -7,7 +7,8 @@
 web
 
 ## Users
-- **Open decision (inferred from the repo, not confirmed by the owner):** NBA fans who know players across eras, playing with friends in a live draft room or alone on the daily games, on a phone or a computer.
+- **Primary (confirmed by the owner, 2027-01-02):** groups of friends who love the NBA, drafting against each other in a live room, on phones or computers. Live drafts come first.
+- Secondary: the same people playing the daily solo games.
 - Confirmed: only the owner's friends play today (January 2027). The site has not been publicly launched.
 
 ## Product Purpose

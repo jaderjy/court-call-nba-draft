@@ -4,6 +4,7 @@
 import {
   FINAL24_DRAFT_CALLS,
   FINAL24_DRAFT_VERSION,
+  heightLabel,
   playerGrades,
   publicCard,
   scorePlay,
@@ -21,6 +22,16 @@ export const FINAL24_DRAFT_CALL_NAMES = {
 
 const DIRECTORY_BY_ID = new Map(ALL_NBA_DIRECTORY.map((entry) => [entry.id, entry]));
 
+// Lineups run guard to center. The 2017 Warriors are the exception: Green was the big, not Iguodala.
+const DEFENDER_SPOTS = { '2017-gsw': ['G', 'G', 'F', 'C', 'F'] };
+
+export function defenderPositions(def) {
+  return DEFENDER_SPOTS[def.id] || def.players.map((p) => (p.pos === 'C' ? 'C' : p.pos.endsWith('G') ? 'G' : 'F'));
+}
+
+/** "Bobby Jones (1976–85)" is only needed in search, where two players share a name. */
+export const defenderName = (p) => (p.displayName || p.name).replace(/\s*\(.*\)$/, '');
+
 function publicDefense(defenseId) {
   const def = resolveDefense(defenseId);
   return {
@@ -28,7 +39,9 @@ function publicDefense(defenseId) {
     name: def.name,
     fullName: def.fullName,
     coverage: def.coverage,
-    players: def.players.map((p) => p.displayName || p.name),
+    players: def.players.map(defenderName),
+    positions: defenderPositions(def),
+    heights: def.players.map((p) => heightLabel(p.sim.heightIn)),
   };
 }
 

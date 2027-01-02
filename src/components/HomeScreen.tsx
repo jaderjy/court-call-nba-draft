@@ -75,6 +75,7 @@ type Final24Teaser = {
   defenseHeadline?: string;
   coverage?: 'drop' | 'switch' | 'blitz';
   defenders?: string[];
+  positions?: string[];
 };
 
 const LazyFinal24Court = lazy(() =>
@@ -912,6 +913,7 @@ export function HomeScreen({
                               teamColor={getDefenseColor(f24Teaser?.defenseId)}
                               coverage={f24Teaser?.coverage ?? 'drop'}
                               defenders={f24Teaser?.defenders ?? []}
+                              defenderPositions={f24Teaser?.positions}
                               defendersAreShort
                               players={[
                                 { id: 'locked-1', name: 'Locked', pos: '?', spot: 'wing' },

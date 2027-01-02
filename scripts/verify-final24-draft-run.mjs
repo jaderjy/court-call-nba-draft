@@ -1,6 +1,9 @@
 // Final 24 card draft server run verification suite
 // Usage: node scripts/verify-final24-draft-run.mjs
 
+import { HISTORICAL_DEFENSES, resolveDefense } from '../shared/final24Engine.js';
+import { heightLabel } from '../server/final24Draft.js';
+import { defenderName, defenderPositions } from '../server/final24DraftRun.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -609,7 +612,20 @@ try {
   // 7. Task 7: /api/daily-feature and SSR on new-rules day
   const featNew = await srv.req('/api/daily-feature', { jar: {} });
   assert.equal(featNew.status, 200);
-  assert.deepEqual(Object.keys(featNew.json.final24).sort(), ['coverage', 'defenders', 'defenseId', 'defenseName', 'scenarioLabel', 'version']);
+  // Opponents: every lineup shows five full names, real spots and heights, with one or more bigs in the right place.
+  for (const d of HISTORICAL_DEFENSES) {
+    const def = resolveDefense(d.id);
+    const spots = defenderPositions(def);
+    assert.equal(spots.length, 5, d.id);
+    assert.ok(spots.every((x) => ['G', 'F', 'C'].includes(x)), d.id);
+    for (const player of def.players) {
+      assert.ok(!defenderName(player).includes('('), `${d.id}: ${player.name}`);
+      assert.match(heightLabel(player.sim.heightIn), /^[5-7]'\d{1,2}"$/, `${d.id}: ${player.name}`);
+    }
+  }
+  assert.deepEqual(defenderPositions(resolveDefense('2014-sas')), ['G', 'G', 'F', 'F', 'C']);
+  assert.deepEqual(defenderPositions(resolveDefense('2017-gsw')), ['G', 'G', 'F', 'C', 'F']);
+  assert.deepEqual(Object.keys(featNew.json.final24).sort(), ['coverage', 'defenders', 'defenseId', 'defenseName', 'positions', 'scenarioLabel', 'version']);
   assert.equal(featNew.json.final24.version, 'f24-draft-v1');
   assert.equal(featNew.json.final24.scenarioLabel, 'Down 2');
   assert.ok(['drop', 'switch', 'blitz'].includes(featNew.json.final24.coverage));

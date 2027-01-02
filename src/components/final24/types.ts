@@ -25,6 +25,8 @@ export interface Final24DraftDefense {
   fullName: string;
   coverage: Final24DraftCoverage;
   players: string[];
+  positions?: string[];
+  heights?: string[];
 }
 
 export interface Final24DraftReview {

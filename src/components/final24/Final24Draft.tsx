@@ -8,6 +8,8 @@ import {
   Final24Court,
   PICK_SPOT_ORDER,
   assignCourtSpots,
+  compactPosition,
+  shortPosition,
   splitCardName,
   surname,
   type PickSpot,
@@ -20,6 +22,7 @@ import {
   type Final24DraftCall,
   type Final24DraftCard,
   type Final24DraftDailyResponse,
+  type Final24DraftDefense,
   type Final24DraftRunView,
   type Final24RouteProps,
 } from './types';
@@ -200,10 +203,85 @@ function cardMetaLine(card: Final24DraftCard): string {
   return `${card.position} · ${card.height} · ${card.season}`;
 }
 
-function formatTeammateLine(locked: Final24DraftCard[]): string {
-  return locked
-    .map((c) => `${surname(c.name)}, ${c.position[0]}, ${c.height}, ${c.season}`)
-    .join(' · ');
+const POSITION_WORDS: Record<string, string> = { G: 'Guard', F: 'Forward', C: 'Center' };
+
+/** The five opponents in full. Beside the score on a computer, beside the court on a phone. */
+function OpponentList({ defense, place }: { defense: Final24DraftDefense; place: 'top' | 'side' }) {
+  return (
+    <section className={`f24d-opp is-${place}`} aria-label={`${defense.fullName} defenders`}>
+      {place === 'side' && <h2 className="f24d-opp-title">{defense.name}</h2>}
+      <ul>
+        {defense.players.map((name, i) => {
+          const { first, last } = splitCardName(name);
+          return (
+            <li key={name}>
+              {place === 'top' && <span className="f24d-opp-first">{first}</span>}
+              <FitSurname text={place === 'top' ? last : `${first} ${last}`} className="f24d-opp-last" minSize={place === 'top' ? 15 : 10} />
+              <span className="f24d-opp-meta">
+                <b>{POSITION_WORDS[defense.positions?.[i] ?? ''] ?? ''}</b> {defense.heights?.[i]}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** A small half court: outside the arc for a 3, at the rim for a 2. */
+function ShotSpot({ three }: { three: boolean }) {
+  const y = three ? 66 : 32;
+  return (
+    <svg className="f24d-call-art" viewBox="0 0 80 80" aria-hidden="true" focusable="false">
+      <rect width="80" height="80" fill="#B27A42" />
+      <path d="M16 0V80M32 0V80M48 0V80M64 0V80" stroke="#A16A36" strokeWidth="1.5" />
+      <rect x="27" y="-2" width="26" height="33" fill="var(--team)" stroke="#fff" strokeWidth="2" />
+      <path d="M4 -2V22A37.5 37.5 0 0 0 76 22V-2" fill="none" stroke="#fff" strokeWidth="2.5" />
+      <path d="M33 6H47" stroke="#fff" strokeWidth="3" />
+      <circle cx="40" cy="10" r="3" fill="none" stroke="#fff" strokeWidth="2" />
+      {three && <path d={`M40 ${y - 9}V17`} stroke="#fff" strokeWidth="2.5" strokeDasharray="2 5" strokeLinecap="round" />}
+      <circle cx="40" cy={y} r="8" fill="#E77B2E" stroke="#0A1020" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+function TeamStrip({
+  locked,
+  picks,
+  round,
+  droppedId,
+  isSetup,
+}: {
+  locked: Final24DraftCard[];
+  picks: Final24DraftCard[];
+  round: number | null;
+  droppedId?: string;
+  isSetup: boolean;
+}) {
+  const kept = picks.filter((c) => c.id !== droppedId);
+  const five = [...locked, ...kept];
+  const open = Math.max(0, 5 - five.length);
+  return (
+    <section className={`f24d-team${isSetup ? ' is-setup-stage' : ''}`} aria-label="Your team">
+      <h2 className="f24d-team-title">
+        Your team <span>{five.length} of 5</span>
+      </h2>
+      <ul className="f24d-team-row">
+        {five.map((c) => (
+          <li key={c.id} className="f24d-team-slot">
+            <FitSurname text={surname(c.name)} className="f24d-team-name" minSize={12} />
+            <span className="f24d-team-meta"><span className="is-long">{compactPosition(c.position)}</span><span className="is-short">{shortPosition(c.position)}</span>, {c.height}</span>
+            <span className="f24d-team-season">{c.season}</span>
+          </li>
+        ))}
+        {Array.from({ length: open }, (_, i) => (
+          <li key={`open-${i}`} className={`f24d-team-slot is-open${round && i === 0 ? ' is-next' : ''}`}>
+            {round ? (i === 0 ? 'Your pick' : `Round ${round + i}`) : 'Open'}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function DraftCardButton({
@@ -788,8 +866,9 @@ export function Final24Draft({
                   <strong>{run.defense.name}</strong>
                   <span className="f24d-mid-clock">24 seconds left</span>
                 </div>
-                <span className="f24d-mid-cov">{coverageInfo.label}: {coverageInfo.note}</span>
+                <span className="f24d-mid-cov"><b>{coverageInfo.label}</b> {coverageInfo.note}</span>
               </div>
+              <OpponentList defense={run.defense} place="top" />
             </section>
 
             {error && (
@@ -802,26 +881,26 @@ export function Final24Draft({
             {!animatingShot && run.stage !== 'review' && run.stage !== 'done' && (
               <div className="f24d-main">
                 <div className="f24d-court-col">
+                  <div className="f24d-court-row">
                   <Final24Court
                     teamColor={teamColor}
                     coverage={run.defense.coverage}
                     defenders={run.defense.players}
+                    defenderPositions={run.defense.positions}
                     players={courtPlacement.players}
                     open={courtPlacement.open}
                     shooting={courtPlacement.shooting}
                     shooterId={isSetupStage && shooterId ? shooterId : null}
                   />
-                  {run.locked.length > 0 && (
-                    <p className={`f24d-teammates-line${isSetupStage ? ' is-setup-stage' : ''}`}>
-                      {formatTeammateLine(run.locked)}
-                    </p>
-                  )}
+                    <OpponentList defense={run.defense} place="side" />
+                  </div>
+                  <TeamStrip locked={run.locked} picks={run.picks} round={isRoundStage ? run.round ?? null : null} droppedId={run.droppedCard?.id} isSetup={isSetupStage} />
                 </div>
 
                 {/* Draft Rounds 1-3 */}
                 {isRoundStage && run.options && (
                   <section className="f24d-se" aria-labelledby="f24d-round-heading">
-                    <div className="f24d-stage-head">
+                    <div className="f24d-stage-head is-round">
                       <h2
                         id="f24d-round-heading"
                         ref={stageHeadingRef}
@@ -830,7 +909,7 @@ export function Final24Draft({
                       >
                         Round {run.round} of 3
                       </h2>
-                      <span className="f24d-stage-hint">Pick one. No undo.</span>
+                      <span className="f24d-stage-hint">Pick one to fill up your team. No undos.</span>
                     </div>
                     <div className="f24d-cards">
                       {run.options.map((card) => (
@@ -881,12 +960,13 @@ export function Final24Draft({
                           >
                             {first ? <span className="f24d-sh-first">{first}</span> : null}
                             <FitSurname text={last} className="f24d-sh-last" minSize={16} />
-                            <span className="f24d-sh-meta">{card.position}, {card.height}</span>
+                            <span className="f24d-sh-meta"><b>{compactPosition(card.position)}</b> {card.height}</span>
                           </button>
                         );
                       })}
                     </div>
 
+                    <h3 className="f24d-stage-title f24d-calls-title">What kind of shot?</h3>
                     <div className="f24d-calls" role="group" aria-label="Choose the call">
                       <button
                         type="button"
@@ -895,6 +975,7 @@ export function Final24Draft({
                         disabled={busy}
                         onClick={() => setCall('three')}
                       >
+                        <ShotSpot three={true} />
                         <b className="f24d-call-num">3</b>
                         <span className="f24d-call-copy">
                           <span className="f24d-call-title">Go for the win</span>
@@ -908,6 +989,7 @@ export function Final24Draft({
                         disabled={busy}
                         onClick={() => setCall('two')}
                       >
+                        <ShotSpot three={false} />
                         <b className="f24d-call-num">2</b>
                         <span className="f24d-call-copy">
                           <span className="f24d-call-title">Play for overtime</span>

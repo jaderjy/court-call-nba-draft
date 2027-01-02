@@ -250,6 +250,7 @@ export function Final24Result({
             teamColor={teamColor}
             coverage={run.defense.coverage}
             defenders={run.defense.players}
+            defenderPositions={run.defense.positions}
             players={courtPlacement.players}
             open={courtPlacement.open}
             shooting={courtPlacement.shooting}

@@ -336,15 +336,29 @@ export function buildPracticePuzzle(seed) {
   return { ...findPuzzle(`practice:${seed}`, options[Math.floor(random() * options.length)], Math.floor(random() * 3)), dateKey: null, challengeNumber: null };
 }
 
+const POSITION_WORDS = { G: 'Guard', F: 'Forward', C: 'Center' };
+
+/** "Forward-Center" for big men listed at both spots, so a true wing and a big don't read the same. Display only. */
+function positionLabel(player) {
+  const main = player.posGroup;
+  const other = main === 'F' ? 'C' : main === 'C' ? 'F' : null;
+  const both = other && String(directory.get(player.id)?.pos || '').split('-').includes(other);
+  return both ? `${POSITION_WORDS[main]}-${POSITION_WORDS[other]}` : POSITION_WORDS[main];
+}
+
+export function heightLabel(heightIn) {
+  const inches = Math.round(heightIn);
+  return `${Math.floor(inches / 12)}'${inches % 12}"`;
+}
+
 /** What a card may show while a run is still going. */
 export function publicCard(id) {
   const player = playersById.get(id);
-  const inches = Math.round(player.sim.heightIn);
   return {
     id: player.id,
     name: player.displayName || player.name,
-    position: { G: 'Guard', F: 'Forward', C: 'Center' }[player.posGroup],
-    height: `${Math.floor(inches / 12)}'${inches % 12}"`,
+    position: positionLabel(player),
+    height: heightLabel(player.sim.heightIn),
     season: `${player.season - 1}–${String(player.season).slice(-2)}`,
   };
 }

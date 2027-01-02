@@ -76,7 +76,7 @@ CHANGE:
 - The whole card is the button. Remove the "Pick" label. Hover and keyboard focus lift the card with a white outline.
 - When picked, the card stays lit and the others dim while it saves. Then the player appears on the court.
 - A long surname shrinks to fit on one line, down to 22px. It never gets cut off.
-- Remove the old list of roster boxes. The court shows your team now. Show your teammates' season and height in one small line under the court heading on computers, and under the court on phones, because ball knowledge needs the season: "Jackson, F, 6'9", 2025–26".
+- Remove the old list of roster boxes. The court shows your team now. Show your teammates' season and height in one small line directly under the court, because ball knowledge needs the season: "Jackson, F, 6'9", 2025–26".
 - Use the same cards for "Which pick goes?" (three cards) and the new pack (three cards). On phones the third card spans the full row. Shorten the pack heading to "Take one". Keep "Keep all five, change the shooter or the call".
 
 DONE WHEN: every name from a month of puzzles fits its card at 320 pixels wide.

@@ -89,17 +89,17 @@ CHANGE:
 - Copy `hoop/shot.js` to `rimShotFrame.js`. **Don't change its numbers.** It exports `shotFrame(t, ending)`, `timing(ending)` and `drawShot(ctx, frame, images, view)`. Write the types in the `.d.ts` file.
 - `RimShot.tsx` draws on one canvas that fills the scene, at up to 2x pixel density. Each animation frame calls `drawShot` with the time since the shot started. Remove the old SVG hoop, net and ball.
 - The ending comes from the score: under 50 `miss`, 50 to 64 `bank`, 65 to 84 `roll`, 85 and up `swish`. Captions: "Off the rim", "Off the glass", "Rolled in", "Swish".
-- `view` sets the size: on a 390px phone, `ppu` is 224 and `rimY` is 226. Scale both down together on short or narrow screens. The view tilts up to follow the ball: `drawShot` moves the hoop by itself, and you move the arena photo down by `frame.pan * ppu * 0.3`. Keep the photo a little larger than the scene so no edge shows. On a computer the hoop is on the left, as large as its column allows.
-- The score starts to appear 420 ms after `timing(ending).lights`, or 350 ms after it on a miss, and counts up over 900 ms. The end time depends on the ending instead of the fixed `TOTAL_MS`.
+- `view` sets the size: on a 390px phone, `ppu` is 224 and `rimY` is 226. Scale both down together on short or narrow screens. On a computer the hoop is on the left, as large as its column allows.
+- The score starts to appear at `timing(ending).score`, once the ball has left the screen, and counts up over 900 ms. The end time depends on the ending instead of the fixed `TOTAL_MS`.
 - Load the four images as soon as Round 1 opens, so they're ready. If one fails or isn't ready within a second of the button press, go straight to the result. Never leave an empty box.
 - Keep: tap, Enter or Space to skip; no replay after reloading; reduced motion goes straight to the result with the strip on; the screen reader line; starting at the top of the page.
 - Stop the animation loop when the shot ends or the page closes.
 
-DONE WHEN: at 390 × 664, 390 × 844 and 1440 × 900 the whole rim and net are visible from the moment the ball comes back down, for all four endings, and nothing covers the net when the score appears.
+DONE WHEN: at 390 × 664, 390 × 844 and 1440 × 900 the whole rim and net are visible the whole time, and the ball flies in from the top of the screen, for all four endings, and nothing covers the net when the score appears.
 
 CHECK: in `scripts/verify-final24-draft-browser.mjs`, import `rimShotFrame.js` and check that:
 
-- on a bank, the ball never rises after the top of its arc: once `s` is past 0.77, `y` never goes up;
+- on a bank, the ball never rises after the top of its arc: once `s` is past 0.68, `y` never goes up;
 - time never jumps: the change in `s` from one millisecond to the next never differs by more than 0.00001 from the one before;
 - the strip is off before `timing(ending).lights` and fully on at the end, for all four endings.
 

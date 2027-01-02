@@ -5,16 +5,16 @@ const G = 9.8, CY = .62, CZ = 3.2, TUBE = .0195, NET = .41;
 const cl = v => Math.max(0, Math.min(1, v)), L = (a, b, t) => a + (b - a) * t;
 const sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * t * (t * (6 * t - 15) + 10); };
 const DT = .001;
-const X0 = -.1, Y0 = -1.35, Z0 = 2.1, TOP = 1.5, VY = Math.sqrt(2 * G * (TOP - Y0)), UP = VY / G; // one launch for every ending
+const X0 = -.35, Y0 = -.9, Z0 = 5.6, TOP = 1.3, VY = Math.sqrt(2 * G * (TOP - Y0)), UP = VY / G; // one launch for every ending: a jump shot from distance, behind the camera
 const fallTo = y => UP + Math.sqrt(2 * (TOP - y) / G);
 const aim = (x, y, z) => { const t = fallTo(y); return { t, vx: (x - X0) / t, vz: (z - Z0) / t }; };
 
 // Each ending is the same throw, a touch longer or shorter.
-const PH = 75 * Math.PI / 180, MN = [.5 * Math.cos(PH), .866, .5 * Math.sin(PH)], K = BR + TUBE;
+const PH = 75 * Math.PI / 180, MN = [.6 * Math.cos(PH), .8, .6 * Math.sin(PH)], K = BR + TUBE;
 const AIM = {
   miss: aim(RR * Math.cos(PH) + K * MN[0], K * MN[1], RZ + RR * Math.sin(PH) + K * MN[2]),
   bank: aim(0, .4, BR + .007),
-  roll: aim(.2 * Math.cos(1.2), .134, RZ + .2 * Math.sin(1.2)), // lands on the front of the rim, then runs round it
+  roll: aim(.2 * Math.cos(.5), .134, RZ + .2 * Math.sin(.5)), // catches the side of the rim, then whips round it
   swish: aim(0, 0, RZ),
 };
 
@@ -26,14 +26,14 @@ function simulate(kind) {
     spin += DT * (s < A.t ? 1.35 : kind === 'miss' ? -.9 : .5);
     if (kind === 'roll' && s >= A.t && s < A.t + ROLL) {
       // The ball rides the rim: its height follows from how far in it sits.
-      const u = s - A.t, p = u / ROLL, th = 1.2 - (5.6 * u + 1.05 * u * u), rho = L(.2, .1, p * p * (3 - 2 * p) * .6 + p * p * .4);
+      const u = s - A.t, p = u / ROLL, th = .5 - (9 * u - 2.2 * u * u), rho = L(.2, .1, p * p * (3 - 2 * p) * .6 + p * p * .4);
       const h = Math.sqrt(Math.max(0, K * K - (RR - rho) ** 2)), hop = u < .15 ? .034 * 4 * (u / .15) * (1 - u / .15) : u < .25 ? .009 * 4 * ((u - .15) / .1) * (1 - (u - .15) / .1) : 0;
       const nx = rho * Math.cos(th), nz = RZ + rho * Math.sin(th), ny = h + hop;
       vx = (nx - x) / DT; vz = (nz - z) / DT; vy = -.25; x = nx; y = ny; z = nz; continue;
     }
     if (!hit && s >= A.t) {
       hit = 1;
-      if (kind === 'miss') { const j = -1.5 * (vx * MN[0] + vy * MN[1] + vz * MN[2]); vx += j * MN[0]; vy += j * MN[1]; vz += j * MN[2]; on = s + .2; }
+      if (kind === 'miss') { const j = -1.42 * (vx * MN[0] + vy * MN[1] + vz * MN[2]); vx += j * MN[0]; vy += j * MN[1]; vz += j * MN[2]; on = s + .34; }
       if (kind === 'bank') { vy = -1.6; vz = 1.54; vx = 0; } // off the glass on the way down, and still going down
     }
     vy -= G * DT;
@@ -41,38 +41,38 @@ function simulate(kind) {
       if (on === null) on = s + .05;
       if (y > -NET - .06) { // the net slows it and centres it
         if (vy < -1.7) vy += (-1.7 - vy) * 16 * DT;
-        vx += (-60 * x - 9 * vx) * DT; vz += (-60 * (z - RZ) - 9 * vz) * DT;
+        vx += (-90 * x - 40 * vx) * DT; vz += (-90 * (z - RZ) - 40 * vz) * DT;
       } else if (netOut === null) netOut = s;
     }
     x += vx * DT; y += vy * DT; z += vz * DT;
-    if (exit === null && y < -2.1) exit = s;
+    if (exit === null && y < -1.9) exit = s;
   }
   return { P, sc: A.t, on, netOut: netOut ?? 9, exit, roll: ROLL };
 }
 
 // Time eases into slow motion and back out. It never changes speed in one step.
 function speed(k, S, s) {
-  const c = S.sc, slow = .17, down = sm(c - .42, c - .06, s);
+  const c = S.sc, slow = .17, down = sm(c - .4, c - .05, s);
   if (k === 'roll') { const e = c + S.roll; return L(L(L(1, slow, down), .85, sm(c + .03, c + .45, s)), 1, sm(e + .1, e + .4, s)) * (1 - .45 * sm(e - .3, e, s) * (1 - sm(e + .02, e + .3, s))); }
   if (k === 'bank') return L(L(1, slow, down), 1, sm(c + .012, c + .2, s)); // the slow motion lets go as it hits the glass
-  const hold = { miss: .03, swish: .07 }[k];
-  return L(L(1, slow, down), 1, sm(c + hold, c + hold + .34, s));
+  const hold = { miss: .03, swish: .05 }[k];
+  return L(L(1, slow, down), 1, sm(c + hold, c + hold + .26, s));
 }
 const SIM = {};
 for (const k of Object.keys(AIM)) {
   const S = simulate(k), T = [];
-  let s = 0;
+  let s = .42; // the ball is already in the air, out of sight, when the shot starts
   while (s < 4.1 && T.length < 9000) { T.push(s); s += DT * speed(k, S, s); } // one entry per real millisecond
   S.T = T; S.onT = T.findIndex(v => v >= S.on); S.scT = T.findIndex(v => v >= S.sc); S.exitT = T.findIndex(v => v >= S.exit);
   SIM[k] = S;
 }
-export const timing = k => ({ contact: SIM[k].scT, lights: SIM[k].onT, gone: SIM[k].exitT });
+export const timing = k => ({ contact: SIM[k].scT, lights: SIM[k].onT, score: Math.max(SIM[k].onT + 350, SIM[k].exitT) }); // the score waits until the ball has left the screen
 
 export function shotFrame(t, k) {
   const S = SIM[k], i = Math.max(0, Math.min(S.T.length - 1, t)), i0 = Math.floor(i), s = L(S.T[i0], S.T[Math.min(i0 + 1, S.T.length - 1)], i - i0);
   const f = s / DT, n = Math.min(S.P.length - 2, Math.floor(f)), a = S.P[n], b = S.P[n + 1], q = f - n, g = j => L(a[j], b[j], q);
   const back = sm(0, 420, t - S.onT); // the arena lights come back up
-  return { s, x: g(0), y: g(1), z: g(2), spin: g(3), tension: sm(S.sc - .42, S.sc - .03, s) * (1 - back), pan: .5 * sm(UP - .5, UP, s) * (1 - sm(UP + .04, S.sc - .05, s)), lights: cl((t - S.onT) / 170), sinceNet: s - S.netOut, sinceHit: s - S.sc, kind: k };
+  return { s, x: g(0), y: g(1), z: g(2), spin: g(3), tension: sm(S.sc - .6, S.sc - .05, s) * (1 - back), lights: cl((t - S.onT) / 170), sinceNet: s - S.netOut, sinceHit: s - S.sc, kind: k };
 }
 
 // ---- drawing ----
@@ -99,7 +99,7 @@ export function drawShot(ctx, f, im, view) {
   // view: { w, h } in CSS pixels, rimY = where the rim sits, ppu = pixels per metre at the glass
   const { w, h, ppu } = view, hitT = Math.max(0, f.sinceHit), bank = f.kind === 'bank' && f.sinceHit >= 0;
   const punch = bank ? Math.exp(-11 * hitT) * Math.cos(26 * hitT) : 0; // the board is knocked back, then springs forward
-  const zoom = (1 + .13 * f.tension) * (1 - .05 * punch), u = ppu * zoom, rimY = view.rimY + f.pan * ppu;
+  const zoom = (1 + .13 * f.tension) * (1 - .05 * punch), u = ppu * zoom, rimY = view.rimY;
   const shake = f.sinceHit > 0 && (f.kind === 'miss' || f.kind === 'bank') ? Math.exp(-9 * f.sinceHit) * Math.sin(52 * f.sinceHit) * (bank ? 8 : 3) : 0;
   const sx = X => w / 2 + X * u, sy = Y => rimY - Y * u + shake, P = (x, y, z) => { const p = pr(x, y, z); return [sx(p[0]), sy(p[1]), p[2]]; };
   const image = (i, a = 1) => { if (a <= 0) return; ctx.globalAlpha = a; ctx.drawImage(i, sx(IMG.x), sy(IMG.y), IMG.w * u, IMG.h * u); ctx.globalAlpha = 1; };
@@ -116,6 +116,7 @@ export function drawShot(ctx, f, im, view) {
   }
   const press = f.kind === 'bank' ? Math.exp(-((f.sinceHit / .022) ** 2)) : 0;
   const ball = (x, y, z, a) => {
+    if (z > 2.4) return; // still behind or beside the camera
     const c = P(x, y, z), d = BR * 2.04 * c[2] * u * (1 + .09 * press), n = 48, j = ((Math.round(-f.spin * n) % n) + n) % n, sz = im.ball.width / 8;
     ctx.globalAlpha = a; ctx.drawImage(im.ball, (j % 8) * sz, Math.floor(j / 8) * sz, sz, sz, c[0] - d / 2, c[1] - d / 2, d, d);
     ctx.globalAlpha = 1;

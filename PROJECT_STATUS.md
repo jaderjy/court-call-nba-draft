@@ -12,6 +12,10 @@
 
 ## 1. Shipped & Live Right Now
 
+### Setup and coaching boxes easier to notice (NOT live, branch `claude/project-thread-2kz3po`)
+- **Draft setup (`PrepScreen.tsx`, `RoleSlots.tsx`):** `Scouting report` starts open, and the role slots have a `Set player roles` heading above the game plan. `$15 Dynasty` keeps its own heading.
+- **Between games (`LiveShowdown.tsx`, `.bc-move` in `scenes.css`):** for a finalist the plan choice sits above the score with an orange header and a large timer, and scrolls into view. The current plan comes first. `Skip to winner` is a quiet button until a plan is picked. No flashing or pulsing, on the owner's request.
+
 ### Draft screen pass with Impeccable (live 2027-01-02, third release)
 - **Phones (`AuctionStage.tsx`, `stage-overhaul.css`):** in Team Spin and Draft Class the player list takes only the height left over, so the clock and current bid stay visible. Salary Cap is a five-column board. Draft messages appear at the top, off the bid buttons. Slot buttons are taller.
 - **Salary Cap, every size:** picks, money left and `Lock in` sit in a bar fixed to the bottom.

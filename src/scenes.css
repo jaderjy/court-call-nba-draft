@@ -146,3 +146,26 @@
   .season-dock p span { display: none; }
   .season-dock .prep-ready { flex: 1; min-width: 0; padding: 0 .5rem; }
 }
+
+/* Between games: the plan choice sits above the score and reads as your turn. */
+.bc-move { margin-bottom: 1rem; overflow: hidden; border: 2px solid var(--accent-court); border-radius: 12px; background: var(--surface-card); scroll-margin: 84px 0; }
+.bc-move-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem 1rem; background: var(--accent-court); color: var(--primary-ink); }
+.bc-move-head h2 { font: 700 clamp(1.5rem, 4vw, 2.25rem)/1.1 var(--font-display); }
+.bc-move-timer { flex: none; font-size: clamp(1.5rem, 4vw, 2.25rem); font-weight: 700; line-height: 1; }
+.bc-move fieldset { padding: .6rem 1rem 1rem; }
+.bc-move legend { padding-top: .6rem; font-weight: 700; }
+.bc-move-help { margin-bottom: .6rem; font-size: 14px; color: var(--text-primary); }
+.bc-move-plans { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+.bc-move-plans button { display: grid; align-content: start; gap: .2rem; min-height: 44px; padding: .65rem .75rem; text-align: left; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-input); color: var(--text-primary); }
+.bc-move-plans button:first-child { border-color: var(--accent-court); }
+.bc-move-plans button:focus-visible { outline: 2px solid var(--accent-court); outline-offset: 2px; }
+.bc-move-plans strong { font-size: 15px; line-height: 1.25; }
+.bc-move-plans span { font-size: 12.5px; line-height: 1.35; color: var(--text-secondary); }
+@media (hover: hover) { .bc-move-plans button:not(:disabled):hover { border-color: var(--accent-court); background: var(--surface-hover); } }
+.broadcast-desk[data-my-move] { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 739.98px) {
+  .bc-move fieldset { padding-inline: .6rem; padding-bottom: .6rem; }
+  .bc-move-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+  .bc-move-plans button { padding: .5rem .6rem; }
+  .bc-move-plans button:first-child { grid-column: 1 / -1; }
+}

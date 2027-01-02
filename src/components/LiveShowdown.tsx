@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FastForward, SkipForward, Trophy } from 'lucide-react';
 import { BoxScoreRow, GameplanId, ManagerState, RoomState, ShowdownCursor, ShowdownPlayback } from '../types';
 import { FINAL_GAME_IDX, GAME_END_PLAY_IDX } from '../../shared/spoilerCursor.js';
@@ -216,6 +216,14 @@ export function LiveShowdown({
       (room.playStyle === 'local' ? room.isHost : manager.isYou) &&
       teams.some((team) => team.id === manager.id)
   );
+  const myMove = coaching && myTeams.length > 0;
+  // Until a plan is picked, the plan box is the only orange thing on screen.
+  const myMoveOpen = myMove && myTeams.some((team) => !progress.lockedTeams.includes(team.id));
+  const moveRef = useRef<HTMLElement>(null);
+  // The plan choice sits at the top, so bring it back into view for anyone reading the box score below.
+  useEffect(() => {
+    if (myMove) moveRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [myMove, progress.completed]);
   const mgrA = room.managers.find((m) => m.id === progress.teamA.id);
   const mgrB = room.managers.find((m) => m.id === progress.teamB.id);
   const showRatings = room.settings.showRatings !== false && !room.settings.pureBallKnowledge;
@@ -244,6 +252,48 @@ export function LiveShowdown({
           </span>
         </div>
       </header>
+
+      {myMove && (
+        <section ref={moveRef} className="bc-move" aria-labelledby="coach-title">
+          <div className="bc-move-head">
+            <h2 id="coach-title">Your move: coach Game {index + 1}</h2>
+            <span className="font-mono-num bc-move-timer" aria-label={`${seconds} seconds remaining`}>
+              {seconds}s
+            </span>
+          </div>
+          {myTeams.map((team) => {
+            const current = team.gameplan || 'balanced';
+            const plans = [...PLANS].sort((a, b) => Number(b.id === current) - Number(a.id === current));
+            return (
+              <fieldset key={team.id}>
+                <legend className={myTeams.length > 1 ? undefined : 'sr-only'}>{team.name}</legend>
+                {progress.lockedTeams.includes(team.id) ? (
+                  <p role="status" className="bc-muted">
+                    Plan locked. Waiting for the next tip-off.
+                  </p>
+                ) : (
+                  <>
+                    <p className="bc-move-help">Pick a plan before time runs out. No pick keeps {plans[0].label}.</p>
+                    <div className="bc-move-plans">
+                      {plans.map((plan) => (
+                        <button
+                          key={plan.id}
+                          type="button"
+                          disabled={seconds === 0}
+                          onClick={() => onPlan(team.id, plan.id, progress.completed)}
+                        >
+                          <strong>{plan.id === current ? `Keep ${plan.label}` : plan.label}</strong>
+                          <span>{plan.detail}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </fieldset>
+            );
+          })}
+        </section>
+      )}
 
       {/* Main Broadcast Scoreboard */}
       <section aria-label="Game scoreboard" className="broadcast-score">
@@ -368,41 +418,10 @@ export function LiveShowdown({
       )}
 
       {/* Featured Highlight or Between-Game Coaching Desk */}
-      <div className="broadcast-desk">
-        {coaching ? (
-          <section className="broadcast-coaching" aria-labelledby="coach-title">
-            <div className="broadcast-section-heading">
-              <h2 id="coach-title">Coach the next game</h2>
-              <span className="font-mono-num bc-coach-timer" aria-label={`${seconds} seconds remaining`}>
-                {seconds}s
-              </span>
-            </div>
-            {myTeams.length === 0 && <p className="bc-muted">Waiting for the finalists to set their plans.</p>}
-            {myTeams.map((team) => (
-              <fieldset key={team.id}>
-                <legend>{team.name}</legend>
-                {progress.lockedTeams.includes(team.id) ? (
-                  <p role="status" className="bc-muted">
-                    Plan locked. Waiting for the next tip-off.
-                  </p>
-                ) : (
-                  <div className="broadcast-plan-options">
-                    {PLANS.map((plan) => (
-                      <button
-                        key={plan.id}
-                        type="button"
-                        className="ledger-button"
-                        disabled={seconds === 0}
-                        onClick={() => onPlan(team.id, plan.id, progress.completed)}
-                      >
-                        <strong>{plan.id === (team.gameplan || 'balanced') ? 'Keep plan' : plan.label}</strong>
-                        <span>{plan.id === (team.gameplan || 'balanced') ? plan.label : plan.detail}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
-            ))}
+      <div className="broadcast-desk" data-my-move={myMove || undefined}>
+        {myMove ? null : coaching ? (
+          <section className="broadcast-coaching" aria-label="Coaching">
+            <p className="bc-muted">Waiting for the finalists to set their plans.</p>
           </section>
         ) : (
           <section className="broadcast-feature" aria-label="Current highlight">
@@ -582,7 +601,7 @@ export function LiveShowdown({
             {progress.canSkipAll && (
               <button
                 type="button"
-                className="eb-btn eb-btn-primary bc-ctrl-btn min-w-[148px] justify-center"
+                className={`eb-btn ${myMoveOpen ? 'eb-btn-secondary' : 'eb-btn-primary'} bc-ctrl-btn min-w-[148px] justify-center`}
                 onClick={() => onSkip(true)}
                 disabled={progress.skipAllRequested}
               >

@@ -177,6 +177,8 @@ export class LeaderboardStore {
              AND to_regclass('public.draft_challenges') IS NOT NULL
              AND to_regclass('public.draft_challenge_results') IS NOT NULL
              AND to_regclass('public.match_participants') IS NOT NULL
+             AND to_regclass('public.player_sources') IS NOT NULL
+             AND to_regclass('public.live_drafts') IS NOT NULL
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'preferences')
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'handle')
              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ranked_final24_attempts' AND column_name = 'superseded_by_merge')
@@ -409,6 +411,19 @@ export class LeaderboardStore {
             CREATE INDEX IF NOT EXISTS idx_match_participants_client ON match_participants (client_id);
             CREATE INDEX IF NOT EXISTS idx_match_participants_league
               ON match_participants (league_code, created_at DESC) WHERE league_code <> '';
+            CREATE TABLE IF NOT EXISTS player_sources (
+              client_id TEXT PRIMARY KEY,
+              source TEXT NOT NULL,
+              date_key TEXT NOT NULL,
+              created_at BIGINT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS live_drafts (
+              match_id TEXT PRIMARY KEY,
+              date_key TEXT NOT NULL,
+              people INTEGER NOT NULL,
+              started_at BIGINT NOT NULL,
+              finished_at BIGINT
+            );
           `);
         }
         this.pool = pool;
@@ -2019,6 +2034,11 @@ export class LeaderboardStore {
           [userId]
         );
       }
+      await this.pool.query(
+        `DELETE FROM player_sources
+         WHERE client_id IN (SELECT client_id FROM user_client_links WHERE user_id = $1)`,
+        [userId]
+      );
       const res = await this.pool.query(`DELETE FROM profiles WHERE user_id = $1`, [userId]);
       await this.pool.query(`DELETE FROM user_daily_activity WHERE user_id = $1`, [userId]).catch(() => {});
       await this.pool.query(`DELETE FROM user_streaks WHERE user_id = $1`, [userId]).catch(() => {});
@@ -2035,6 +2055,11 @@ export class LeaderboardStore {
       else challenge.results = challenge.results.filter((row) => !isOwn(row));
     }
     if (this.data.__matchParticipants) this.data.__matchParticipants = this.data.__matchParticipants.filter((row) => !isOwn(row));
+    if (this.data.__playerSources && this.data.__userClientLinks) {
+      for (const [cid, link] of Object.entries(this.data.__userClientLinks)) {
+        if (link?.userId === userId) delete this.data.__playerSources[cid];
+      }
+    }
     delete this.data.__profiles[userId];
     if (this.data.__userClientLinks) {
       for (const [cid, link] of Object.entries(this.data.__userClientLinks)) {
@@ -3836,6 +3861,344 @@ export class LeaderboardStore {
       dynasty: daily('dynasty'),
       drafts: (this.data.__matchParticipants || []).filter((row) => row.leagueCode === code).map((row) => ({ ...row, at: row.createdAt })),
       links: Object.entries(this.data.__userClientLinks || {}).map(([clientId, link]) => ({ clientId, userId: link.userId })),
+    };
+  }
+
+  async recordVisitSource({ clientId: rawClientId, source: rawSource, dateKey = getTodayDateKey(), createdAt = Date.now() }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const clientId = String(rawClientId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    const source = String(rawSource || '').trim().toLowerCase();
+    if (!clientId || !/^[a-z0-9-]{1,24}$/.test(source)) return { saved: false };
+    const cleanDate = sanitizeDateKey(dateKey);
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `INSERT INTO player_sources (client_id, source, date_key, created_at)
+         SELECT $1, $2, $3, $4
+         WHERE NOT EXISTS (SELECT 1 FROM player_sources WHERE client_id = $1)
+           AND NOT EXISTS (SELECT 1 FROM user_client_links WHERE client_id = $1)
+           AND NOT EXISTS (
+             SELECT 1 FROM user_daily_activity
+             WHERE owner_key = $5 OR client_id = $1
+           )
+         ON CONFLICT (client_id) DO NOTHING`,
+        [clientId, source, cleanDate, createdAt, `g:${clientId}`]
+      );
+      return { saved: (res.rowCount || 0) > 0 };
+    }
+
+    this.data.__playerSources ??= {};
+    if (this.data.__playerSources[clientId]) return { saved: false };
+    if (this.data.__userClientLinks?.[clientId]) return { saved: false };
+    const activity = this.data.__userDailyActivity || {};
+    if (activity[`g:${clientId}`] && Object.keys(activity[`g:${clientId}`]).length > 0) return { saved: false };
+    for (const byDay of Object.values(activity)) {
+      if (byDay && Object.values(byDay).some((row) => row?.clientId === clientId)) return { saved: false };
+    }
+    const snapshot = structuredClone(this.data);
+    this.data.__playerSources[clientId] = { clientId, source, dateKey: cleanDate, createdAt };
+    try {
+      this._save();
+    } catch (err) {
+      this.data = snapshot;
+      throw err;
+    }
+    return { saved: true };
+  }
+
+  async recordLiveDraftStart({ matchId: rawMatchId, dateKey = getTodayDateKey(), people: rawPeople, startedAt = Date.now() }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const matchId = String(rawMatchId || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    const people = Math.floor(Number(rawPeople) || 0);
+    if (!matchId || people < 2) return { saved: false };
+    const cleanDate = sanitizeDateKey(dateKey);
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `INSERT INTO live_drafts (match_id, date_key, people, started_at, finished_at)
+         VALUES ($1, $2, $3, $4, NULL)
+         ON CONFLICT (match_id) DO NOTHING`,
+        [matchId, cleanDate, people, startedAt]
+      );
+      return { saved: (res.rowCount || 0) > 0 };
+    }
+
+    this.data.__liveDrafts ??= {};
+    if (this.data.__liveDrafts[matchId]) return { saved: false };
+    const snapshot = structuredClone(this.data);
+    this.data.__liveDrafts[matchId] = { matchId, dateKey: cleanDate, people, startedAt, finishedAt: null };
+    try {
+      this._save();
+    } catch (err) {
+      this.data = snapshot;
+      throw err;
+    }
+    return { saved: true };
+  }
+
+  async recordLiveDraftFinish({ matchId: rawMatchId, finishedAt = Date.now() }) {
+    await this.ensureReady();
+    this.requireStorage();
+    const matchId = String(rawMatchId || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    if (!matchId) return { updated: false };
+
+    if (this.pool) {
+      const res = await this.pool.query(
+        `UPDATE live_drafts
+         SET finished_at = COALESCE(finished_at, $2)
+         WHERE match_id = $1 AND finished_at IS NULL`,
+        [matchId, finishedAt]
+      );
+      return { updated: (res.rowCount || 0) > 0 };
+    }
+
+    const row = this.data.__liveDrafts?.[matchId];
+    if (!row || row.finishedAt != null) return { updated: false };
+    const snapshot = structuredClone(this.data);
+    row.finishedAt = finishedAt;
+    try {
+      this._save();
+    } catch (err) {
+      this.data = snapshot;
+      throw err;
+    }
+    return { updated: true };
+  }
+
+  async getOwnerNumbers({ todayDate: rawToday = getTodayDateKey() } = {}) {
+    await this.ensureReady();
+    this.requireStorage();
+    const todayDate = sanitizeDateKey(rawToday);
+
+    const addDaysUtc = (dateKey, delta) => {
+      const d = new Date(`${dateKey}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + delta);
+      return d.toISOString().slice(0, 10);
+    };
+    const daysDiffUtc = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+    let linkRows = [];
+    let activityRows = [];
+    let draftRows = [];
+    let sourceRows = [];
+
+    if (this.pool) {
+      const [linksRes, actRes, draftsRes, srcRes] = await Promise.all([
+        this.pool.query(`SELECT client_id, user_id FROM user_client_links`),
+        this.pool.query(
+          `SELECT owner_key, date_key, user_id, client_id, did_final24, did_dynasty, did_live_draft
+           FROM user_daily_activity
+           WHERE date_key <= $1`,
+          [todayDate]
+        ),
+        this.pool.query(
+          `SELECT date_key, finished_at FROM live_drafts WHERE date_key <= $1`,
+          [todayDate]
+        ),
+        this.pool.query(
+          `SELECT client_id, source, date_key FROM player_sources WHERE date_key <= $1`,
+          [todayDate]
+        ),
+      ]);
+      linkRows = linksRes.rows.map((r) => ({ clientId: r.client_id, userId: r.user_id }));
+      activityRows = actRes.rows.map((r) => ({
+        ownerKey: r.owner_key,
+        dateKey: r.date_key,
+        userId: r.user_id,
+        clientId: r.client_id,
+        didFinal24: Boolean(r.did_final24),
+        didDynasty: Boolean(r.did_dynasty),
+        didLiveDraft: Boolean(r.did_live_draft),
+      }));
+      draftRows = draftsRes.rows.map((r) => ({ dateKey: r.date_key, finished: r.finished_at != null }));
+      sourceRows = srcRes.rows.map((r) => ({ clientId: r.client_id, source: r.source, dateKey: r.date_key }));
+    } else {
+      linkRows = Object.entries(this.data.__userClientLinks || {})
+        .filter(([, link]) => link?.userId)
+        .map(([clientId, link]) => ({ clientId, userId: link.userId }));
+      for (const [ownerKey, byDay] of Object.entries(this.data.__userDailyActivity || {})) {
+        for (const row of Object.values(byDay || {})) {
+          if (!row?.dateKey || row.dateKey > todayDate) continue;
+          activityRows.push({
+            ownerKey,
+            dateKey: row.dateKey,
+            userId: row.userId || null,
+            clientId: row.clientId || null,
+            didFinal24: Boolean(row.didFinal24),
+            didDynasty: Boolean(row.didDynasty),
+            didLiveDraft: Boolean(row.didLiveDraft),
+          });
+        }
+      }
+      draftRows = Object.values(this.data.__liveDrafts || {})
+        .filter((r) => r?.dateKey && r.dateKey <= todayDate)
+        .map((r) => ({ dateKey: r.dateKey, finished: r.finishedAt != null }));
+      sourceRows = Object.values(this.data.__playerSources || {})
+        .filter((r) => r?.clientId && r?.source && r?.dateKey && r.dateKey <= todayDate)
+        .map((r) => ({ clientId: r.clientId, source: r.source, dateKey: r.dateKey }));
+    }
+
+    const clientToUser = new Map();
+    for (const l of linkRows) {
+      if (l.clientId && l.userId) clientToUser.set(l.clientId, l.userId);
+    }
+
+    const resolvePersonKey = ({ ownerKey = '', userId = null, clientId = null }) => {
+      if (ownerKey && ownerKey.startsWith('u:')) return ownerKey;
+      if (userId) return `u:${userId}`;
+      const cid = ownerKey && ownerKey.startsWith('g:') ? ownerKey.slice(2) : clientId;
+      if (!cid) return null;
+      const linked = clientToUser.get(cid);
+      return linked ? `u:${linked}` : `g:${cid}`;
+    };
+
+    const personDays = new Map(); // personKey -> Set(dateKey)
+    const daySets = new Map(); // dateKey -> { final24: Set, dynasty: Set, liveDraft: Set }
+    const ensureDaySets = (d) => {
+      let s = daySets.get(d);
+      if (!s) {
+        s = { final24: new Set(), dynasty: new Set(), liveDraft: new Set() };
+        daySets.set(d, s);
+      }
+      return s;
+    };
+
+    for (const row of activityRows) {
+      if (!row.didFinal24 && !row.didDynasty && !row.didLiveDraft) continue;
+      const pk = resolvePersonKey(row);
+      if (!pk) continue;
+      let ds = personDays.get(pk);
+      if (!ds) {
+        ds = new Set();
+        personDays.set(pk, ds);
+      }
+      ds.add(row.dateKey);
+      const games = ensureDaySets(row.dateKey);
+      if (row.didFinal24) games.final24.add(pk);
+      if (row.didDynasty) games.dynasty.add(pk);
+      if (row.didLiveDraft) games.liveDraft.add(pk);
+    }
+
+    const cohortByDay = new Map(); // dateKey -> { newPlayers, nextDayReturned, within7Returned }
+    for (const ds of personDays.values()) {
+      const sorted = [...ds].sort();
+      const firstDay = sorted[0];
+      if (!firstDay) continue;
+      let cohort = cohortByDay.get(firstDay);
+      if (!cohort) {
+        cohort = { newPlayers: 0, nextDayReturned: 0, within7Returned: 0 };
+        cohortByDay.set(firstDay, cohort);
+      }
+      cohort.newPlayers += 1;
+      const nextDay = addDaysUtc(firstDay, 1);
+      if (ds.has(nextDay)) cohort.nextDayReturned += 1;
+      if (sorted.some((d) => {
+        const diff = daysDiffUtc(firstDay, d);
+        return diff >= 1 && diff <= 7;
+      })) {
+        cohort.within7Returned += 1;
+      }
+    }
+
+    const draftsByDay = new Map();
+    let firstTrackingDate = null;
+    const noteTrackingDate = (d) => {
+      if (!d) return;
+      if (!firstTrackingDate || d < firstTrackingDate) firstTrackingDate = d;
+    };
+
+    for (const dr of draftRows) {
+      noteTrackingDate(dr.dateKey);
+      const cur = draftsByDay.get(dr.dateKey) || { started: 0, finished: 0 };
+      cur.started += 1;
+      if (dr.finished) cur.finished += 1;
+      draftsByDay.set(dr.dateKey, cur);
+    }
+
+    const sourceMap = new Map();
+    for (const sr of sourceRows) {
+      noteTrackingDate(sr.dateKey);
+      const cur = sourceMap.get(sr.source) || { source: sr.source, arrived: 0, finishedGame: 0, cameBackLater: 0 };
+      cur.arrived += 1;
+      const pk = resolvePersonKey({ clientId: sr.clientId });
+      const ds = pk ? personDays.get(pk) : null;
+      if (ds && ds.size >= 1) {
+        cur.finishedGame += 1;
+        if (ds.size >= 2) cur.cameBackLater += 1;
+      }
+      sourceMap.set(sr.source, cur);
+    }
+
+    const buildDayRow = (dateKey) => {
+      const cohort = cohortByDay.get(dateKey) || { newPlayers: 0, nextDayReturned: 0, within7Returned: 0 };
+      const games = daySets.get(dateKey);
+      const drafts = draftsByDay.get(dateKey) || { started: 0, finished: 0 };
+      const nextDayReady = addDaysUtc(dateKey, 1) < todayDate;
+      const within7Ready = addDaysUtc(dateKey, 7) < todayDate;
+      return {
+        dateKey,
+        isToday: dateKey === todayDate,
+        newPlayers: cohort.newPlayers,
+        nextDayReady,
+        nextDayReturned: nextDayReady ? cohort.nextDayReturned : null,
+        within7Ready,
+        within7Returned: within7Ready ? cohort.within7Returned : null,
+        final24Players: games ? games.final24.size : 0,
+        dynastyPlayers: games ? games.dynasty.size : 0,
+        liveDraftPlayers: games ? games.liveDraft.size : 0,
+        draftsStarted: drafts.started,
+        draftsFinished: drafts.finished,
+      };
+    };
+
+    const days = [];
+    for (let i = 0; i < 30; i += 1) {
+      days.push(buildDayRow(addDaysUtc(todayDate, -i)));
+    }
+
+    let summaryNewPlayers = 0;
+    let summaryDraftsStarted = 0;
+    let summaryDraftsFinished = 0;
+    for (let i = 1; i <= 7; i += 1) {
+      const row = buildDayRow(addDaysUtc(todayDate, -i));
+      summaryNewPlayers += row.newPlayers;
+      summaryDraftsStarted += row.draftsStarted;
+      summaryDraftsFinished += row.draftsFinished;
+    }
+
+    let nextDayRet = 0;
+    let nextDayTot = 0;
+    for (let i = 2; i <= 8; i += 1) {
+      const row = buildDayRow(addDaysUtc(todayDate, -i));
+      nextDayTot += row.newPlayers;
+      nextDayRet += row.nextDayReturned || 0;
+    }
+
+    let within7Ret = 0;
+    let within7Tot = 0;
+    for (let i = 8; i <= 14; i += 1) {
+      const row = buildDayRow(addDaysUtc(todayDate, -i));
+      within7Tot += row.newPlayers;
+      within7Ret += row.within7Returned || 0;
+    }
+
+    const sources = [...sourceMap.values()].sort(
+      (a, b) => b.arrived - a.arrived || a.source.localeCompare(b.source)
+    );
+
+    return {
+      todayDate,
+      firstTrackingDate,
+      summary: {
+        newPlayers: summaryNewPlayers,
+        nextDay: { returned: nextDayRet, total: nextDayTot },
+        within7: { returned: within7Ret, total: within7Tot },
+        drafts: { finished: summaryDraftsFinished, started: summaryDraftsStarted },
+      },
+      days,
+      sources,
     };
   }
 }

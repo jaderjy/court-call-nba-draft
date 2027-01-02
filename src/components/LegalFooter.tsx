@@ -90,7 +90,7 @@ export function LegalPage({
           {isPrivacy ? 'Privacy Policy' : 'Terms of Use'}
         </h1>
         <p className="mt-2 font-mono-num text-[11px] uppercase tracking-wider text-[#64625D]">
-          {isPrivacy ? 'Updated January 2, 2027' : 'Updated December 30, 2026'}
+          {isPrivacy ? 'Updated January 3, 2027' : 'Updated December 30, 2026'}
         </p>
 
         {isPrivacy && window.__HOOPDUEL_CONFIG__?.metricsEnabled && (
@@ -128,7 +128,7 @@ export function LegalPage({
                 2. Leaderboard, League &amp; Room Data
               </h2>
               <p className="mt-2">
-                Ranked daily Final 24 and $15 Dynasty attempts (choices, timers, and results) are stored on our server under an anonymous browser ID to verify runs and enforce shot clocks. Local preferences and streaks stay on your device unless you post a score. Public leaderboard posts show your display name and score to everyone, and group posts can be seen by anyone with the group code. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms and unranked practice sessions live in server memory only while in use and are cleared once idle.
+                Ranked daily Final 24 and $15 Dynasty attempts (choices, timers, and results) are stored on our server under an anonymous browser ID to verify runs and enforce shot clocks. Local preferences and streaks stay on your device unless you post a score. Public leaderboard posts show your display name and score to everyone, and group posts can be seen by anyone with the group code. Saved match recaps and friend league standings persist in our database so shared links remain accessible. Active multiplayer rooms and unranked practice sessions live in server memory only while in use and are cleared once idle. We count which days a browser or account finishes a game, when online drafts start and finish, and, if you arrive through a link with a label such as ?from=reddit, that label. We use these as totals to see how many players come back.
               </p>
             </section>
             <section>

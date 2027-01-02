@@ -37,6 +37,7 @@ Set these under **Container → Variables & Secrets** in Cloud Run (or in Render
 | `ADSENSE_SLOT_SHOWDOWN` | Optional | Ad unit slot ID for the post-series Showdown footer banner. |
 | `ADSENSE_SLOT_DEEPCUT` | Optional | Ad unit slot ID for the Deep Cut 7 summary screen. |
 | `ADSENSE_SLOT_DYNASTY` | Optional | Ad unit slot ID for the $15 Endless Dynasty summary screen. |
+| `OWNER_USER_IDS` | Optional | Account ids (Supabase → Authentication → Users → UID) that may open `/owner/numbers`, separated by commas. Ids only, never emails. |
 | `ADS_TXT_CONTENT` | Optional | Override full `/ads.txt` text if you add other ad networks later. |
 
 > While `ADSENSE_PUB_ID` and slot IDs are unset, all `<AdSlot />` containers stay completely hidden and `/ads.txt` returns `404`.

@@ -79,7 +79,46 @@ try {
   const resumed = await command('sync', undefined, now + 8_000, unavailable);
   assert.equal(resumed.status, 'review');
   assert.deepEqual(resumed.entries, [{ id: null, skipped: true }]);
-  console.log('PostgreSQL verified: degraded startup and recovery, league rollback and retry, stable seat identities, 20 concurrent recap votes, bounded 20,000-row standings, group-only daily receipts, and durable ranked timing with duplicate commands.');
+
+  // Owner numbers: guest -> account claim, retention windows, drafts, visit sources, and deleteProfile cleanup
+  const ownerUserId = 'fixture_owner_user';
+  const guestCid = 'fixture_owner_guest_1';
+  const returningCid = 'fixture_owner_existing_2';
+  await store.ensureProfile({ userId: ownerUserId, displayName: 'Fixture Owner', avatarUrl: '' });
+  await store.recordVisitSource({ clientId: guestCid, source: 'pg-reddit', dateKey: '2026-12-20' });
+  const repeatSrc = await store.recordVisitSource({ clientId: guestCid, source: 'pg-other', dateKey: '2026-12-20' });
+  assert.equal(repeatSrc.saved, false, 'First source stays');
+  await store.recordDailyActivity({ clientId: guestCid, dateKey: '2026-12-20', mode: 'final24', todayDate: '2026-12-20', graceDate: '2026-12-20' });
+  await store.claimGuestIntoAccount({ userId: ownerUserId, clientId: guestCid, todayDateKey: '2026-12-21', graceDateKey: '2026-12-21' });
+  await store.recordDailyActivity({ userId: ownerUserId, dateKey: '2026-12-21', mode: 'dynasty', todayDate: '2026-12-21', graceDate: '2026-12-21' });
+  const linkedSrc = await store.recordVisitSource({ clientId: guestCid, source: 'pg-linked', dateKey: '2026-12-21' });
+  assert.equal(linkedSrc.saved, false, 'Linked browser ignores new source');
+  await store.recordDailyActivity({ clientId: returningCid, dateKey: '2026-12-20', mode: 'liveDraft', todayDate: '2026-12-20', graceDate: '2026-12-20' });
+  const existingSrc = await store.recordVisitSource({ clientId: returningCid, source: 'pg-late', dateKey: '2026-12-21' });
+  assert.equal(existingSrc.saved, false, 'Existing player ignores tagged link');
+  await store.recordLiveDraftStart({ matchId: 'MPGSTART1', dateKey: '2026-12-21', people: 2 });
+  await store.recordLiveDraftStart({ matchId: 'MPGSTART2', dateKey: '2026-12-21', people: 3 });
+  await store.recordLiveDraftFinish({ matchId: 'MPGSTART1' });
+  assert.equal((await store.recordLiveDraftFinish({ matchId: 'MPGNOSTART' })).updated, false, 'Finish without start ignored');
+  const pgNums = await store.getOwnerNumbers({ todayDate: '2026-12-22' });
+  const day20 = pgNums.days.find((d) => d.dateKey === '2026-12-20');
+  const day21 = pgNums.days.find((d) => d.dateKey === '2026-12-21');
+  assert.equal(day20.newPlayers, 2, 'Guest+account counts as one new player');
+  assert.equal(day20.nextDayReady, true);
+  assert.equal(day20.nextDayReturned, 1);
+  assert.equal(day20.within7Ready, false);
+  assert.equal(day20.within7Returned, null);
+  assert.equal(day21.nextDayReady, false);
+  assert.equal(day21.nextDayReturned, null);
+  assert.equal(day21.draftsStarted, 2);
+  assert.equal(day21.draftsFinished, 1);
+  const pgSrc = pgNums.sources.find((s) => s.source === 'pg-reddit');
+  assert.deepEqual(pgSrc, { source: 'pg-reddit', arrived: 1, finishedGame: 1, cameBackLater: 1 });
+  assert.equal(await store.deleteProfile(ownerUserId), true);
+  const leftSrc = await store.pool.query(`SELECT COUNT(*)::int AS cnt FROM player_sources WHERE client_id = $1`, [guestCid]);
+  assert.equal(leftSrc.rows[0].cnt, 0, 'deleteProfile deletes player_sources for linked browsers');
+
+  console.log('PostgreSQL verified: degraded startup and recovery, league rollback and retry, stable seat identities, 20 concurrent recap votes, bounded 20,000-row standings, group-only daily receipts, durable ranked timing with duplicate commands, and owner numbers/visit sources/deleteProfile cleanup.');
 } finally {
   await Promise.all([store.close(), unavailable.close()]);
 }

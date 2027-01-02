@@ -1989,7 +1989,7 @@ html, body {
 .eb-foot-links a {
   color: var(--text-tertiary);
   text-decoration: none;
-  min-height: 32px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
 }
@@ -2104,8 +2104,8 @@ html, body {
 .nc-icon {
   display: grid;
   place-items: center;
-  min-width: 38px;
-  min-height: 38px;
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   color: var(--text-secondary);

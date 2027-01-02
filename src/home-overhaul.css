@@ -690,7 +690,7 @@ main.eb-home {
 
 .hd-rafters-eyebrow {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -814,7 +814,7 @@ main.eb-home {
 
 .hd-dynasty-rule-kicker {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -823,7 +823,7 @@ main.eb-home {
 
 .hd-dynasty-rule-cap {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 999px;
@@ -885,7 +885,7 @@ main.eb-home {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: #C9C1B5;
@@ -933,7 +933,7 @@ main.eb-home {
   background: transparent;
   border: 0;
   cursor: pointer;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 6px;
 }
 
@@ -952,6 +952,10 @@ main.eb-home {
   border: 0;
   cursor: pointer;
   min-height: 36px;
+}
+
+.hd-dynasty-card .eb-lb-link {
+  min-height: 44px;
 }
 
 .hd-dynasty-card .eb-lb-link:hover,

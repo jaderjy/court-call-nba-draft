@@ -464,7 +464,7 @@ export function HomeScreen({
             {isDraftRoute ? '1V1 NBA AUCTION DRAFT' : 'THE $20 NBA DRAFT'}
           </h1>
           <p>
-            $20 each. Five roster spots. Outbid friends or the CPU across 8 live draft formats, then sim a Best-of-7 scored on team fit, spacing, and synergy.<br />
+            $20 each. Five roster spots. Outbid friends or the CPU across 8 live draft formats, then watch your team play a best-of-7.<br />
             <strong>How much are you spending on prime LeBron?</strong>
           </p>
 
@@ -751,7 +751,7 @@ export function HomeScreen({
                 </div>
               </a>
               {mastery && (
-                <MasteryCallout lines={[
+                <MasteryCallout plain lines={[
                   { label: 'House Rule', ledger: mastery.ledgers.houseRules, id: mastery.today.houseRuleId },
                   { label: 'Board Layout', ledger: mastery.ledgers.boardLayouts, id: mastery.today.boardLayoutId },
                 ]} />

@@ -90,7 +90,7 @@ export function LegalPage({
           {isPrivacy ? 'Privacy Policy' : 'Terms of Use'}
         </h1>
         <p className="mt-2 font-mono-num text-[11px] uppercase tracking-wider text-[#64625D]">
-          Updated December 30, 2026
+          {isPrivacy ? 'Updated January 2, 2027' : 'Updated December 30, 2026'}
         </p>
 
         {isPrivacy && window.__HOOPDUEL_CONFIG__?.metricsEnabled && (
@@ -165,7 +165,7 @@ export function LegalPage({
                 4. External Assets
               </h2>
               <p className="mt-2">
-                Typography is self-hosted with HoopDuel. Original player portraits and SVG jerseys are displayed by default; external player photos only load if you explicitly cycle the top-bar toggle to Photos mode.
+                Typography is self-hosted with HoopDuel. Original player portraits and SVG jerseys are displayed by default.
               </p>
             </section>
           </div>

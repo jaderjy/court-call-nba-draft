@@ -259,7 +259,7 @@ main.eb-home.eb-home--arena {
     padding: calc(var(--rise) + 11px) 11px 12px;
     clip-path: polygon(0 calc(var(--rise) * 0.94), 12% calc(var(--rise) * 0.61), 25% calc(var(--rise) * 0.3), 38% calc(var(--rise) * 0.11), 50% calc(var(--rise) * 0.04), 62% calc(var(--rise) * 0.11), 75% calc(var(--rise) * 0.3), 88% calc(var(--rise) * 0.61), 100% calc(var(--rise) * 0.94), 100% 100%, 0 100%);
   }
-  .hd-arena-board > div { gap: 5px; grid-auto-rows: 42px; }
+  .hd-arena-board > div { gap: 5px; grid-auto-rows: 44px; }
   .hd-arena-board > div:nth-child(n) { transform: none; }
   .hd-arena-board > div:nth-child(n + 4) { display: none; }
   .hd-arena-board button { gap: 5px; font-size: min(17px, 3.45vw); }
@@ -418,7 +418,7 @@ main.eb-home.eb-home--arena {
   border-top: 0;
 }
 .eb-home--arena .hd-daily-sec-head h2 { color: #F4F6FB; font-size: 15px; }
-.eb-home--arena .hd-daily-sec-head .eb-sec-meta { color: #C3CEE2; }
+.eb-home--arena .hd-daily-sec-head .eb-sec-meta { display: inline; color: #C3CEE2; }
 .hd-daily-slot { min-width: 0; }
 .hd-daily-bg { position: absolute; z-index: -1; pointer-events: none; }
 

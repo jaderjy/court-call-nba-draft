@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:BC;font-weight:700;src:url(/fonts/barlow-condensed-latin-700-normal.woff2)}@font-face{font-family:BC;font-weight:800;src:url(/fonts/barlow-condensed-latin-800-normal.woff2)}@font-face{font-family:PM;font-weight:600;src:url(/fonts/ibm-plex-mono-latin-600-normal.woff2)}@font-face{font-family:IN;font-weight:100 900;src:url(/fonts/inter-latin-wght-normal.woff2)}
+*{box-sizing:border-box;margin:0}body{--t:#B3202C;--p:#F3ECDD;background:#12100E;color:#F5F1EA;font-family:IN}
+.stage{position:relative;overflow:hidden;min-height:calc(100vh - var(--n));background:linear-gradient(180deg,rgba(18,16,14,.1),rgba(18,16,14,.25) 30%,rgba(18,16,14,.93) 62%,#12100E 78%)}
+.bg{position:absolute;inset:-20px;background:url(/night-court/f24-arena-sideline.jpg) 62% 30%/auto 105%;filter:blur(5px) brightness(.62);z-index:-1}
+.hoop{position:absolute;left:50%;transform:translateX(-50%);top:-6px;width:min(620px,122vw)}
+.w{position:relative;max-width:640px;margin:auto;padding:252px 18px 14px}
+.sh{font:800 32px/1 BC;text-transform:uppercase;text-shadow:0 2px 12px #000}.n{font:800 150px/.8 BC;letter-spacing:-.03em;margin:8px 0 12px;font-variant-numeric:tabular-nums}
+.b{font:600 17px/1.35 IN}svg.cv{display:block;width:100%;margin:6px 0 12px}
+.bt{display:grid;gap:10px}.bt button{white-space:nowrap;border:0;border-radius:6px;height:54px;font:800 23px BC;text-transform:uppercase;background:var(--p);color:#1B1613}.bt button+button{background:none;color:#fff;border:2px solid #F3ECDD99}
+@media(min-width:900px){.hoop{left:33%;width:760px;top:0}.w{max-width:1240px;padding:96px 32px 40px}.bt{grid-template-columns:1fr 1.55fr}.in{width:470px;margin-left:auto}.n{font-size:250px}.sh{font-size:46px}.b{font-size:20px}.stage{background:linear-gradient(90deg,rgba(18,16,14,.05) 20%,rgba(18,16,14,.88) 66%,#12100E)}}
+</style><div id=nav></div><div class=stage><div class=bg></div>
+<svg class=hoop viewBox="0 0 620 420"><defs><radialGradient id=g cx=.38 cy=.3><stop offset=0 stop-color="#CF8A52"/><stop offset=1 stop-color="#7A4423"/></radialGradient><linearGradient id=gl x2=0 y2=1><stop offset=0 stop-color="#fff" stop-opacity=.34 /><stop offset=1 stop-color="#fff" stop-opacity=.12 /></linearGradient></defs>
+<rect x=110 y=-60 width=400 height=268 rx=6 fill="url(#gl)" stroke="#F5F1EA" stroke-width=7 /><rect x=235 y=54 width=150 height=116 fill=none stroke="#F5F1EA" stroke-width=7 />
+<ellipse cx=310 cy=214 rx=86 ry=20 fill=none stroke="#8E2A1B" stroke-width=9 /><g id=net stroke="#F8F3E8" stroke-width=3.4 fill=none stroke-linecap=round></g><g transform="translate(312 262) rotate(-18)"><circle r=52 fill="url(#g)"/><path d="M-52 0Q0-14 52 0M0-52Q14 0 0 52M-38-36Q-8 0-38 36M38-36Q8 0 38 36" stroke="#2A170C" stroke-width=3.4 fill=none /></g><g id=net2 stroke="#F8F3E8" stroke-width=3.6 fill=none stroke-linecap=round></g>
+<path d="M224 214A86 20 0 0 0 396 214" fill=none stroke="#C4432B" stroke-width=10 stroke-linecap=round /></svg>
+<div class=w><div class=in><div class=sh>Rolled in</div><div class=n id=n>78</div><p class=b id=b></p><svg class=cv viewBox="0 0 460 112" id=cv></svg><div class=bt><button id=k>Keep 78</button><button>Give it up and try again</button></div></div></div></div>
+<script>
+const Q=new URLSearchParams(location.search),sc=+Q.get('s'),be=Q.get('b'),h=JSON.parse(Q.get('h')),wide=innerWidth>=900;n.textContent=sc;k.textContent='Keep '+sc;b.textContent=`Better than ${be}% of today’s possible plays`;
+let f='',q='';for(let i=0;i<=8;i++){const a=228+i*20.5,y=214+17*Math.sqrt(1-((a-310)/86)**2||0);for(const d of[1,-1]){const e=Math.max(246,Math.min(374,310+(a-310)*.78+d*34));f+=`<path d="M${a} ${y}Q${(a+e)/2+d*3} ${y+50} ${e} ${y+72}T${310+(e-310)*.72+d*-16} 352"/>`}}net2.innerHTML=f;
+const mx=Math.max(...h),P=h.map((v,i)=>{const a=(h[i-1]??v*.6)+2*v+(h[i+1]??v*.4);return[i*23+11.5,92-a/4/mx*78]});let d=`M0 92L0 ${P[0][1]+3}`;P.forEach((p,i)=>{const r=P[i-1]||[0,p[1]+3];d+=`C${(r[0]+p[0])/2} ${r[1]} ${(r[0]+p[0])/2} ${p[1]} ${p[0]} ${p[1]}`});d+='L460 92Z';const x=sc*4.6;
+cv.innerHTML=`<defs><clipPath id=c><rect width=${x} height=112 /></clipPath></defs><path d="${d}" fill="#4B423A"/><path d="${d}" fill="#D9CDB8" clip-path="url(#c)"/><path d="M${x} 6V92" stroke="#fff" stroke-width=3 /><text x=${x+7} y=18 fill="#fff" style="font:800 20px BC">You</text><path d="M0 92H460" stroke="#8a7f72"/><g fill="#CFC6B8" style="font:600 13px PM"><text y=109>0</text><text x=230 y=109 text-anchor=middle>50</text><text x=460 y=109 text-anchor=end>100</text></g>`;
+document.body.style.setProperty('--n',(wide?65:101)+'px');nav.innerHTML='<img style="display:block;width:100%" src="/mocknav-'+(wide?'d':'m')+'.png">';
+</script>

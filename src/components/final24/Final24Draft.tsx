@@ -107,15 +107,31 @@ function getSiteMenuHeight(): number {
   return Math.round(document.querySelector('.app-masthead')?.getBoundingClientRect().height ?? 0);
 }
 
-function positionForStep(scoreboardEl: HTMLElement | null): void {
+function positionForStep(): void {
   if (typeof window === 'undefined') return;
-  if (scoreboardEl && window.innerWidth < 600 && window.innerHeight < 740) {
-    const menuH = getSiteMenuHeight();
-    const sbDocTop = scoreboardEl.getBoundingClientRect().top + window.scrollY;
-    jumpScrollY(sbDocTop - menuH);
-    return;
-  }
   jumpScrollY(0);
+}
+
+function useIsWide(): boolean {
+  const [matches, setMatches] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(min-width: 900px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 900px)');
+    const onChange = (ev: MediaQueryListEvent) => setMatches(ev.matches);
+    setMatches(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
+  return matches;
 }
 
 function makePracticeSeed(): string {
@@ -158,38 +174,37 @@ export function FitSurname({
     const el = ref.current;
     if (!el) return;
     const fit = () => {
+      // Skip hidden subtrees so off-screen elements do zero layout work
+      if (el.offsetParent === null) return;
       // Clear inline override to measure the CSS default font-size for this breakpoint
       el.style.fontSize = '';
       el.style.whiteSpace = 'nowrap';
+      el.style.overflowWrap = '';
       const parent = el.parentElement;
       if (!parent) return;
-      const style = window.getComputedStyle(el);
-      const baseSize = parseFloat(style.fontSize) || 33;
+      const baseSize = parseFloat(window.getComputedStyle(el).fontSize) || 33;
       const maxWidth = el.clientWidth || parent.clientWidth;
-      if (maxWidth <= 0) return;
+      const scrollW = el.scrollWidth;
+      if (maxWidth <= 0 || scrollW <= maxWidth + 0.5) return;
 
-      let size = baseSize;
-      while (size > minSize && el.scrollWidth > maxWidth + 0.5) {
-        size = Math.max(minSize, size - 1);
-        el.style.fontSize = `${size}px`;
-      }
+      const fitted = Math.max(minSize, Math.floor(baseSize * (maxWidth / scrollW)));
+      el.style.fontSize = `${fitted}px`;
+
       // Never clip even an extraordinarily long name at minSize on 320px
-      if (el.scrollWidth > maxWidth + 0.5) {
+      if (fitted <= minSize && el.scrollWidth > maxWidth + 0.5) {
         el.style.whiteSpace = 'normal';
         el.style.overflowWrap = 'anywhere';
-      } else {
-        el.style.overflowWrap = '';
       }
     };
 
     fit();
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-    if (ro && el.parentElement) ro.observe(el.parentElement);
+    if (typeof ResizeObserver === 'function' && el.parentElement) {
+      const ro = new ResizeObserver(fit);
+      ro.observe(el.parentElement);
+      return () => ro.disconnect();
+    }
     window.addEventListener('resize', fit);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', fit);
-    };
+    return () => window.removeEventListener('resize', fit);
   }, [text, minSize]);
 
   return (
@@ -205,26 +220,97 @@ function cardMetaLine(card: Final24DraftCard): string {
 
 const POSITION_WORDS: Record<string, string> = { G: 'Guard', F: 'Forward', C: 'Center' };
 
-/** The five opponents in full. Beside the score on a computer, beside the court on a phone. */
-function OpponentList({ defense, place }: { defense: Final24DraftDefense; place: 'top' | 'side' }) {
+/** The five opponents in full. Desktop card strip inside the scoreboard, or mobile disclosure drawer. */
+function OpponentList({
+  defense,
+  place,
+}: {
+  defense: Final24DraftDefense;
+  place: 'top' | 'drawer';
+}) {
   return (
-    <section className={`f24d-opp is-${place}`} aria-label={`${defense.fullName} defenders`}>
-      {place === 'side' && <h2 className="f24d-opp-title">{defense.name}</h2>}
+    <section
+      id={place === 'drawer' ? 'f24d-opp-panel' : undefined}
+      className={`f24d-opp is-${place}`}
+      aria-label={`${defense.fullName} defenders`}
+    >
       <ul>
         {defense.players.map((name, i) => {
           const { first, last } = splitCardName(name);
+          const posWord = POSITION_WORDS[defense.positions?.[i] ?? ''] ?? '';
+          const height = defense.heights?.[i] ?? '';
+          if (place === 'drawer') {
+            return (
+              <li key={name}>
+                <span className="f24d-opp-full">{name}</span>
+                <span className="f24d-opp-meta">
+                  <b>{posWord}</b> {height}
+                </span>
+              </li>
+            );
+          }
           return (
             <li key={name}>
-              {place === 'top' && <span className="f24d-opp-first">{first}</span>}
-              <FitSurname text={place === 'top' ? last : `${first} ${last}`} className="f24d-opp-last" minSize={place === 'top' ? 15 : 10} />
+              <span className="f24d-opp-first">{first}</span>
+              <FitSurname text={last} className="f24d-opp-last" minSize={15} />
               <span className="f24d-opp-meta">
-                <b>{POSITION_WORDS[defense.positions?.[i] ?? ''] ?? ''}</b> {defense.heights?.[i]}
+                <b>{posWord}</b> {height}
               </span>
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** Compact mobile toggle revealing all five opponents in full without squeezing the court. */
+function OpponentDrawer({
+  defense,
+  open,
+  onToggle,
+}: {
+  defense: Final24DraftDefense;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const preview = defense.players.map(surname).join(' · ');
+  return (
+    <div className="f24d-opp-mobile">
+      <button
+        type="button"
+        className={`f24d-opp-toggle hd-tactile-btn${open ? ' is-open' : ''}`}
+        aria-expanded={open}
+        aria-controls="f24d-opp-panel"
+        onClick={onToggle}
+      >
+        <span className="f24d-opp-toggle-left">
+          <span className="f24d-opp-toggle-label">5 defenders</span>
+          <span className="f24d-opp-toggle-preview">{preview}</span>
+        </span>
+        <span className="f24d-opp-toggle-right">
+          <span>{open ? 'Hide' : 'Roster'}</span>
+          <svg
+            className="f24d-opp-chevron"
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M3.25 5.25L7 9L10.75 5.25"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      </button>
+      {open && <OpponentList defense={defense} place="drawer" />}
+    </div>
   );
 }
 
@@ -348,12 +434,13 @@ export function Final24Draft({
   const [call, setCall] = useState<Final24DraftCall | ''>('');
   const [confirmingGiveUp, setConfirmingGiveUp] = useState<boolean>(false);
   const [keepingSameFive, setKeepingSameFive] = useState<boolean>(false);
+  const [opponentsOpen, setOpponentsOpen] = useState<boolean>(false);
+  const isWide = useIsWide();
 
   const run = isPractice ? practiceRun : dailyRun;
   const loading = isPractice ? practiceLoading : dailyLoading;
 
   const stageHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const scoreboardRef = useRef<HTMLElement | null>(null);
   const prevStepKeyRef = useRef<string | null>(null);
   const positionedInitialRef = useRef<boolean>(false);
   const [menuHeight, setMenuHeight] = useState<number>(() => getSiteMenuHeight() || 101);
@@ -377,6 +464,7 @@ export function Final24Draft({
       setError(null);
       setConfirmingGiveUp(false);
       setKeepingSameFive(false);
+      setOpponentsOpen(false);
       setShooterId('');
       setCall('');
     }
@@ -454,6 +542,7 @@ export function Final24Draft({
       setError(null);
       setConfirmingGiveUp(false);
       setKeepingSameFive(false);
+      setOpponentsOpen(false);
       setShooterId('');
       setCall('');
       setPendingPickId(null);
@@ -482,6 +571,7 @@ export function Final24Draft({
     setError(null);
     setConfirmingGiveUp(false);
     setKeepingSameFive(false);
+    setOpponentsOpen(false);
     setShooterId('');
     setCall('');
     setPendingPickId(null);
@@ -502,9 +592,8 @@ export function Final24Draft({
   useLayoutEffect(() => {
     if (!run || isShotView || positionedInitialRef.current) return;
     positionedInitialRef.current = true;
-    const el = scoreboardRef.current;
     window.requestAnimationFrame(() => {
-      positionForStep(el);
+      positionForStep();
     });
   }, [run, isShotView]);
 
@@ -519,10 +608,9 @@ export function Final24Draft({
       }
       if (nextStage !== 'review') setConfirmingGiveUp(false);
       if (nextStage !== 'second') setKeepingSameFive(false);
-      const isNextShot = Boolean(animatingShot || nextStage === 'review');
       window.requestAnimationFrame(() => {
         stageHeadingRef.current?.focus({ preventScroll: true });
-        positionForStep(isNextShot ? null : scoreboardRef.current);
+        positionForStep();
       });
     }
     prevStepKeyRef.current = stepKey;
@@ -531,10 +619,9 @@ export function Final24Draft({
   // Also move focus without scrolling once RimShot finishes revealing the review or done stage
   useEffect(() => {
     if (!animatingShot && (run?.stage === 'review' || run?.stage === 'done')) {
-      const isReviewStage = run.stage === 'review';
       window.requestAnimationFrame(() => {
         stageHeadingRef.current?.focus({ preventScroll: true });
-        positionForStep(isReviewStage ? null : scoreboardRef.current);
+        positionForStep();
       });
     }
   }, [animatingShot, run?.stage]);
@@ -857,7 +944,7 @@ export function Final24Draft({
 
         {run && coverageInfo && (
           <>
-            <section ref={scoreboardRef} className="f24d-sb" aria-label="Game situation and defense">
+            <section className="f24d-sb" aria-label="Game situation and defense">
               <div className="f24d-sc" aria-label="Score 96 to 98">
                 96<i>–</i><b>98</b>
               </div>
@@ -868,8 +955,16 @@ export function Final24Draft({
                 </div>
                 <span className="f24d-mid-cov"><b>{coverageInfo.label}</b> {coverageInfo.note}</span>
               </div>
-              <OpponentList defense={run.defense} place="top" />
+              {isWide && <OpponentList defense={run.defense} place="top" />}
             </section>
+
+            {!isWide && !animatingShot && run.stage !== 'review' && run.stage !== 'done' && (
+              <OpponentDrawer
+                defense={run.defense}
+                open={opponentsOpen}
+                onToggle={() => setOpponentsOpen((prev) => !prev)}
+              />
+            )}
 
             {error && (
               <div className="f24d-error" role="alert">
@@ -881,7 +976,6 @@ export function Final24Draft({
             {!animatingShot && run.stage !== 'review' && run.stage !== 'done' && (
               <div className="f24d-main">
                 <div className="f24d-court-col">
-                  <div className="f24d-court-row">
                   <Final24Court
                     teamColor={teamColor}
                     coverage={run.defense.coverage}
@@ -891,9 +985,8 @@ export function Final24Draft({
                     open={courtPlacement.open}
                     shooting={courtPlacement.shooting}
                     shooterId={isSetupStage && shooterId ? shooterId : null}
+                    className={isSetupStage ? 'is-setup-court' : ''}
                   />
-                    <OpponentList defense={run.defense} place="side" />
-                  </div>
                   <TeamStrip locked={run.locked} picks={run.picks} round={isRoundStage ? run.round ?? null : null} droppedId={run.droppedCard?.id} isSetup={isSetupStage} />
                 </div>
 
@@ -959,14 +1052,14 @@ export function Final24Draft({
                             onClick={() => setShooterId(card.id)}
                           >
                             {first ? <span className="f24d-sh-first">{first}</span> : null}
-                            <FitSurname text={last} className="f24d-sh-last" minSize={16} />
+                            <FitSurname text={last} className="f24d-sh-last" minSize={12} />
                             <span className="f24d-sh-meta"><b>{compactPosition(card.position)}</b> {card.height}</span>
                           </button>
                         );
                       })}
                     </div>
 
-                    <h3 className="f24d-stage-title f24d-calls-title">What kind of shot?</h3>
+                    <h2 className="f24d-stage-title f24d-calls-title">What kind of shot?</h2>
                     <div className="f24d-calls" role="group" aria-label="Choose the call">
                       <button
                         type="button"

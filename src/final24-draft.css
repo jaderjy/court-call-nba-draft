@@ -15,7 +15,7 @@
   --metal: linear-gradient(165deg, #F3F7FF, #8D9CBE 38%, #D5DEF0 62%, #66769E);
   --red-on: #F0313F;
   --red-off: #4A1524;
-  --red-text: #FF7681;
+  --red-text: #FF99A1;
   --soft-text: #D0DCF4;
   --ink-dark: #0A1020;
   /* Compatibility vars referenced inside sub-sections */
@@ -44,15 +44,25 @@
   position: relative;
   width: 100%;
   min-height: calc(100vh - 64px);
-  color: #FFFFFF;
+  color: var(--f24d-ink);
   font-family: var(--font-sans, 'Inter', sans-serif);
   background:
-    linear-gradient(180deg, rgba(8, 14, 32, 0.35), #080C15 90%),
+    linear-gradient(180deg, rgba(8, 12, 21, 0.78), var(--ground) 72%),
     linear-gradient(#1b3a86, #0d1f4d),
     url('/night-court/f24-arena-sideline.jpg') 50% 20% / cover no-repeat,
-    #080C15;
+    var(--ground);
   background-blend-mode: normal, color, normal, normal;
   overflow-x: clip;
+}
+
+@media (min-width: 900px) {
+  .f24d-stage {
+    background:
+      linear-gradient(180deg, rgba(8, 14, 32, 0.35), var(--ground) 90%),
+      linear-gradient(#1b3a86, #0d1f4d),
+      url('/night-court/f24-arena-sideline.jpg') 50% 20% / cover no-repeat,
+      var(--ground);
+  }
 }
 
 .f24d-wrap {
@@ -111,12 +121,20 @@
   border-radius: 7px;
   border: 2px solid rgba(244, 247, 253, 0.55);
   background: rgba(12, 24, 56, 0.85);
-  color: #FFFFFF;
+  color: var(--f24d-ink);
   font-family: var(--font-mono, 'IBM Plex Mono', monospace);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+}
+
+@media (max-width: 899px) {
+  .f24d-topbar-controls [role="group"] button,
+  .f24d-new-puzzle-btn {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
 }
 
 .f24d-new-puzzle-btn:hover:not(:disabled) {
@@ -1699,7 +1717,376 @@
   }
 }
 
-/* Task 2: Short phones (< 600px wide and < 740px tall) */
+/* ── Mobile-first overrides: Team strip, coverage pill, opponent drawer, un-squeezed court & shot tiles ── */
+
+.f24d-mid-clock,
+.f24d-mid-cov {
+  font-size: 14px;
+  color: var(--f24d-ink);
+}
+
+.f24d-mid-cov b {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: rgba(10, 16, 32, 0.88);
+  border: 1px solid rgba(255, 153, 161, 0.42);
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 1.05em;
+  font-weight: 800;
+  line-height: 1.15;
+  text-transform: uppercase;
+  color: var(--red-text);
+  vertical-align: baseline;
+}
+
+/* Mobile un-squeezed court */
+.f24d-wrap .f24d-court-wrap {
+  width: 100%;
+  max-width: 256px;
+  margin: 0 auto;
+}
+
+.f24d-wrap .f24d-court-wrap.is-setup-court {
+  max-width: 232px;
+}
+
+.f24d-court-bb {
+  padding: 3px;
+  border-width: 3px;
+  border-radius: 12px;
+}
+
+.f24d-court-gl {
+  border-width: 3px;
+  border-radius: 5px;
+}
+
+/* Mobile collapsible opponent scouting strip */
+.f24d-opp-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f24d-opp-toggle {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(244, 247, 253, 0.3);
+  background: rgba(10, 16, 32, 0.72);
+  color: var(--f24d-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.f24d-opp-toggle:hover,
+.f24d-opp-toggle.is-open {
+  background: rgba(16, 32, 74, 0.9);
+  border-color: rgba(244, 247, 253, 0.56);
+}
+
+.f24d-opp-toggle:focus-visible {
+  outline: 2px solid var(--f24d-ink);
+  outline-offset: 2px;
+}
+
+.f24d-opp-toggle-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.f24d-opp-toggle-label {
+  flex-shrink: 0;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--f24d-ink);
+}
+
+.f24d-opp-toggle-preview {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--soft-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f24d-opp-toggle-right {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono, 'IBM Plex Mono', monospace);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--soft-text);
+}
+
+.f24d-opp-chevron {
+  transition: transform 160ms ease;
+}
+
+.f24d-opp-toggle.is-open .f24d-opp-chevron {
+  transform: rotate(180deg);
+}
+
+/* Opponent list shared styles + full-width drawer rows */
+.f24d-opp ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.f24d-opp.is-drawer {
+  border-radius: 8px;
+  border: 1.5px solid color-mix(in srgb, var(--team) 65%, rgba(244, 247, 253, 0.42));
+  background: color-mix(in srgb, var(--team) 14%, var(--ink-dark));
+  overflow: hidden;
+}
+
+.f24d-opp.is-drawer li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  color: var(--f24d-ink);
+}
+
+.f24d-opp.is-drawer li + li {
+  border-top: 1px solid rgba(244, 247, 253, 0.14);
+}
+
+.f24d-opp-full {
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  color: var(--f24d-ink);
+  min-width: 0;
+}
+
+.f24d-opp-first,
+.f24d-opp-meta {
+  display: block;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--soft-text);
+  white-space: nowrap;
+}
+
+.f24d-opp-meta b,
+.f24d-sh-meta b {
+  font-weight: 700;
+  color: var(--f24d-ink);
+}
+
+.f24d-shooter-btn.is-selected .f24d-sh-meta b {
+  color: var(--ink-dark);
+}
+
+.f24d-opp-last {
+  display: block;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Your team strip: calm dark pills on mobile so draft cards lead visually */
+.f24d-team-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--f24d-ink);
+}
+
+.f24d-team-title span {
+  margin-left: 5px;
+  color: var(--soft-text);
+}
+
+.f24d-team-row {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.f24d-team-slot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 3px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(244, 247, 253, 0.42);
+  background: rgba(15, 29, 64, 0.9);
+  color: var(--f24d-ink);
+  text-align: center;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.f24d-team-name {
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.f24d-team-meta,
+.f24d-team-season {
+  white-space: nowrap;
+  color: var(--soft-text);
+}
+
+.f24d-team-meta .is-long {
+  display: none;
+}
+
+.f24d-team-slot.is-open {
+  border: 1.5px dashed rgba(127, 147, 196, 0.78);
+  background: rgba(10, 16, 32, 0.45);
+  color: var(--soft-text);
+}
+
+.f24d-team-slot.is-next {
+  border: 2px solid var(--red-on);
+  color: var(--f24d-ink);
+}
+
+.f24d-stage-head.is-round {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.f24d-stage-head.is-round .f24d-stage-hint {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft-text);
+}
+
+/* Mobile Setup: clean separation between shooter & shot call, no miniature court clutter */
+.f24d-calls-title {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1.5px solid rgba(244, 247, 253, 0.28);
+}
+
+.f24d-call-art {
+  display: none;
+}
+
+.f24d-call-btn {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 8px 10px;
+  gap: 0 9px;
+  min-height: 60px;
+  overflow: hidden;
+}
+
+.f24d-call-num {
+  font-size: 38px;
+}
+
+.f24d-call-title {
+  font-size: 17px;
+  line-height: 1.05;
+}
+
+@media (max-width: 599px) {
+  .f24d-wrap {
+    padding: 4px 14px 10px;
+    gap: 6px;
+  }
+
+  .f24d-mid-cov {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+
+  .f24d-main {
+    gap: 7px;
+    margin-top: 0;
+  }
+
+  .f24d-se {
+    gap: 6px;
+  }
+
+  /* The shooter buttons already list all five */
+  .f24d-team.is-setup-stage {
+    display: none;
+  }
+
+  .f24d-team-season {
+    display: none;
+  }
+
+  .f24d-card {
+    min-height: 82px;
+    padding: 6px 9px;
+  }
+
+  .f24d-card-last {
+    font-size: 29px;
+  }
+
+  .f24d-card-meta {
+    padding-top: 4px;
+  }
+
+  .f24d-card-height {
+    font-size: 22px;
+  }
+
+  .f24d-cards {
+    gap: 7px;
+  }
+
+  .f24d-stage-title {
+    font-size: 23px;
+  }
+
+  .f24d-stage-head.is-round .f24d-stage-hint {
+    font-size: 13px;
+  }
+}
+
+/* Gentle compact spacing on shorter viewports — never hide instructional text */
 @media (max-width: 599px) and (max-height: 739px) {
   .f24d-wrap {
     padding: 4px 12px 12px;
@@ -1711,152 +2098,62 @@
   }
 
   .f24d-sc {
-    font-size: 40px;
-  }
-
-  .f24d-sc b {
-    padding: 0 6px;
-  }
-
-  .f24d-mid {
-    font-size: 12px;
-    line-height: 1.22;
-    gap: 1px;
-  }
-
-  .f24d-mid-head {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 6px;
-    flex-wrap: nowrap;
+    font-size: 42px;
   }
 
   .f24d-mid strong {
-    font-size: 18px;
-    line-height: 1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .f24d-mid-clock {
-    font-size: 12px;
-    color: #D0DCF4;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .f24d-mid-cov {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 19px;
   }
 
   .f24d-main {
     gap: 6px;
-    margin-top: 0;
   }
-
-  .f24d-court-col {
-    gap: 4px;
-  }
-
-  .f24d-court-wrap {
-    width: 78%;
-    margin: 0 auto;
-  }
-
-  .f24d-court-bb {
-    padding: 4px;
-    border-width: 4px;
-    border-radius: 13px;
-  }
-
-  .f24d-court-gl {
-    border-width: 3px;
-    border-radius: 5px;
-  }
-
 
   .f24d-se {
     gap: 6px;
   }
 
-  .f24d-stage-title {
-    font-size: 22px;
+  .f24d-wrap .f24d-court-wrap {
+    max-width: 248px;
   }
 
-  .f24d-cards {
-    gap: 6px;
+  .f24d-wrap .f24d-court-wrap.is-setup-court {
+    max-width: 214px;
   }
 
   .f24d-card {
-    min-height: 76px;
-    padding: 6px 9px;
-  }
-
-  .f24d-card-first {
-    font-size: 13px;
+    min-height: 78px;
+    padding: 7px 9px;
   }
 
   .f24d-card-last {
     font-size: 28px;
   }
 
-  .f24d-card-meta {
-    padding-top: 4px;
-  }
-
   .f24d-card-height {
-    font-size: 20px;
-  }
-
-  .f24d-shooters {
-    gap: 6px;
+    font-size: 21px;
   }
 
   .f24d-shooter-btn {
     min-height: 46px;
-    padding: 3px 7px;
-  }
-
-  .f24d-sh-first {
-    font-size: 12px;
-    line-height: 1.05;
+    padding: 4px 7px;
   }
 
   .f24d-sh-last {
     font-size: 19px;
-    line-height: 0.96;
-  }
-
-  .f24d-sh-meta {
-    font-size: 12px;
-    line-height: 1.08;
-  }
-
-  .f24d-calls {
-    gap: 6px;
   }
 
   .f24d-call-btn {
     min-height: 54px;
-    padding: 5px 8px;
-    gap: 0 7px;
+    padding: 6px 9px;
   }
 
   .f24d-call-num {
-    font-size: 40px;
+    font-size: 34px;
   }
 
   .f24d-call-title {
-    font-size: 17px;
-  }
-
-  .f24d-call-sub {
-    font-size: 12px;
-    line-height: 1.15;
-    margin-top: 1px;
+    font-size: 16px;
   }
 
   .f24d-go {
@@ -1874,109 +2171,97 @@
   }
 }
 
-/* Your team strip: who you already have, and the spots still open */
-.f24d-team-title {
-  margin: 0 0 5px;
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1;
-  text-transform: uppercase;
-  color: #FFFFFF;
+/* Narrow 320px phones: keep shot calls stacked 1-per-row cleanly */
+@media (max-width: 359px) {
+  .f24d-mid-clock,
+  .f24d-mid-cov {
+    font-size: 12px;
+  }
+
+  .f24d-team-slot {
+    font-size: 11px;
+  }
+
+  .f24d-calls {
+    grid-template-columns: 1fr;
+  }
+
+  .f24d-opp-toggle-preview {
+    font-size: 11px;
+  }
+
+  .f24d-call-title {
+    font-size: 17px;
+  }
 }
 
-.f24d-team-title span {
-  margin-left: 5px;
-  color: #D0DCF4;
+/* Tablets (600–899px): full readable court and spacious drawer */
+@media (min-width: 600px) and (max-width: 899px) {
+  .f24d-wrap .f24d-court-wrap {
+    max-width: 420px;
+  }
+
+  .f24d-wrap .f24d-court-wrap.is-setup-court {
+    max-width: 360px;
+  }
 }
 
-.f24d-team-row {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.f24d-team-slot {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  min-height: 54px;
-  padding: 5px;
-  border-radius: 6px;
-  background: #F4F7FD;
-  color: #0A1020;
-  text-align: center;
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.f24d-team-name {
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.f24d-team-meta,
-.f24d-team-season {
-  white-space: nowrap;
-}
-
-.f24d-team-meta .is-long {
-  display: none;
-}
-
-.f24d-team-slot.is-open {
-  border: 2px dashed #7F93C4;
-  background: rgba(10, 16, 32, 0.45);
-  color: #D0DCF4;
-}
-
-.f24d-team-slot.is-next {
-  border: 2px solid #F0313F;
-  color: #FFFFFF;
-}
-
-.f24d-stage-head.is-round {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.f24d-stage-head.is-round .f24d-stage-hint {
-  font-size: 15px;
-  font-weight: 600;
-  color: #FFFFFF;
-}
-
-.f24d-mid-clock,
-.f24d-mid-cov {
-  font-size: 14px;
-  color: #FFFFFF;
-}
-
-.f24d-mid-cov b {
-  margin-right: 2px;
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 1.1em;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: #FF7681;
-}
-
+/* Desktop (900px+): full backboard frame, 5 opponent cards in scoreboard, ShotSpot mini-courts */
 @media (min-width: 900px) {
+  .f24d-wrap .f24d-court-wrap,
+  .f24d-wrap .f24d-court-wrap.is-setup-court {
+    max-width: none;
+  }
+
+  .f24d-court-bb {
+    padding: 5px;
+    border-width: 5px;
+    border-radius: 15px;
+  }
+
+  .f24d-court-gl {
+    border-width: 4px;
+    border-radius: 6px;
+  }
+
+  .f24d-sb {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
   .f24d-mid-clock,
   .f24d-mid-cov {
     font-size: 20px;
     line-height: 1.35;
+  }
+
+  .f24d-opp.is-top {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  .f24d-opp.is-top ul {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .f24d-opp.is-top li {
+    min-width: 0;
+    padding: 9px 11px;
+    border: 1.5px solid color-mix(in srgb, var(--team) 65%, rgba(244, 247, 253, 0.45));
+    background: color-mix(in srgb, var(--team) 16%, var(--ink-dark));
+    color: var(--f24d-ink);
+    border-radius: 6px;
+  }
+
+  .f24d-opp-first,
+  .f24d-opp-meta {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+
+  .f24d-opp-last {
+    font-size: 23px;
   }
 
   .f24d-team {
@@ -1994,7 +2279,27 @@
 
   .f24d-team-slot {
     min-height: 92px;
+    padding: 5px;
+    border: 0;
+    background: var(--frame-white);
+    color: var(--ink-dark);
     font-size: 15px;
+  }
+
+  .f24d-team-meta,
+  .f24d-team-season {
+    color: var(--ink-dark);
+  }
+
+  .f24d-team-slot.is-open {
+    border: 2px dashed #7F93C4;
+    background: rgba(10, 16, 32, 0.45);
+    color: var(--soft-text);
+  }
+
+  .f24d-team-slot.is-next {
+    border: 2px solid var(--red-on);
+    color: var(--f24d-ink);
   }
 
   .f24d-team-name {
@@ -2011,230 +2316,7 @@
 
   .f24d-stage-head.is-round .f24d-stage-hint {
     font-size: 20px;
-  }
-}
-
-@media (max-width: 599px) {
-  /* The shooter buttons already list all five */
-  .f24d-team.is-setup-stage {
-    display: none;
-  }
-
-  .f24d-wrap .f24d-court-wrap {
-    width: 80%;
-    margin: 0 auto;
-  }
-}
-
-@media (max-width: 599px) and (max-height: 739px) {
-  .f24d-mid-clock,
-  .f24d-mid-cov {
-    font-size: 13px;
-  }
-
-  .f24d-wrap .f24d-court-wrap {
-    width: 66%;
-  }
-
-  .f24d-team-title {
-    display: none;
-  }
-
-  .f24d-team-slot {
-    min-height: 46px;
-    padding: 3px;
-  }
-
-  .f24d-stage-head.is-round {
-    flex-direction: row;
-    align-items: baseline;
-  }
-
-  .f24d-stage-head.is-round .f24d-stage-hint {
-    font-size: 13px;
-  }
-
-  .f24d-card {
-    min-height: 72px;
-  }
-}
-
-@media (max-width: 359px) {
-  .f24d-mid-clock,
-  .f24d-mid-cov {
-    font-size: 11.5px;
-  }
-
-  .f24d-team-slot {
-    font-size: 11px;
-  }
-
-  .f24d-stage-head.is-round {
-    flex-direction: column;
-    gap: 0;
-  }
-}
-
-/* Opponents in full: beside the score on a computer, beside the court on a phone */
-.f24d-opp ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.f24d-opp li {
-  min-width: 0;
-  background: #0A1020;
-  color: #FFFFFF;
-}
-
-.f24d-opp-first,
-.f24d-opp-meta {
-  display: block;
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-  color: #D0DCF4;
-  white-space: nowrap;
-}
-
-.f24d-opp-meta b,
-.f24d-sh-meta b {
-  font-weight: 700;
-  color: #FFFFFF;
-}
-
-.f24d-shooter-btn.is-selected .f24d-sh-meta b {
-  color: #0A1020;
-}
-
-.f24d-opp-last {
-  display: block;
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.f24d-opp.is-top {
-  display: none;
-}
-
-.f24d-court-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 112px;
-  gap: 8px;
-  align-items: stretch;
-}
-
-.f24d-wrap .f24d-court-row .f24d-court-wrap {
-  width: 100%;
-  margin: 0;
-}
-
-.f24d-opp.is-side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.f24d-opp-title {
-  margin: 0;
-  padding: 3px 7px;
-  border-radius: 5px 5px 0 0;
-  background: var(--team);
-  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.1;
-  text-transform: uppercase;
-  color: #FFFFFF;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.f24d-opp.is-side ul {
-  flex: 1;
-  display: grid;
-  grid-auto-rows: 1fr;
-  gap: 1px;
-}
-
-.f24d-opp.is-side li {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 1px 7px;
-}
-
-.f24d-opp.is-side li:last-child {
-  border-radius: 0 0 5px 5px;
-}
-
-/* The two decisions look different: navy player tiles, then hardwood shot tiles under their own heading */
-.f24d-calls-title {
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 2px solid rgba(244, 247, 253, 0.35);
-}
-
-.f24d-call-btn {
-  grid-template-columns: auto auto minmax(0, 1fr);
-  padding: 0 8px 0 0;
-  overflow: hidden;
-}
-
-.f24d-call-art {
-  display: block;
-  align-self: stretch;
-  width: 62px;
-  height: 100%;
-  object-fit: cover;
-}
-
-@media (min-width: 900px) {
-  .f24d-sb {
-    grid-template-columns: auto auto minmax(0, 1fr);
-  }
-
-  .f24d-opp.is-side {
-    display: none;
-  }
-
-  .f24d-court-row {
-    display: block;
-  }
-
-  .f24d-opp.is-top {
-    display: block;
-    grid-column: 1 / -1;
-  }
-
-  .f24d-opp.is-top ul {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .f24d-opp.is-top li {
-    padding: 9px 11px;
-    border: 2px solid rgba(244, 247, 253, 0.4);
-    border-top: 5px solid var(--team);
-    border-radius: 6px;
-  }
-
-  .f24d-opp-first,
-  .f24d-opp-meta {
-    font-size: 14px;
-    line-height: 1.25;
-  }
-
-  .f24d-opp-last {
-    font-size: 23px;
+    color: var(--f24d-ink);
   }
 
   .f24d-shooters {
@@ -2256,14 +2338,22 @@
   .f24d-calls-title {
     margin-top: 10px;
     padding-top: 20px;
+    border-top-width: 2px;
+    border-top-color: rgba(244, 247, 253, 0.35);
   }
 
   .f24d-call-btn {
+    grid-template-columns: auto auto minmax(0, 1fr);
     padding: 0 12px 0 0;
+    gap: 0 12px;
   }
 
   .f24d-call-art {
+    display: block;
+    align-self: stretch;
     width: 104px;
+    height: 100%;
+    object-fit: cover;
   }
 
   .f24d-call-num {
@@ -2281,91 +2371,9 @@
   }
 }
 
-@media (max-width: 599px) and (max-height: 739px) {
-  .f24d-calls-title {
-    margin-top: 0;
-    padding-top: 6px;
-  }
-
-  .f24d-opp-first,
-  .f24d-opp-meta {
-    font-size: 10.5px;
-    line-height: 1.1;
-  }
-
-  .f24d-opp-last {
-    font-size: 14px;
-  }
-
-  .f24d-opp-title {
-    padding: 1px 7px;
-    font-size: 14px;
-  }
-}
-
-@media (max-width: 899px) {
-  .f24d-court-row {
-    grid-template-columns: minmax(0, 1fr) 124px;
-  }
-
-  .f24d-opp-last {
-    font-size: 16px;
-  }
-
-  .f24d-call-art {
-    width: 46px;
-  }
-
-  .f24d-call-btn {
-    gap: 7px;
-  }
-
-  .f24d-call-title {
-    font-size: 18px;
-    line-height: 1;
-  }
-}
-
-@media (max-width: 599px) and (max-height: 739px) {
-  .f24d-opp.is-side ul {
-    border-top: 4px solid var(--team);
-    border-radius: 5px 5px 0 0;
-  }
-
-  .f24d-opp-title,
-  .f24d-call-sub {
-    display: none;
-  }
-
-  .f24d-opp-last {
-    font-size: 14px;
-  }
-}
-
-@media (max-width: 359px) {
-  .f24d-calls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .f24d-call-art {
-    width: 36px;
-  }
-
-  .f24d-call-title {
-    font-size: 16px;
-  }
-}
-
-@media (min-width: 600px) and (max-width: 899px) {
-  .f24d-court-row {
-    grid-template-columns: minmax(0, 1fr) 176px;
-  }
-
-  .f24d-opp-last {
-    font-size: 20px;
-  }
-
-  .f24d-opp-meta {
-    font-size: 13px;
+@media (prefers-reduced-motion: reduce) {
+  .f24d-opp-toggle,
+  .f24d-opp-chevron {
+    transition: none;
   }
 }

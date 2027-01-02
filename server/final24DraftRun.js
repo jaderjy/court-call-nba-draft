@@ -87,9 +87,20 @@ export function newFinal24DraftRun(dateKey, now = Date.now()) {
   };
 }
 
+// The new rules can switch on partway through a day, so a saved attempt may belong to the old game.
+export const isFinal24DraftRun = (state) => state?.version === FINAL24_DRAFT_RUN_VERSION;
+
 export function applyFinal24DraftAction(puzzle, run, action, { now = Date.now() } = {}) {
   if (!run) return null;
   const type = String(action?.type || '');
+
+  if (!isFinal24DraftRun(run)) {
+    if (type !== 'start' && !(type === 'pick' && Number(action?.round) === 1)) return null;
+    // Replace it in place, because the store saves this same object when its revision changes.
+    const revision = (Number(run.revision) || 0) + 1;
+    for (const key of Object.keys(run)) delete run[key];
+    Object.assign(run, newFinal24DraftRun(puzzle.dateKey, now), { revision });
+  }
 
   if (type === 'start') {
     return { ok: true, idempotent: true, run };

@@ -9,7 +9,7 @@ import { getDailyChallengeNumber } from '../shared/dailyCalendar.js';
 
 export const FINAL24_DRAFT_VERSION = 'f24-draft-v1';
 /** First US Eastern day on the new rules. Move it later if the release slips. Never move it once that day has begun. */
-export const FINAL24_DRAFT_START = '2027-01-04';
+export const FINAL24_DRAFT_START = '2027-01-02';
 // Tests and local previews can start the new rules on another day. The live site ignores this.
 const ACTIVE_START = (!process.env.K_SERVICE && !process.env.RENDER && process.env.FINAL24_DRAFT_START_TEST) || FINAL24_DRAFT_START;
 export const isFinal24DraftDay = (dateKey) => dateKey >= ACTIVE_START;

@@ -6,13 +6,23 @@ Six tasks for Antigravity. The owner picked this look on 2027-01-02. It changes 
 
 **Pictures, in `docs/final24-design/backboard/`:** `home.jpg`, `draft.jpg`, `setup.jpg`, `score.jpg` and `final.jpg` for phones; `d-home.jpg` and `d-draft.jpg` for computers. Match them. `mockup-source.js` has the exact sizes and CSS used to draw them, for reference only: don't import it or copy its structure.
 
-**The moving demo:** `shot-demo.html` in the same folder, also at https://claude.ai/artifact/CW8XNeekqYw35XTfrdnvh4. Its `at(t, k)` function has the exact ball path for every ending. The picture and fonts don't load from the folder, which is fine.
+**The moving demo:** https://claude.ai/artifact/CW8XNeekqYw35XTfrdnvh4. `shot-roll.jpg`, `shot-bank.jpg` and `shot-swish.jpg` are frames from it. The owner asked for a premium hoop, so it is rendered from a 3D model. Don't redraw it in SVG or CSS.
+
+**The hoop files, in `docs/final24-design/backboard/hoop/`:**
+
+| File | What it is |
+|---|---|
+| `shot.js` | The finished physics, timing and drawing for the shot. Use it as it is. |
+| `back-off.webp`, `back-on.webp` | The backboard with the red strip off and on |
+| `front.webp` | The front half of the rim, drawn over the ball and net |
+| `ball.webp` | 48 frames of the ball spinning |
+| `rim-net.webp` | The rim and net alone, for the homepage card |
 
 ## Rules
 
 - Start from `claude/project-thread-si77q6`. Work on one branch, `final24/backboard`, with one commit per task, and push after each one. One agent, not a swarm. Don't merge, don't open a pull request and don't touch `main`.
 - Only change the files each task names. Never change `server/final24Draft.js`, `server/final24DraftRun.js`, `server/final24SeasonStats.js`, `shared/`, or the old `Final24Game.tsx` and its CSS.
-- No new packages and no new image files. Dark only.
+- No new packages. The only new images are the five `.webp` files above. Copy them to `public/night-court/final24-hoop/`. Dark only.
 - No flashing or pulsing. The red strip turns on once and stays on.
 - No grades, stats, strengths or weaknesses before the final screen. No win or lose wording. The score screen button still says "Give it up and try again".
 - Keep every existing class name and button text that `scripts/verify-final24-draft-browser.mjs` looks for. Change a check only where a task says so.
@@ -27,6 +37,7 @@ Six tasks for Antigravity. The owner picked this look on 2027-01-02. It changes 
 | Glass | `linear-gradient(180deg, #1B3570, #0C1838)` with two faint white diagonal shines |
 | Glass card | `linear-gradient(180deg, #1D3874, #10204A)` with one shine, 3px `#F4F7FD` border |
 | White frame | `#F4F7FD` |
+| Metal edge | `linear-gradient(165deg, #F3F7FF, #8D9CBE 38%, #D5DEF0 62%, #66769E)` |
 | Red strip, on | `#F0313F` with a soft red glow |
 | Red strip, off | `#4A1524` |
 | Small red text on navy | `#FF7681` |
@@ -46,7 +57,7 @@ CHANGE:
 
 - Swap the colors above into the variables at the top of `final24-draft.css`, then replace the leftover cream and brown values.
 - The arena photo stays, tinted navy: a navy layer with the `color` blend mode over the photo, then a dark fade to the ground color.
-- Court frame: a 6px red strip with a glow, then a 4px white line, then the court. Rounded corners. The frame must not make the court taller than now on a phone shorter than 740px.
+- Court frame, from the outside in: a 5px metal edge, a 5px red strip with a soft glow, a 4px white line, then the court. Rounded corners. The `.bb` and `.gl` rules in `mockup-source.js` have the exact CSS. The frame must not make the court taller than now on a phone shorter than 740px.
 - Your players are white circles and labels. Defenders are `#0A1020`.
 - Player cards are glass cards: white name, soft text for the position and season, height in `#FF7681`.
 
@@ -69,24 +80,28 @@ DONE WHEN: `setup.jpg` matches, and at 390 × 664 the shooters, calls and buzzer
 
 ## Task 3: The shot
 
-GOAL: the shot looks and moves like the demo.
+GOAL: the shot looks and moves exactly like the demo.
 
-FILES: `RimShot.tsx`, a new `rimShotFrame.js` and `rimShotFrame.d.ts` beside it, `src/final24-draft.css`, `scripts/verify-final24-draft-browser.mjs`.
+FILES: `RimShot.tsx`, a new `rimShotFrame.js` and `rimShotFrame.d.ts` beside it, the new images, `src/final24-draft.css`, `scripts/verify-final24-draft-browser.mjs`.
 
 CHANGE:
 
-- Draw the glass, the white frame, the strip, the shooter's square, the red rim and the longer net as in the demo. The net is about 178 units deep under a rim 172 wide. Strands at the back are fainter, and the ball passes between the back and the front of the net.
-- Use the demo's ball paths. **Everything before 2,500 ms must be identical for every score.** Move `sampleRimShotFrame` into `rimShotFrame.js` as one pure function of time and score, so a script can test it.
-- **65 to 84 now circles the whole rim** before it drops. That ending takes about 1 second longer, so the end time depends on the ending instead of the fixed `TOTAL_MS`.
-- The arena goes dark around the hoop while the ball slows down, then the light comes back.
-- The strip is off until the ball goes through the net, or comes off the rim on a miss. Then it turns on over 160 ms and stays on. It looks the same for every score.
-- After a make, the ball falls out of the net and is gone before the score appears. After a miss, it falls away before the words appear.
+- Copy `hoop/shot.js` to `rimShotFrame.js`. **Don't change its numbers.** It exports `shotFrame(t, ending)`, `timing(ending)` and `drawShot(ctx, frame, images, view)`. Write the types in the `.d.ts` file.
+- `RimShot.tsx` draws on one canvas that fills the scene, at up to 2x pixel density. Each animation frame calls `drawShot` with the time since the shot started. Remove the old SVG hoop, net and ball.
+- The ending comes from the score: under 50 `miss`, 50 to 64 `bank`, 65 to 84 `roll`, 85 and up `swish`. Captions: "Off the rim", "Off the glass", "Rolled in", "Swish".
+- `view` sets the size: on a 390px phone, `ppu` is 224 and `rimY` is 226. Scale both down together on short or narrow screens. On a computer the hoop is on the left, as large as its column allows.
+- The score starts to appear 420 ms after `timing(ending).lights`, or 350 ms after it on a miss, and counts up over 900 ms. The end time depends on the ending instead of the fixed `TOTAL_MS`.
+- Load the four images as soon as Round 1 opens, so they're ready. If one fails or isn't ready within a second of the button press, go straight to the result. Never leave an empty box.
 - Keep: tap, Enter or Space to skip; no replay after reloading; reduced motion goes straight to the result with the strip on; the screen reader line; starting at the top of the page.
-- On a computer, the hoop stays on the left and the score on the right.
+- Stop the animation loop when the shot ends or the page closes.
 
-DONE WHEN: at 390 × 664, 390 × 844 and 1440 × 900 the whole rim and net are visible the whole time, for all four endings.
+DONE WHEN: at 390 × 664, 390 × 844 and 1440 × 900 the whole rim and net are visible the whole time for all four endings, and nothing covers the net when the score appears.
 
-CHECK: in `scripts/verify-final24-draft-browser.mjs`, import that function and check that frames before 2,500 ms match for scores 10, 57, 77 and 93, and that the strip is off at 2,499 ms and on at the end for all four.
+CHECK: in `scripts/verify-final24-draft-browser.mjs`, import `rimShotFrame.js` and check that:
+
+- on a bank, the ball never rises after the top of its arc: once `s` is past 0.69, `y` never goes up;
+- time never jumps: the change in `s` from one millisecond to the next never differs by more than 0.000005 from the one before;
+- the strip is off before `timing(ending).lights` and fully on at the end, for all four endings.
 
 ## Task 4: The score and the final screen
 
@@ -109,7 +124,7 @@ FILES: `src/components/HomeScreen.tsx` (only the Final 24 card and its button in
 
 CHANGE:
 
-- Replace the clipboard with the backboard. On a phone, from the top: "Daily #14", FINAL 24, the score with the opponent and coverage note, the court, then **Play Today** inside the shooter's square at the bottom edge. The rim and net hang under the board.
+- Replace the clipboard with the backboard. On a phone, from the top: "Daily #14", FINAL 24, the score with the opponent and coverage note, the court, then **Play Today** inside the shooter's square at the bottom edge. The rim and net hang under the board: use `rim-net.webp`, 132px wide on a phone. Don't draw it again. The board has the same metal edge, red strip and white line as the court frame in the game.
 - **Free Play** and **Leaderboard** are real buttons, one on each side of the net: navy, 2px white border, 50px tall, and the same width. At 320px they must still fit on one line each.
 - On a computer, the words are on the left and the whole court is on the right, inside one wide board. The card is the same height as $15 Dynasty.
 - Reuse the game's court drawing, loaded only when needed, so the homepage doesn't get heavier at first load. Keep its space reserved so nothing jumps.

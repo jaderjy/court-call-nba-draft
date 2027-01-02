@@ -102,6 +102,7 @@ DONE WHEN: at 390 × 664, 390 × 844 and 1440 × 900, the shot starts wide with 
 CHECK: in `scripts/verify-final24-draft-browser.mjs`, import `rimShotFrame.js` and check that:
 
 - on a bank, the ball never rises after the top of its arc: once `s` is past 0.68, `y` never goes up;
+- for the first 900 ms, all four endings give exactly the same `x`, `y` and `z`;
 - time never jumps: the change in `s` from one millisecond to the next never differs by more than 0.00001 from the one before;
 - the strip is off before `timing(ending).lights` and fully on at the end, for all four endings.
 

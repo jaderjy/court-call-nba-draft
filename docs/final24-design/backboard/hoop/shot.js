@@ -6,22 +6,24 @@ const G = 9.8, CAM = [-3.6, .75, 3.4], FX = .848, FZ = -.53, TUBE = .0195, NET =
 const cl = v => Math.max(0, Math.min(1, v)), L = (a, b, t) => a + (b - a) * t;
 const sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * t * (t * (6 * t - 15) + 10); };
 const DT = .001;
-const X0 = .25, Y0 = -.9, Z0 = 5.6, TOP = 1.3, VY = Math.sqrt(2 * G * (TOP - Y0)), UP = VY / G; // one launch for every ending: a jump shot from distance, behind the camera
+const X0 = 1.3, Y0 = -.9, Z0 = 5.6, TOP = 1.3, VY = Math.sqrt(2 * G * (TOP - Y0)), UP = VY / G; // one launch for every ending: a jump shot from distance, behind the camera
 const fallTo = y => UP + Math.sqrt(2 * (TOP - y) / G);
-const aim = (x, y, z) => { const t = fallTo(y); return { t, vx: (x - X0) / t, vz: (z - Z0) / t }; };
+const HIT = .25; // how high above the rim a bank shot meets the glass
+// Every shot flies the same path until SPLIT, then drifts gently to its own spot. T0 is the earliest contact.
+const T0 = fallTo(HIT), SPLIT = UP + .19, VX = (.1 - X0) / T0, VZ = (.38 - Z0) / T0;
+const aim = (x, y, z) => { const t = fallTo(y); return { t, dx: x - (X0 + VX * t), dz: z - (Z0 + VZ * t) }; };
 
-// Each ending is the same throw, a touch longer or shorter.
 const PH = 112 * Math.PI / 180, MN = [.6 * Math.cos(PH), .8, .6 * Math.sin(PH)], K = BR + TUBE;
 const AIM = {
   miss: aim(RR * Math.cos(PH) + K * MN[0], K * MN[1], RZ + RR * Math.sin(PH) + K * MN[2]),
-  bank: aim(0, .4, BR + .007),
+  bank: aim(.2, HIT, BR + .007),
   roll: aim(.2 * Math.cos(.5), .134, RZ + .2 * Math.sin(.5)), // catches the side of the rim, then whips round it
   swish: aim(0, 0, RZ),
 };
 
 function simulate(kind) {
   const A = AIM[kind], P = [], ROLL = 1.2;
-  let x = X0, y = Y0, z = Z0, vx = A.vx, vy = VY, vz = A.vz, spin = 0, hit = 0, exit = null, on = null, netOut = null;
+  let x = X0, y = Y0, z = Z0, vx = VX, vy = VY, vz = VZ, spin = 0, hit = 0, exit = null, on = null, netOut = null;
   for (let s = 0; s < 4.2; s += DT) {
     P.push([x, y, z, spin]);
     spin += DT * (s < A.t ? 1.35 : kind === 'miss' ? -.9 : .5);
@@ -35,7 +37,7 @@ function simulate(kind) {
     if (!hit && s >= A.t) {
       hit = 1;
       if (kind === 'miss') { const j = -1.42 * (vx * MN[0] + vy * MN[1] + vz * MN[2]); vx += j * MN[0]; vy += j * MN[1]; vz += j * MN[2]; on = s + .34; }
-      if (kind === 'bank') { vy = -1.6; vz = 1.54; vx = 0; } // off the glass on the way down, and still going down
+      if (kind === 'bank') { vy = -.9; vz = 1.68; vx = -1.3; } // off the glass on the way down, and still going down
     }
     vy -= G * DT;
     if (kind !== 'miss' && y < 0 && Math.hypot(x, z - RZ) < RR) {
@@ -46,6 +48,7 @@ function simulate(kind) {
       } else if (netOut === null) netOut = s;
     }
     x += vx * DT; y += vy * DT; z += vz * DT;
+    if (!hit) { const q = s + DT, d = sm(SPLIT, A.t, q); x = X0 + VX * q + A.dx * d; z = Z0 + VZ * q + A.dz * d; }
     if (exit === null && y < -1.9) exit = s;
   }
   return { P, sc: A.t, on, netOut: netOut ?? 9, exit, roll: ROLL };
@@ -53,7 +56,7 @@ function simulate(kind) {
 
 // Time eases into slow motion and back out. It never changes speed in one step.
 function speed(k, S, s) {
-  const c = S.sc, open = .42, slow = .11, down = sm(c - .5, c - .04, s), v = L(open, slow, down);
+  const c = S.sc, open = .42, slow = .11, down = sm(T0 - .5, T0 - .04, s), v = L(open, slow, down);
   if (k === 'roll') { const e = c + S.roll; return L(L(v, .74, sm(c + .03, c + .36, s)), 1, sm(e + .1, e + .4, s)) * (1 - .55 * sm(e - .3, e, s) * (1 - sm(e + .02, e + .3, s))); }
   if (k === 'bank') return L(L(v, .3, sm(c + .01, c + .08, s)), .8, sm(c + .2, c + .5, s)); // it lets go as the ball hits the glass
   const hold = { miss: .05, swish: .09 }[k];
@@ -73,7 +76,7 @@ export function shotFrame(t, k) {
   const S = SIM[k], i = Math.max(0, Math.min(S.T.length - 1, t)), i0 = Math.floor(i), s = L(S.T[i0], S.T[Math.min(i0 + 1, S.T.length - 1)], i - i0);
   const f = s / DT, n = Math.min(S.P.length - 2, Math.floor(f)), a = S.P[n], b = S.P[n + 1], q = f - n, g = j => L(a[j], b[j], q);
   const back = sm(0, 420, t - S.onT); // the arena lights come back up
-  return { s, x: g(0), y: g(1), z: g(2), spin: g(3), tension: sm(S.sc - .5, S.sc - .05, s) * (1 - back), zoom: sm(S.sc - .47, S.sc - .03, s), lights: cl((t - S.onT) / 170), sinceNet: s - S.netOut, sinceHit: s - S.sc, kind: k };
+  return { s, x: g(0), y: g(1), z: g(2), spin: g(3), tension: sm(T0 - .5, T0 - .05, s) * (1 - back), zoom: sm(T0 - .47, T0 - .03, s), lights: cl((t - S.onT) / 170), sinceNet: s - S.netOut, sinceHit: s - S.sc, kind: k };
 }
 
 // ---- drawing ----
@@ -127,7 +130,7 @@ export function drawShot(ctx, f, im, view) {
   };
   ctx.save(); glass(); ctx.clip();
   if (near > 0 && f.y > -.2 && f.y < 1) spot(B(f.x + .04, f.y - .08, 0), BR * (1.3 + f.z) * P(0, 0, 0)[2], [[0, `rgba(1,4,16,${.55 * near})`], [1, 'rgba(1,4,16,0)']]);
-  if (bank && hitT < .3) { const p = hitT / .3, a = .55 * (1 - p) ** 2; spot(B(0, .4, 0), (.18 + .5 * (1 - (1 - p) ** 2)) * P(0, 0, 0)[2], [[0, `rgba(222,233,255,${a})`], [.45, `rgba(170,196,255,${a * .5})`], [1, 'rgba(150,180,255,0)']]); }
+  if (bank && hitT < .3) { const p = hitT / .3, a = .55 * (1 - p) ** 2; spot(B(.2, HIT, 0), (.18 + .5 * (1 - (1 - p) ** 2)) * P(0, 0, 0)[2], [[0, `rgba(222,233,255,${a})`], [.45, `rgba(170,196,255,${a * .5})`], [1, 'rgba(150,180,255,0)']]); }
   if (f.z > 0 && f.z < 1.2) ball(f.x, f.y, -f.z, .2 * cl(1.3 - f.z));
   ctx.restore();
   // net, ball and the near half of the rim, in depth order
